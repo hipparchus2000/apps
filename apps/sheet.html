@@ -95,6 +95,23 @@
             display: flex; gap: 22px; flex-wrap: wrap; min-height: 28px; align-items: center;
         }
         .status-bar .status-msg { color: #aed6f1; }
+        .sheet-tabs {
+            background: #dfe6ec; padding: 4px 8px 0 8px; display: flex; gap: 4px;
+            align-items: flex-end; overflow-x: auto; border-top: 1px solid #bdc3c7;
+        }
+        .sheet-tab {
+            background: #b9c6d2; color: #2c3e50; border: 1px solid #95a5b5;
+            border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 14px;
+            cursor: pointer; font-size: 13px; white-space: nowrap; user-select: none;
+        }
+        .sheet-tab:hover { background: #cdd9e4; }
+        .sheet-tab.active { background: white; font-weight: 600; }
+        .sheet-tab-add {
+            background: #3498db; color: white; border: none; border-radius: 4px;
+            width: 26px; height: 26px; cursor: pointer; font-size: 16px; line-height: 1;
+            margin-bottom: 3px; flex: none;
+        }
+        .sheet-tab-add:hover { background: #2980b9; }
         .chart-container {
             margin: 20px; padding: 20px; background: white; border: 1px solid #bdc3c7;
             border-radius: 4px; display: inline-block; position: relative; vertical-align: top;
@@ -138,7 +155,7 @@
         .context-menu-item:hover { background: #ecf0f1; }
         .context-menu-separator { height: 1px; background: #bdc3c7; margin: 4px 0; }
         @media print {
-            .toolbar, .formula-bar, .find-bar, .status-bar, .context-menu,
+            .toolbar, .formula-bar, .find-bar, .status-bar, .sheet-tabs, .context-menu,
             .modal, .chart-delete, .col-resize { display: none !important; }
             body { height: auto; background: white; }
             .spreadsheet-container { overflow: visible; }
@@ -158,7 +175,7 @@
         <button onclick="exportCSV()" title="Export displayed values as CSV">⬇ CSV</button>
         <button onclick="importCSV()" title="Import a CSV file">⬆ CSV</button>
         <button onclick="exportODS()" title="Export as ODS (LibreOffice/OpenOffice spreadsheet, with formulas)">⬇ ODS</button>
-        <button onclick="importODS()" title="Import an ODS spreadsheet (first sheet)">⬆ ODS</button>
+        <button onclick="importODS()" title="Import an ODS spreadsheet (all sheets)">⬆ ODS</button>
         <button onclick="printSheet()" title="Print">🖨 Print</button>
         <span class="sep"></span>
         <button id="btnUndo" onclick="undo()" title="Undo (Ctrl+Z)">↩ Undo</button>
@@ -206,6 +223,9 @@
             <option value="0.00%">0.00%</option>
             <option value="£#,##0">£#,##0</option>
             <option value="£#,##0.00">£#,##0.00</option>
+            <option value="yyyy-mm-dd">yyyy-mm-dd (date)</option>
+            <option value="yyyy-mm-dd hh:mm">yyyy-mm-dd hh:mm</option>
+            <option value="dd/mm/yyyy">dd/mm/yyyy (date)</option>
         </select>
         <span class="sep"></span>
         <button onclick="fillDown()" title="Fill down (Ctrl+D)">Fill ↓</button>
@@ -223,7 +243,7 @@
 
     <div class="formula-bar">
         <span class="cell-ref" id="cellRef">A1</span>
-        <input type="text" id="formulaBar" placeholder="Enter value or formula (=SUM(A1:A3), =IF(A1&gt;0,&quot;yes&quot;,&quot;no&quot;))">
+        <input type="text" id="formulaBar" placeholder="Enter value or formula (=SUM(A1:A3), =Sheet2!A1, ='My Sheet'!A1)">
     </div>
 
     <div class="find-bar" id="findBar">
@@ -243,6 +263,8 @@
         <div id="chartsArea"></div>
     </div>
 
+    <div class="sheet-tabs" id="sheetTabs" title="Sheets: click to switch, double-click to rename, right-click for more, drag to reorder"></div>
+
     <div class="status-bar" id="statusBar">
         <span id="statusStats">Sum: –&nbsp;&nbsp;Avg: –&nbsp;&nbsp;Count: 0</span>
         <span class="status-msg" id="statusMsg"></span>
@@ -260,7 +282,8 @@
             <label>Data Range (e.g., A1:B5):</label>
             <input type="text" id="chartRange" placeholder="A1:B5">
             <small style="color:#666; display:block; margin-top:5px;">
-                Two columns = labels + values; one column = values. The chart stays
+                Two columns = labels + values; one column = values. Prefix with a
+                sheet name (Sheet2!A1:B5) to chart another sheet. The chart stays
                 linked to this range and updates when the data changes.
             </small>
             <label>Chart Title:</label>
@@ -286,29 +309,54 @@
         <div class="context-menu-item" onclick="contextMenuAction('delete')"><span>🗑️</span> Delete contents</div>
     </div>
 
+    <div id="sheetTabMenu" class="context-menu">
+        <div class="context-menu-item" onclick="sheetTabAction('rename')">Rename sheet…</div>
+        <div class="context-menu-item" onclick="sheetTabAction('duplicate')">Duplicate sheet</div>
+        <div class="context-menu-item" onclick="sheetTabAction('moveLeft')">Move left</div>
+        <div class="context-menu-item" onclick="sheetTabAction('moveRight')">Move right</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" onclick="sheetTabAction('delete')"><span>🗑️</span> Delete sheet</div>
+    </div>
+
     <script>
 'use strict';
 /* ============================================================
    Spreadsheet — single file, no dependencies.
-   Formulas are evaluated by a safe recursive-descent parser
-   (no eval): numbers, strings, booleans, cell refs ($ absolute
-   supported, case-insensitive), ranges, SUM/AVG/AVERAGE/MIN/
-   MAX/COUNT/COUNTA, IF, AND/OR/NOT, ROUND, ABS, SQRT, POWER,
-   MOD, INT, LEN, UPPER, LOWER; operators + - * / ^ % (percent
-   postfix or modulo), comparisons = <> != < <= > >=, & concat.
-   Errors: #DIV/0! #VALUE! #REF! #NAME? #CIRC!
+   Multiple sheets (tabs: add/rename/delete/reorder/duplicate),
+   cross-sheet refs Sheet2!A1 and 'My Sheet'!A1, dates as serial
+   numbers with date formats. Formulas are evaluated by a safe
+   recursive-descent parser (no eval): numbers, strings, booleans,
+   cell refs ($ absolute supported, case-insensitive), ranges,
+   SUM/AVG/AVERAGE/MIN/MAX/COUNT/COUNTA, COUNTIF/SUMIF/AVERAGEIF,
+   IF/IFERROR/IFS/SWITCH, AND/OR/NOT, ROUND, ABS, SQRT, POWER, MOD,
+   INT, CEILING, FLOOR, PRODUCT, MEDIAN, STDEV, STDEVP,
+   VLOOKUP/HLOOKUP/INDEX/MATCH, TODAY/NOW/DATE/YEAR/MONTH/DAY/
+   WEEKDAY/HOUR/MINUTE/SECOND, LEFT/RIGHT/MID/LEN/UPPER/LOWER/
+   TRIM/CONCAT/TEXT/VALUE, ISBLANK/ISNUMBER/ISTEXT/ISERROR;
+   operators + - * / ^ % (percent postfix or modulo), comparisons
+   = <> != < <= > >=, & concat.
+   Errors: #DIV/0! #VALUE! #REF! #NAME? #CIRC! #N/A
    ============================================================ */
 const ROWS = 50;
 const COLS = 26;
 const DEFAULT_COL_WIDTH = 100;
 const AUTOSAVE_KEY = 'sheet-autosave-v2';
-const ERROR_CODES = ['#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#CIRC!'];
+const ERROR_CODES = ['#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#CIRC!', '#N/A'];
 const FORMAT_PROPS = ['fontFamily','fontSize','fontWeight','fontStyle','textDecoration',
     'color','backgroundColor','textAlign','whiteSpace','numberFormat'];
 
-let cells = {};              // ref -> {value, display, format}
-let charts = [];             // [{id,type,range,title}] (+ legacy {data})
-let colWidths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
+/* Workbook: sheets[] each own their cells/charts/colWidths.
+   cells/charts/colWidths always reference the ACTIVE sheet's objects
+   (syncActiveSheet() writes them back before switching/serialising,
+   because some code reassigns charts/colWidths wholesale). */
+let sheets = [makeSheet('Sheet1')];
+let activeSheetIndex = 0;
+let cells = sheets[0].cells;        // ref -> {value, display, format}
+let charts = sheets[0].charts;      // [{id,type,range,title}] (+ legacy {data})
+let colWidths = sheets[0].colWidths;
+let evalSheetIndex = null;   // sheet context while evaluating a formula
+let tabMenuIndex = -1;       // sheet index the tab context menu acts on
+let dragTabIndex = -1;       // sheet index being dragged to reorder
 let selectedCell = null;     // active cell {row,col}
 let selectionStart = null;   // anchor {row,col}
 let selectedRange = null;    // normalised bounds or null for single cell
@@ -329,12 +377,325 @@ let statusMsgTimer = null;
 const TEST_MODE = typeof location !== 'undefined' && /[?&]test\b/.test(location.search || '');
 
 function blankCell() { return { value: '', display: '', format: {} }; }
-function resetCells() {
-    cells = {};
+function blankGrid() {
+    const grid = {};
     for (let r = 0; r < ROWS; r++)
-        for (let c = 0; c < COLS; c++) cells[getCellRef(r, c)] = blankCell();
+        for (let c = 0; c < COLS; c++) grid[getCellRef(r, c)] = blankCell();
+    return grid;
 }
-resetCells();
+function makeSheet(name) {
+    return { name, cells: blankGrid(), charts: [],
+             colWidths: new Array(COLS).fill(DEFAULT_COL_WIDTH),
+             selection: { row: 0, col: 0 } };
+}
+function resetCells() {
+    cells = blankGrid();
+    syncActiveSheet();
+}
+function syncActiveSheet() {
+    const sheet = sheets[activeSheetIndex];
+    if (!sheet) return;
+    sheet.cells = cells;
+    sheet.charts = charts;
+    sheet.colWidths = colWidths;
+}
+function findSheetIndex(name) {
+    if (name === null || name === undefined) return -1;
+    const wanted = String(name).toLowerCase();
+    return sheets.findIndex(sh => sh.name.toLowerCase() === wanted);
+}
+function contextSheetIndex() {
+    return evalSheetIndex === null ? activeSheetIndex : evalSheetIndex;
+}
+/* Sheet name as it appears before '!' in a formula (quoted if needed). */
+function qualifySheetName(name) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) &&
+        !/^[A-Za-z]{1,3}\d+$/.test(name) && !/^(TRUE|FALSE)$/i.test(name))
+        return name;
+    return "'" + String(name).replace(/'/g, "''") + "'";
+}
+function sheetNameProblem(name, exceptIndex) {
+    const trimmed = String(name === null || name === undefined ? '' : name).trim();
+    if (!trimmed) return 'Sheet name must not be empty';
+    if (trimmed.length > 50) return 'Sheet name is too long (max 50 characters)';
+    if (/[\[\]:*?\/\\!]/.test(trimmed))
+        return 'Sheet name must not contain [ ] : * ? / \\ or !';
+    const clash = findSheetIndex(trimmed);
+    if (clash !== -1 && clash !== exceptIndex)
+        return 'A sheet named "' + trimmed + '" already exists';
+    return null;
+}
+function uniqueSheetName(base) {
+    if (findSheetIndex(base) === -1) return base;
+    for (let n = 2; ; n++) {
+        const candidate = base + ' ' + n;
+        if (findSheetIndex(candidate) === -1) return candidate;
+    }
+}
+function nextSheetName() {
+    for (let n = 1; ; n++) {
+        const candidate = 'Sheet' + n;
+        if (findSheetIndex(candidate) === -1) return candidate;
+    }
+}
+/* Rewrite qualified refs to oldName in a formula: to newName, or to
+   #REF! when newName is null (sheet deleted). String literals and
+   refs to other sheets are untouched. A range qualified at either
+   end (Sheet2!A1:B2, Sheet2!A1:Sheet2!B2) is handled as a whole. */
+function rewriteSheetQualifier(formula, oldName, newName) {
+    if (typeof formula !== 'string' || formula.charAt(0) !== '=') return formula;
+    const wanted = String(oldName).toLowerCase();
+    const qual = "(?:'((?:[^']|'')+)'|(\\$?[A-Za-z_][A-Za-z0-9_]*))!";
+    const ref = "\\$?[A-Za-z]+\\$?\\d+";
+    const re = new RegExp(qual + "(" + ref + ")(\\s*:\\s*(?:" + qual + ")?(" + ref + "))?", 'g');
+    const parts = formula.slice(1).split(/("(?:[^"]|"")*")/);
+    const body = parts.map((part, idx) => {
+        if (idx % 2 === 1) return part; // string literal
+        return part.replace(re, (m, q1, u1, ref1, rangePart, q2, u2, ref2) => {
+            const name1 = q1 !== undefined ? q1.replace(/''/g, "'") : u1.replace(/^\$/, '');
+            const name2 = q2 !== undefined ? q2.replace(/''/g, "'")
+                        : u2 !== undefined ? u2.replace(/^\$/, '') : null;
+            const hit1 = name1.toLowerCase() === wanted;
+            const hit2 = name2 !== null && name2.toLowerCase() === wanted;
+            if (!hit1 && !hit2) return m;
+            if (newName === null) return '#REF!';
+            let out = qualifySheetName(hit1 ? newName : name1) + '!' + ref1;
+            if (rangePart !== undefined) {
+                out += ':';
+                if (name2 !== null)
+                    out += qualifySheetName(hit2 ? newName : name2) + '!';
+                out += ref2;
+            }
+            return out;
+        });
+    }).join('');
+    return '=' + body;
+}
+/* Apply a sheet rename/delete to every formula and chart range in
+   the workbook. Charts whose data sheet was deleted are removed. */
+function rewriteWorkbookSheetRefs(oldName, newName) {
+    for (const sheet of sheets) {
+        for (const ref in sheet.cells) {
+            const v = sheet.cells[ref].value;
+            if (typeof v === 'string' && v.charAt(0) === '=')
+                sheet.cells[ref].value = rewriteSheetQualifier(v, oldName, newName);
+        }
+        sheet.charts = sheet.charts.filter(chart => {
+            if (!chart.range) return true;
+            const rewritten = rewriteSheetQualifier('=' + chart.range, oldName, newName).slice(1);
+            if (rewritten.indexOf('#REF!') !== -1) return false;
+            chart.range = rewritten;
+            if (chart.categoriesRange) {
+                const cat = rewriteSheetQualifier('=' + chart.categoriesRange, oldName, newName).slice(1);
+                chart.categoriesRange = cat.indexOf('#REF!') !== -1 ? null : cat;
+            }
+            return true;
+        });
+    }
+    syncActiveSheet();
+    charts = sheets[activeSheetIndex].charts;
+}
+function cloneSheetData(sheet) {
+    const grid = blankGrid();
+    for (const ref in sheet.cells) {
+        const cell = sheet.cells[ref];
+        grid[ref] = { value: cell.value, display: cell.display,
+                      format: Object.assign({}, cell.format) };
+    }
+    return {
+        cells: grid,
+        charts: sheet.charts.map(c => Object.assign({}, c, { id: ++chartSeq,
+            data: c.data ? JSON.parse(JSON.stringify(c.data)) : undefined })),
+        colWidths: sheet.colWidths.slice()
+    };
+}
+/* Switch the visible sheet (no undo entry). */
+function activateSheet(index) {
+    syncActiveSheet();
+    if (selectedCell && sheets[activeSheetIndex])
+        sheets[activeSheetIndex].selection = { row: selectedCell.row, col: selectedCell.col };
+    activeSheetIndex = Math.max(0, Math.min(sheets.length - 1, index));
+    const sheet = sheets[activeSheetIndex];
+    cells = sheet.cells;
+    charts = sheet.charts;
+    colWidths = sheet.colWidths;
+    applyColWidths();
+    renderAllCells();
+    renderCharts();
+    renderSheetTabs();
+    recalculateAll();
+    const sel = sheet.selection || { row: 0, col: 0 };
+    selectCell(sel.row, sel.col, false);
+}
+function switchSheet(index) {
+    if (index === activeSheetIndex) return;
+    activateSheet(index);
+}
+function addSheet(name) {
+    const sheetName = name === undefined ? nextSheetName() : String(name).trim();
+    const problem = sheetNameProblem(sheetName, -1);
+    if (problem) throw new Error(problem);
+    pushUndo();
+    syncActiveSheet();
+    sheets.push(makeSheet(sheetName));
+    activateSheet(sheets.length - 1);
+    markDirty();
+    setStatus('Added sheet "' + sheetName + '"');
+    return sheets.length - 1;
+}
+function renameSheet(index, newName) {
+    const sheet = sheets[index];
+    if (!sheet) throw new Error('No such sheet');
+    const trimmed = String(newName === null || newName === undefined ? '' : newName).trim();
+    const problem = sheetNameProblem(trimmed, index);
+    if (problem) throw new Error(problem);
+    if (trimmed === sheet.name) return index;
+    pushUndo();
+    const oldName = sheet.name;
+    sheet.name = trimmed;
+    rewriteWorkbookSheetRefs(oldName, trimmed);
+    renderSheetTabs();
+    recalculateAll();
+    markDirty();
+    setStatus('Renamed sheet "' + oldName + '" to "' + trimmed + '"');
+    return index;
+}
+function duplicateSheet(index) {
+    const source = sheets[index === undefined ? activeSheetIndex : index];
+    if (!source) throw new Error('No such sheet');
+    pushUndo();
+    syncActiveSheet();
+    const copy = makeSheet(uniqueSheetName(source.name + ' copy'));
+    const cloned = cloneSheetData(source);
+    copy.cells = cloned.cells;
+    copy.charts = cloned.charts;
+    copy.colWidths = cloned.colWidths;
+    // Refs the copy makes to its own original sheet now point at itself.
+    for (const ref in copy.cells) {
+        const v = copy.cells[ref].value;
+        if (typeof v === 'string' && v.charAt(0) === '=')
+            copy.cells[ref].value = rewriteSheetQualifier(v, source.name, copy.name);
+    }
+    copy.charts.forEach(chart => {
+        if (chart.range)
+            chart.range = rewriteSheetQualifier('=' + chart.range, source.name, copy.name).slice(1);
+        if (chart.categoriesRange)
+            chart.categoriesRange = rewriteSheetQualifier('=' + chart.categoriesRange, source.name, copy.name).slice(1);
+    });
+    sheets.splice(sheets.indexOf(source) + 1, 0, copy);
+    activateSheet(sheets.indexOf(copy));
+    markDirty();
+    setStatus('Duplicated sheet as "' + copy.name + '"');
+    return sheets.indexOf(copy);
+}
+function deleteSheet(index) {
+    const at = index === undefined ? activeSheetIndex : index;
+    if (!sheets[at]) throw new Error('No such sheet');
+    if (sheets.length === 1) throw new Error('Cannot delete the only sheet');
+    pushUndo();
+    syncActiveSheet();
+    const removed = sheets.splice(at, 1)[0];
+    if (activeSheetIndex > at) activeSheetIndex--;
+    else if (activeSheetIndex >= sheets.length) activeSheetIndex = sheets.length - 1;
+    cells = sheets[activeSheetIndex].cells;
+    charts = sheets[activeSheetIndex].charts;
+    colWidths = sheets[activeSheetIndex].colWidths;
+    rewriteWorkbookSheetRefs(removed.name, null);
+    activateSheet(activeSheetIndex);
+    markDirty();
+    setStatus('Deleted sheet "' + removed.name + '" (Undo brings it back)');
+    return true;
+}
+function moveSheet(from, to) {
+    if (!sheets[from] || to < 0 || to >= sheets.length || from === to) return from;
+    pushUndo();
+    syncActiveSheet();
+    const active = sheets[activeSheetIndex];
+    const moved = sheets.splice(from, 1)[0];
+    sheets.splice(to, 0, moved);
+    activeSheetIndex = sheets.indexOf(active);
+    cells = sheets[activeSheetIndex].cells;
+    charts = sheets[activeSheetIndex].charts;
+    colWidths = sheets[activeSheetIndex].colWidths;
+    renderSheetTabs();
+    markDirty();
+    return to;
+}
+/* --- sheet tab bar UI --- */
+function renderSheetTabs() {
+    const bar = document.getElementById('sheetTabs');
+    if (!bar) return;
+    bar.innerHTML = '';
+    sheets.forEach((sheet, i) => {
+        const tab = document.createElement('button');
+        tab.className = 'sheet-tab' + (i === activeSheetIndex ? ' active' : '');
+        tab.textContent = sheet.name;
+        tab.title = sheet.name + ' — click to switch, double-click to rename, right-click for more';
+        tab.draggable = true;
+        tab.dataset.sheetIndex = i;
+        tab.addEventListener('click', () => switchSheet(i));
+        tab.addEventListener('dblclick', () => promptRenameSheet(i));
+        tab.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            tabMenuIndex = i;
+            showSheetTabMenu(e.clientX, e.clientY);
+        });
+        tab.addEventListener('dragstart', (e) => {
+            dragTabIndex = i;
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        });
+        tab.addEventListener('dragover', (e) => { e.preventDefault(); });
+        tab.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (dragTabIndex !== -1 && dragTabIndex !== i) moveSheet(dragTabIndex, i);
+            dragTabIndex = -1;
+        });
+        bar.appendChild(tab);
+    });
+    const add = document.createElement('button');
+    add.className = 'sheet-tab-add';
+    add.textContent = '+';
+    add.title = 'Add sheet';
+    add.addEventListener('click', () => { try { addSheet(); } catch (e) { alert(e.message); } });
+    bar.appendChild(add);
+}
+function promptRenameSheet(index) {
+    const sheet = sheets[index];
+    if (!sheet) return;
+    const name = prompt('Rename sheet:', sheet.name);
+    if (name === null) return;
+    try { renameSheet(index, name); } catch (e) { alert(e.message); }
+}
+function showSheetTabMenu(x, y) {
+    const menu = document.getElementById('sheetTabMenu');
+    if (!menu) return;
+    menu.style.display = 'block';
+    menu.style.visibility = 'hidden';
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(5, Math.min(x, window.innerWidth - w - 5)) + 'px';
+    menu.style.top = Math.max(5, Math.min(y, window.innerHeight - h - 5)) + 'px';
+    menu.style.visibility = 'visible';
+}
+function hideSheetTabMenu() {
+    const menu = document.getElementById('sheetTabMenu');
+    if (menu) menu.style.display = 'none';
+}
+function sheetTabAction(action) {
+    hideSheetTabMenu();
+    const i = tabMenuIndex;
+    if (!sheets[i]) return;
+    try {
+        if (action === 'rename') promptRenameSheet(i);
+        else if (action === 'duplicate') duplicateSheet(i);
+        else if (action === 'moveLeft') moveSheet(i, i - 1);
+        else if (action === 'moveRight') moveSheet(i, i + 1);
+        else if (action === 'delete') {
+            if (confirm('Delete sheet "' + sheets[i].name + '"? ' +
+                        'Formulas referring to it become #REF! (Undo can bring it back).'))
+                deleteSheet(i);
+        }
+    } catch (e) { alert(e.message); }
+}
 
 function getCellRef(row, col) { return String.fromCharCode(65 + col) + (row + 1); }
 
@@ -362,13 +723,75 @@ function trimNumber(n) {
     if (Math.abs(r) >= 1e15 || (Math.abs(r) < 1e-9 && r !== 0)) return r.toExponential(6).replace(/\.?0+e/, 'e');
     return String(r);
 }
+/* Dates are serial numbers: days since 1899-12-30 (the ODS/Excel
+   epoch), fraction = time of day. A date number format (yyyy-mm-dd
+   etc.) is what makes a serial display as a date. */
+const DATE_EPOCH_MS = Date.UTC(1899, 11, 30);
+function dateToSerial(year, month, day, hour, minute, second) {
+    return (Date.UTC(year, month - 1, day, hour || 0, minute || 0, second || 0) -
+            DATE_EPOCH_MS) / 86400000;
+}
+function serialToParts(serial) {
+    const d = new Date(DATE_EPOCH_MS + Math.round(serial * 86400000));
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1,
+             day: d.getUTCDate(), hour: d.getUTCHours(),
+             minute: d.getUTCMinutes(), second: d.getUTCSeconds(),
+             weekday: d.getUTCDay() }; // 0 = Sunday
+}
+function isDateFormat(fmt) {
+    return !!fmt && /(yyyy|yy|dd|hh)/.test(fmt);
+}
+function formatDateSerial(serial, fmt) {
+    const p = serialToParts(serial);
+    const pad = (v, n) => String(v).padStart(n || 2, '0');
+    let out = '', i = 0, seenHour = false;
+    while (i < fmt.length) {
+        const rest = fmt.slice(i);
+        let m;
+        if ((m = rest.match(/^yyyy/i))) { out += pad(p.year, 4); i += 4; }
+        else if ((m = rest.match(/^yy/i))) { out += pad(p.year % 100); i += 2; }
+        else if ((m = rest.match(/^dd/i))) { out += pad(p.day); i += 2; }
+        else if ((m = rest.match(/^d/i))) { out += p.day; i += 1; }
+        else if ((m = rest.match(/^hh/i))) { out += pad(p.hour); seenHour = true; i += 2; }
+        else if ((m = rest.match(/^h/i))) { out += p.hour; seenHour = true; i += 1; }
+        else if ((m = rest.match(/^ss/i))) { out += pad(p.second); i += 2; }
+        else if ((m = rest.match(/^mm/i))) {
+            out += pad(seenHour ? p.minute : p.month); i += 2;
+        } else if ((m = rest.match(/^m/i))) {
+            out += seenHour ? p.minute : p.month; i += 1;
+        } else { out += fmt[i]; i++; }
+    }
+    return out;
+}
+/* Strict date literal -> serial, or null. ISO yyyy-mm-dd (optional
+   time) and UK dd/mm/yyyy. Impossible dates (2026-02-30) are text. */
+function parseDateLiteral(value) {
+    if (typeof value !== 'string') return null;
+    const s = value.trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    let year, month, day, hour = 0, minute = 0, second = 0;
+    if (m) {
+        year = +m[1]; month = +m[2]; day = +m[3];
+        hour = +(m[4] || 0); minute = +(m[5] || 0); second = +(m[6] || 0);
+    } else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) {
+        day = +m[1]; month = +m[2]; year = +m[3];
+    } else return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31 ||
+        hour > 23 || minute > 59 || second > 59) return null;
+    const serial = dateToSerial(year, month, day, hour, minute, second);
+    const back = serialToParts(serial);
+    if (back.year !== year || back.month !== month || back.day !== day) return null;
+    return serial;
+}
 function formatNumber(n, fmt) {
     if (!fmt) return trimNumber(n);
+    if (isDateFormat(fmt)) return formatDateSerial(n, fmt);
     const decimals = (fmt.split('.')[1] || '').replace(/[^0]/g, '').length;
     let v = n;
     let prefix = '', suffix = '';
     if (fmt.indexOf('%') !== -1) { v = n * 100; suffix = '%'; }
     if (fmt.indexOf('£') !== -1) prefix = '£';
+    else if (fmt.indexOf('$') !== -1) prefix = '$';
     const neg = v < 0;
     let s = Math.abs(v).toFixed(decimals);
     if (fmt.indexOf(',') !== -1) {
@@ -415,11 +838,28 @@ function tokenizeFormula(src) {
             continue;
         }
         if (ch === '#') { // literal error token, e.g. from reference shifting
-            const m = src.slice(i).match(/^#(DIV\/0!|VALUE!|REF!|NAME\?|CIRC!)/i);
+            const m = src.slice(i).match(/^#(DIV\/0!|VALUE!|REF!|NAME\?|CIRC!|N\/A)/i);
             if (m) { tokens.push({ t: 'err', v: '#' + m[1].toUpperCase() }); i += m[0].length; continue; }
             throw new SheetError('#NAME?');
         }
-        if (/[A-Za-z_$]/.test(ch)) {
+        if (ch === "'" || /[A-Za-z_$]/.test(ch)) {
+            // Sheet-qualified ref: Sheet2!A1 or 'My Sheet'!$A$1
+            const qualified = src.slice(i).match(
+                /^(?:'((?:[^']|'')+)'|\$?([A-Za-z_][A-Za-z0-9_]*))!(\$?)([A-Za-z]+)(\$?)(\d+)/);
+            if (qualified) {
+                const sheet = qualified[1] !== undefined
+                    ? qualified[1].replace(/''/g, "'") : qualified[2];
+                let col = 0;
+                for (const c of qualified[4].toUpperCase()) col = col * 26 + (c.charCodeAt(0) - 64);
+                col -= 1;
+                const row = parseInt(qualified[6], 10) - 1;
+                const valid = row >= 0 && row < ROWS && col >= 0 && col < COLS;
+                tokens.push({ t: 'ref', row, col, valid, sheet,
+                    colAbs: qualified[3] === '$', rowAbs: qualified[5] === '$' });
+                i += qualified[0].length;
+                continue;
+            }
+            if (ch === "'") throw new SheetError('#NAME?');
             const m = src.slice(i).match(/^\$?[A-Za-z]+\$?\d*/);
             const word = m[0];
             i += word.length;
@@ -430,7 +870,7 @@ function tokenizeFormula(src) {
                 col -= 1;
                 const row = parseInt(refMatch[4], 10) - 1;
                 const valid = row >= 0 && row < ROWS && col >= 0 && col < COLS;
-                tokens.push({ t: 'ref', row, col, valid,
+                tokens.push({ t: 'ref', row, col, valid, sheet: null,
                     colAbs: refMatch[1] === '$', rowAbs: refMatch[3] === '$' });
             } else {
                 tokens.push({ t: 'ident', v: word.replace(/\$/g, '').toUpperCase() });
@@ -524,6 +964,8 @@ function parseFormula(src) {
                 next();
                 const end = next();
                 if (end.t !== 'ref') throw new SheetError('#REF!');
+                const sheetMismatch = tok.sheet && end.sheet &&
+                    tok.sheet.toLowerCase() !== end.sheet.toLowerCase();
                 return { k: 'range',
                     r1: Math.min(tok.row, end.row), r2: Math.max(tok.row, end.row),
                     c1: Math.min(tok.col, end.col), c2: Math.max(tok.col, end.col),
@@ -531,9 +973,12 @@ function parseFormula(src) {
                     r2Abs: tok.row <= end.row ? end.rowAbs : tok.rowAbs,
                     c1Abs: tok.col <= end.col ? tok.colAbs : end.colAbs,
                     c2Abs: tok.col <= end.col ? end.colAbs : tok.colAbs,
-                    valid: tok.valid && end.valid };
+                    sheet: tok.sheet || end.sheet || null,
+                    // 3-D ranges (Sheet1!A1:Sheet2!B2) are not supported
+                    valid: tok.valid && end.valid && !sheetMismatch };
             }
             return { k: 'ref', row: tok.row, col: tok.col, valid: tok.valid,
+                     sheet: tok.sheet || null,
                      rowAbs: tok.rowAbs, colAbs: tok.colAbs };
         }
         if (tok.t === 'ident') {
@@ -541,8 +986,12 @@ function parseFormula(src) {
                 next();
                 const args = [];
                 if (!isOp(')')) {
-                    args.push(parseComparison());
-                    while (isOp(',')) { next(); args.push(parseComparison()); }
+                    for (;;) {
+                        args.push((isOp(',') || isOp(')'))
+                            ? { k: 'blank' } : parseComparison());
+                        if (isOp(',')) { next(); continue; }
+                        break;
+                    }
                 }
                 expectOp(')');
                 return { k: 'call', name: tok.v, args };
@@ -563,23 +1012,41 @@ function parseFormula(src) {
     return ast;
 }
 
-/* Collect dependency refs (normalised, in-bounds) from an AST. */
-function collectDeps(node, out) {
+/* Collect dependency keys "sheetIndex:REF" (normalised, in-bounds)
+   from an AST evaluated in the context of sheet contextIndex. */
+function collectDeps(node, out, contextIndex) {
     if (!node || typeof node !== 'object') return out;
-    if (node.k === 'ref' && node.valid) out.add(getCellRef(node.row, node.col));
-    else if (node.k === 'range' && node.valid) {
-        for (let r = node.r1; r <= node.r2; r++)
-            for (let c = node.c1; c <= node.c2; c++) out.add(getCellRef(r, c));
+    const sheetIndexOf = (nodeSheet) => nodeSheet
+        ? findSheetIndex(nodeSheet)
+        : (contextIndex === undefined ? contextSheetIndex() : contextIndex);
+    if (node.k === 'ref' && node.valid) {
+        const si = sheetIndexOf(node.sheet);
+        if (si !== -1) out.add(si + ':' + getCellRef(node.row, node.col));
+    } else if (node.k === 'range' && node.valid) {
+        const si = sheetIndexOf(node.sheet);
+        if (si !== -1)
+            for (let r = node.r1; r <= node.r2; r++)
+                for (let c = node.c1; c <= node.c2; c++)
+                    out.add(si + ':' + getCellRef(r, c));
     }
-    for (const key of ['l', 'r', 'x']) if (node[key]) collectDeps(node[key], out);
-    if (node.args) node.args.forEach(a => collectDeps(a, out));
+    for (const key of ['l', 'r', 'x']) if (node[key]) collectDeps(node[key], out, contextIndex);
+    if (node.args) node.args.forEach(a => collectDeps(a, out, contextIndex));
     return out;
+}
+/* Resolve a ref/range node's sheet to an index; #REF! if it is gone. */
+function resolveNodeSheet(node) {
+    if (!node.sheet) return contextSheetIndex();
+    const si = findSheetIndex(node.sheet);
+    if (si === -1) throw new SheetError('#REF!');
+    return si;
 }
 
 /* Typed value of a cell: number | string | boolean | null (blank).
    Throws SheetError if the cell itself holds an error. */
-function cellTypedValue(ref) {
-    const cell = cells[ref];
+function cellTypedValue(ref, sheetIndex) {
+    const sheet = sheets[sheetIndex === undefined ? contextSheetIndex() : sheetIndex];
+    if (!sheet) throw new SheetError('#REF!');
+    const cell = sheet.cells[ref];
     if (!cell || cell.value === '' || cell.value === null || cell.value === undefined) return null;
     if (typeof cell.value === 'string' && cell.value.charAt(0) === '=') {
         if (isErrorValue(cell.display)) throw new SheetError(cell.display);
@@ -591,6 +1058,8 @@ function cellTypedValue(ref) {
     if (/^TRUE$/i.test(raw)) return true;
     if (/^FALSE$/i.test(raw)) return false;
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)%$/.test(raw)) return parseFloat(raw) / 100;
+    const dateSerial = parseDateLiteral(raw);
+    if (dateSerial !== null) return dateSerial;
     return String(cell.value);
 }
 function toNumber(v) {
@@ -603,6 +1072,8 @@ function toNumber(v) {
         if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)) return parseFloat(s);
         if (/^TRUE$/i.test(s)) return 1;
         if (/^FALSE$/i.test(s)) return 0;
+        const dateSerial = parseDateLiteral(s);
+        if (dateSerial !== null) return dateSerial;
     }
     throw new SheetError('#VALUE!');
 }
@@ -652,17 +1123,204 @@ function flattenArgs(args) {
     for (const arg of args) {
         if (arg.k === 'range') {
             if (!arg.valid) throw new SheetError('#REF!');
+            const si = resolveNodeSheet(arg);
             for (let r = arg.r1; r <= arg.r2; r++)
                 for (let c = arg.c1; c <= arg.c2; c++)
-                    items.push({ v: cellTypedValue(getCellRef(r, c)), fromRef: true });
+                    items.push({ v: cellTypedValue(getCellRef(r, c), si), fromRef: true });
         } else if (arg.k === 'ref') {
             if (!arg.valid) throw new SheetError('#REF!');
-            items.push({ v: cellTypedValue(getCellRef(arg.row, arg.col)), fromRef: true });
+            items.push({ v: cellTypedValue(getCellRef(arg.row, arg.col),
+                                           resolveNodeSheet(arg)), fromRef: true });
         } else {
             items.push({ v: evalNode(arg), fromRef: false });
         }
     }
     return items;
+}
+/* A range/ref argument as a 2-D grid of {v, blank, error} cells
+   (row-major). Scalars become a 1x1 grid. Error cells are reported,
+   not thrown, so COUNTIF etc. can inspect them. */
+function rangeGrid(arg) {
+    if (arg.k === 'range' || arg.k === 'ref') {
+        if (!arg.valid) throw new SheetError('#REF!');
+        const si = resolveNodeSheet(arg);
+        const r1 = arg.k === 'ref' ? arg.row : arg.r1;
+        const r2 = arg.k === 'ref' ? arg.row : arg.r2;
+        const c1 = arg.k === 'ref' ? arg.col : arg.c1;
+        const c2 = arg.k === 'ref' ? arg.col : arg.c2;
+        const rows = [];
+        for (let r = r1; r <= r2; r++) {
+            const row = [];
+            for (let c = c1; c <= c2; c++) {
+                const ref = getCellRef(r, c);
+                const raw = sheets[si].cells[ref];
+                const blank = !raw || raw.value === '' ||
+                              raw.value === null || raw.value === undefined;
+                let v = null, error = null;
+                if (!blank) {
+                    try { v = cellTypedValue(ref, si); }
+                    catch (e) { error = (e instanceof SheetError) ? e.code : '#VALUE!'; }
+                }
+                row.push({ v, blank, error });
+            }
+            rows.push(row);
+        }
+        return rows;
+    }
+    return [[{ v: evalNode(arg), blank: false, error: null }]];
+}
+/* Wildcard pattern (* ? with ~ escapes) -> anchored RegExp. */
+function wildcardRegExp(pattern) {
+    let out = '^';
+    for (let i = 0; i < pattern.length; i++) {
+        const ch = pattern[i];
+        if (ch === '~' && i + 1 < pattern.length &&
+            '*?~'.indexOf(pattern[i + 1]) !== -1) {
+            out += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        } else if (ch === '*') out += '.*';
+        else if (ch === '?') out += '.';
+        else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(out + '$', 'i');
+}
+function hasWildcards(pattern) {
+    for (let i = 0; i < pattern.length; i++) {
+        if (pattern[i] === '~') { i++; continue; }
+        if (pattern[i] === '*' || pattern[i] === '?') return true;
+    }
+    return false;
+}
+/* COUNTIF-style criteria -> predicate over a rangeGrid cell.
+   Supports ">5", "<>x", "=x", plain values, wildcards in text
+   equality, numeric/date/boolean criteria. */
+function criteriaMatcher(criteria) {
+    if (criteria === null || criteria === undefined || criteria === '')
+        return (cell) => cell.blank;
+    if (typeof criteria === 'number' || typeof criteria === 'boolean') {
+        return (cell) => !cell.blank && !cell.error && cell.v === criteria;
+    }
+    let op = '=', rest = String(criteria);
+    const m = rest.match(/^(>=|<=|<>|>|<|=)(.*)$/s);
+    if (m) { op = m[1]; rest = m[2]; }
+    if (rest === '') {
+        if (op === '=') return (cell) => cell.blank;
+        if (op === '<>') return (cell) => !cell.blank;
+        rest = '0';
+    }
+    // Typed criteria value: number, boolean, or date serial.
+    let typed = null, isTyped = false;
+    const trimmed = rest.trim();
+    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
+        typed = parseFloat(trimmed); isTyped = true;
+    } else if (/^[+-]?(?:\d+\.?\d*|\.\d+)%$/.test(trimmed)) {
+        typed = parseFloat(trimmed) / 100; isTyped = true;
+    } else if (/^TRUE$/i.test(trimmed)) { typed = true; isTyped = true; }
+    else if (/^FALSE$/i.test(trimmed)) { typed = false; isTyped = true; }
+    else {
+        const ds = parseDateLiteral(trimmed);
+        if (ds !== null) { typed = ds; isTyped = true; }
+    }
+    if (isTyped) {
+        return (cell) => {
+            if (cell.blank || cell.error) return false;
+            let v = cell.v;
+            // Text that parses as the same kind of value counts for
+            // equality only (COUNTIF(range,"5") counts a text "5").
+            if (typeof v === 'string' && op === '=') {
+                try { v = toNumber(v); } catch (e) { return false; }
+            }
+            if (typeof v !== typeof typed) return op === '<>';
+            return compareValues(op, v, typed);
+        };
+    }
+    if ((op === '=' || op === '<>') &&
+        (hasWildcards(rest) || /~[*?~]/.test(rest))) {
+        const re = wildcardRegExp(rest);
+        return (cell) => {
+            if (cell.blank || cell.error) return false;
+            const hit = typeof cell.v === 'string' && re.test(cell.v);
+            return op === '=' ? hit : !hit;
+        };
+    }
+    return (cell) => {
+        if (cell.blank || cell.error) return false;
+        if (typeof cell.v !== 'string') return op === '<>';
+        return compareValues(op, cell.v, rest);
+    };
+}
+/* Shared COUNTIF/SUMIF/AVERAGEIF core. */
+function conditionalAggregate(name, args) {
+    if (args.length < 2) throw new SheetError('#VALUE!');
+    const grid = rangeGrid(args[0]);
+    const match = criteriaMatcher(evalNode(args[1]));
+    let sumGrid = grid;
+    if (name !== 'COUNTIF' && args.length >= 3 && args[2].k !== 'blank') {
+        const raw = rangeGrid(args[2]);
+        // Excel anchors the sum range at its top-left and uses the
+        // criteria range's dimensions.
+        sumGrid = grid.map((row, r) => row.map((_, c) =>
+            (raw[r] && raw[r][c]) ? raw[r][c] : { v: null, blank: true, error: null }));
+    }
+    let count = 0, sum = 0, numCount = 0;
+    grid.forEach((row, r) => row.forEach((cell, c) => {
+        if (!match(cell)) return;
+        count++;
+        const sv = sumGrid[r][c];
+        if (sv && !sv.blank && !sv.error && typeof sv.v === 'number') {
+            sum += sv.v; numCount++;
+        }
+    }));
+    if (name === 'COUNTIF') return count;
+    if (name === 'SUMIF') return sum;
+    if (!numCount) throw new SheetError('#DIV/0!');
+    return sum / numCount;
+}
+/* Exact-match equality for lookups (wildcards for text when allowed). */
+function lookupEquals(lookup, cell, wildcards) {
+    if (cell.blank || cell.error) return false;
+    if (typeof lookup === 'string' && typeof cell.v === 'string') {
+        if (wildcards && hasWildcards(lookup))
+            return wildcardRegExp(lookup).test(cell.v);
+        return lookup.toLowerCase() === cell.v.toLowerCase();
+    }
+    return lookup === cell.v;
+}
+function textFromValue(v, fmt) {
+    // TEXT(value, format): date/time patterns, numeric patterns with
+    // optional quoted literals, e.g. TEXT(A1,"£#,##0.00").
+    const pattern = String(fmt);
+    if (isDateFormat(pattern) || /(^|[^a-z])h{1,2}:/i.test(pattern))
+        return formatDateSerial(toNumber(v), pattern);
+    let prefix = '', suffix = '', core = pattern;
+    const quoted = pattern.match(/^"([^"]*)"(.*)$/);
+    if (quoted) { prefix = quoted[1]; core = quoted[2]; }
+    const quotedEnd = core.match(/^(.*?)"([^"]*)"$/);
+    if (quotedEnd) { core = quotedEnd[1]; suffix = quotedEnd[2]; }
+    if (typeof v === 'string' && !/[0#]/.test(core)) return v;
+    return prefix + formatNumber(toNumber(v), core) + suffix;
+}
+function valueFromText(v) {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    if (v === null || v === undefined) return 0;
+    let s = String(v).trim();
+    if (s === '') throw new SheetError('#VALUE!');
+    const ds = parseDateLiteral(s);
+    if (ds !== null) return ds;
+    const time = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (time) {
+        const h = +time[1], mi = +time[2], sec = +(time[3] || 0);
+        if (h > 23 || mi > 59 || sec > 59) throw new SheetError('#VALUE!');
+        return (h * 3600 + mi * 60 + sec) / 86400;
+    }
+    let pct = false;
+    if (s.endsWith('%')) { pct = true; s = s.slice(0, -1).trim(); }
+    s = s.replace(/^[£$]/, '').replace(/,/g, '');
+    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)) {
+        const n = parseFloat(s);
+        return pct ? n / 100 : n;
+    }
+    throw new SheetError('#VALUE!');
 }
 function numericItems(args) {
     const nums = [];
@@ -676,6 +1334,9 @@ function numericItems(args) {
 function evalCall(node) {
     const name = node.name;
     const args = node.args;
+    const need = (n) => { if (args.length < n) throw new SheetError('#VALUE!'); };
+    const numArg = (i) => toNumber(evalNode(args[i]));
+    const textArg = (i) => toText(evalNode(args[i]));
     switch (name) {
         case 'SUM': return numericItems(args).reduce((a, b) => a + b, 0);
         case 'AVG': case 'AVERAGE': {
@@ -691,6 +1352,7 @@ function evalCall(node) {
             for (const arg of args) {
                 if (arg.k === 'range' || arg.k === 'ref') {
                     const refs = [];
+                    const si = resolveNodeSheet(arg);
                     if (arg.k === 'ref') {
                         if (!arg.valid) throw new SheetError('#REF!');
                         refs.push(getCellRef(arg.row, arg.col));
@@ -700,7 +1362,7 @@ function evalCall(node) {
                             for (let c = arg.c1; c <= arg.c2; c++) refs.push(getCellRef(r, c));
                     }
                     for (const ref of refs) {
-                        const cell = cells[ref];
+                        const cell = sheets[si].cells[ref];
                         // Count non-blank raw cells, including error results.
                         if (cell && cell.value !== '' && cell.value !== null && cell.value !== undefined) count++;
                     }
@@ -747,14 +1409,241 @@ function evalCall(node) {
             return r;
         }
         case 'MOD': {
-            const a = toNumber(evalNode(args[0])), b = toNumber(evalNode(args[1]));
+            need(2);
+            const a = numArg(0), b = numArg(1);
             if (b === 0) throw new SheetError('#DIV/0!');
             return a - b * Math.floor(a / b);
         }
-        case 'INT': return Math.floor(toNumber(evalNode(args[0])));
-        case 'LEN': return toText(evalNode(args[0])).length;
-        case 'UPPER': return toText(evalNode(args[0])).toUpperCase();
-        case 'LOWER': return toText(evalNode(args[0])).toLowerCase();
+        case 'INT': need(1); return Math.floor(numArg(0));
+        case 'LEN': need(1); return textArg(0).length;
+        case 'UPPER': need(1); return textArg(0).toUpperCase();
+        case 'LOWER': need(1); return textArg(0).toLowerCase();
+        /* ---- conditional aggregates ---- */
+        case 'COUNTIF': case 'SUMIF': case 'AVERAGEIF':
+            return conditionalAggregate(name, args);
+        /* ---- math / statistics ---- */
+        case 'PRODUCT': {
+            const nums = numericItems(args);
+            return nums.length ? nums.reduce((a, b) => a * b, 1) : 0;
+        }
+        case 'MEDIAN': {
+            const nums = numericItems(args).sort((a, b) => a - b);
+            if (!nums.length) throw new SheetError('#DIV/0!');
+            const mid = Math.floor(nums.length / 2);
+            return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+        }
+        case 'STDEV': case 'STDEVP': {
+            const nums = numericItems(args);
+            const minN = name === 'STDEV' ? 2 : 1;
+            if (nums.length < minN) throw new SheetError('#DIV/0!');
+            const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
+            const ss = nums.reduce((a, b) => a + (b - mean) * (b - mean), 0);
+            return Math.sqrt(ss / (name === 'STDEV' ? nums.length - 1 : nums.length));
+        }
+        case 'CEILING': case 'FLOOR': {
+            need(1);
+            const x = numArg(0);
+            const sig = args.length >= 2 && args[1].k !== 'blank' ? numArg(1) : 1;
+            if (sig === 0) return 0;
+            if ((x > 0 && sig < 0) || (x < 0 && sig > 0))
+                throw new SheetError('#VALUE!');
+            const q = x / sig;
+            return (name === 'CEILING' ? Math.ceil(q - 1e-12)
+                                       : Math.floor(q + 1e-12)) * sig;
+        }
+        /* ---- date / time (serial numbers) ---- */
+        case 'TODAY': {
+            const now = new Date();
+            return dateToSerial(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        }
+        case 'NOW': {
+            const now = new Date();
+            return dateToSerial(now.getFullYear(), now.getMonth() + 1, now.getDate(),
+                                now.getHours(), now.getMinutes(), now.getSeconds());
+        }
+        case 'DATE': {
+            need(3);
+            let year = Math.trunc(numArg(0));
+            const month = Math.trunc(numArg(1));
+            const day = Math.trunc(numArg(2));
+            if (year < 0 || year > 9999) throw new SheetError('#VALUE!');
+            if (year < 1900) year += 1900; // Excel rule: DATE(108,1,1) = 2008
+            return dateToSerial(year, month, day);
+        }
+        case 'YEAR': need(1); return serialToParts(numArg(0)).year;
+        case 'MONTH': need(1); return serialToParts(numArg(0)).month;
+        case 'DAY': need(1); return serialToParts(numArg(0)).day;
+        case 'HOUR': need(1); return serialToParts(numArg(0)).hour;
+        case 'MINUTE': need(1); return serialToParts(numArg(0)).minute;
+        case 'SECOND': need(1); return serialToParts(numArg(0)).second;
+        case 'WEEKDAY': {
+            need(1);
+            const wd = serialToParts(Math.floor(numArg(0))).weekday; // 0=Sun
+            const type = args.length >= 2 && args[1].k !== 'blank'
+                ? Math.trunc(numArg(1)) : 1;
+            if (type === 1) return wd + 1;            // Sun=1 .. Sat=7
+            if (type === 2) return ((wd + 6) % 7) + 1; // Mon=1 .. Sun=7
+            if (type === 3) return (wd + 6) % 7;       // Mon=0 .. Sun=6
+            throw new SheetError('#VALUE!');
+        }
+        /* ---- text ---- */
+        case 'LEFT': case 'RIGHT': {
+            need(1);
+            const s = textArg(0);
+            const n = args.length >= 2 && args[1].k !== 'blank'
+                ? Math.trunc(numArg(1)) : 1;
+            if (n < 0) throw new SheetError('#VALUE!');
+            return name === 'LEFT' ? s.slice(0, n) : s.slice(Math.max(0, s.length - n));
+        }
+        case 'MID': {
+            need(3);
+            const s = textArg(0);
+            const start = Math.trunc(numArg(1));
+            const n = Math.trunc(numArg(2));
+            if (start < 1 || n < 0) throw new SheetError('#VALUE!');
+            return s.slice(start - 1, start - 1 + n);
+        }
+        case 'TRIM': need(1); return textArg(0).replace(/ +/g, ' ').trim();
+        case 'CONCAT': case 'CONCATENATE':
+            return flattenArgs(args).map(it => toText(it.v)).join('');
+        case 'TEXT': need(2); return textFromValue(evalNode(args[0]), textArg(1));
+        case 'VALUE': need(1); return valueFromText(evalNode(args[0]));
+        /* ---- lookup ---- */
+        case 'VLOOKUP': case 'HLOOKUP': {
+            need(3);
+            const lookup = evalNode(args[0]);
+            const grid = rangeGrid(args[1]);
+            const index = Math.trunc(numArg(2));
+            const exact = args.length >= 4 && args[3].k !== 'blank'
+                ? !toBool(evalNode(args[3])) : false;
+            const vertical = name === 'VLOOKUP';
+            const lines = vertical ? grid : grid[0].map((_, c) => grid.map(row => row[c]));
+            if (index < 1) throw new SheetError('#VALUE!');
+            if (index > (vertical ? grid[0].length : grid.length))
+                throw new SheetError('#REF!');
+            let found = -1;
+            for (let i = 0; i < lines.length; i++) {
+                const key = lines[i][0];
+                if (exact) {
+                    if (lookupEquals(lookup, key, true)) { found = i; break; }
+                } else {
+                    if (key.blank || key.error) continue;
+                    if (compareValues('<=', key.v, lookup)) found = i;
+                    else break; // approximate match assumes ascending order
+                }
+            }
+            if (found === -1) throw new SheetError('#N/A');
+            const cell = lines[found][index - 1];
+            if (cell.error) throw new SheetError(cell.error);
+            return cell.blank ? 0 : cell.v;
+        }
+        case 'INDEX': {
+            need(2);
+            const grid = rangeGrid(args[0]);
+            let row = Math.trunc(numArg(1));
+            let col = args.length >= 3 && args[2].k !== 'blank'
+                ? Math.trunc(numArg(2)) : null;
+            if (col === null) {
+                if (grid.length === 1) { col = row; row = 1; }
+                else if (grid[0].length === 1) col = 1;
+                else throw new SheetError('#VALUE!');
+            }
+            if (row < 1 || col < 1) throw new SheetError('#VALUE!');
+            if (row > grid.length || col > grid[0].length)
+                throw new SheetError('#REF!');
+            const cell = grid[row - 1][col - 1];
+            if (cell.error) throw new SheetError(cell.error);
+            return cell.blank ? 0 : cell.v;
+        }
+        case 'MATCH': {
+            need(2);
+            const lookup = evalNode(args[0]);
+            const grid = rangeGrid(args[1]);
+            const type = args.length >= 3 && args[2].k !== 'blank'
+                ? Math.trunc(numArg(2)) : 1;
+            const line = grid.length === 1 ? grid[0] : grid.map(row => row[0]);
+            if (type === 0) {
+                for (let i = 0; i < line.length; i++)
+                    if (lookupEquals(lookup, line[i], true)) return i + 1;
+                throw new SheetError('#N/A');
+            }
+            let found = -1;
+            for (let i = 0; i < line.length; i++) {
+                const cell = line[i];
+                if (cell.blank || cell.error) continue;
+                if (type === 1) { // largest value <= lookup, ascending
+                    if (compareValues('<=', cell.v, lookup)) found = i;
+                    else break;
+                } else if (type === -1) { // smallest value >= lookup, descending
+                    if (compareValues('>=', cell.v, lookup)) found = i;
+                    else break;
+                } else throw new SheetError('#VALUE!');
+            }
+            if (found === -1) throw new SheetError('#N/A');
+            return found + 1;
+        }
+        /* ---- logical ---- */
+        case 'IFERROR': {
+            need(2);
+            try { return evalNode(args[0]); }
+            catch (e) {
+                if (e instanceof SheetError) return evalNode(args[1]);
+                throw e;
+            }
+        }
+        case 'IFS': {
+            if (args.length < 2 || args.length % 2 !== 0)
+                throw new SheetError('#VALUE!');
+            for (let i = 0; i < args.length; i += 2)
+                if (toBool(evalNode(args[i]))) return evalNode(args[i + 1]);
+            throw new SheetError('#N/A');
+        }
+        case 'SWITCH': {
+            need(3);
+            const expr = evalNode(args[0]);
+            let i = 1;
+            for (; i + 1 < args.length; i += 2) {
+                const candidate = evalNode(args[i]);
+                const hit = (typeof expr === 'string' && typeof candidate === 'string')
+                    ? expr.toLowerCase() === candidate.toLowerCase()
+                    : expr === candidate;
+                if (hit) return evalNode(args[i + 1]);
+            }
+            if (i < args.length) return evalNode(args[i]); // default
+            throw new SheetError('#N/A');
+        }
+        case 'TRUE': return true;
+        case 'FALSE': return false;
+        case 'NA': throw new SheetError('#N/A');
+        /* ---- information ---- */
+        case 'ISBLANK': {
+            need(1);
+            const arg = args[0];
+            if (arg.k === 'ref' || arg.k === 'range') {
+                const grid = rangeGrid(arg);
+                return grid[0][0].blank;
+            }
+            try { return evalNode(arg) === null; }
+            catch (e) { return false; }
+        }
+        case 'ISNUMBER': case 'ISTEXT': case 'ISLOGICAL': {
+            need(1);
+            let v;
+            try { v = evalNode(args[0]); } catch (e) { return false; }
+            if (name === 'ISNUMBER') return typeof v === 'number';
+            if (name === 'ISTEXT') return typeof v === 'string';
+            return typeof v === 'boolean';
+        }
+        case 'ISERROR': {
+            need(1);
+            try { evalNode(args[0]); return false; }
+            catch (e) { return e instanceof SheetError; }
+        }
+        case 'ISNA': {
+            need(1);
+            try { evalNode(args[0]); return false; }
+            catch (e) { return e instanceof SheetError && e.code === '#N/A'; }
+        }
         default: throw new SheetError('#NAME?');
     }
 }
@@ -766,9 +1655,11 @@ function evalNode(node) {
         case 'bool': return node.v;
         case 'err': throw new SheetError(node.v);
         case 'name': throw new SheetError('#NAME?');
+        case 'blank': return null;
         case 'ref': {
             if (!node.valid) throw new SheetError('#REF!');
-            return cellTypedValue(getCellRef(node.row, node.col));
+            return cellTypedValue(getCellRef(node.row, node.col),
+                                  resolveNodeSheet(node));
         }
         case 'range': throw new SheetError('#VALUE!'); // range outside a function
         case 'un': return -toNumber(evalNode(node.x));
@@ -806,7 +1697,9 @@ function evalNode(node) {
 
 /* Evaluate a formula body (without leading '='). Returns a typed value
    (number|string|boolean) or an error-code string. Never throws. */
-function evaluateFormula(formula) {
+function evaluateFormula(formula, sheetIndex) {
+    const previous = evalSheetIndex;
+    if (sheetIndex !== undefined) evalSheetIndex = sheetIndex;
     try {
         const ast = parseFormula(String(formula));
         const v = evalNode(ast);
@@ -814,74 +1707,100 @@ function evaluateFormula(formula) {
     } catch (e) {
         if (e instanceof SheetError) return e.code;
         return '#VALUE!';
+    } finally {
+        evalSheetIndex = previous;
     }
 }
 
-/* Dependency-ordered recalculation with circular-reference detection.
-   Formula cells are topologically sorted by their references; cells in
-   (or depending on) a cycle display #CIRC!. */
+/* Dependency-ordered recalculation across the whole workbook, with
+   circular-reference detection. Formula cells are topologically
+   sorted by their references (cross-sheet refs included); cells in
+   (or depending on) a cycle display #CIRC!. Only the active sheet
+   is rendered; other sheets' displays are kept up to date so tab
+   switches and exports are correct. */
 function recalculateAll() {
-    const formulaRefs = [];
+    syncActiveSheet();
+    const formulaKeys = [];   // "sheetIndex:REF"
     const asts = {};
     const deps = {};
-    for (const ref in cells) {
-        const v = cells[ref].value;
-        if (typeof v === 'string' && v.charAt(0) === '=') {
-            formulaRefs.push(ref);
-            try {
-                asts[ref] = parseFormula(v.slice(1));
-                deps[ref] = collectDeps(asts[ref], new Set());
-            } catch (e) {
-                asts[ref] = null;
-                deps[ref] = new Set();
-                cells[ref].display = (e instanceof SheetError) ? e.code : '#VALUE!';
+    sheets.forEach((sheet, si) => {
+        for (const ref in sheet.cells) {
+            const v = sheet.cells[ref].value;
+            if (typeof v === 'string' && v.charAt(0) === '=') {
+                const key = si + ':' + ref;
+                formulaKeys.push(key);
+                try {
+                    asts[key] = parseFormula(v.slice(1));
+                    deps[key] = collectDeps(asts[key], new Set(), si);
+                } catch (e) {
+                    asts[key] = null;
+                    deps[key] = new Set();
+                    sheet.cells[ref].display =
+                        (e instanceof SheetError) ? e.code : '#VALUE!';
+                }
             }
         }
-    }
+    });
+    const evaluateKey = (key) => {
+        const sep = key.indexOf(':');
+        const si = parseInt(key.slice(0, sep), 10);
+        const ref = key.slice(sep + 1);
+        const previous = evalSheetIndex;
+        evalSheetIndex = si;
+        try {
+            const v = evalNode(asts[key]);
+            sheets[si].cells[ref].display = v === null ? 0 : v;
+        } catch (e) {
+            sheets[si].cells[ref].display =
+                (e instanceof SheetError) ? e.code : '#VALUE!';
+        } finally {
+            evalSheetIndex = previous;
+        }
+    };
     const state = {}; // 1 = visiting, 2 = done
     const inCycle = new Set();
-    function visit(ref, stack) {
-        if (state[ref] === 2) return;
-        if (state[ref] === 1) {
-            const idx = stack.indexOf(ref);
+    function visit(key, stack) {
+        if (state[key] === 2) return;
+        if (state[key] === 1) {
+            const idx = stack.indexOf(key);
             for (let i = idx; i < stack.length; i++) inCycle.add(stack[i]);
             return;
         }
-        state[ref] = 1;
-        stack.push(ref);
-        deps[ref].forEach(dep => { if (asts[dep] !== undefined) visit(dep, stack); });
+        state[key] = 1;
+        stack.push(key);
+        deps[key].forEach(dep => { if (asts[dep] !== undefined) visit(dep, stack); });
         stack.pop();
-        state[ref] = 2;
-        if (inCycle.has(ref)) { cells[ref].display = '#CIRC!'; return; }
-        if (!asts[ref]) return; // parse error already recorded
-        try {
-            const v = evalNode(asts[ref]);
-            cells[ref].display = v === null ? 0 : v;
-        } catch (e) {
-            cells[ref].display = (e instanceof SheetError) ? e.code : '#VALUE!';
+        state[key] = 2;
+        if (inCycle.has(key)) {
+            const sep = key.indexOf(':');
+            sheets[parseInt(key.slice(0, sep), 10)]
+                .cells[key.slice(sep + 1)].display = '#CIRC!';
+            return;
         }
+        if (!asts[key]) return; // parse error already recorded
+        evaluateKey(key);
     }
-    formulaRefs.forEach(ref => visit(ref, []));
+    formulaKeys.forEach(key => visit(key, []));
     // Dependents of cycle cells evaluated before the cycle was found may
     // have read a stale value; a second pass propagates #CIRC! (cycle
     // members stay #CIRC! because eval reads their error display).
     let changed = true, guard = 0;
     while (changed && guard++ < 3) {
         changed = false;
-        for (const ref of formulaRefs) {
-            if (inCycle.has(ref) || !asts[ref]) continue;
-            let val;
-            try {
-                const v = evalNode(asts[ref]);
-                val = v === null ? 0 : v;
-            } catch (e) {
-                val = (e instanceof SheetError) ? e.code : '#VALUE!';
-            }
-            if (val !== cells[ref].display) { cells[ref].display = val; changed = true; }
+        for (const key of formulaKeys) {
+            if (inCycle.has(key) || !asts[key]) continue;
+            const sep = key.indexOf(':');
+            const cell = sheets[parseInt(key.slice(0, sep), 10)]
+                .cells[key.slice(sep + 1)];
+            const before = cell.display;
+            evaluateKey(key);
+            if (cell.display !== before) changed = true;
         }
     }
-    for (const ref of formulaRefs) {
-        const pos = parseCellRef(ref);
+    for (const key of formulaKeys) {
+        const sep = key.indexOf(':');
+        if (parseInt(key.slice(0, sep), 10) !== activeSheetIndex) continue;
+        const pos = parseCellRef(key.slice(sep + 1));
         if (pos) renderCell(pos.row, pos.col);
     }
     redrawCharts();
@@ -891,19 +1810,18 @@ function recalculateAll() {
 /* Legacy helpers kept for compatibility / tests. */
 function getRangeValues(range) {
     const values = [];
-    const parts = String(range).split(':');
-    if (parts.length === 2) {
-        const a = parseCellRef(parts[0]), b = parseCellRef(parts[1]);
-        if (!a || !b) return values;
-        for (let r = Math.min(a.row, b.row); r <= Math.max(a.row, b.row); r++)
-            for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++)
-                values.push(cells[getCellRef(r, c)].display);
-    } else {
-        String(range).split(',').forEach(ref => {
-            const pos = parseCellRef(ref.trim());
-            if (pos) values.push(cells[getCellRef(pos.row, pos.col)].display);
-        });
+    const bounds = parseRangeString(range);
+    if (bounds) {
+        const sheet = sheets[bounds.sheetIndex];
+        for (let r = bounds.startRow; r <= bounds.endRow; r++)
+            for (let c = bounds.startCol; c <= bounds.endCol; c++)
+                values.push(sheet.cells[getCellRef(r, c)].display);
+        return values;
     }
+    String(range).split(',').forEach(ref => {
+        const pos = parseCellRef(ref.trim());
+        if (pos) values.push(cells[getCellRef(pos.row, pos.col)].display);
+    });
     return values;
 }
 function sumRange(range) { return evaluateFormula('SUM(' + range + ')'); }
@@ -921,26 +1839,37 @@ function maxRange(range) { return evaluateFormula('MAX(' + range + ')'); }
    ranges correctly on insert/delete. */
 function rewriteFormulaRefs(formula, transform) {
     const parts = String(formula).split(/("(?:[^"]|"")*")/);
+    const qual = "(?:'((?:[^']|'')+)'|(\\$?[A-Za-z_][A-Za-z0-9_]*))!";
+    const ref = "(\\$?)([A-Za-z]+)(\\$?)(\\d+)";
+    const re = new RegExp("(^|[^A-Za-z0-9_$.'])(?:" + qual + ")?" + ref +
+        "(\\s*:\\s*(?:" + qual + ")?" + ref + ")?(?!\\s*\\()", 'g');
     return parts.map((part, idx) => {
         if (idx % 2 === 1) return part; // string literal
-        return part.replace(
-            /(^|[^A-Za-z0-9_$.])(\$?)([A-Za-z]+)(\$?)(\d+)(\s*:\s*)(\$?)([A-Za-z]+)(\$?)(\d+)|(^|[^A-Za-z0-9_$.])(\$?)([A-Za-z]+)(\$?)(\d+)(?!\s*\()/g,
-            function (m, pre1, ca1, col1, ra1, row1, colon, ca2, col2, ra2, row2,
-                      pre2, ca3, col3, ra3, row3) {
-                const toInfo = (ca, colStr, ra, rowStr, kind) => {
+        return part.replace(re,
+            function (m, pre, q1, u1, ca1, col1, ra1, row1,
+                      rangePart, q2, u2, ca2, col2, ra2, row2) {
+                const sheetOf = (q, u) => q !== undefined
+                    ? q.replace(/''/g, "'")
+                    : u !== undefined ? u.replace(/^\$/, '') : null;
+                const toInfo = (ca, colStr, ra, rowStr, kind, sheet) => {
                     let col = 0;
                     for (const ch of colStr.toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
                     return { col: col - 1, row: parseInt(rowStr, 10) - 1,
-                             colAbs: ca === '$', rowAbs: ra === '$', kind };
+                             colAbs: ca === '$', rowAbs: ra === '$', kind, sheet };
                 };
-                if (col1 !== undefined) {
-                    const a = transform(toInfo(ca1, col1, ra1, row1, 'rangeStart'));
-                    const b = transform(toInfo(ca2, col2, ra2, row2, 'rangeEnd'));
-                    if (a === null || b === null) return pre1 + '#REF!';
-                    return pre1 + a + ':' + b;
+                const sheet1 = sheetOf(q1, u1);
+                const a = transform(toInfo(ca1, col1, ra1, row1,
+                    rangePart !== undefined ? 'rangeStart' : 'single', sheet1));
+                if (a === null) return pre + '#REF!';
+                let out = pre + (sheet1 ? qualifySheetName(sheet1) + '!' : '') + a;
+                if (rangePart !== undefined) {
+                    const sheet2 = sheetOf(q2, u2);
+                    const b = transform(toInfo(ca2, col2, ra2, row2, 'rangeEnd',
+                                               sheet2 || sheet1));
+                    if (b === null) return pre + '#REF!';
+                    out += ':' + (sheet2 ? qualifySheetName(sheet2) + '!' : '') + b;
                 }
-                const a = transform(toInfo(ca3, col3, ra3, row3, 'single'));
-                return pre2 + (a === null ? '#REF!' : a);
+                return out;
             });
     }).join('');
 }
@@ -962,9 +1891,18 @@ function adjustFormula(value, dRow, dCol) {
 /* Shift refs for insert (delta=+1 at index) / delete (delta=-1 at index)
    of a row or column. Deleted single refs become #REF!; a deleted range
    endpoint shrinks the range instead. */
-function shiftFormula(value, axis, index, delta) {
+/* targetSheetName/formulaSheetName: when given, only refs that point
+   at the target sheet shift (unqualified refs point at the sheet the
+   formula lives on). Without them, every ref shifts (legacy/tests). */
+function shiftFormula(value, axis, index, delta, targetSheetName, formulaSheetName) {
     if (typeof value !== 'string' || value.charAt(0) !== '=') return value;
     return '=' + rewriteFormulaRefs(value.slice(1), (info) => {
+        if (targetSheetName !== undefined) {
+            const pointsAt = info.sheet || formulaSheetName;
+            if (!pointsAt ||
+                pointsAt.toLowerCase() !== String(targetSheetName).toLowerCase())
+                return refText(info.row, info.col, info.rowAbs, info.colAbs);
+        }
         let { row, col } = info;
         const pos = axis === 'row' ? row : col;
         if (delta > 0) {
@@ -990,23 +1928,34 @@ function shiftFormula(value, axis, index, delta) {
 /* ============================================================
    State: snapshots (undo/redo), autosave, save/load validation
    ============================================================ */
-function serializeState() {
+function serializeSheet(sheet) {
     const sparse = {};
-    for (const ref in cells) {
-        const cell = cells[ref];
+    for (const ref in sheet.cells) {
+        const cell = sheet.cells[ref];
         const hasFormat = cell.format && Object.keys(cell.format).length > 0;
         if ((cell.value !== '' && cell.value !== null && cell.value !== undefined) || hasFormat) {
             sparse[ref] = { value: cell.value, format: Object.assign({}, cell.format) };
         }
     }
     return {
+        name: sheet.name,
         cells: sparse,
-        charts: charts.map(c => ({ id: c.id, type: c.type, range: c.range || null,
-                                   title: c.title || '', data: c.range ? undefined : c.data })),
-        colWidths: colWidths.slice(),
+        charts: sheet.charts.map(c => ({ id: c.id, type: c.type,
+            range: c.range || null, categoriesRange: c.categoriesRange || null,
+            title: c.title || '', data: c.range ? undefined : c.data })),
+        colWidths: sheet.colWidths.slice()
+    };
+}
+/* .jsheet v2: the whole workbook. v1 (single sheet) and legacy
+   cells-only files still load via validateSheetData. */
+function serializeState() {
+    syncActiveSheet();
+    return {
+        sheets: sheets.map(serializeSheet),
+        activeSheet: activeSheetIndex,
         fileName: nativeFileName(currentFileName),
         format: 'jsheet',
-        version: 1
+        version: 2
     };
 }
 function snapshot() { return JSON.stringify(serializeState()); }
@@ -1050,91 +1999,149 @@ function updateUndoButtons() {
     if (r) r.disabled = !redoStack.length;
 }
 
-/* Validate + normalise loaded data (new, legacy cells-only, or a
-   snapshot). Throws Error with a readable message on bad shape. */
+/* Validate + normalise loaded data: .jsheet v2 (sheets[]), v1
+   (single-sheet cells/charts/colWidths), legacy cells-only, or a
+   snapshot. Returns {sheets:[{name,cells,charts,colWidths}],
+   activeSheet, fileName} plus first-sheet cells/charts/colWidths
+   aliases for older callers. Throws on bad shape. */
 function validateSheetData(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data))
         throw new Error('File does not contain a spreadsheet object');
     if (data.format !== undefined && data.format !== 'jsheet')
         throw new Error('Unknown file format: ' + data.format);
-    if (data.format === 'jsheet' && typeof data.version === 'number' && data.version > 1)
+    if (data.format === 'jsheet' && typeof data.version === 'number' && data.version > 2)
         throw new Error('Unsupported jsheet version: ' + data.version);
-    let rawCells, rawCharts = [], rawWidths = null, fileName = null;
-    if (data.cells !== undefined) {
+    const fileName = typeof data.fileName === 'string' ? data.fileName : null;
+    let rawSheets;
+    if (Array.isArray(data.sheets)) {
+        if (!data.sheets.length) throw new Error('"sheets" is empty');
+        rawSheets = data.sheets;
+    } else if (data.cells !== undefined) {
         if (!data.cells || typeof data.cells !== 'object' || Array.isArray(data.cells))
             throw new Error('"cells" is not an object');
-        rawCells = data.cells;
-        if (data.charts !== undefined) {
-            if (!Array.isArray(data.charts)) throw new Error('"charts" is not an array');
-            rawCharts = data.charts;
-        }
-        if (Array.isArray(data.colWidths)) rawWidths = data.colWidths;
-        if (typeof data.fileName === 'string') fileName = data.fileName;
+        if (data.charts !== undefined && !Array.isArray(data.charts))
+            throw new Error('"charts" is not an array');
+        rawSheets = [{ name: 'Sheet1', cells: data.cells,
+                       charts: data.charts || [], colWidths: data.colWidths }];
     } else {
-        rawCells = data; // legacy: the object itself is the cells map
+        rawSheets = [{ name: 'Sheet1', cells: data, charts: [] }]; // legacy map
     }
-    const cleanCells = {};
-    for (const ref in rawCells) {
-        const pos = parseCellRef(ref);
-        if (!pos) continue; // ignore refs outside the grid
-        const entry = rawCells[ref];
-        if (!entry || typeof entry !== 'object') continue;
-        let value = entry.value;
-        if (value === null || value === undefined) value = '';
-        else if (typeof value === 'number' || typeof value === 'boolean') value = String(value);
-        else if (typeof value !== 'string') continue;
-        const format = {};
-        if (entry.format && typeof entry.format === 'object' && !Array.isArray(entry.format)) {
-            for (const prop of FORMAT_PROPS) {
-                if (typeof entry.format[prop] === 'string') format[prop] = entry.format[prop];
+    const cleanSheets = [];
+    const usedNames = new Set();
+    for (const rawSheet of rawSheets) {
+        if (!rawSheet || typeof rawSheet !== 'object') continue;
+        let name = typeof rawSheet.name === 'string' && rawSheet.name.trim()
+            ? rawSheet.name.trim() : 'Sheet' + (cleanSheets.length + 1);
+        if (sheetNameProblem(name, -1) &&
+            !/already exists/.test(sheetNameProblem(name, -1)))
+            name = name.replace(/[\[\]:*?\/\\!]/g, ' ').trim() || 'Sheet';
+        if (usedNames.has(name.toLowerCase())) {
+            let n = 2;
+            while (usedNames.has((name + ' ' + n).toLowerCase())) n++;
+            name = name + ' ' + n;
+        }
+        usedNames.add(name.toLowerCase());
+        const rawCells = (rawSheet.cells && typeof rawSheet.cells === 'object' &&
+                          !Array.isArray(rawSheet.cells)) ? rawSheet.cells : {};
+        const cleanCells = {};
+        for (const ref in rawCells) {
+            const pos = parseCellRef(ref);
+            if (!pos) continue; // ignore refs outside the grid
+            const entry = rawCells[ref];
+            if (!entry || typeof entry !== 'object') continue;
+            let value = entry.value;
+            if (value === null || value === undefined) value = '';
+            else if (typeof value === 'number' || typeof value === 'boolean') value = String(value);
+            else if (typeof value !== 'string') continue;
+            const format = {};
+            if (entry.format && typeof entry.format === 'object' && !Array.isArray(entry.format)) {
+                for (const prop of FORMAT_PROPS) {
+                    if (typeof entry.format[prop] === 'string') format[prop] = entry.format[prop];
+                }
+            }
+            cleanCells[getCellRef(pos.row, pos.col)] = { value, format };
+        }
+        const cleanCharts = [];
+        const rawCharts = Array.isArray(rawSheet.charts) ? rawSheet.charts : [];
+        for (const c of rawCharts) {
+            if (!c || typeof c !== 'object') continue;
+            if (['line', 'bar', 'pie'].indexOf(c.type) === -1) continue;
+            const title = typeof c.title === 'string' ? c.title : '';
+            if (typeof c.range === 'string' && parseRangeString(c.range, cleanSheets)) {
+                cleanCharts.push({ id: ++chartSeq, type: c.type,
+                    range: normalizeRangeString(c.range),
+                    categoriesRange: (typeof c.categoriesRange === 'string' &&
+                        parseRangeString(c.categoriesRange, cleanSheets))
+                        ? normalizeRangeString(c.categoriesRange) : null,
+                    title });
+            } else if (c.data && Array.isArray(c.data.labels) && Array.isArray(c.data.values)) {
+                cleanCharts.push({ id: ++chartSeq, type: c.type, range: null, title,
+                    data: { labels: c.data.labels.map(String),
+                            values: c.data.values.map(v => parseFloat(v) || 0) } });
             }
         }
-        cleanCells[getCellRef(pos.row, pos.col)] = { value, format };
-    }
-    const cleanCharts = [];
-    for (const c of rawCharts) {
-        if (!c || typeof c !== 'object') continue;
-        if (['line', 'bar', 'pie'].indexOf(c.type) === -1) continue;
-        const title = typeof c.title === 'string' ? c.title : '';
-        if (typeof c.range === 'string' && parseRangeString(c.range)) {
-            cleanCharts.push({ id: ++chartSeq, type: c.type, range: c.range.toUpperCase(), title });
-        } else if (c.data && Array.isArray(c.data.labels) && Array.isArray(c.data.values)) {
-            cleanCharts.push({ id: ++chartSeq, type: c.type, range: null, title,
-                data: { labels: c.data.labels.map(String),
-                        values: c.data.values.map(v => parseFloat(v) || 0) } });
+        const widths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
+        if (Array.isArray(rawSheet.colWidths)) {
+            for (let i = 0; i < Math.min(COLS, rawSheet.colWidths.length); i++) {
+                const w = parseFloat(rawSheet.colWidths[i]);
+                if (isFinite(w)) widths[i] = Math.max(30, Math.min(600, w));
+            }
         }
+        cleanSheets.push({ name, cells: cleanCells, charts: cleanCharts,
+                           colWidths: widths });
     }
-    const widths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
-    if (rawWidths) {
-        for (let i = 0; i < Math.min(COLS, rawWidths.length); i++) {
-            const w = parseFloat(rawWidths[i]);
-            if (isFinite(w)) widths[i] = Math.max(30, Math.min(600, w));
-        }
-    }
-    return { cells: cleanCells, charts: cleanCharts, colWidths: widths, fileName };
+    if (!cleanSheets.length) throw new Error('File contains no sheets');
+    let activeSheet = parseInt(data.activeSheet, 10);
+    if (!isFinite(activeSheet)) activeSheet = 0;
+    activeSheet = Math.max(0, Math.min(cleanSheets.length - 1, activeSheet));
+    return { sheets: cleanSheets, activeSheet, fileName,
+             cells: cleanSheets[0].cells, charts: cleanSheets[0].charts,
+             colWidths: cleanSheets[0].colWidths };
 }
 
 function loadStateData(data) {
-    resetCells();
-    for (const ref in data.cells) {
-        cells[ref] = { value: data.cells[ref].value, display: '',
-                       format: Object.assign({}, data.cells[ref].format) };
-        if (typeof cells[ref].value !== 'string' || cells[ref].value.charAt(0) !== '=')
-            cells[ref].display = displayForRaw(cells[ref].value);
-    }
-    charts = data.charts || [];
-    colWidths = data.colWidths || new Array(COLS).fill(DEFAULT_COL_WIDTH);
+    // Accept validateSheetData output, or a bare {cells,charts,colWidths}.
+    const rawSheets = Array.isArray(data.sheets) ? data.sheets
+        : [{ name: 'Sheet1', cells: data.cells || {},
+             charts: data.charts || [], colWidths: data.colWidths }];
+    sheets = rawSheets.map(rawSheet => {
+        const sheet = makeSheet(rawSheet.name || 'Sheet1');
+        for (const ref in rawSheet.cells) {
+            const entry = rawSheet.cells[ref];
+            sheet.cells[ref] = { value: entry.value, display: '',
+                format: Object.assign({}, entry.format) };
+            maybeAutoDateFormat(sheet.cells[ref]);
+            if (typeof entry.value !== 'string' || entry.value.charAt(0) !== '=')
+                sheet.cells[ref].display = displayForRaw(entry.value);
+        }
+        sheet.charts = rawSheet.charts || [];
+        sheet.colWidths = rawSheet.colWidths ||
+            new Array(COLS).fill(DEFAULT_COL_WIDTH);
+        return sheet;
+    });
+    activeSheetIndex = Math.max(0, Math.min(sheets.length - 1,
+                                            data.activeSheet || 0));
+    cells = sheets[activeSheetIndex].cells;
+    charts = sheets[activeSheetIndex].charts;
+    colWidths = sheets[activeSheetIndex].colWidths;
     if (data.fileName) currentFileName = data.fileName;
     applyColWidths();
     renderAllCells();
     renderCharts();
+    renderSheetTabs();
     recalculateAll();
     if (selectedCell) selectCell(selectedCell.row, selectedCell.col, false);
 }
 
-function sheetIsEmpty() {
-    for (const ref in cells) if (cells[ref].value !== '') return false;
-    return charts.length === 0;
+function sheetIsEmpty(sheet) {
+    const target = sheet || sheets[activeSheetIndex];
+    syncActiveSheet();
+    for (const ref in target.cells) if (target.cells[ref].value !== '') return false;
+    return target.charts.length === 0;
+}
+function workbookIsEmpty() {
+    syncActiveSheet();
+    return sheets.every(sheet => sheetIsEmpty(sheet));
 }
 
 function markDirty() {
@@ -1342,12 +2349,46 @@ function displayForRaw(value) {
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return parseFloat(raw);
     if (/^TRUE$/i.test(raw)) return true;
     if (/^FALSE$/i.test(raw)) return false;
+    const dateSerial = parseDateLiteral(raw);
+    if (dateSerial !== null) return dateSerial;
     return value;
+}
+/* Give date entries a date format so the serial displays as a date:
+   typed date literals, and =DATE()/=TODAY()/=NOW() formulas. An
+   existing number format is never overridden. */
+function maybeAutoDateFormat(cell) {
+    if (!cell.format) cell.format = {};
+    if (cell.format.numberFormat) return;
+    const value = cell.value;
+    if (typeof value !== 'string') return;
+    const call = value.match(/^=\s*(DATE|TODAY|NOW)\s*\(/i);
+    if (call) {
+        // Only when the call is the whole formula (=TODAY()>x is a
+        // boolean, not a date): its closing paren must end the string.
+        let depth = 0, inString = false, whole = false;
+        for (let i = value.indexOf('(', call[0].length - 1); i < value.length; i++) {
+            const ch = value[i];
+            if (inString) { if (ch === '"') inString = false; }
+            else if (ch === '"') inString = true;
+            else if (ch === '(') depth++;
+            else if (ch === ')') {
+                depth--;
+                if (depth === 0) { whole = value.slice(i + 1).trim() === ''; break; }
+            }
+        }
+        if (whole)
+            cell.format.numberFormat = call[1].toUpperCase() === 'NOW'
+                ? 'yyyy-mm-dd hh:mm' : 'yyyy-mm-dd';
+    }
+    else if (parseDateLiteral(value) !== null)
+        cell.format.numberFormat = /[T ]\d{1,2}:\d{2}/.test(value.trim())
+            ? 'yyyy-mm-dd hh:mm' : 'yyyy-mm-dd';
 }
 function setCellRaw(row, col, value) {
     const ref = getCellRef(row, col);
     if (!cells[ref]) cells[ref] = blankCell();
     cells[ref].value = value;
+    maybeAutoDateFormat(cells[ref]);
     if (typeof value !== 'string' || value.charAt(0) !== '=')
         cells[ref].display = displayForRaw(value);
     renderCell(row, col);
@@ -1491,6 +2532,7 @@ function copyCell(cut) {
         data.push(rowData);
     }
     clipboard = { data, origin: { row: b.startRow, col: b.startCol },
+                  sheetIndex: activeSheetIndex,
                   rows: data.length, cols: data[0].length, cut: !!cut,
                   isRange: b.startRow !== b.endRow || b.startCol !== b.endCol };
     lastCopiedTSV = selectionTSV();
@@ -1520,14 +2562,18 @@ function pasteInternal() {
             setCellRaw(tr, tc, adjustFormula(src.value, dRow, dCol));
         }
     if (clipboard.cut) {
+        const originSheet = sheets[clipboard.sheetIndex];
         for (let r = 0; r < clipboard.rows; r++)
             for (let c = 0; c < clipboard.cols; c++) {
                 const sr = clipboard.origin.row + r, sc = clipboard.origin.col + c;
-                const inTarget = sr >= targetRow && sr < targetRow + clipboard.rows &&
-                                 sc >= targetCol && sc < targetCol + clipboard.cols;
-                if (!inTarget) {
-                    cells[getCellRef(sr, sc)].format = {};
-                    setCellRaw(sr, sc, '');
+                const inTarget = clipboard.sheetIndex === activeSheetIndex &&
+                    sr >= targetRow && sr < targetRow + clipboard.rows &&
+                    sc >= targetCol && sc < targetCol + clipboard.cols;
+                if (!inTarget && originSheet) {
+                    const originCell = originSheet.cells[getCellRef(sr, sc)];
+                    originCell.format = {};
+                    originCell.value = '';
+                    originCell.display = '';
                 }
             }
         clipboard = null;
@@ -1658,17 +2704,27 @@ function sortSelection(direction) {
    Insert / delete rows & columns (formula refs shift)
    ============================================================ */
 function shiftAllFormulas(axis, index, delta) {
-    for (const ref in cells) {
-        const v = cells[ref].value;
-        if (typeof v === 'string' && v.charAt(0) === '=')
-            cells[ref].value = shiftFormula(v, axis, index, delta);
-    }
-    charts.forEach(chart => {
-        if (chart.range) {
-            const shifted = shiftFormula('=' + chart.range, axis, index, delta).slice(1);
-            chart.range = shifted.indexOf('#REF!') !== -1 ? chart.range : shifted;
+    // Rows/cols move on the active sheet; refs to it shift wherever
+    // they live, refs to other sheets do not.
+    const targetName = sheets[activeSheetIndex].name;
+    syncActiveSheet();
+    for (const sheet of sheets) {
+        for (const ref in sheet.cells) {
+            const v = sheet.cells[ref].value;
+            if (typeof v === 'string' && v.charAt(0) === '=')
+                sheet.cells[ref].value =
+                    shiftFormula(v, axis, index, delta, targetName, sheet.name);
         }
-    });
+        sheet.charts.forEach(chart => {
+            for (const key of ['range', 'categoriesRange']) {
+                if (chart[key]) {
+                    const shifted = shiftFormula('=' + chart[key], axis, index,
+                                                 delta, targetName, sheet.name).slice(1);
+                    if (shifted.indexOf('#REF!') === -1) chart[key] = shifted;
+                }
+            }
+        });
+    }
 }
 function insertRow() { insertLine('row', selectedCell ? selectedCell.row : 0); }
 function deleteRow() { deleteLine('row', selectedCell ? selectedCell.row : 0); }
@@ -1819,11 +2875,12 @@ function replaceAll() {
 /* ============================================================
    CSV import / export
    ============================================================ */
-function usedRange() {
+function usedRange(sheetCells) {
+    const grid = sheetCells || cells;
     let maxRow = -1, maxCol = -1;
     for (let r = 0; r < ROWS; r++)
         for (let c = 0; c < COLS; c++)
-            if (cells[getCellRef(r, c)].value !== '') {
+            if (grid[getCellRef(r, c)].value !== '') {
                 if (r > maxRow) maxRow = r;
                 if (c > maxCol) maxCol = c;
             }
@@ -1865,11 +2922,13 @@ function parseCSV(text) {
     if (field !== '' || row.length) { row.push(field); rows.push(row); }
     return rows;
 }
+/* CSV replaces the ACTIVE sheet only; other sheets are kept. */
 function importCSVText(text) {
     const grid = parseCSV(text);
     pushUndo();
     resetCells();
     charts = [];
+    syncActiveSheet();
     let truncated = false;
     grid.forEach((rowVals, r) => {
         rowVals.forEach((value, c) => {
@@ -1908,14 +2967,15 @@ function pickFile(accept, handler) {
     };
     input.click();
 }
-function confirmOverwrite(action) {
-    if (sheetIsEmpty()) return true;
-    return confirm('The current sheet has content. ' + action +
+function confirmOverwrite(action, activeSheetOnly) {
+    if (activeSheetOnly ? sheetIsEmpty() : workbookIsEmpty()) return true;
+    return confirm('The current ' + (activeSheetOnly ? 'sheet' : 'workbook') +
+        ' has content. ' + action +
         ' will replace it (Undo can bring it back). Continue?');
 }
 function importCSV() {
     pickFile('.csv,text/csv', (file) => {
-        if (!confirmOverwrite('Importing this CSV')) return;
+        if (!confirmOverwrite('Importing this CSV', true)) return;
         const reader = new FileReader();
         reader.onload = () => {
             importCSVText(String(reader.result));
@@ -1928,17 +2988,30 @@ function importCSV() {
 
 /* ============================================================
    ODS (OpenDocument Spreadsheet) export / import
-   Hand-rolled, no library: stored-entry zip writer; zip reader
-   via the central directory + DecompressionStream inflate;
-   content.xml generated as a string and parsed with DOMParser.
-   Formulas are translated between app syntax (=SUM(A1:A3)) and
-   OpenFormula (of:=SUM([.A1:.A3])); anything untranslatable
-   degrades to the cached value, which is always written.
+   Hand-rolled, no library: zip writer (deflate via
+   CompressionStream, mimetype stored first, stored fallback);
+   zip reader via the central directory + DecompressionStream
+   inflate; content.xml generated as a string and parsed with
+   DOMParser. All sheets and range-linked charts (embedded chart
+   objects) export/import. Formulas are translated between app
+   syntax (=SUM(Sheet2!A1:A3)) and OpenFormula
+   (of:=SUM([$Sheet2.A1:.A3])); anything untranslatable degrades
+   to the cached value, which is always written.
    ============================================================ */
 const ODS_MIMETYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 const ODS_FUNCTIONS = ['SUM', 'AVG', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA',
-    'IF', 'AND', 'OR', 'NOT', 'ROUND', 'ABS', 'SQRT', 'POWER', 'MOD', 'INT',
-    'LEN', 'UPPER', 'LOWER'];
+    'COUNTIF', 'SUMIF', 'AVERAGEIF', 'IF', 'IFERROR', 'IFS', 'SWITCH',
+    'AND', 'OR', 'NOT', 'TRUE', 'FALSE', 'NA', 'ROUND', 'ABS', 'SQRT',
+    'POWER', 'MOD', 'INT', 'CEILING', 'FLOOR', 'PRODUCT', 'MEDIAN',
+    'STDEV', 'STDEVP', 'VLOOKUP', 'HLOOKUP', 'INDEX', 'MATCH',
+    'TODAY', 'NOW', 'DATE', 'YEAR', 'MONTH', 'DAY', 'WEEKDAY',
+    'HOUR', 'MINUTE', 'SECOND', 'LEFT', 'RIGHT', 'MID', 'LEN', 'UPPER',
+    'LOWER', 'TRIM', 'CONCAT', 'CONCATENATE', 'TEXT', 'VALUE',
+    'ISBLANK', 'ISNUMBER', 'ISTEXT', 'ISERROR', 'ISNA', 'ISLOGICAL'];
+/* App name -> OpenFormula name. IFS/SWITCH/CONCAT are not in
+   OpenFormula 1.2; LibreOffice/Excel write them COM.MICROSOFT.*. */
+const ODS_FUNCTION_NAMES = { AVG: 'AVERAGE', IFS: 'COM.MICROSOFT.IFS',
+    SWITCH: 'COM.MICROSOFT.SWITCH', CONCAT: 'COM.MICROSOFT.CONCAT' };
 
 function xmlEscape(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1965,9 +3038,10 @@ function crc32(bytes) {
     for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
     return (c ^ 0xFFFFFFFF) >>> 0;
 }
-/* entries: [{name, data: string|Uint8Array}] -> Uint8Array (all stored).
-   The caller puts "mimetype" first, as ODF requires. */
-function zipStore(entries) {
+/* entries: [{name, data: string|Uint8Array, method?, compData?}]
+   -> Uint8Array. The caller puts "mimetype" first, as ODF requires.
+   Method 0 = stored, 8 = deflate (compData pre-compressed). */
+function zipEntries(entries) {
     const enc = new TextEncoder();
     const chunks = [], central = [];
     let offset = 0;
@@ -1978,21 +3052,24 @@ function zipStore(entries) {
     for (const entry of entries) {
         const name = enc.encode(entry.name);
         const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
+        const method = entry.method || 0;
+        const compData = method === 8 ? entry.compData : data;
         const crc = crc32(data);
         const local = new DataView(new ArrayBuffer(30));
         local.setUint32(0, 0x04034b50, true);
         local.setUint16(4, 20, true);          // version needed
         local.setUint16(6, 0x0800, true);      // UTF-8 filenames
-        local.setUint16(8, 0, true);           // method: stored
+        local.setUint16(8, method, true);
         local.setUint16(10, dosTime, true);
         local.setUint16(12, dosDate, true);
         local.setUint32(14, crc, true);
-        local.setUint32(18, data.length, true);
+        local.setUint32(18, compData.length, true);
         local.setUint32(22, data.length, true);
         local.setUint16(26, name.length, true);
-        chunks.push(new Uint8Array(local.buffer), name, data);
-        central.push({ name, crc, size: data.length, offset });
-        offset += 30 + name.length + data.length;
+        chunks.push(new Uint8Array(local.buffer), name, compData);
+        central.push({ name, crc, method, compSize: compData.length,
+                       size: data.length, offset });
+        offset += 30 + name.length + compData.length;
     }
     const centralStart = offset;
     for (const c of central) {
@@ -2001,11 +3078,11 @@ function zipStore(entries) {
         head.setUint16(4, 20, true);           // version made by
         head.setUint16(6, 20, true);           // version needed
         head.setUint16(8, 0x0800, true);
-        head.setUint16(10, 0, true);           // stored
+        head.setUint16(10, c.method, true);
         head.setUint16(12, dosTime, true);
         head.setUint16(14, dosDate, true);
         head.setUint32(16, c.crc, true);
-        head.setUint32(20, c.size, true);
+        head.setUint32(20, c.compSize, true);
         head.setUint32(24, c.size, true);
         head.setUint16(28, c.name.length, true);
         head.setUint32(42, c.offset, true);
@@ -2024,29 +3101,73 @@ function zipStore(entries) {
     for (const chunk of chunks) { out.set(chunk, pos); pos += chunk.length; }
     return out;
 }
+function zipStore(entries) {
+    return zipEntries(entries.map(e => ({ name: e.name, data: e.data, method: 0 })));
+}
+async function deflateRaw(bytes) {
+    if (typeof CompressionStream === 'undefined')
+        throw new Error('CompressionStream is not available');
+    const stream = new Blob([bytes]).stream()
+        .pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+/* Deflate every entry except "mimetype" (ODF requires it stored,
+   first). Falls back to stored entries if compression is missing
+   or fails, so export never breaks on older browsers. */
+async function zipDeflate(entries) {
+    const enc = new TextEncoder();
+    const prepared = [];
+    for (const entry of entries) {
+        const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
+        if (entry.name === 'mimetype') {
+            prepared.push({ name: entry.name, data, method: 0 });
+            continue;
+        }
+        try {
+            const compData = await deflateRaw(data);
+            prepared.push({ name: entry.name, data, method: 8, compData });
+        } catch (e) {
+            prepared.push({ name: entry.name, data, method: 0 });
+        }
+    }
+    return zipEntries(prepared);
+}
 
 /* ---------- formula translation: app -> OpenFormula ---------- */
-function odfAddress(row, col, rowAbs, colAbs) {
+function odfAddress(row, col, rowAbs, colAbs, sheetName) {
     if (row < 0 || row >= ROWS || col < 0 || col >= COLS)
         throw new Error('Reference outside grid');
-    return '.' + (colAbs ? '$' : '') + colLetters(col) + (rowAbs ? '$' : '') + (row + 1);
+    const cell = (colAbs ? '$' : '') + colLetters(col) + (rowAbs ? '$' : '') + (row + 1);
+    if (!sheetName) return '.' + cell;
+    // $Sheet2.A1 style; quote names that are not plain identifiers.
+    const sheet = /^[A-Za-z_][A-Za-z0-9_]*$/.test(sheetName)
+        ? '$' + sheetName
+        : "'" + String(sheetName).replace(/'/g, "''") + "'";
+    return sheet + '.' + cell;
 }
 function astToODF(node) {
     switch (node.k) {
         case 'num': return String(node.v);
         case 'str': return '"' + node.v.replace(/"/g, '""') + '"';
         case 'bool': return node.v ? 'TRUE()' : 'FALSE()';
+        case 'blank': return ''; // omitted argument: IF(A1;;B1)
+        case 'err':
+            if (node.v === '#N/A') return 'NA()';
+            throw new Error('Error literal ' + node.v);
         case 'ref':
             if (!node.valid) throw new Error('Invalid reference');
-            return '[' + odfAddress(node.row, node.col, node.rowAbs, node.colAbs) + ']';
+            return '[' + odfAddress(node.row, node.col, node.rowAbs, node.colAbs,
+                                    node.sheet) + ']';
         case 'range':
             if (!node.valid) throw new Error('Invalid range');
-            return '[' + odfAddress(node.r1, node.c1, node.r1Abs, node.c1Abs) + ':' +
-                         odfAddress(node.r2, node.c2, node.r2Abs, node.c2Abs) + ']';
+            return '[' + odfAddress(node.r1, node.c1, node.r1Abs, node.c1Abs,
+                                    node.sheet) + ':' +
+                         odfAddress(node.r2, node.c2, node.r2Abs, node.c2Abs,
+                                    null) + ']';
         case 'call': {
             if (ODS_FUNCTIONS.indexOf(node.name) === -1)
                 throw new Error('Unsupported function ' + node.name);
-            const name = node.name === 'AVG' ? 'AVERAGE' : node.name;
+            const name = ODS_FUNCTION_NAMES[node.name] || node.name;
             return name + '(' + node.args.map(astToODF).join(';') + ')';
         }
         case 'un': return '(-' + astToODF(node.x) + ')';
@@ -2063,7 +3184,9 @@ function astToODF(node) {
 function formulaToODF(body) { return 'of:=' + astToODF(parseFormula(String(body))); }
 
 /* ---------- formula translation: OpenFormula -> app ---------- */
-function odfEndpointToApp(endpoint, sheetName) {
+/* One endpoint of an ODF reference -> {sheet, ref}. sheet is null
+   for a same-sheet ".A1" endpoint. */
+function odfEndpointToApp(endpoint) {
     let s = endpoint.trim();
     let sheet = null;
     const quoted = s.match(/^'((?:[^']|'')+)'\.(.*)$/);
@@ -2073,8 +3196,6 @@ function odfEndpointToApp(endpoint, sheetName) {
         if (dotted) { sheet = dotted[1].replace(/^\$/, ''); s = dotted[2]; }
         else if (s.charAt(0) === '.') s = s.slice(1);
     }
-    if (sheet !== null && sheetName && sheet !== sheetName)
-        throw new Error('Reference to another sheet (' + sheet + ')');
     const m = s.match(/^(\$?)([A-Za-z]+)(\$?)(\d+)$/);
     if (!m) throw new Error('Unsupported ODS reference [' + endpoint + ']');
     let col = 0;
@@ -2083,8 +3204,11 @@ function odfEndpointToApp(endpoint, sheetName) {
     const row = parseInt(m[4], 10);
     if (col < 0 || col >= COLS || row < 1 || row > ROWS)
         throw new Error('ODS reference outside ' + COLS + 'x' + ROWS + ' grid');
-    return m[1] + colLetters(col) + m[3] + row;
+    return { sheet, ref: m[1] + colLetters(col) + m[3] + row };
 }
+/* "Sheet2.A1:.B3" / ".A1:.A3" / "'My Sheet'.A1" -> app syntax.
+   A qualifier naming the sheet the formula lives on is dropped;
+   cross-sheet qualifiers become Sheet2!A1 / 'My Sheet'!A1. */
 function odfRefToApp(content, sheetName) {
     // Split a range on ':' outside single-quoted sheet names.
     const parts = [];
@@ -2099,7 +3223,17 @@ function odfRefToApp(content, sheetName) {
     }
     parts.push(cur);
     if (parts.length > 2) throw new Error('Unsupported ODS range [' + content + ']');
-    return parts.map(p => odfEndpointToApp(p, sheetName)).join(':');
+    const endpoints = parts.map(odfEndpointToApp);
+    const first = endpoints[0];
+    const sheet = first.sheet ||
+        (endpoints[1] ? endpoints[1].sheet : null);
+    if (endpoints[1] && first.sheet && endpoints[1].sheet &&
+        first.sheet.toLowerCase() !== endpoints[1].sheet.toLowerCase())
+        throw new Error('3-D ODS range [' + content + '] is not supported');
+    const prefix = sheet && (!sheetName ||
+        sheet.toLowerCase() !== String(sheetName).toLowerCase())
+        ? qualifySheetName(sheet) + '!' : '';
+    return prefix + endpoints.map(e => e.ref).join(':');
 }
 /* "of:=SUM([.A1:.A3])" -> "SUM(A1:A3)" (no leading '=').
    Throws on anything the app parser cannot represent. */
@@ -2228,9 +3362,16 @@ function formulaFromODF(src, sheetName) {
                 pos++;
                 if (name === 'TRUE' && !args.length) return 'TRUE';
                 if (name === 'FALSE' && !args.length) return 'FALSE';
-                if (ODS_FUNCTIONS.indexOf(name) === -1)
+                // COM.MICROSOFT.IFS, _xlfn.IFS, CEILING.MATH, STDEV.S...
+                let appName = name.replace(/^COM\.MICROSOFT\./, '')
+                                  .replace(/^_XLFN\./, '');
+                const aliases = { 'CEILING.MATH': 'CEILING',
+                    'FLOOR.MATH': 'FLOOR', 'STDEV.S': 'STDEV',
+                    'STDEV.P': 'STDEVP', 'STDEVA': 'STDEV' };
+                if (aliases[appName]) appName = aliases[appName];
+                if (ODS_FUNCTIONS.indexOf(appName) === -1)
                     throw new Error('Unsupported ODS function ' + name);
-                return name + '(' + args.join(',') + ')';
+                return appName + '(' + args.join(',') + ')';
             }
             if (name === 'TRUE' || name === 'FALSE') return name;
             // Bare or sheet-qualified reference without brackets.
@@ -2255,6 +3396,33 @@ function odsTextParagraphs(text) {
         .map(line => '<text:p>' + xmlEscape(line) + '</text:p>').join('');
 }
 function odsNumberStyleXml(name, fmt) {
+    if (isDateFormat(fmt)) {
+        // yyyy-mm-dd / dd/mm/yyyy / yyyy-mm-dd hh:mm -> date-style
+        let inner = '', i = 0, seenHour = false;
+        while (i < fmt.length) {
+            const rest = fmt.slice(i);
+            if (/^yyyy/i.test(rest)) { inner += '<number:year number:style="long"/>'; i += 4; }
+            else if (/^yy/i.test(rest)) { inner += '<number:year/>'; i += 2; }
+            else if (/^dd/i.test(rest)) { inner += '<number:day number:style="long"/>'; i += 2; }
+            else if (/^d/i.test(rest)) { inner += '<number:day/>'; i += 1; }
+            else if (/^hh/i.test(rest)) { inner += '<number:hours number:style="long"/>'; seenHour = true; i += 2; }
+            else if (/^h/i.test(rest)) { inner += '<number:hours/>'; seenHour = true; i += 1; }
+            else if (/^ss/i.test(rest)) { inner += '<number:seconds number:style="long"/>'; i += 2; }
+            else if (/^mm/i.test(rest)) {
+                inner += seenHour ? '<number:minutes number:style="long"/>'
+                                  : '<number:month number:style="long"/>';
+                i += 2;
+            } else if (/^m/i.test(rest)) {
+                inner += seenHour ? '<number:minutes/>' : '<number:month/>';
+                i += 1;
+            } else {
+                inner += '<number:text>' + xmlEscape(fmt[i]) + '</number:text>';
+                i++;
+            }
+        }
+        return '<number:date-style style:name="' + name + '">' + inner +
+            '</number:date-style>';
+    }
     const decimals = (fmt.split('.')[1] || '').replace(/[^0]/g, '').length;
     const grouping = fmt.indexOf(',') !== -1;
     const num = '<number:number number:decimal-places="' + decimals +
@@ -2298,23 +3466,122 @@ function odsCellStyleXml(name, format, numStyleName) {
     if (textProps.length) xml += '<style:text-properties ' + textProps.join(' ') + '/>';
     return xml + '</style:style>';
 }
-/* Build the .ods file bytes for the current sheet. */
-function buildODS() {
-    const used = usedRange();
-    let lastRow = used.maxRow, lastCol = used.maxCol;
-    colWidths.forEach((w, i) => { if (w !== DEFAULT_COL_WIDTH && i > lastCol) lastCol = i; });
-    for (const ref in cells) {
-        const cell = cells[ref];
-        if (cell.format && Object.keys(cell.format).length) {
-            const pos = parseCellRef(ref);
-            if (pos) {
-                if (pos.row > lastRow) lastRow = pos.row;
-                if (pos.col > lastCol) lastCol = pos.col;
+/* ODF cell-range address for chart data: $Sheet1.$B$2:$Sheet1.$B$5
+   (sheet quoted when it is not a plain identifier). */
+function odfRangeAddress(sheetName, r1, c1, r2, c2) {
+    const sheet = /^[A-Za-z_][A-Za-z0-9_]*$/.test(sheetName)
+        ? '$' + sheetName
+        : "'" + String(sheetName).replace(/'/g, "''") + "'";
+    const cell = (r, c) => '$' + colLetters(c) + '$' + (r + 1);
+    return sheet + '.' + cell(r1, c1) + ':' + sheet + '.' + cell(r2, c2);
+}
+/* Embedded chart object (Object N/content.xml) for one app chart.
+   Range charts reference their sheet cells (live in LibreOffice);
+   legacy snapshot charts reference the cached local table only. */
+function odsChartObjectXml(chart, ownerSheet, ownerSheetIndex) {
+    const classMap = { bar: 'chart:bar', line: 'chart:line', pie: 'chart:circle' };
+    const chartClass = classMap[chart.type] || 'chart:bar';
+    let data;
+    try { data = chart.range
+              ? getChartData(chart.range, chart.categoriesRange, ownerSheetIndex)
+              : chart.data; }
+    catch (e) { data = { labels: [], values: [] }; }
+    if (!data || !data.values.length) return null;
+    let valuesAddress = null, categoriesAddress = null, plotAddress = null;
+    if (chart.range) {
+        const b = parseRangeString(chart.range, null, ownerSheetIndex);
+        if (b && b.sheetIndex !== -1) {
+            const dataSheet = sheets[b.sheetIndex].name;
+            const catB = chart.categoriesRange
+                ? parseRangeString(chart.categoriesRange, null, ownerSheetIndex)
+                : null;
+            if (catB && catB.sheetIndex !== -1) {
+                valuesAddress = odfRangeAddress(dataSheet, b.startRow, b.startCol,
+                                                 b.endRow, b.startCol);
+                categoriesAddress = odfRangeAddress(sheets[catB.sheetIndex].name,
+                    catB.startRow, catB.startCol, catB.endRow, catB.startCol);
+                plotAddress = valuesAddress;
+            } else if (b.endCol > b.startCol) {
+                categoriesAddress = odfRangeAddress(dataSheet, b.startRow, b.startCol,
+                                                    b.endRow, b.startCol);
+                valuesAddress = odfRangeAddress(dataSheet, b.startRow, b.startCol + 1,
+                                                b.endRow, b.startCol + 1);
+                plotAddress = odfRangeAddress(dataSheet, b.startRow, b.startCol,
+                                              b.endRow, b.startCol + 1);
+            } else {
+                valuesAddress = odfRangeAddress(dataSheet, b.startRow, b.startCol,
+                                                b.endRow, b.startCol);
+                plotAddress = valuesAddress;
             }
         }
     }
-    lastRow = Math.max(lastRow, 0);
-    lastCol = Math.max(lastCol, 0);
+    if (!valuesAddress) {
+        // Snapshot chart: series points at the local table below.
+        const n = data.values.length;
+        categoriesAddress = odfRangeAddress('local-table', 1, 0, n, 0);
+        valuesAddress = odfRangeAddress('local-table', 1, 1, n, 1);
+        plotAddress = odfRangeAddress('local-table', 0, 0, n, 1);
+    }
+    let localRows = '<table:table-row><table:table-cell office:value-type="string">' +
+        '<text:p>Categories</text:p></table:table-cell>' +
+        '<table:table-cell office:value-type="string"><text:p>' +
+        xmlEscape(chart.title || 'Values') + '</text:p></table:table-cell></table:table-row>';
+    data.labels.forEach((label, i) => {
+        localRows += '<table:table-row>' +
+            '<table:table-cell office:value-type="string"><text:p>' +
+            xmlEscape(label) + '</text:p></table:table-cell>' +
+            '<table:table-cell office:value-type="float" office:value="' +
+            String(data.values[i]) + '"><text:p>' + trimNumber(data.values[i]) +
+            '</text:p></table:table-cell></table:table-row>';
+    });
+    const ns = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+        'xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" ' +
+        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" ' +
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+        'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+        'xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"';
+    const vertical = chart.type === 'bar'
+        ? '<style:chart-properties chart:vertical="true"/>' : '';
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<office:document-content ' + ns + ' office:version="1.2">' +
+        '<office:automatic-styles>' +
+        '<style:style style:name="ch1" style:family="chart">' +
+        '<style:chart-properties chart:include-hidden-cells="true"/></style:style>' +
+        '<style:style style:name="ch2" style:family="chart">' + vertical + '</style:style>' +
+        '<style:style style:name="ch3" style:family="chart">' +
+        '<style:graphic-properties draw:fill="solid" draw:fill-color="#3498db" ' +
+        'svg:stroke-color="#2980b9"/></style:style>' +
+        '</office:automatic-styles>' +
+        '<office:body><office:chart>' +
+        '<chart:chart chart:class="' + chartClass + '" chart:style-name="ch1" ' +
+        'svg:width="15cm" svg:height="7.5cm">' +
+        (chart.title ? '<chart:title><text:p>' + xmlEscape(chart.title) +
+                       '</text:p></chart:title>' : '') +
+        (chart.type === 'pie'
+            ? '<chart:legend chart:legend-position="end"/>' : '') +
+        '<chart:plot-area chart:style-name="ch2" table:cell-range-address="' +
+        xmlAttr(plotAddress) + '" chart:data-source-has-labels="row">' +
+        '<chart:axis chart:dimension="x" chart:name="primary-x">' +
+        (categoriesAddress
+            ? '<chart:categories table:cell-range-address="' +
+              xmlAttr(categoriesAddress) + '"/>' : '') +
+        '</chart:axis>' +
+        '<chart:axis chart:dimension="y" chart:name="primary-y"/>' +
+        '<chart:series chart:style-name="ch3" chart:class="' + chartClass +
+        '" chart:values-cell-range-address="' + xmlAttr(valuesAddress) + '">' +
+        '<chart:data-point chart:repeated="' + data.values.length + '"/>' +
+        '</chart:series></chart:plot-area>' +
+        '<table:table table:name="local-table">' + localRows + '</table:table>' +
+        '</chart:chart></office:chart></office:body></office:document-content>';
+}
+/* Build the .ods zip entries for the whole workbook. */
+function buildODSEntries() {
+    syncActiveSheet();
+    recalculateAll();
     const numStyles = new Map();   // format string -> style name
     const cellStyles = new Map();  // format JSON -> {name, format}
     const numStyleName = (fmt) => {
@@ -2328,74 +3595,126 @@ function buildODS() {
             cellStyles.set(key, { name: 'ce' + (cellStyles.size + 1), format });
         return cellStyles.get(key).name;
     };
-    let rowsXml = '';
-    for (let r = 0; r <= lastRow; r++) {
-        let rowXml = '<table:table-row>';
-        let emptyRun = 0;
-        const flushEmpty = () => {
-            if (emptyRun === 1) rowXml += '<table:table-cell/>';
-            else if (emptyRun > 1)
-                rowXml += '<table:table-cell table:number-columns-repeated="' + emptyRun + '"/>';
-            emptyRun = 0;
-        };
-        for (let c = 0; c <= lastCol; c++) {
-            const ref = getCellRef(r, c);
-            const cell = cells[ref] || blankCell();
-            const value = cell.value;
-            const format = Object.assign({}, cell.format);
-            const isEmpty = value === '' || value === null || value === undefined;
-            if (isEmpty && !Object.keys(format).length) { emptyRun++; continue; }
-            flushEmpty();
-            const isFormula = typeof value === 'string' && value.charAt(0) === '=';
-            // A raw "50%" cell is numeric in this app; give it a percent
-            // style so it does not display as 0.5 in LibreOffice.
-            if (!isFormula && typeof value === 'string' && !format.numberFormat &&
-                /^[+-]?(?:\d+\.?\d*|\.\d+)%$/.test(value.trim())) {
-                const dec = (value.trim().split('.')[1] || '').replace(/[^0]/g, '').length;
-                format.numberFormat = '0' + (dec ? '.' + '0'.repeat(dec) : '') + '%';
-            }
-            let formulaAttr = '';
-            if (isFormula) {
-                try { formulaAttr = ' table:formula="' + xmlAttr(formulaToODF(value.slice(1))) + '"'; }
-                catch (e) { /* untranslatable: cached value only */ }
-            }
-            let typed;
-            try { typed = cellTypedValue(ref); }
-            catch (e) { typed = (e instanceof SheetError) ? e.code : '#VALUE!'; }
-            let valueAttrs = '', text = null;
-            if (!isEmpty) {
-                if (isErrorValue(typed)) {
-                    valueAttrs = ' office:value-type="error"';
-                    text = typed;
-                } else if (typeof typed === 'number') {
-                    valueAttrs = ' office:value-type="float" office:value="' + String(typed) + '"';
-                    text = displayToString(typed, format);
-                } else if (typeof typed === 'boolean') {
-                    valueAttrs = ' office:value-type="boolean" office:boolean-value="' + String(typed) + '"';
-                    text = typed ? 'TRUE' : 'FALSE';
-                } else {
-                    valueAttrs = ' office:value-type="string"';
-                    text = typed === null || typed === undefined ? '' : String(typed);
+    const chartObjects = []; // {path, contentXml}
+    let tablesXml = '', columnStylesXml = '';
+    sheets.forEach((sheet, si) => {
+        const used = usedRange(sheet.cells);
+        let lastRow = used.maxRow, lastCol = used.maxCol;
+        sheet.colWidths.forEach((w, i) => {
+            if (w !== DEFAULT_COL_WIDTH && i > lastCol) lastCol = i;
+        });
+        for (const ref in sheet.cells) {
+            const cell = sheet.cells[ref];
+            if (cell.format && Object.keys(cell.format).length) {
+                const pos = parseCellRef(ref);
+                if (pos) {
+                    if (pos.row > lastRow) lastRow = pos.row;
+                    if (pos.col > lastCol) lastCol = pos.col;
                 }
             }
-            const styleName = cellStyleName(format);
-            rowXml += '<table:table-cell' +
-                (styleName ? ' table:style-name="' + styleName + '"' : '') +
-                formulaAttr + valueAttrs + '>' +
-                (text === null ? '' : odsTextParagraphs(text)) +
-                '</table:table-cell>';
         }
-        flushEmpty();
-        rowsXml += rowXml + '</table:table-row>';
-    }
-    let columnsXml = '', columnStylesXml = '';
-    for (let c = 0; c <= lastCol; c++) {
-        const cm = trimNumber((colWidths[c] || DEFAULT_COL_WIDTH) * 2.54 / 96);
-        columnStylesXml += '<style:style style:name="co' + (c + 1) +
-            '" style:family="table-column"><style:table-column-properties style:column-width="' +
-            cm + 'cm"/></style:style>';
-        columnsXml += '<table:table-column table:style-name="co' + (c + 1) + '"/>';
-    }
+        lastRow = Math.max(lastRow, 0);
+        lastCol = Math.max(lastCol, 0);
+        let rowsXml = '';
+        for (let r = 0; r <= lastRow; r++) {
+            let rowXml = '<table:table-row>';
+            let emptyRun = 0;
+            const flushEmpty = () => {
+                if (emptyRun === 1) rowXml += '<table:table-cell/>';
+                else if (emptyRun > 1)
+                    rowXml += '<table:table-cell table:number-columns-repeated="' + emptyRun + '"/>';
+                emptyRun = 0;
+            };
+            for (let c = 0; c <= lastCol; c++) {
+                const ref = getCellRef(r, c);
+                const cell = sheet.cells[ref] || blankCell();
+                const value = cell.value;
+                const format = Object.assign({}, cell.format);
+                const isEmpty = value === '' || value === null || value === undefined;
+                if (isEmpty && !Object.keys(format).length) { emptyRun++; continue; }
+                flushEmpty();
+                const isFormula = typeof value === 'string' && value.charAt(0) === '=';
+                // A raw "50%" cell is numeric in this app; give it a percent
+                // style so it does not display as 0.5 in LibreOffice.
+                if (!isFormula && typeof value === 'string' && !format.numberFormat &&
+                    /^[+-]?(?:\d+\.?\d*|\.\d+)%$/.test(value.trim())) {
+                    const dec = (value.trim().split('.')[1] || '').replace(/[^0]/g, '').length;
+                    format.numberFormat = '0' + (dec ? '.' + '0'.repeat(dec) : '') + '%';
+                }
+                let formulaAttr = '';
+                if (isFormula) {
+                    try { formulaAttr = ' table:formula="' + xmlAttr(formulaToODF(value.slice(1))) + '"'; }
+                    catch (e) { /* untranslatable: cached value only */ }
+                }
+                let typed;
+                try { typed = cellTypedValue(ref, si); }
+                catch (e) { typed = (e instanceof SheetError) ? e.code : '#VALUE!'; }
+                let valueAttrs = '', text = null;
+                if (!isEmpty) {
+                    if (isErrorValue(typed)) {
+                        valueAttrs = ' office:value-type="error"';
+                        text = typed;
+                    } else if (typeof typed === 'number' &&
+                               isDateFormat(format.numberFormat)) {
+                        const p = serialToParts(typed);
+                        const pad = (v) => String(v).padStart(2, '0');
+                        let iso = String(p.year).padStart(4, '0') + '-' +
+                            pad(p.month) + '-' + pad(p.day);
+                        if (typed % 1 !== 0 || /hh/.test(format.numberFormat))
+                            iso += 'T' + pad(p.hour) + ':' + pad(p.minute) +
+                                   ':' + pad(p.second);
+                        valueAttrs = ' office:value-type="date" office:date-value="' +
+                            iso + '"';
+                        text = displayToString(typed, format);
+                    } else if (typeof typed === 'number') {
+                        valueAttrs = ' office:value-type="float" office:value="' + String(typed) + '"';
+                        text = displayToString(typed, format);
+                    } else if (typeof typed === 'boolean') {
+                        valueAttrs = ' office:value-type="boolean" office:boolean-value="' + String(typed) + '"';
+                        text = typed ? 'TRUE' : 'FALSE';
+                    } else {
+                        valueAttrs = ' office:value-type="string"';
+                        text = typed === null || typed === undefined ? '' : String(typed);
+                    }
+                }
+                const styleName = cellStyleName(format);
+                rowXml += '<table:table-cell' +
+                    (styleName ? ' table:style-name="' + styleName + '"' : '') +
+                    formulaAttr + valueAttrs + '>' +
+                    (text === null ? '' : odsTextParagraphs(text)) +
+                    '</table:table-cell>';
+            }
+            flushEmpty();
+            rowsXml += rowXml + '</table:table-row>';
+        }
+        let columnsXml = '';
+        for (let c = 0; c <= lastCol; c++) {
+            const cm = trimNumber((sheet.colWidths[c] || DEFAULT_COL_WIDTH) * 2.54 / 96);
+            const styleName = 'co' + (si + 1) + '_' + (c + 1);
+            columnStylesXml += '<style:style style:name="' + styleName +
+                '" style:family="table-column"><style:table-column-properties style:column-width="' +
+                cm + 'cm"/></style:style>';
+            columnsXml += '<table:table-column table:style-name="' + styleName + '"/>';
+        }
+        let framesXml = '';
+        sheet.charts.forEach((chart, chartIndex) => {
+            const objectXml = odsChartObjectXml(chart, sheet, si);
+            if (!objectXml) return;
+            const objectName = 'Object ' + (chartObjects.length + 1);
+            chartObjects.push({ path: objectName, contentXml: objectXml });
+            // Frames anchor inside a table cell (LibreOffice drops
+            // frames that are direct children of table:table).
+            framesXml += '<table:table-row><table:table-cell>' +
+                '<draw:frame draw:name="Chart ' + (chartIndex + 1) +
+                '" svg:width="15cm" svg:height="7.5cm" svg:x="0cm" svg:y="' +
+                trimNumber(chartIndex * 8) + 'cm">' +
+                '<draw:object xlink:href="./' + objectName +
+                '" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>' +
+                '</draw:frame></table:table-cell></table:table-row>';
+        });
+        tablesXml += '<table:table table:name="' + xmlAttr(sheet.name) + '">' +
+            columnsXml + rowsXml + framesXml + '</table:table>';
+    });
     // Cell styles first: generating them registers the number styles.
     let cellStylesXml = '';
     cellStyles.forEach(entry => { cellStylesXml += odsCellStyleXml(entry.name, entry.format, numStyleName); });
@@ -2407,13 +3726,19 @@ function buildODS() {
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
         'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
         'xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" ' +
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+        'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
         'xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"';
     const contentXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<office:document-content ' + ns + ' office:version="1.2">' +
         '<office:automatic-styles>' + numStylesXml + columnStylesXml + cellStylesXml +
         '</office:automatic-styles>' +
         '<office:body><office:spreadsheet>' +
-        '<table:table table:name="Sheet1">' + columnsXml + rowsXml + '</table:table>' +
+        // COUNTIF wildcards (* ?) rather than regular expressions.
+        '<table:calculation-settings table:case-sensitive="false" ' +
+        'table:use-regular-expressions="false" table:use-wildcards="true"/>' +
+        tablesXml +
         '</office:spreadsheet></office:body></office:document-content>';
     const stylesXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<office:document-styles ' + ns + ' office:version="1.2"><office:styles/></office:document-styles>';
@@ -2424,24 +3749,48 @@ function buildODS() {
         '<meta:generator>Spreadsheet App</meta:generator>' +
         '<dc:date>' + new Date().toISOString() + '</dc:date>' +
         '</office:meta></office:document-meta>';
-    const manifestXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">' +
+    let manifestEntries =
         '<manifest:file-entry manifest:full-path="/" manifest:media-type="' + ODS_MIMETYPE + '"/>' +
         '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
         '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>' +
-        '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>' +
-        '</manifest:manifest>';
-    return zipStore([
+        '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>';
+    const entries = [
         { name: 'mimetype', data: ODS_MIMETYPE },
         { name: 'content.xml', data: contentXml },
         { name: 'styles.xml', data: stylesXml },
-        { name: 'meta.xml', data: metaXml },
-        { name: 'META-INF/manifest.xml', data: manifestXml }
-    ]);
+        { name: 'meta.xml', data: metaXml }
+    ];
+    for (const obj of chartObjects) {
+        manifestEntries +=
+            '<manifest:file-entry manifest:full-path="' + obj.path +
+            '/" manifest:media-type="application/vnd.oasis.opendocument.chart"/>' +
+            '<manifest:file-entry manifest:full-path="' + obj.path +
+            '/content.xml" manifest:media-type="text/xml"/>' +
+            '<manifest:file-entry manifest:full-path="' + obj.path +
+            '/styles.xml" manifest:media-type="text/xml"/>' +
+            '<manifest:file-entry manifest:full-path="' + obj.path +
+            '/meta.xml" manifest:media-type="text/xml"/>';
+        entries.push({ name: obj.path + '/content.xml', data: obj.contentXml });
+        entries.push({ name: obj.path + '/styles.xml', data: stylesXml });
+        entries.push({ name: obj.path + '/meta.xml', data: metaXml });
+    }
+    const manifestXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">' +
+        manifestEntries + '</manifest:manifest>';
+    entries.push({ name: 'META-INF/manifest.xml', data: manifestXml });
+    return entries;
 }
-function exportODS() {
+/* .ods bytes, stored entries (synchronous; kept for tests/callers). */
+function buildODS() {
+    return zipStore(buildODSEntries());
+}
+/* .ods bytes, deflated entries (mimetype stored first). */
+async function buildODSCompressed() {
+    return zipDeflate(buildODSEntries());
+}
+async function exportODS() {
     const name = currentFileName.replace(/\.(jsheet|json|csv|ods)$/i, '') + '.ods';
-    downloadFile(name, buildODS(), ODS_MIMETYPE);
+    downloadFile(name, await buildODSCompressed(), ODS_MIMETYPE);
     setStatus('Exported ' + name);
 }
 
@@ -2594,6 +3943,22 @@ function odsFormatFromStyleEl(st) {
     return f;
 }
 function odsNumberFormatFromStyleEl(st, tag) {
+    if (tag === 'date-style' || tag === 'time-style') {
+        // Rebuild a yyyy-mm-dd style pattern from the element sequence.
+        let fmt = '', seenHour = false;
+        for (const child of odsChildEls(st)) {
+            const local = odsLocalName(child);
+            const long = odsAttr(child, 'style') === 'long';
+            if (local === 'year') fmt += long ? 'yyyy' : 'yy';
+            else if (local === 'month') fmt += long ? 'mm' : 'm';
+            else if (local === 'day') fmt += long ? 'dd' : 'd';
+            else if (local === 'hours') { fmt += long ? 'hh' : 'h'; seenHour = true; }
+            else if (local === 'minutes') fmt += long ? 'mm' : 'm';
+            else if (local === 'seconds') fmt += 'ss';
+            else if (local === 'text') fmt += child.textContent;
+        }
+        return fmt || null;
+    }
     const numEl = odsEls(st, 'number')[0] || odsEls(st, 'scientific-number')[0];
     let decimals = null, grouping = false;
     if (numEl) {
@@ -2632,7 +3997,8 @@ function collectODSStyles(doc, cellStyles, numberStyles, columnStyles) {
             if (width) columnStyles.set(name, width);
         }
     }
-    for (const tag of ['number-style', 'percentage-style', 'currency-style']) {
+    for (const tag of ['number-style', 'percentage-style', 'currency-style',
+                       'date-style', 'time-style']) {
         for (const st of odsEls(doc, tag)) {
             const name = odsAttr(st, 'name');
             if (name) numberStyles.set(name, odsNumberFormatFromStyleEl(st, tag));
@@ -2660,9 +4026,119 @@ function odsCellText(cellEl) {
     return odsChildEls(cellEl, 'p').map(odsParagraphText).join('\n');
 }
 
-/* Parse content.xml (+ optional styles.xml) into
-   {cells, colWidths, sheetName, sheetCount, truncated, untranslated}. */
-function parseODSContent(contentXml, stylesXml) {
+/* ODF chart range address ("$Sheet1.$B$2:$Sheet1.$B$5") ->
+   {sheet, r1,c1,r2,c2} or null (e.g. local-table). */
+function parseOdfRangeAddress(address) {
+    if (!address) return null;
+    const parts = [];
+    let cur = '', inQuote = false;
+    for (let i = 0; i < address.length; i++) {
+        const ch = address[i];
+        if (ch === "'") {
+            if (inQuote && address[i + 1] === "'") { cur += "''"; i++; continue; }
+            inQuote = !inQuote; cur += ch;
+        } else if (ch === ':' && !inQuote) { parts.push(cur); cur = ''; }
+        else cur += ch;
+    }
+    parts.push(cur);
+    if (parts.length > 2) return null;
+    try {
+        const endpoints = parts.map(odfEndpointToApp);
+        const sheet = endpoints[0].sheet ||
+            (endpoints[1] ? endpoints[1].sheet : null);
+        if (!sheet || sheet === 'local-table') return null;
+        const a = parseCellRef(endpoints[0].ref);
+        const b = parseCellRef(endpoints[endpoints.length - 1].ref);
+        if (!a || !b) return null;
+        return { sheet, r1: Math.min(a.row, b.row), r2: Math.max(a.row, b.row),
+                 c1: Math.min(a.col, b.col), c2: Math.max(a.col, b.col) };
+    } catch (e) { return null; }
+}
+function appRangeFromOdf(bounds, ownerSheetName) {
+    const prefix = bounds.sheet &&
+        bounds.sheet.toLowerCase() !== String(ownerSheetName).toLowerCase()
+        ? qualifySheetName(bounds.sheet) + '!' : '';
+    return prefix + getCellRef(bounds.r1, bounds.c1) + ':' +
+           getCellRef(bounds.r2, bounds.c2);
+}
+/* Parse an embedded chart object (Object N/content.xml) into app
+   charts for the sheet that frames it. One app chart per series;
+   snapshot (local-table) series become legacy data charts. */
+function parseODSChart(chartXml, ownerSheetName) {
+    const doc = new DOMParser().parseFromString(chartXml, 'text/xml');
+    if (odsEls(doc, 'parsererror').length) return [];
+    // office:chart wraps chart:chart; both have local name "chart".
+    const chartEl = odsEls(doc, 'chart').find(el => odsAttr(el, 'class'));
+    if (!chartEl) return [];
+    const classMap = { 'chart:bar': 'bar', 'chart:line': 'line',
+                       'chart:circle': 'pie', 'chart:area': 'line',
+                       'chart:scatter': 'line' };
+    const chartClass = odsAttr(chartEl, 'class') || '';
+    const type = classMap[chartClass];
+    if (!type) return [];
+    let title = '';
+    const titleEl = odsChildEls(chartEl, 'title')[0];
+    if (titleEl) title = odsChildEls(titleEl, 'p').map(odsParagraphText).join(' ').trim();
+    let categories = null;
+    const categoriesEl = odsEls(chartEl, 'categories')[0];
+    if (categoriesEl)
+        categories = parseOdfRangeAddress(odsAttr(categoriesEl, 'cell-range-address'));
+    // Cached local table (snapshot data + labels fallback).
+    const localData = { labels: [], values: [] };
+    const localTable = odsEls(chartEl, 'table')
+        .find(t => odsAttr(t, 'name') === 'local-table');
+    if (localTable) {
+        const rows = odsChildEls(localTable, 'table-row');
+        rows.slice(1).forEach(rowEl => {
+            const cellEls = odsChildEls(rowEl, 'table-cell');
+            if (cellEls.length < 2) return;
+            const label = odsCellText(cellEls[0]);
+            const rawValue = odsAttr(cellEls[1], 'value');
+            const value = rawValue !== null ? parseFloat(rawValue)
+                                            : parseFloat(odsCellText(cellEls[1]));
+            if (isFinite(value)) {
+                localData.labels.push(label);
+                localData.values.push(value);
+            }
+        });
+    }
+    const charts = [];
+    const seriesEls = odsEls(chartEl, 'series');
+    seriesEls.forEach((seriesEl, seriesIndex) => {
+        const seriesType = classMap[odsAttr(seriesEl, 'class') || ''] || type;
+        const values = parseOdfRangeAddress(
+            odsAttr(seriesEl, 'values-cell-range-address'));
+        const chartTitle = seriesEls.length > 1 && title
+            ? title + ' (' + (seriesIndex + 1) + ')' : title;
+        if (!values) {
+            if (localData.values.length && seriesIndex === 0)
+                charts.push({ id: ++chartSeq, type: seriesType, range: null,
+                              title: chartTitle, data: localData });
+            return;
+        }
+        let range, categoriesRange = null;
+        if (categories && categories.sheet === values.sheet &&
+            categories.c2 === values.c1 - 1 &&
+            categories.r1 === values.r1 && categories.r2 === values.r2) {
+            // Adjacent label column: the app's two-column range form.
+            range = appRangeFromOdf({ sheet: values.sheet, r1: values.r1,
+                r2: values.r2, c1: categories.c1, c2: values.c2 }, ownerSheetName);
+        } else {
+            range = appRangeFromOdf(values, ownerSheetName);
+            if (categories)
+                categoriesRange = appRangeFromOdf(categories, ownerSheetName);
+        }
+        charts.push({ id: ++chartSeq, type: seriesType, range,
+                      categoriesRange, title: chartTitle });
+    });
+    return charts;
+}
+
+/* Parse content.xml (+ optional styles.xml, + embedded chart
+   objects {path: xml}) into {sheets, cells, colWidths, sheetName,
+   sheetCount, truncated, untranslated, chartCount}. The bare
+   cells/colWidths/sheetName fields describe the first sheet. */
+function parseODSContent(contentXml, stylesXml, chartObjects) {
     if (typeof DOMParser === 'undefined')
         throw new Error('DOMParser is not available in this browser');
     const parseXml = (xml, what) => {
@@ -2680,8 +4156,8 @@ function parseODSContent(contentXml, stylesXml) {
     collectODSStyles(doc, cellStyles, numberStyles, columnStyles);
     const tables = odsEls(doc, 'table');
     if (!tables.length) throw new Error('ODS file contains no table');
-    const table = tables[0];
-    const sheetName = odsAttr(table, 'name') || 'Sheet1';
+    let truncated = false, untranslated = 0, chartCount = 0;
+    const sheetsOut = [];
     const resolveStyle = (name, seen) => {
         // -> {format, numberFormat} following parent-style-name chains.
         if (!name || !cellStyles.has(name) || (seen && seen.has(name)))
@@ -2696,6 +4172,8 @@ function parseODSContent(contentXml, stylesXml) {
                 ? numberStyles.get(entry.dataStyle) : parent.numberFormat
         };
     };
+    for (const table of tables) {
+    const sheetName = odsAttr(table, 'name') || ('Sheet' + (sheetsOut.length + 1));
     const colWidths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
     const colDefaultStyle = new Array(COLS).fill(null);
     let colIndex = 0;
@@ -2710,7 +4188,6 @@ function parseODSContent(contentXml, stylesXml) {
         if (colIndex >= COLS) break;
     }
     const outCells = {};
-    let truncated = false, untranslated = 0;
     const rowEls = [];
     const collectRows = (el) => {
         for (const child of odsChildEls(el)) {
@@ -2763,7 +4240,7 @@ function parseODSContent(contentXml, stylesXml) {
                             format.numberFormat = under.numberFormat;
                     }
                     if (resolved.numberFormat && valueType !== 'string' &&
-                        valueType !== 'boolean' && valueType !== 'date' && valueType !== 'time')
+                        valueType !== 'boolean')
                         format.numberFormat = resolved.numberFormat;
                     let value = '';
                     if (formula) {
@@ -2772,6 +4249,11 @@ function parseODSContent(contentXml, stylesXml) {
                     } else {
                         value = odsCachedValue(cellEl, valueType, format);
                     }
+                    if (valueType === 'date' && !format.numberFormat)
+                        format.numberFormat = String(value).indexOf('T') !== -1
+                            ? 'yyyy-mm-dd hh:mm' : 'yyyy-mm-dd';
+                    if (valueType === 'time' && !format.numberFormat)
+                        format.numberFormat = 'hh:mm:ss';
                     if (value !== '' || Object.keys(format).length)
                         outCells[getCellRef(rowIndex, c)] = { value, format };
                 }
@@ -2779,8 +4261,29 @@ function parseODSContent(contentXml, stylesXml) {
         }
         if (rowIndex >= ROWS && rowRepeat > 1) truncated = truncated || rowHasContent;
     }
-    return { cells: outCells, colWidths, sheetName, sheetCount: tables.length,
-             truncated, untranslated };
+    const sheetCharts = [];
+    if (chartObjects) {
+        for (const frame of odsEls(table, 'frame')) {
+            const objectEl = odsChildEls(frame, 'object')[0];
+            const href = objectEl ? odsAttr(objectEl, 'href') : null;
+            if (!href) continue;
+            const path = href.replace(/^\.\//, '').replace(/\/$/, '');
+            const chartXml = chartObjects[path];
+            if (!chartXml) continue;
+            try {
+                const parsedCharts = parseODSChart(chartXml, sheetName);
+                sheetCharts.push.apply(sheetCharts, parsedCharts);
+                chartCount += parsedCharts.length;
+            } catch (e) { /* a broken chart object must not sink the import */ }
+        }
+    }
+    sheetsOut.push({ name: sheetName, cells: outCells, charts: sheetCharts,
+                     colWidths });
+    }
+    return { sheets: sheetsOut, cells: sheetsOut[0].cells,
+             colWidths: sheetsOut[0].colWidths,
+             sheetName: sheetsOut[0].name, sheetCount: tables.length,
+             truncated, untranslated, chartCount };
 }
 function odsCachedValue(cellEl, valueType, format) {
     switch (valueType) {
@@ -2796,7 +4299,16 @@ function odsCachedValue(cellEl, valueType, format) {
         case 'boolean':
             return odsAttr(cellEl, 'boolean-value') === 'true' ? 'TRUE' : 'FALSE';
         case 'date': return odsAttr(cellEl, 'date-value') || odsCellText(cellEl);
-        case 'time': return odsAttr(cellEl, 'time-value') || odsCellText(cellEl);
+        case 'time': {
+            const duration = odsAttr(cellEl, 'time-value') || '';
+            const m = duration.match(/^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/);
+            if (m) {
+                const seconds = (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 +
+                                (+(m[3] || 0));
+                return String(seconds / 86400);
+            }
+            return odsCellText(cellEl);
+        }
         case 'string': return odsCellText(cellEl);
         case 'error': return odsCellText(cellEl);
         default: {
@@ -2823,18 +4335,26 @@ async function parseODS(buffer) {
         try { stylesXml = dec.decode(await extractZipEntry(bytes, entries.get('styles.xml'))); }
         catch (e) { stylesXml = null; }
     }
-    return parseODSContent(contentXml, stylesXml);
+    const chartObjects = {};
+    for (const [name, entry] of entries) {
+        const m = name.match(/^(Object[^\/]*)\/content\.xml$/);
+        if (!m) continue;
+        try {
+            chartObjects[m[1]] = dec.decode(await extractZipEntry(bytes, entry));
+        } catch (e) { /* chart is a bonus; sheets still import */ }
+    }
+    return parseODSContent(contentXml, stylesXml, chartObjects);
 }
 async function importODSBuffer(buffer, fileName) {
     const parsed = await parseODS(buffer);
     pushUndo();
-    loadStateData({ cells: parsed.cells, charts: [], colWidths: parsed.colWidths,
+    loadStateData({ sheets: parsed.sheets, activeSheet: 0,
                     fileName: fileName ? nativeFileName(fileName) : null });
     markDirty();
     selectCell(0, 0, false);
     const notes = [];
-    if (parsed.sheetCount > 1)
-        notes.push('imported first sheet "' + parsed.sheetName + '" of ' + parsed.sheetCount);
+    if (parsed.sheetCount > 1) notes.push(parsed.sheetCount + ' sheets');
+    if (parsed.chartCount) notes.push(parsed.chartCount + ' chart(s)');
     if (parsed.truncated) notes.push('truncated to ' + COLS + '×' + ROWS + ' grid');
     if (parsed.untranslated)
         notes.push(parsed.untranslated + ' formula(s) kept as cached values');
@@ -2904,46 +4424,90 @@ function printSheet() { window.print(); }
 /* ============================================================
    Charts (live-linked to their source range)
    ============================================================ */
-function parseRangeString(range) {
+/* Parse "A1:B5", "Sheet2!A1:B5" or "'My Sheet'!A1:B5" (also a
+   single cell). sheetList defaults to the live workbook; sheetIndex
+   is -1 when the named sheet is not in it (syntax still valid). */
+function parseRangeString(range, sheetList, defaultSheetIndex) {
     if (typeof range !== 'string') return null;
-    const parts = range.trim().toUpperCase().split(':');
-    if (parts.length === 1) {
-        const pos = parseCellRef(parts[0]);
-        return pos ? { startRow: pos.row, endRow: pos.row, startCol: pos.col, endCol: pos.col } : null;
+    let s = range.trim();
+    let sheetName = null;
+    const qualified = s.match(/^(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*))!(.*)$/);
+    if (qualified) {
+        sheetName = qualified[1] !== undefined
+            ? qualified[1].replace(/''/g, "'") : qualified[2];
+        s = qualified[3];
     }
-    if (parts.length !== 2) return null;
-    const a = parseCellRef(parts[0]), b = parseCellRef(parts[1]);
+    const parts = s.split(':');
+    let a, b;
+    if (parts.length === 1) {
+        a = parseCellRef(parts[0]); b = a;
+    } else if (parts.length === 2) {
+        // Second endpoint may repeat the qualifier: Sheet2!A1:Sheet2!B2
+        const endQualified = parts[1].match(
+            /^(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*))!(.*)$/);
+        if (endQualified) {
+            const endSheet = endQualified[1] !== undefined
+                ? endQualified[1].replace(/''/g, "'") : endQualified[2];
+            if (sheetName && endSheet.toLowerCase() !== sheetName.toLowerCase())
+                return null;
+            sheetName = sheetName || endSheet;
+            parts[1] = endQualified[3];
+        }
+        a = parseCellRef(parts[0]); b = parseCellRef(parts[1]);
+    } else return null;
     if (!a || !b) return null;
+    const list = sheetList || sheets;
+    let sheetIndex = defaultSheetIndex === undefined
+        ? activeSheetIndex : defaultSheetIndex;
+    if (sheetName !== null) {
+        sheetIndex = list.findIndex(sh =>
+            sh.name.toLowerCase() === sheetName.toLowerCase());
+    } else if (sheetList) {
+        sheetIndex = list.length - 1; // sheet being validated/built
+    }
     return { startRow: Math.min(a.row, b.row), endRow: Math.max(a.row, b.row),
-             startCol: Math.min(a.col, b.col), endCol: Math.max(a.col, b.col) };
+             startCol: Math.min(a.col, b.col), endCol: Math.max(a.col, b.col),
+             sheetName, sheetIndex };
 }
-function getChartData(range) {
-    const b = parseRangeString(range);
-    if (!b) throw new Error('Invalid range format (use e.g. A1:B5)');
+function normalizeRangeString(range) {
+    const bounds = parseRangeString(range, []);
+    if (!bounds) return String(range).trim().toUpperCase();
+    const prefix = bounds.sheetName ? qualifySheetName(bounds.sheetName) + '!' : '';
+    const start = getCellRef(bounds.startRow, bounds.startCol);
+    const end = getCellRef(bounds.endRow, bounds.endCol);
+    return prefix + (start === end ? start : start + ':' + end);
+}
+function getChartData(range, categoriesRange, ownerSheetIndex) {
+    const b = parseRangeString(range, null, ownerSheetIndex);
+    if (!b || b.sheetIndex === -1)
+        throw new Error('Invalid range format (use e.g. A1:B5 or Sheet2!A1:B5)');
+    const sheet = sheets[b.sheetIndex];
+    const catBounds = categoriesRange
+        ? parseRangeString(categoriesRange, null, ownerSheetIndex) : null;
     const data = { labels: [], values: [] };
     const numCols = b.endCol - b.startCol + 1;
+    const valueCol = (!catBounds && numCols >= 2) ? b.startCol + 1 : b.startCol;
     for (let r = b.startRow; r <= b.endRow; r++) {
-        if (numCols >= 2) {
-            const labelCell = cells[getCellRef(r, b.startCol)];
-            const label = displayToString(labelCell.display, null);
-            let value = null;
-            try {
-                const v = cellTypedValue(getCellRef(r, b.startCol + 1));
-                if (typeof v === 'number') value = v;
-            } catch (e) { /* error cell: skip */ }
-            if (label === '' && value === null) continue;
-            data.labels.push(label || ('Item ' + (data.labels.length + 1)));
-            data.values.push(value === null ? 0 : value);
-        } else {
-            let value = null;
-            try {
-                const v = cellTypedValue(getCellRef(r, b.startCol));
-                if (typeof v === 'number') value = v;
-            } catch (e) { /* skip */ }
-            if (value === null) continue;
-            data.labels.push(String(data.labels.length + 1));
-            data.values.push(value);
+        let label = '';
+        if (catBounds && catBounds.sheetIndex !== -1) {
+            const catRow = catBounds.startRow + (r - b.startRow);
+            if (catRow <= catBounds.endRow) {
+                const catCell = sheets[catBounds.sheetIndex]
+                    .cells[getCellRef(catRow, catBounds.startCol)];
+                label = displayToString(catCell.display, catCell.format);
+            }
+        } else if (numCols >= 2) {
+            const labelCell = sheet.cells[getCellRef(r, b.startCol)];
+            label = displayToString(labelCell.display, labelCell.format);
         }
+        let value = null;
+        try {
+            const v = cellTypedValue(getCellRef(r, valueCol), b.sheetIndex);
+            if (typeof v === 'number') value = v;
+        } catch (e) { /* error cell: skip */ }
+        if (label === '' && value === null) continue;
+        data.labels.push(label || ('Item ' + (data.labels.length + 1)));
+        data.values.push(value === null ? 0 : value);
     }
     if (!data.labels.length) throw new Error('No numeric data found in selected range');
     return data;
@@ -2964,7 +4528,7 @@ function closeChartModal() {
 }
 function insertChart() {
     const type = document.getElementById('chartType').value;
-    const range = document.getElementById('chartRange').value.trim().toUpperCase();
+    const range = normalizeRangeString(document.getElementById('chartRange').value);
     const title = document.getElementById('chartTitle').value.trim();
     if (!range) { alert('Please specify a data range'); return; }
     try {
@@ -3041,7 +4605,9 @@ function redrawCharts() {
 function drawChartFor(canvas, chart) {
     let data;
     try {
-        data = chart.range ? getChartData(chart.range) : chart.data;
+        data = chart.range
+            ? getChartData(chart.range, chart.categoriesRange, activeSheetIndex)
+            : chart.data;
     } catch (e) {
         data = { labels: [], values: [] };
     }
@@ -3374,10 +4940,13 @@ function init() {
     });
     document.addEventListener('mouseup', () => { isMouseDown = false; });
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.context-menu')) hideContextMenu();
+        if (!e.target.closest('.context-menu')) {
+            hideContextMenu();
+            hideSheetTabMenu();
+        }
     });
     document.getElementById('sheetContainer')
-        .addEventListener('scroll', hideContextMenu);
+        .addEventListener('scroll', () => { hideContextMenu(); hideSheetTabMenu(); });
 
     /* --- formula bar --- */
     const bar = document.getElementById('formulaBar');
@@ -3421,6 +4990,7 @@ function init() {
     });
 
     if (!restoreAutosave()) renderAllCells();
+    renderSheetTabs();
     selectCell(0, 0, false);
     updateUndoButtons();
     updateStatusBar();
@@ -3533,6 +5103,12 @@ document.addEventListener('keydown', (e) => {
                 selectCell(ROWS - 1, COLS - 1, true);
                 selectedCell = { row: 0, col: 0 };
                 return;
+            case 'PageDown':
+                e.preventDefault();
+                switchSheet((activeSheetIndex + 1) % sheets.length); return;
+            case 'PageUp':
+                e.preventDefault();
+                switchSheet((activeSheetIndex - 1 + sheets.length) % sheets.length); return;
             case 'Home':
                 e.preventDefault();
                 selectCell(0, 0, e.shiftKey); return;
@@ -3605,11 +5181,13 @@ document.addEventListener('keydown', (e) => {
 /* ============================================================
    Public API (used by sheet.test.html via iframe contentWindow)
    ============================================================ */
+/* Clear the active sheet (other sheets kept). */
 function clearSheet() {
     pushUndo();
     resetCells();
     charts = [];
     colWidths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
+    syncActiveSheet();
     applyColWidths();
     renderAllCells();
     renderCharts();
@@ -3617,18 +5195,41 @@ function clearSheet() {
     markDirty();
     selectCell(0, 0, false);
 }
-function getCellDisplay(ref) {
-    const pos = parseCellRef(ref);
-    return pos ? cells[getCellRef(pos.row, pos.col)].display : undefined;
+/* Reset to a single empty Sheet1. */
+function clearWorkbook() {
+    pushUndo();
+    sheets = [makeSheet('Sheet1')];
+    activeSheetIndex = 0;
+    cells = sheets[0].cells;
+    charts = sheets[0].charts;
+    colWidths = sheets[0].colWidths;
+    applyColWidths();
+    renderAllCells();
+    renderCharts();
+    renderSheetTabs();
+    recalculateAll();
+    markDirty();
+    selectCell(0, 0, false);
 }
-function getCellValue(ref) {
+function getCellDisplay(ref, sheetIndex) {
     const pos = parseCellRef(ref);
-    return pos ? cells[getCellRef(pos.row, pos.col)].value : undefined;
+    const sheet = sheets[sheetIndex === undefined ? activeSheetIndex : sheetIndex];
+    return pos && sheet ? sheet.cells[getCellRef(pos.row, pos.col)].display : undefined;
+}
+function getCellValue(ref, sheetIndex) {
+    const pos = parseCellRef(ref);
+    const sheet = sheets[sheetIndex === undefined ? activeSheetIndex : sheetIndex];
+    return pos && sheet ? sheet.cells[getCellRef(pos.row, pos.col)].value : undefined;
 }
 window.SheetApp = {
     get cells() { return cells; },
     get charts() { return charts; },
     get colWidths() { return colWidths; },
+    get sheets() { syncActiveSheet(); return sheets; },
+    get activeSheetIndex() { return activeSheetIndex; },
+    get activeSheetName() { return sheets[activeSheetIndex].name; },
+    addSheet, renameSheet, duplicateSheet, deleteSheet, moveSheet,
+    switchSheet, clearWorkbook, qualifySheetName, rewriteSheetQualifier,
     evaluateFormula, parseFormula, parseCellRef, getCellRef, adjustFormula,
     shiftFormula, updateCellValue, recalculateAll, selectCell, selectionBounds,
     copyCell, cutCell, pasteCell, pasteTSV, selectionTSV, fillDown, fillRight,
@@ -3636,8 +5237,11 @@ window.SheetApp = {
     formatCell, clearFormatting, clearSheet, getCellDisplay, getCellValue,
     undo, redo, toCSV, parseCSV, importCSVText, validateSheetData,
     serializeState, nativeFileName, getChartData, formatNumber, trimNumber, ROWS, COLS,
-    buildODS, exportODS, parseODS, parseODSContent, importODSBuffer,
-    formulaToODF, formulaFromODF
+    buildODS, buildODSEntries, buildODSCompressed, exportODS,
+    parseODS, parseODSContent, parseODSChart, importODSBuffer,
+    formulaToODF, formulaFromODF, parseRangeString, normalizeRangeString,
+    dateToSerial, serialToParts, parseDateLiteral, formatDateSerial,
+    loadStateData, sheetIsEmpty, workbookIsEmpty
 };
 
 window.addEventListener('load', init);

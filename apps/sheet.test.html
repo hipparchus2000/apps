@@ -148,7 +148,14 @@
                 log('=== Save format (.jsheet) ===', 'info');
                 const saved = S.serializeState();
                 eq(saved.format, 'jsheet', 'saved JSON has format: "jsheet"');
-                eq(saved.version, 1, 'saved JSON has version: 1');
+                eq(saved.version, 2, 'saved JSON has version: 2 (workbook)');
+                ok(Array.isArray(saved.sheets) && saved.sheets.length >= 1,
+                   'saved JSON has sheets[]');
+                const v1 = S.validateSheetData({ format: 'jsheet', version: 1,
+                    cells: { A1: { value: '7', format: {} } }, charts: [],
+                    colWidths: [111] });
+                eq(v1.sheets.length, 1, '.jsheet v1 loads as one sheet');
+                eq(v1.sheets[0].colWidths[0], 111, '.jsheet v1 colWidths kept');
                 eq(S.nativeFileName('book.json'), 'book.jsheet',
                    'old .json name saves as .jsheet');
                 const old = S.validateSheetData(
@@ -194,6 +201,119 @@
                         { bubbles: true, button: 0 }));
                 eq(doc.getElementById('cellRef').textContent, 'B1:B50',
                    'column header selects whole column');
+                log('=== New functions ===', 'info');
+                S.clearWorkbook();
+                set('A1', '5'); set('A2', '15'); set('A3', '25'); set('A4', '15');
+                set('B1', 'apple'); set('B2', 'Avocado'); set('B3', 'banana'); set('B4', 'a?c');
+                set('C1', '1'); set('C2', '2'); set('C3', '3'); set('C4', '4');
+                eq(ev('COUNTIF(A1:A4,">10")'), 3, 'COUNTIF comparison criteria');
+                eq(ev('COUNTIF(B1:B4,"a*")'), 3, 'COUNTIF wildcard *');
+                eq(ev('COUNTIF(B1:B4,"a~?c")'), 1, 'COUNTIF escaped ~?');
+                eq(ev('SUMIF(B1:B4,"a*",C1:C4)'), 7, 'SUMIF with sum range');
+                eq(ev('AVERAGEIF(A1:A4,">=15")'), 55 / 3, 'AVERAGEIF');
+                eq(ev('PRODUCT(C1:C4)'), 24, 'PRODUCT');
+                eq(ev('MEDIAN(A1:A4)'), 15, 'MEDIAN');
+                eq(ev('STDEVP(C1:C4)'), Math.sqrt(5 / 4), 'STDEVP (population)');
+                eq(ev('STDEV(C1:C4)'), Math.sqrt(5 / 3), 'STDEV (sample)');
+                eq(ev('CEILING(2.3,0.5)'), 2.5, 'CEILING');
+                eq(ev('FLOOR(2.7)'), 2, 'FLOOR');
+                eq(ev('LEFT(B1,2)&RIGHT(B1,1)&MID(B3,2,3)'), 'apeana', 'LEFT/RIGHT/MID');
+                eq(ev('TRIM("  a   b ")'), 'a b', 'TRIM');
+                eq(ev('CONCAT(B1,"-",B3)'), 'apple-banana', 'CONCAT');
+                eq(ev('TEXT(1234.5,"#,##0.00")'), '1,234.50', 'TEXT number');
+                eq(ev('VALUE("50%")'), 0.5, 'VALUE');
+                eq(ev('VLOOKUP("banana",B1:C4,2,FALSE)'), 3, 'VLOOKUP exact');
+                eq(ev('VLOOKUP("fig",B1:C4,2,FALSE)'), '#N/A', 'VLOOKUP missing #N/A');
+                eq(ev('INDEX(C1:C4,3)'), 3, 'INDEX');
+                eq(ev('MATCH("banana",B1:B4,0)'), 3, 'MATCH');
+                eq(ev('HLOOKUP(15,A1:C4,2,FALSE)'), '#N/A', 'HLOOKUP missing #N/A');
+                eq(ev('IFERROR(1/0,"err")'), 'err', 'IFERROR');
+                eq(ev('IFS(A1>10,"big",TRUE,"small")'), 'small', 'IFS');
+                eq(ev('SWITCH(2,1,"one",2,"two","other")'), 'two', 'SWITCH');
+                eq(ev('ISBLANK(Z9)'), true, 'ISBLANK');
+                eq(ev('ISNUMBER(A1)'), true, 'ISNUMBER');
+                eq(ev('ISTEXT(B1)'), true, 'ISTEXT');
+                eq(ev('ISERROR(1/0)'), true, 'ISERROR');
+
+                log('=== Dates ===', 'info');
+                S.clearWorkbook();
+                set('A1', '2026-12-13');
+                eq(disp('A1'), S.dateToSerial(2026, 12, 13), 'date literal is a serial');
+                eq(doc.querySelector('td[data-row="0"][data-col="0"]').textContent,
+                   '2026-12-13', 'date literal displays ISO');
+                eq(ev('YEAR(A1)+MONTH(A1)+DAY(A1)'), 2051, 'YEAR/MONTH/DAY');
+                eq(ev('WEEKDAY(A1)'), 1, 'WEEKDAY Sunday = 1');
+                eq(ev('WEEKDAY(A1,2)'), 7, 'WEEKDAY type 2 Sunday = 7');
+                set('A2', '=DATE(2027,1,15)');
+                eq(doc.querySelector('td[data-row="1"][data-col="0"]').textContent,
+                   '2027-01-15', 'DATE() displays ISO');
+                eq(ev('TEXT(A1,"dd/mm/yyyy")'), '13/12/2026', 'TEXT date format');
+                eq(ev('HOUR(0.5)'), 12, 'HOUR');
+                ok(ev('NOW()') >= ev('TODAY()'), 'NOW >= TODAY');
+
+                log('=== Multiple sheets ===', 'info');
+                S.clearWorkbook();
+                set('A1', '10');
+                S.addSheet();
+                set('A1', '32');
+                set('A2', '=Sheet1!A1+A1');
+                eq(disp('A2'), 42, 'cross-sheet ref');
+                S.switchSheet(0);
+                set('B1', '=SUM(Sheet2!A1:A2)');
+                eq(disp('B1'), 74, 'cross-sheet range');
+                S.renameSheet(1, 'My Data');
+                eq(S.getCellValue('B1'), "=SUM('My Data'!A1:A2)",
+                   'rename rewrites qualified refs');
+                eq(disp('B1'), 74, 'renamed ref still computes');
+                const dup = S.duplicateSheet(1);
+                eq(S.sheets[dup].name, 'My Data copy', 'duplicate sheet');
+                S.moveSheet(dup, 0);
+                eq(S.sheets[0].name, 'My Data copy', 'reorder sheets');
+                S.switchSheet(S.sheets.findIndex(sh => sh.name === 'Sheet1'));
+                S.deleteSheet(S.sheets.findIndex(sh => sh.name === 'My Data'));
+                eq(disp('B1'), '#REF!', 'deleting referenced sheet gives #REF!');
+                S.undo();
+                eq(S.sheets.length, 3, 'undo restores deleted sheet');
+                eq(doc.querySelectorAll('.sheet-tab').length, 3, 'tab bar renders');
+                S.clearWorkbook();
+                set('A1', '=Sheet2!A1');
+                S.addSheet(); set('A1', '=Sheet1!A1');
+                eq(disp('A1'), '#CIRC!', 'cross-sheet cycle detected');
+
+                log('=== ODS workbook + charts + compression ===', 'info');
+                S.clearWorkbook();
+                set('A1', 'Item'); set('B1', 'Qty');
+                set('A2', 'apples'); set('B2', '3');
+                set('A3', 'pears'); set('B3', '5');
+                set('B4', '=SUM(B2:B3)');
+                set('C1', '2026-12-13');
+                doc.getElementById('chartType').value = 'bar';
+                doc.getElementById('chartRange').value = 'A2:B3';
+                doc.getElementById('chartTitle').value = 'Fruit';
+                w.insertChart();
+                S.addSheet('My Data');
+                set('A1', '=Sheet1!B4*2');
+                // Export with the chart's sheet inactive on purpose.
+                eq(S.formulaToODF('SUM(Sheet2!A1:A3)'), 'of:=SUM([$Sheet2.A1:.A3])',
+                   'ODS cross-sheet translation');
+                eq(S.formulaFromODF('of:=SUM([$Sheet2.A1:.A3])', 'Sheet1'),
+                   'SUM(Sheet2!A1:A3)', 'ODS cross-sheet import translation');
+                const odsBytes = await S.buildODSCompressed();
+                const odsView = new DataView(odsBytes.buffer,
+                    odsBytes.byteOffset, odsBytes.byteLength);
+                eq(odsView.getUint16(8, true), 0, 'ODS mimetype stored first');
+                const parsed = await S.parseODS(odsBytes);
+                eq(parsed.sheetCount, 2, 'ODS exports all sheets');
+                eq(parsed.sheets[1].cells.A1.value, '=((Sheet1!B4*2))',
+                   'ODS cross-sheet formula roundtrip');
+                eq(parsed.sheets[0].cells.C1.value, '2026-12-13',
+                   'ODS date-value roundtrip');
+                eq(parsed.chartCount, 1, 'ODS chart exported + imported');
+                eq(parsed.sheets[0].charts[0].range, 'A2:B3', 'ODS chart range');
+                await S.importODSBuffer(odsBytes, 'test.ods');
+                eq(S.sheets.length, 2, 'ODS import loads workbook');
+                eq(S.getCellDisplay('A1', 1), 16, 'ODS imported cross-sheet value');
+                S.clearWorkbook();
             } catch (e) {
                 log('Test run error: ' + e.message, 'fail');
                 results.push({ pass: false, message: 'exception: ' + e.message });

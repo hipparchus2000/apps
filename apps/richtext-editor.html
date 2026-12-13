@@ -27,7 +27,11 @@
             --editor-focus: #fafafa;
             --th-bg: #ecf0f1;
             --code-bg: #f4f4f4;
-            --page-width: 1000px;
+            --page-width: 210mm;
+            --page-margin-top: 20mm;
+            --page-margin-bottom: 20mm;
+            --page-margin-left: 15mm;
+            --page-margin-right: 15mm;
         }
         html[data-theme="dark"] {
             --bg: #16181b;
@@ -101,7 +105,8 @@
         .find-bar label { font-size: 12px; color: var(--muted); display: flex; gap: 3px; align-items: center; }
         #editor {
             min-height: 500px;
-            padding: 30px;
+            padding: var(--page-margin-top) var(--page-margin-right)
+                     var(--page-margin-bottom) var(--page-margin-left);
             outline: none;
             font-size: 16px;
             line-height: 1.6;
@@ -114,7 +119,7 @@
             color: var(--muted);
             pointer-events: none;
             position: absolute;
-            top: 30px; left: 30px;
+            top: var(--page-margin-top); left: var(--page-margin-left);
         }
         #editor h1 { font-size: 2em; margin: 0.6em 0 0.4em; line-height: 1.25; }
         #editor h2 { font-size: 1.5em; margin: 0.7em 0 0.35em; line-height: 1.3; }
@@ -174,40 +179,43 @@
         .btn-primary:hover { background: var(--accent-dark); }
         .btn-danger { background: #e74c3c; color: #fff; border-color: #c0392b; }
         .btn-danger:hover { background: #c0392b; }
-        .print-only { display: none; }
-
-        @page {
-            margin: 20mm 15mm 20mm 15mm;
-            @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #666; }
+        .hf-preview {
+            padding: 6px var(--page-margin-right) 6px var(--page-margin-left);
+            font-size: 12px; color: var(--muted); min-height: 26px;
+            white-space: pre-wrap; overflow-wrap: break-word;
         }
+        .hf-preview.empty { display: none; }
+        #headerPreview { border-bottom: 1px dashed var(--border); }
+        #footerPreview { border-top: 1px dashed var(--border); }
+        #pageSetupModal .modal-content { max-width: 640px; max-height: 92vh; overflow-y: auto; }
+        .modal-content label select { width: 100%; margin-top: 4px; padding: 9px; }
+        .modal-row .grow { flex: 3; }
+        .modal-content label.checkbox-label {
+            display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text);
+        }
+        .modal-content label.checkbox-label input { width: auto; margin: 0; }
+        .field-token-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+            font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+        .field-token-row button { padding: 4px 8px; font-size: 12px; }
+
+        /* @page size/margins/header/footer margin boxes are generated from
+           the document's page setup into #pageSetupStyle (see applyPageSetup). */
         @media print {
             body { background: #fff !important; color: #000 !important; padding: 0; }
             .container { max-width: none; box-shadow: none; border-radius: 0; background: #fff !important; overflow: visible; }
-            .header, .toolbar, .find-bar, .status-bar, .modal { display: none !important; }
+            .header, .toolbar, .find-bar, .status-bar, .modal, .hf-preview { display: none !important; }
             #editor { min-height: auto; padding: 0; background: #fff !important; color: #000 !important; font-size: 12pt; }
             #editor:empty::before, #editor.is-empty::before { content: none; }
             #editor a { color: #000; }
             #editor img, #editor table { max-width: 100%; }
             #editor table { page-break-inside: auto; }
             #editor tr { page-break-inside: avoid; }
-            .print-only {
-                display: flex; justify-content: space-between; gap: 20px;
-                position: fixed; left: 0; right: 0;
-                font-size: 9pt; color: #666;
-            }
-            .print-header { top: -12mm; }
-            .print-footer { bottom: -12mm; }
         }
     </style>
+    <style id="pageSetupStyle">@page { size: 210mm 297mm; margin: 20mm 15mm 20mm 15mm; @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #444444; } }</style>
 </head>
 <body>
     <div class="container">
-        <div class="print-only print-header" aria-hidden="true">
-            <span id="printFilename"></span><span id="printDate"></span>
-        </div>
-        <div class="print-only print-footer" aria-hidden="true">
-            <span id="printFilenameFooter"></span><span>Rich Text Editor</span>
-        </div>
         <div class="header"><h1>Rich Text Editor</h1></div>
 
         <div class="toolbar" role="toolbar" aria-label="Formatting toolbar">
@@ -223,6 +231,7 @@
                     <option value="odt">OpenDocument (.odt)</option>
                 </select>
                 <button type="button" onclick="printDocument()" title="Print document (Ctrl/Cmd+P)">Print</button>
+                <button type="button" onclick="openPageSetup()" title="Page size, orientation, margins, header and footer">Page setup</button>
                 <input type="file" id="fileInput" accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt" onchange="loadDocument(event)">
                 <input type="file" id="imageInput" accept="image/*" onchange="insertImageFile(event)">
             </div>
@@ -311,13 +320,6 @@
 
             <div class="toolbar-group">
                 <button type="button" id="themeToggle" onclick="toggleTheme()" title="Toggle dark mode" aria-pressed="false">Dark</button>
-                <select id="widthSelect" aria-label="Page width" title="Page width" onchange="setPageWidth(this.value)">
-                    <option value="700px">Narrow page</option>
-                    <option value="900px">Medium page</option>
-                    <option value="1000px" selected>Normal page</option>
-                    <option value="1200px">Wide page</option>
-                    <option value="100%">Full width</option>
-                </select>
             </div>
         </div>
 
@@ -333,9 +335,11 @@
             <button type="button" onclick="closeFind()" title="Close find (Esc)" aria-label="Close find">&#10005;</button>
         </div>
 
+        <div id="headerPreview" class="hf-preview empty" title="Header (printed on every page)"></div>
         <div id="editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
              aria-label="Document editor" data-placeholder="Start typing your rich text document here..."></div>
 
+        <div id="footerPreview" class="hf-preview empty" title="Footer (printed on every page)"></div>
         <div class="status-bar">
             <span id="docMeta">untitled.jdoc</span>
             <span id="statusText" aria-live="polite">Ready</span>
@@ -398,6 +402,105 @@
             <div class="modal-actions">
                 <button type="button" onclick="closeModal()">Cancel</button>
                 <button type="button" class="btn-primary" onclick="confirmTable()">Insert table</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageSetupModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="pageSetupTitle">
+            <h2 id="pageSetupTitle">Page setup</h2>
+            <div class="modal-row">
+                <label>Page size
+                    <select id="pageSizeSelect">
+                        <option value="A4">A4 (210 &times; 297 mm)</option>
+                        <option value="A5">A5 (148 &times; 210 mm)</option>
+                        <option value="Letter">Letter (216 &times; 279 mm)</option>
+                        <option value="Legal">Legal (216 &times; 356 mm)</option>
+                    </select>
+                </label>
+                <label>Orientation
+                    <select id="pageOrientationSelect">
+                        <option value="portrait">Portrait</option>
+                        <option value="landscape">Landscape</option>
+                    </select>
+                </label>
+            </div>
+            <div class="modal-row">
+                <label>Top margin (mm)
+                    <input type="number" id="marginTopInput" min="0" max="100" step="1">
+                </label>
+                <label>Bottom margin (mm)
+                    <input type="number" id="marginBottomInput" min="0" max="100" step="1">
+                </label>
+                <label>Left margin (mm)
+                    <input type="number" id="marginLeftInput" min="0" max="100" step="1">
+                </label>
+                <label>Right margin (mm)
+                    <input type="number" id="marginRightInput" min="0" max="100" step="1">
+                </label>
+            </div>
+            <div class="modal-row">
+                <label class="grow">Header
+                    <input type="text" id="headerTextInput" placeholder="Header text (blank for none)">
+                </label>
+                <label>Align
+                    <select id="headerAlignSelect">
+                        <option value="left">Left</option>
+                        <option value="center">Centre</option>
+                        <option value="right">Right</option>
+                    </select>
+                </label>
+            </div>
+            <div class="modal-row">
+                <label class="grow">Footer
+                    <input type="text" id="footerTextInput" placeholder="Footer text (blank for none)">
+                </label>
+                <label>Align
+                    <select id="footerAlignSelect">
+                        <option value="left">Left</option>
+                        <option value="center">Centre</option>
+                        <option value="right">Right</option>
+                    </select>
+                </label>
+            </div>
+            <div class="field-token-row">
+                <span>Insert into the header/footer field last used:</span>
+                <button type="button" onclick="insertFieldToken('{page}')">Page number {page}</button>
+                <button type="button" onclick="insertFieldToken('{pages}')">Page count {pages}</button>
+            </div>
+            <label class="checkbox-label">
+                <input type="checkbox" id="differentFirstPageCheckbox" onchange="toggleFirstPageFields()">
+                Different first page header/footer
+            </label>
+            <div id="firstPageFields" style="display:none">
+                <div class="modal-row">
+                    <label class="grow">First page header
+                        <input type="text" id="firstHeaderTextInput" placeholder="First page header (blank for none)">
+                    </label>
+                    <label>Align
+                        <select id="firstHeaderAlignSelect">
+                            <option value="left">Left</option>
+                            <option value="center">Centre</option>
+                            <option value="right">Right</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="modal-row">
+                    <label class="grow">First page footer
+                        <input type="text" id="firstFooterTextInput" placeholder="First page footer (blank for none)">
+                    </label>
+                    <label>Align
+                        <select id="firstFooterAlignSelect">
+                            <option value="left">Left</option>
+                            <option value="center">Centre</option>
+                            <option value="right">Right</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="confirmPageSetup()">Apply</button>
             </div>
         </div>
     </div>
@@ -825,9 +928,141 @@
             return sanitizeHTML(out.join(''));
         }
 
-        // Validate + convert a loaded file's text. Returns sanitised HTML or
-        // throws. Nothing is renamed/applied by the caller unless this succeeds.
-        function parseLoadedDocument(filename, text) {
+        /* ---- Page setup: size / orientation / margins / header / footer ----
+           Model (also stored in .jdoc v2 and the autosave draft):
+           { layout: {size, orientation, margins:{top,bottom,left,right} (mm)},
+             header:{text,align}, footer:{text,align},
+             differentFirstPage, firstHeader:{text,align}, firstFooter:{text,align} }
+           Header/footer text may contain {page} and {pages} field tokens. */
+        var PAGE_SIZES_MM = {
+            A4: { width: 210, height: 297 },
+            A5: { width: 148, height: 210 },
+            Letter: { width: 215.9, height: 279.4 },
+            Legal: { width: 215.9, height: 355.6 }
+        };
+        function defaultPageSetup() {
+            return {
+                layout: { size: 'A4', orientation: 'portrait',
+                          margins: { top: 20, bottom: 20, left: 15, right: 15 } },
+                header: { text: '', align: 'center' },
+                footer: { text: 'Page {page} of {pages}', align: 'center' },
+                differentFirstPage: false,
+                firstHeader: { text: '', align: 'center' },
+                firstFooter: { text: '', align: 'center' }
+            };
+        }
+        function pageDimensionsMm(layout) {
+            var size = PAGE_SIZES_MM[layout.size] || PAGE_SIZES_MM.A4;
+            return layout.orientation === 'landscape'
+                ? { width: size.height, height: size.width }
+                : { width: size.width, height: size.height };
+        }
+        function normaliseHeaderFooter(value, fallback) {
+            var align = value && String(value.align || '').toLowerCase();
+            if (align === 'centre') align = 'center';
+            if (align !== 'left' && align !== 'center' && align !== 'right') {
+                align = fallback.align;
+            }
+            var text = value && typeof value.text === 'string'
+                ? value.text.replace(/\r\n?/g, ' ').replace(/\n/g, ' ').slice(0, 500)
+                : fallback.text;
+            return { text: text, align: align };
+        }
+        // Validate/clamp any page-setup-shaped input (file, draft, ODT import,
+        // settings dialog) into a complete, safe model. Margins are clamped
+        // so at least 20mm of content width/height always remains.
+        function normalisePageSetup(input) {
+            var out = defaultPageSetup();
+            if (!input || typeof input !== 'object') return out;
+            var layout = input.layout && typeof input.layout === 'object' ? input.layout : {};
+            Object.keys(PAGE_SIZES_MM).forEach(function (name) {
+                if (String(layout.size || '').toLowerCase() === name.toLowerCase()) {
+                    out.layout.size = name;
+                }
+            });
+            if (layout.orientation === 'landscape' || layout.orientation === 'portrait') {
+                out.layout.orientation = layout.orientation;
+            }
+            var dims = pageDimensionsMm(out.layout);
+            var margins = layout.margins && typeof layout.margins === 'object'
+                ? layout.margins : {};
+            [['top', dims.height], ['bottom', dims.height],
+             ['left', dims.width], ['right', dims.width]].forEach(function (pair) {
+                var value = Number(margins[pair[0]]);
+                if (isFinite(value)) {
+                    var max = Math.max(0, pair[1] / 2 - 10);
+                    out.layout.margins[pair[0]] =
+                        Math.round(Math.min(max, Math.max(0, value)) * 10) / 10;
+                }
+            });
+            out.header = normaliseHeaderFooter(input.header, out.header);
+            out.footer = normaliseHeaderFooter(input.footer, out.footer);
+            out.differentFirstPage = input.differentFirstPage === true;
+            out.firstHeader = normaliseHeaderFooter(input.firstHeader, out.firstHeader);
+            out.firstFooter = normaliseHeaderFooter(input.firstFooter, out.firstFooter);
+            return out;
+        }
+        // CSS content value for a header/footer: quoted text interleaved with
+        // counter(page) / counter(pages) for the {page} / {pages} tokens.
+        function headerFooterCssContent(text) {
+            var parts = String(text || '').split(/(\{page\}|\{pages\})/);
+            var out = [];
+            parts.forEach(function (part) {
+                if (part === '{page}') out.push('counter(page)');
+                else if (part === '{pages}') out.push('counter(pages)');
+                else if (part) {
+                    out.push('"' + part.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+                        .replace(/[\u0000-\u001f]/g, ' ') + '"');
+                }
+            });
+            return out.length ? out.join(' ') : 'none';
+        }
+        // @page rules honouring the layout, with header/footer in the page
+        // margin boxes. Browsers without margin-box support (older Firefox/
+        // Safari) still get the size and margins; the header/footer text is
+        // then left to the browser's own print header/footer.
+        function printCssForPageSetup(input) {
+            var setup = normalisePageSetup(input);
+            var dims = pageDimensionsMm(setup.layout);
+            var m = setup.layout.margins;
+            function boxes(header, footer, overrideAll) {
+                var map = { 'top-left': 'none', 'top-center': 'none', 'top-right': 'none',
+                            'bottom-left': 'none', 'bottom-center': 'none',
+                            'bottom-right': 'none' };
+                var used = {};
+                if (header.text.trim()) {
+                    map['top-' + header.align] = headerFooterCssContent(header.text);
+                    used['top-' + header.align] = true;
+                }
+                if (footer.text.trim()) {
+                    map['bottom-' + footer.align] = headerFooterCssContent(footer.text);
+                    used['bottom-' + footer.align] = true;
+                }
+                return Object.keys(map).filter(function (box) {
+                    return overrideAll || used[box];
+                }).map(function (box) {
+                    return '@' + box + ' { content: ' + map[box] +
+                        '; font-size: 9pt; color: #444444; }';
+                }).join(' ');
+            }
+            var base = 'size: ' + dims.width + 'mm ' + dims.height + 'mm; margin: ' +
+                m.top + 'mm ' + m.right + 'mm ' + m.bottom + 'mm ' + m.left + 'mm;';
+            var css = '@page { ' + base + ' ' +
+                boxes(setup.header, setup.footer, false) + ' }';
+            if (setup.differentFirstPage) {
+                // overrideAll so a regular header/footer box is suppressed on
+                // page 1 when the first-page version is blank or elsewhere.
+                css += ' @page :first { ' + base + ' ' +
+                    boxes(setup.firstHeader, setup.firstFooter, true) + ' }';
+            }
+            return css;
+        }
+
+        // Validate + convert a loaded file's text. Returns {html, pageSetup}
+        // or throws. Nothing is renamed/applied by the caller unless this
+        // succeeds. Formats without page setup get the default layout, so a
+        // previous document's header/footer never leaks into an import.
+        function parseDocumentFile(filename, text) {
             var ext = (String(filename).split('.').pop() || '').toLowerCase();
             if (ext === 'jdoc' || ext === 'json') {
                 var data = JSON.parse(text); // throws on invalid JSON
@@ -836,26 +1071,39 @@
                 }
                 // .jdoc files carry a format marker; legacy .json saves have
                 // none (version was the string '1.0'). Reject other formats.
+                // v1 has no pageSetup; v2 adds layout/header/footer.
                 if (data.format !== undefined && data.format !== 'jdoc') {
                     throw new Error('Unsupported document format: ' + data.format);
                 }
-                if (data.version !== undefined && data.version !== 1 && data.version !== '1.0') {
+                if (data.version !== undefined && data.version !== 1 &&
+                    data.version !== '1.0' && data.version !== 2) {
                     throw new Error('Unsupported document version: ' + data.version);
                 }
-                return sanitizeHTML(data.content);
+                return { html: sanitizeHTML(data.content),
+                         pageSetup: normalisePageSetup(data.pageSetup) };
             }
-            if (ext === 'txt') return textToHTML(text);
-            if (ext === 'md' || ext === 'markdown') return markdownToHTML(text);
+            if (ext === 'txt') {
+                return { html: textToHTML(text), pageSetup: defaultPageSetup() };
+            }
+            if (ext === 'md' || ext === 'markdown') {
+                return { html: markdownToHTML(text), pageSetup: defaultPageSetup() };
+            }
             if (ext === 'html' || ext === 'htm') {
                 var doc = new DOMParser().parseFromString(String(text), 'text/html');
-                return sanitizeHTML(doc.body.innerHTML);
+                return { html: sanitizeHTML(doc.body.innerHTML),
+                         pageSetup: defaultPageSetup() };
             }
             throw new Error('Unsupported file type: .' + ext);
         }
+        // Back-compat wrapper: sanitised HTML only.
+        function parseLoadedDocument(filename, text) {
+            return parseDocumentFile(filename, text).html;
+        }
 
         /* ---- ODT (OpenDocument Text) export / import ----
-           Hand-rolled, no library: a stored-entry zip writer (mimetype
-           first and stored, per the ODF spec) and a central-directory zip
+           Hand-rolled, no library: a zip writer that deflates entries with
+           CompressionStream (mimetype first and stored, per the ODF spec;
+           stored fallback) and a central-directory zip
            reader that inflates deflated entries (as LibreOffice writes)
            with DecompressionStream('deflate-raw'). Conversion covers the
            editor's own subset: headings, paragraphs, bold/italic/
@@ -942,8 +1190,13 @@
             return bytes;
         }
 
-        // Stored (uncompressed) zip. entries: [{name, data:Uint8Array|string}]
-        function zipStore(entries) {
+        function zipEntryData(entry) {
+            return typeof entry.data === 'string' ? encodeUTF8(entry.data) : entry.data;
+        }
+        // Zip from prepared entries: [{name, data, method, compressed}].
+        // CRC and uncompressed size always describe `data`; the stored bytes
+        // are `compressed` (identical to data for method 0 / stored).
+        function zipBuild(entries) {
             var chunks = [];
             var central = [];
             var offset = 0;
@@ -956,19 +1209,22 @@
             function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
             entries.forEach(function (entry) {
                 var nameBytes = encodeUTF8(entry.name);
-                var data = typeof entry.data === 'string' ? encodeUTF8(entry.data) : entry.data;
+                var data = entry.data;
+                var compressed = entry.compressed || data;
+                var method = entry.method || 0;
                 var crc = crc32(data);
                 var local = new Uint8Array([].concat(
-                    u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(dosTime), u16(dosDate),
-                    u32(crc), u32(data.length), u32(data.length),
+                    u32(0x04034b50), u16(20), u16(0x0800), u16(method), u16(dosTime), u16(dosDate),
+                    u32(crc), u32(compressed.length), u32(data.length),
                     u16(nameBytes.length), u16(0)));
-                chunks.push(local, nameBytes, data);
+                chunks.push(local, nameBytes, compressed);
                 central.push(new Uint8Array([].concat(
-                    u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0),
-                    u16(dosTime), u16(dosDate), u32(crc), u32(data.length), u32(data.length),
+                    u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(method),
+                    u16(dosTime), u16(dosDate), u32(crc), u32(compressed.length),
+                    u32(data.length),
                     u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0),
                     u32(0), u32(offset))), nameBytes);
-                offset += local.length + nameBytes.length + data.length;
+                offset += local.length + nameBytes.length + compressed.length;
             });
             var centralSize = central.reduce(function (sum, c) { return sum + c.length; }, 0);
             var end = new Uint8Array([].concat(
@@ -982,6 +1238,57 @@
                 pos += chunk.length;
             });
             return out;
+        }
+        // Stored (uncompressed) zip. entries: [{name, data:Uint8Array|string}]
+        function zipStore(entries) {
+            return zipBuild(entries.map(function (entry) {
+                var data = zipEntryData(entry);
+                return { name: entry.name, data: data, method: 0, compressed: data };
+            }));
+        }
+        function deflateRaw(bytes) {
+            var source;
+            try {
+                source = new Blob([bytes]).stream();
+            } catch (err) {
+                source = new Response(bytes).body;
+            }
+            var stream = source.pipeThrough(new CompressionStream('deflate-raw'));
+            return new Response(stream).arrayBuffer().then(function (buf) {
+                return new Uint8Array(buf);
+            });
+        }
+        // Deflated zip (method 8) via CompressionStream('deflate-raw'), as
+        // LibreOffice writes. The ODF mimetype entry stays first and stored
+        // (spec requirement, and it lets tools sniff the type); entries that
+        // do not shrink (already-compressed images) stay stored. Any failure
+        // — no CompressionStream, unsupported format — falls back to a fully
+        // stored zip rather than failing the export. Resolves to Uint8Array.
+        function zipDeflate(entries) {
+            var ordered = entries.slice();
+            var mimeIndex = -1;
+            ordered.forEach(function (entry, i) {
+                if (entry.name === 'mimetype') mimeIndex = i;
+            });
+            if (mimeIndex > 0) ordered.unshift(ordered.splice(mimeIndex, 1)[0]);
+            if (typeof CompressionStream === 'undefined') {
+                return Promise.resolve(zipStore(ordered));
+            }
+            var jobs = ordered.map(function (entry) {
+                var data = zipEntryData(entry);
+                var stored = { name: entry.name, data: data, method: 0, compressed: data };
+                if (entry.name === 'mimetype' || !data.length) {
+                    return Promise.resolve(stored);
+                }
+                return deflateRaw(data).then(function (compressed) {
+                    return compressed.length < data.length
+                        ? { name: entry.name, data: data, method: 8, compressed: compressed }
+                        : stored;
+                }, function () { return stored; });
+            });
+            return Promise.all(jobs).then(zipBuild, function () {
+                return zipStore(ordered);
+            });
         }
 
         function inflateRaw(bytes) {
@@ -1097,6 +1404,112 @@
         }
 
         function escapeXML(s) { return escapeHTML(s); }
+        // ODF collapses runs of spaces/tabs/newlines; spell them out.
+        function odfEncodeText(text, preserve) {
+            var out = '';
+            var i = 0;
+            text = String(text);
+            if (!preserve) text = text.replace(/[\r\n]+/g, ' ');
+            while (i < text.length) {
+                var ch = text[i];
+                if (ch === ' ') {
+                    var run = 0;
+                    while (i < text.length && text[i] === ' ') { run++; i++; }
+                    out += ' ';
+                    if (run > 1) out += '<text:s text:c="' + (run - 1) + '"/>';
+                } else if (ch === '\t') {
+                    out += '<text:tab/>'; i++;
+                } else if (ch === '\n') {
+                    out += '<text:line-break/>'; i++;
+                } else {
+                    var start = i;
+                    while (i < text.length && ' \t\n'.indexOf(text[i]) === -1) i++;
+                    out += escapeXML(text.slice(start, i));
+                }
+            }
+            return out;
+        }
+        // Header/footer text -> ODF inline XML, with {page}/{pages} tokens
+        // becoming real page-number / page-count fields.
+        function headerFooterToOdf(text) {
+            return String(text || '').split(/(\{page\}|\{pages\})/).map(function (part) {
+                if (part === '{page}') {
+                    return '<text:page-number text:select-page="current">1</text:page-number>';
+                }
+                if (part === '{pages}') return '<text:page-count>1</text:page-count>';
+                return odfEncodeText(part, false);
+            }).join('');
+        }
+        function mmToCm(mm) {
+            return (Math.round(mm * 100) / 1000).toFixed(3)
+                .replace(/0+$/, '').replace(/\.$/, '') + 'cm';
+        }
+        // styles.xml page layout + master page (with header/footer) for a
+        // page setup. Returns {automatic, master} XML fragments.
+        function odtPageStylesXML(input) {
+            var setup = normalisePageSetup(input);
+            var dims = pageDimensionsMm(setup.layout);
+            var m = setup.layout.margins;
+            function alignAttr(hf) {
+                return hf.align === 'center' ? 'center'
+                    : hf.align === 'right' ? 'end' : 'start';
+            }
+            function paraStyle(name, hf) {
+                return '<style:style style:name="' + name + '" style:family="paragraph">' +
+                    '<style:paragraph-properties fo:text-align="' + alignAttr(hf) + '"/>' +
+                    '<style:text-properties fo:font-size="9pt" ' +
+                    'style:font-name="Liberation Serif"/></style:style>';
+            }
+            function hfElement(tag, hf, styleName, always) {
+                if (!always && !hf.text.trim()) return '';
+                return '<style:' + tag + '><text:p text:style-name="' + styleName + '">' +
+                    headerFooterToOdf(hf.text) + '</text:p></style:' + tag + '>';
+            }
+            var hasHeader = !!(setup.header.text.trim() ||
+                (setup.differentFirstPage && setup.firstHeader.text.trim()));
+            var hasFooter = !!(setup.footer.text.trim() ||
+                (setup.differentFirstPage && setup.firstFooter.text.trim()));
+            var automatic = paraStyle('HeaderPara', setup.header) +
+                paraStyle('FooterPara', setup.footer) +
+                paraStyle('HeaderFirstPara', setup.firstHeader) +
+                paraStyle('FooterFirstPara', setup.firstFooter) +
+                '<style:page-layout style:name="Mpm1">' +
+                '<style:page-layout-properties fo:page-width="' + mmToCm(dims.width) +
+                '" fo:page-height="' + mmToCm(dims.height) +
+                '" style:print-orientation="' + setup.layout.orientation +
+                '" fo:margin-top="' + mmToCm(m.top) +
+                '" fo:margin-bottom="' + mmToCm(m.bottom) +
+                '" fo:margin-left="' + mmToCm(m.left) +
+                '" fo:margin-right="' + mmToCm(m.right) + '"/>' +
+                (hasHeader
+                    ? '<style:header-style><style:header-footer-properties ' +
+                      'fo:min-height="0.5cm" fo:margin-left="0cm" fo:margin-right="0cm" ' +
+                      'fo:margin-bottom="0.3cm"/></style:header-style>' : '') +
+                (hasFooter
+                    ? '<style:footer-style><style:header-footer-properties ' +
+                      'fo:min-height="0.5cm" fo:margin-left="0cm" fo:margin-right="0cm" ' +
+                      'fo:margin-top="0.3cm"/></style:footer-style>' : '') +
+                '</style:page-layout>';
+            // When a different first page is wanted, all four elements are
+            // emitted even when blank: a blank header-first stops page 1
+            // inheriting the regular header, and LibreOffice ignores
+            // header-first altogether unless a regular header element (even
+            // an empty one) enables the header area. Likewise for footers.
+            var master = '<style:master-page style:name="Standard" ' +
+                'style:page-layout-name="Mpm1">' +
+                hfElement('header', setup.header, 'HeaderPara',
+                    setup.differentFirstPage) +
+                (setup.differentFirstPage
+                    ? hfElement('header-first', setup.firstHeader, 'HeaderFirstPara', true)
+                    : '') +
+                hfElement('footer', setup.footer, 'FooterPara',
+                    setup.differentFirstPage) +
+                (setup.differentFirstPage
+                    ? hfElement('footer-first', setup.firstFooter, 'FooterFirstPara', true)
+                    : '') +
+                '</style:master-page>';
+            return { automatic: automatic, master: master };
+        }
         var NAMED_COLOURS = {
             black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000',
             blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500', purple: '#800080',
@@ -1209,7 +1622,7 @@
             return xml + '</office:font-face-decls>';
         }
 
-        function htmlToOdt(html, title) {
+        function buildOdtEntries(html, title, pageSetup) {
             var doc = new DOMParser().parseFromString(sanitizeHTML(html), 'text/html');
             var ctx = {
                 fonts: { 'Courier New': 1 },
@@ -1276,30 +1689,8 @@
                 return ctx.cellStyles[key];
             }
 
-            // ODF collapses runs of spaces/tabs/newlines; spell them out.
             function encodeOdfText(text, preserve) {
-                var out = '';
-                var i = 0;
-                text = String(text);
-                if (!preserve) text = text.replace(/[\r\n]+/g, ' ');
-                while (i < text.length) {
-                    var ch = text[i];
-                    if (ch === ' ') {
-                        var run = 0;
-                        while (i < text.length && text[i] === ' ') { run++; i++; }
-                        out += ' ';
-                        if (run > 1) out += '<text:s text:c="' + (run - 1) + '"/>';
-                    } else if (ch === '\t') {
-                        out += '<text:tab/>'; i++;
-                    } else if (ch === '\n') {
-                        out += '<text:line-break/>'; i++;
-                    } else {
-                        var start = i;
-                        while (i < text.length && ' \t\n'.indexOf(text[i]) === -1) i++;
-                        out += escapeXML(text.slice(start, i));
-                    }
-                }
-                return out;
+                return odfEncodeText(text, preserve);
             }
             function deriveFmt(fmt, el) {
                 var next = {};
@@ -1649,16 +2040,14 @@
                 '<office:automatic-styles>' + automaticStyles + '</office:automatic-styles>' +
                 '<office:body><office:text>' + bodyXml + '</office:text></office:body>' +
                 '</office:document-content>';
+            var pageStyles = odtPageStylesXML(pageSetup);
             var stylesXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
                 '<office:document-styles ' + ns + ' office:version="1.2">' +
                 odtFontFaceDeclsXML(ctx.fonts) +
                 '<office:styles>' + odtNamedStylesXML() + '</office:styles>' +
-                '<office:automatic-styles><style:page-layout style:name="Mpm1">' +
-                '<style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" ' +
-                'fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" ' +
-                'fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>' +
-                '<office:master-styles><style:master-page style:name="Standard" ' +
-                'style:page-layout-name="Mpm1"/></office:master-styles>' +
+                '<office:automatic-styles>' + pageStyles.automatic +
+                '</office:automatic-styles>' +
+                '<office:master-styles>' + pageStyles.master + '</office:master-styles>' +
                 '</office:document-styles>';
             var nowIso = new Date().toISOString().replace(/\.\d+Z$/, '');
             var metaXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -1691,7 +2080,17 @@
             ctx.pictures.forEach(function (pic) {
                 entries.push({ name: pic.name, data: pic.data });
             });
-            return zipStore(entries);
+            return entries;
+        }
+        // Synchronous stored-entry ODT (kept for callers/tests that need
+        // bytes immediately); the Export menu uses the compressed variant.
+        function htmlToOdt(html, title, pageSetup) {
+            return zipStore(buildOdtEntries(html, title, pageSetup));
+        }
+        // Compressed ODT: deflated entries, mimetype stored first, stored
+        // fallback when CompressionStream is unavailable. Promise<Uint8Array>.
+        function htmlToOdtCompressed(html, title, pageSetup) {
+            return zipDeflate(buildOdtEntries(html, title, pageSetup));
         }
 
         /* ---- ODT -> HTML ---- */
@@ -1732,6 +2131,7 @@
                 entry.family = odfAttr(el, 'family') || entry.family;
                 entry.parent = odfAttr(el, 'parent-style-name') || entry.parent;
                 entry.display = odfAttr(el, 'display-name') || entry.display;
+                entry.masterPage = odfAttr(el, 'master-page-name') || entry.masterPage;
                 [['text-properties', 'text'], ['paragraph-properties', 'para'],
                  ['table-cell-properties', 'cell']].forEach(function (pair) {
                     odfChildren(el, pair[0]).forEach(function (propsEl) {
@@ -1786,6 +2186,222 @@
             }
             return resolved;
         }
+        function odfLengthToMm(value) {
+            if (!value) return null;
+            var m = String(value).trim().match(/^(-?[\d.]+)(cm|mm|in|pt|pc|px)?$/);
+            if (!m) return null;
+            var n = parseFloat(m[1]);
+            switch (m[2] || 'cm') {
+                case 'cm': return n * 10;
+                case 'mm': return n;
+                case 'in': return n * 25.4;
+                case 'pt': return n * 25.4 / 72;
+                case 'pc': return n * 25.4 / 6;
+                case 'px': return n * 25.4 / 96;
+            }
+            return null;
+        }
+        // Text of a header/footer paragraph, with page-number/page-count
+        // fields turned back into {page}/{pages} tokens. Other fields
+        // (date, title, chapter, ...) keep their cached display text.
+        function odfHeaderFooterParaText(node) {
+            var out = '';
+            Array.prototype.forEach.call(node.childNodes, function (child) {
+                if (child.nodeType === 3) { out += child.nodeValue; return; }
+                if (child.nodeType !== 1) return;
+                var local = odfLocal(child);
+                if (local === 'page-number') out += '{page}';
+                else if (local === 'page-count') out += '{pages}';
+                else if (local === 's') {
+                    var count = parseInt(odfAttr(child, 'c') || '1', 10) || 1;
+                    out += new Array(count + 1).join(' ');
+                } else if (local === 'tab') out += '\t';
+                else if (local === 'line-break') out += ' ';
+                else if (/^(date|time|title|chapter|file-name|author-name|sender-.*|initial-creator|creation-date|creation-time|modification-date|modification-time|print-date|print-time|document-statistic|word-count|paragraph-count|character-count|table-count|image-count|object-count|page-variable-get|user-field-get|variable-get|sequence|bookmark|reference-get)$/.test(local)) {
+                    out += child.textContent || '';
+                } else {
+                    out += odfHeaderFooterParaText(child);
+                }
+            });
+            return out;
+        }
+        // One style:header/footer(-first/-left) element -> {text, align,
+        // paragraphs}. Multiple paragraphs flatten to one line (the editor's
+        // header/footer model is a single aligned line).
+        function odfHeaderFooterValue(el, styles, defaultAlign) {
+            if (!el) return { text: '', align: defaultAlign, paragraphs: 0 };
+            var paras = Array.prototype.filter.call(el.childNodes, function (child) {
+                return child.nodeType === 1 &&
+                    (odfLocal(child) === 'p' || odfLocal(child) === 'h');
+            });
+            if (!paras.length) paras = odfDescendants(el, 'p');
+            var texts = [];
+            var align = defaultAlign;
+            paras.forEach(function (para) {
+                var text = odfHeaderFooterParaText(para).trim();
+                if (!text) return;
+                if (!texts.length) {
+                    var resolved = resolveOdfStyle(styles, odfAttr(para, 'style-name'));
+                    var rawAlign = (resolved.para['fo:text-align'] || '').toLowerCase();
+                    if (rawAlign === 'center') align = 'center';
+                    else if (rawAlign === 'end' || rawAlign === 'right') align = 'right';
+                    else if (rawAlign === 'start' || rawAlign === 'left' ||
+                             rawAlign === 'justify') align = 'left';
+                }
+                texts.push(text);
+            });
+            return { text: texts.join(' '), align: align, paragraphs: texts.length };
+        }
+        // Page layout + header/footer from an ODT's styles/content docs.
+        // Handles both first-page mechanisms: style:header-first/footer-first
+        // on the master page, and LibreOffice's separate "First Page" master
+        // page whose style:next-style-name points at the regular master.
+        // Returns {pageSetup, notes}.
+        function extractOdfPageSetup(docs, styles) {
+            var layouts = {};
+            var mastersByName = {};
+            var masterOrder = [];
+            docs.forEach(function (doc) {
+                if (!doc || !doc.documentElement) return;
+                odfDescendants(doc.documentElement, 'page-layout').forEach(function (el) {
+                    var name = odfAttr(el, 'name');
+                    if (!name) return;
+                    var props = odfChildren(el, 'page-layout-properties')[0];
+                    if (!props) return;
+                    var layout = { name: name, margins: {} };
+                    layout.widthMm = odfLengthToMm(odfAttr(props, 'page-width'));
+                    layout.heightMm = odfLengthToMm(odfAttr(props, 'page-height'));
+                    layout.orientation = odfAttr(props, 'print-orientation');
+                    var shorthand = odfLengthToMm(odfAttr(props, 'margin'));
+                    ['top', 'bottom', 'left', 'right'].forEach(function (side) {
+                        var value = odfLengthToMm(odfAttr(props, 'margin-' + side));
+                        layout.margins[side] = value === null ? shorthand : value;
+                    });
+                    layouts[name] = layout;
+                });
+                odfDescendants(doc.documentElement, 'master-page').forEach(function (el) {
+                    var name = odfAttr(el, 'name');
+                    if (!name) return;
+                    if (!mastersByName[name]) masterOrder.push(name);
+                    mastersByName[name] = {
+                        name: name,
+                        display: odfAttr(el, 'display-name') || '',
+                        pageLayoutName: odfAttr(el, 'page-layout-name'),
+                        next: odfAttr(el, 'next-style-name'),
+                        header: odfChildren(el, 'header')[0] || null,
+                        footer: odfChildren(el, 'footer')[0] || null,
+                        headerFirst: odfChildren(el, 'header-first')[0] || null,
+                        footerFirst: odfChildren(el, 'footer-first')[0] || null,
+                        headerLeft: odfChildren(el, 'header-left')[0] || null,
+                        footerLeft: odfChildren(el, 'footer-left')[0] || null
+                    };
+                });
+            });
+            var masters = masterOrder.map(function (name) { return mastersByName[name]; });
+            var notes = [];
+            var setup = defaultPageSetup();
+            // An imported document with no header/footer elements has none;
+            // do not invent the editor's default page-number footer.
+            setup.header = { text: '', align: 'left' };
+            setup.footer = { text: '', align: 'center' };
+            setup.firstHeader = { text: '', align: 'left' };
+            setup.firstFooter = { text: '', align: 'center' };
+            if (!masters.length && !Object.keys(layouts).length) {
+                return { pageSetup: setup, notes: notes };
+            }
+            var primary = null;
+            masters.forEach(function (master) {
+                if (!primary && /^(standard|default|html)$/i.test(master.name)) {
+                    primary = master;
+                }
+            });
+            if (!primary) {
+                masters.forEach(function (master) {
+                    if (!primary && master.next && mastersByName[master.next] &&
+                        master.next !== master.name) {
+                        primary = mastersByName[master.next];
+                    }
+                });
+            }
+            if (!primary) {
+                primary = masters.filter(function (master) {
+                    return !/first/i.test(master.name + ' ' + master.display);
+                })[0] || masters[0] || null;
+            }
+            var firstMaster = null;
+            masters.forEach(function (master) {
+                if (primary && master !== primary && master.next === primary.name &&
+                    (!firstMaster || /first/i.test(master.name + ' ' + master.display))) {
+                    firstMaster = master;
+                }
+            });
+            var layout = (primary && layouts[primary.pageLayoutName]) ||
+                (firstMaster && layouts[firstMaster.pageLayoutName]) ||
+                layouts[Object.keys(layouts)[0]] || null;
+            if (layout && layout.widthMm && layout.heightMm) {
+                var landscape = layout.orientation === 'landscape' ||
+                    (layout.orientation !== 'portrait' && layout.widthMm > layout.heightMm);
+                var portraitW = Math.min(layout.widthMm, layout.heightMm);
+                var portraitH = Math.max(layout.widthMm, layout.heightMm);
+                var best = null, bestDiff = Infinity;
+                Object.keys(PAGE_SIZES_MM).forEach(function (name) {
+                    var size = PAGE_SIZES_MM[name];
+                    var diff = Math.abs(size.width - portraitW) +
+                        Math.abs(size.height - portraitH);
+                    if (diff < bestDiff) { bestDiff = diff; best = name; }
+                });
+                setup.layout.size = best;
+                setup.layout.orientation = landscape ? 'landscape' : 'portrait';
+                if (bestDiff > 3) {
+                    notes.push('page size ' + Math.round(layout.widthMm) + '×' +
+                        Math.round(layout.heightMm) + 'mm approximated as ' + best);
+                }
+                ['top', 'bottom', 'left', 'right'].forEach(function (side) {
+                    if (layout.margins[side] !== null &&
+                        layout.margins[side] !== undefined) {
+                        setup.layout.margins[side] =
+                            Math.round(layout.margins[side] * 10) / 10;
+                    }
+                });
+            }
+            if (primary) {
+                var header = odfHeaderFooterValue(
+                    primary.header || primary.headerLeft, styles, 'left');
+                var footer = odfHeaderFooterValue(
+                    primary.footer || primary.footerLeft, styles, 'center');
+                if (primary.header && primary.headerLeft &&
+                    odfHeaderFooterValue(primary.headerLeft, styles, 'left').text !==
+                        header.text) {
+                    notes.push('even-page (left) header ignored');
+                }
+                if (primary.footer && primary.footerLeft &&
+                    odfHeaderFooterValue(primary.footerLeft, styles, 'center').text !==
+                        footer.text) {
+                    notes.push('even-page (left) footer ignored');
+                }
+                if (header.paragraphs > 1 || footer.paragraphs > 1) {
+                    notes.push('multi-paragraph header/footer flattened to one line');
+                }
+                setup.header = { text: header.text, align: header.align };
+                setup.footer = { text: footer.text, align: footer.align };
+                if (firstMaster || primary.headerFirst || primary.footerFirst) {
+                    setup.differentFirstPage = true;
+                    var firstHeader = firstMaster
+                        ? odfHeaderFooterValue(firstMaster.header, styles, 'left')
+                        : primary.headerFirst
+                            ? odfHeaderFooterValue(primary.headerFirst, styles, 'left')
+                            : { text: setup.header.text, align: setup.header.align };
+                    var firstFooter = firstMaster
+                        ? odfHeaderFooterValue(firstMaster.footer, styles, 'center')
+                        : primary.footerFirst
+                            ? odfHeaderFooterValue(primary.footerFirst, styles, 'center')
+                            : { text: setup.footer.text, align: setup.footer.align };
+                    setup.firstHeader = { text: firstHeader.text, align: firstHeader.align };
+                    setup.firstFooter = { text: firstFooter.text, align: firstFooter.align };
+                }
+            }
+            return { pageSetup: normalisePageSetup(setup), notes: notes };
+        }
         function odfTextPropsToFmt(props, includeFontAndSize) {
             var fmt = {};
             var weight = props['fo:font-weight'];
@@ -1837,7 +2453,7 @@
             return out;
         }
 
-        // Resolves to {html, notes:[strings]}; html is sanitised.
+        // Resolves to {html, notes:[strings], pageSetup}; html is sanitised.
         function odtToHtml(buffer) {
             return readZipEntries(buffer).then(function (zip) {
                 if (!zip.files['content.xml']) {
@@ -1845,10 +2461,11 @@
                 }
                 var styles = {};
                 var listStyles = {};
+                var stylesDoc = null;
                 if (zip.files['styles.xml']) {
                     try {
-                        collectOdfStyles(parseOdfXml(zip.files['styles.xml'], 'styles.xml'),
-                            styles, listStyles);
+                        stylesDoc = parseOdfXml(zip.files['styles.xml'], 'styles.xml');
+                        collectOdfStyles(stylesDoc, styles, listStyles);
                     } catch (err) { /* styles are best-effort; content still converts */ }
                 }
                 var contentDoc = parseOdfXml(zip.files['content.xml'], 'content.xml');
@@ -2169,7 +2786,9 @@
                     !html.replace(/<p[^>]*>(\s|<br>)*<\/p>/g, '').trim()) {
                     html = '';
                 }
-                return { html: sanitizeHTML(html), notes: notes };
+                var page = extractOdfPageSetup([stylesDoc, contentDoc], styles);
+                return { html: sanitizeHTML(html), notes: notes.concat(page.notes),
+                         pageSetup: page.pageSetup };
             });
         }
 
@@ -2179,8 +2798,15 @@
                 htmlToMarkdown: htmlToMarkdown, htmlToText: htmlToText,
                 markdownToHTML: markdownToHTML, textToHTML: textToHTML,
                 countStats: countStats, parseLoadedDocument: parseLoadedDocument,
-                escapeHTML: escapeHTML, htmlToOdt: htmlToOdt, odtToHtml: odtToHtml,
-                zipStore: zipStore, readZipEntries: readZipEntries, crc32: crc32
+                escapeHTML: escapeHTML, htmlToOdt: htmlToOdt,
+                htmlToOdtCompressed: htmlToOdtCompressed, odtToHtml: odtToHtml,
+                zipStore: zipStore, zipDeflate: zipDeflate,
+                readZipEntries: readZipEntries, crc32: crc32,
+                defaultPageSetup: defaultPageSetup,
+                normalisePageSetup: normalisePageSetup,
+                pageDimensionsMm: pageDimensionsMm,
+                printCssForPageSetup: printCssForPageSetup,
+                parseDocumentFile: parseDocumentFile
             };
         }
 
@@ -2189,6 +2815,7 @@
         var DRAFT_KEY = 'richtext-editor-draft-v1';
         var PREFS_KEY = 'richtext-editor-prefs-v1';
         var currentFileName = 'untitled.jdoc';
+        var pageSetup = defaultPageSetup();
         var dirty = false;
         var clipboardData = '';
         var savedRange = null;
@@ -2243,6 +2870,7 @@
             try {
                 localStorage.setItem(DRAFT_KEY, JSON.stringify({
                     content: editor.innerHTML,
+                    pageSetup: pageSetup,
                     filename: currentFileName,
                     dirty: dirty,
                     savedAt: new Date().toISOString()
@@ -2676,6 +3304,8 @@
         function confirmNewDocument() {
             editor.innerHTML = '';
             currentFileName = 'untitled.jdoc';
+            pageSetup = defaultPageSetup();
+            applyPageSetup();
             clipboardData = '';
             savedRange = null;
             markClean();
@@ -2700,8 +3330,9 @@
             currentFileName = filename;
             var data = {
                 format: 'jdoc',
-                version: 1,
+                version: 2,
                 content: cleanedContent(),
+                pageSetup: normalisePageSetup(pageSetup),
                 timestamp: new Date().toISOString()
             };
             download(currentFileName, JSON.stringify(data, null, 2), 'application/json'); // .jdoc is JSON content
@@ -2725,7 +3356,8 @@
                     'img{max-width:100%;height:auto}\n' +
                     'ul.checklist{list-style:none;padding-left:0.4em}' +
                     'li.checked{color:#777;text-decoration:line-through}\n' +
-                    '@media print{body{margin:0;max-width:none}}\n</style>\n</head>\n<body>\n' +
+                    printCssForPageSetup(pageSetup) +
+                    '@media print{body{margin:0;max-width:none;padding:0}}\n</style>\n</head>\n<body>\n' +
                     content + '\n</body>\n</html>\n';
                 download(base + '.html', doc, 'text/html');
                 setStatus('Exported as ' + base + '.html');
@@ -2736,13 +3368,15 @@
                 download(base + '.txt', htmlToText(content), 'text/plain');
                 setStatus('Exported as ' + base + '.txt');
             } else if (format === 'odt') {
-                try {
-                    download(base + '.odt', htmlToOdt(content, base), ODT_MIME);
+                // Compressed entries (mimetype stored first); zipDeflate
+                // itself falls back to stored when compression is unavailable.
+                htmlToOdtCompressed(content, base, pageSetup).then(function (bytes) {
+                    download(base + '.odt', bytes, ODT_MIME);
                     setStatus('Exported as ' + base + '.odt');
-                } catch (err) {
+                }, function (err) {
                     setStatus('ODT export failed: ' + err.message);
                     alert('ODT export failed: ' + err.message);
-                }
+                });
             }
         }
         function triggerLoad() {
@@ -2754,9 +3388,11 @@
             if (!file) return;
             // Validate + convert BEFORE touching the document or its name,
             // then confirm replacement (warning about unsaved changes).
-            function offerLoaded(html, notes) {
+            function offerLoaded(html, notes, loadedPageSetup) {
                 function apply() {
                     editor.innerHTML = html;
+                    pageSetup = normalisePageSetup(loadedPageSetup);
+                    applyPageSetup();
                     currentFileName = file.name;
                     clipboardData = '';
                     savedRange = null;
@@ -2783,14 +3419,15 @@
             if (/\.odt$/i.test(file.name)) {
                 reader.onload = function (e) {
                     odtToHtml(e.target.result).then(function (result) {
-                        offerLoaded(result.html, result.notes);
+                        offerLoaded(result.html, result.notes, result.pageSetup);
                     }, loadFailed);
                 };
                 reader.readAsArrayBuffer(file);
             } else {
                 reader.onload = function (e) {
                     try {
-                        offerLoaded(parseLoadedDocument(file.name, String(e.target.result)));
+                        var parsed = parseDocumentFile(file.name, String(e.target.result));
+                        offerLoaded(parsed.html, null, parsed.pageSetup);
                     } catch (err) {
                         loadFailed(err);
                     }
@@ -3061,22 +3698,122 @@
             });
         });
 
-        /* ================= Print ================= */
-        function updatePrintMeta() {
-            var name = baseName(currentFileName);
-            var date = new Date().toLocaleDateString(undefined,
-                { year: 'numeric', month: 'long', day: 'numeric' });
-            document.getElementById('printFilename').textContent = name;
-            document.getElementById('printFilenameFooter').textContent = name;
-            document.getElementById('printDate').textContent = date;
+        /* ================= Page setup + print ================= */
+        // Reflect pageSetup on screen (page width, editor margins, header/
+        // footer previews) and in print (@page size/margins/margin boxes).
+        function applyPageSetup() {
+            pageSetup = normalisePageSetup(pageSetup);
+            var dims = pageDimensionsMm(pageSetup.layout);
+            var m = pageSetup.layout.margins;
+            var rootStyle = document.documentElement.style;
+            rootStyle.setProperty('--page-width', dims.width + 'mm');
+            rootStyle.setProperty('--page-margin-top', m.top + 'mm');
+            rootStyle.setProperty('--page-margin-bottom', m.bottom + 'mm');
+            rootStyle.setProperty('--page-margin-left', m.left + 'mm');
+            rootStyle.setProperty('--page-margin-right', m.right + 'mm');
+            document.getElementById('pageSetupStyle').textContent =
+                printCssForPageSetup(pageSetup);
+            [['headerPreview', pageSetup.header],
+             ['footerPreview', pageSetup.footer]].forEach(function (pair) {
+                var el = document.getElementById(pair[0]);
+                el.textContent = pair[1].text;
+                el.style.textAlign = pair[1].align;
+                el.classList.toggle('empty', !pair[1].text.trim());
+            });
+        }
+        var lastHeaderFooterField = null;
+        ['headerTextInput', 'footerTextInput',
+         'firstHeaderTextInput', 'firstFooterTextInput'].forEach(function (id) {
+            document.getElementById(id).addEventListener('focus', function (e) {
+                lastHeaderFooterField = e.target;
+            });
+        });
+        function insertFieldToken(token) {
+            var field = lastHeaderFooterField &&
+                document.contains(lastHeaderFooterField)
+                ? lastHeaderFooterField
+                : document.getElementById('footerTextInput');
+            var start = field.selectionStart === null || field.selectionStart === undefined
+                ? field.value.length : field.selectionStart;
+            var end = field.selectionEnd === null || field.selectionEnd === undefined
+                ? start : field.selectionEnd;
+            field.value = field.value.slice(0, start) + token + field.value.slice(end);
+            field.focus();
+            try { field.setSelectionRange(start + token.length, start + token.length); }
+            catch (err) { /* selection unsupported */ }
+        }
+        function toggleFirstPageFields() {
+            document.getElementById('firstPageFields').style.display =
+                document.getElementById('differentFirstPageCheckbox').checked ? '' : 'none';
+        }
+        function openPageSetup() {
+            var setup = normalisePageSetup(pageSetup);
+            document.getElementById('pageSizeSelect').value = setup.layout.size;
+            document.getElementById('pageOrientationSelect').value =
+                setup.layout.orientation;
+            document.getElementById('marginTopInput').value = setup.layout.margins.top;
+            document.getElementById('marginBottomInput').value =
+                setup.layout.margins.bottom;
+            document.getElementById('marginLeftInput').value = setup.layout.margins.left;
+            document.getElementById('marginRightInput').value =
+                setup.layout.margins.right;
+            document.getElementById('headerTextInput').value = setup.header.text;
+            document.getElementById('headerAlignSelect').value = setup.header.align;
+            document.getElementById('footerTextInput').value = setup.footer.text;
+            document.getElementById('footerAlignSelect').value = setup.footer.align;
+            document.getElementById('differentFirstPageCheckbox').checked =
+                setup.differentFirstPage;
+            document.getElementById('firstHeaderTextInput').value =
+                setup.firstHeader.text;
+            document.getElementById('firstHeaderAlignSelect').value =
+                setup.firstHeader.align;
+            document.getElementById('firstFooterTextInput').value =
+                setup.firstFooter.text;
+            document.getElementById('firstFooterAlignSelect').value =
+                setup.firstFooter.align;
+            toggleFirstPageFields();
+            lastHeaderFooterField = document.getElementById('footerTextInput');
+            openModal('pageSetupModal');
+        }
+        function confirmPageSetup() {
+            pageSetup = normalisePageSetup({
+                layout: {
+                    size: document.getElementById('pageSizeSelect').value,
+                    orientation: document.getElementById('pageOrientationSelect').value,
+                    margins: {
+                        top: Number(document.getElementById('marginTopInput').value),
+                        bottom: Number(document.getElementById('marginBottomInput').value),
+                        left: Number(document.getElementById('marginLeftInput').value),
+                        right: Number(document.getElementById('marginRightInput').value)
+                    }
+                },
+                header: { text: document.getElementById('headerTextInput').value,
+                          align: document.getElementById('headerAlignSelect').value },
+                footer: { text: document.getElementById('footerTextInput').value,
+                          align: document.getElementById('footerAlignSelect').value },
+                differentFirstPage:
+                    document.getElementById('differentFirstPageCheckbox').checked,
+                firstHeader: {
+                    text: document.getElementById('firstHeaderTextInput').value,
+                    align: document.getElementById('firstHeaderAlignSelect').value },
+                firstFooter: {
+                    text: document.getElementById('firstFooterTextInput').value,
+                    align: document.getElementById('firstFooterAlignSelect').value }
+            });
+            applyPageSetup();
+            closeModal();
+            markDirty(); // layout/header/footer are part of the document
+            setStatus('Page setup applied: ' + pageSetup.layout.size + ' ' +
+                pageSetup.layout.orientation);
+            editor.focus();
         }
         function printDocument() {
-            updatePrintMeta();
+            applyPageSetup();
             window.print();
         }
-        window.addEventListener('beforeprint', updatePrintMeta);
+        window.addEventListener('beforeprint', applyPageSetup);
 
-        /* ================= Preferences: theme + page width ================= */
+        /* ================= Preferences: theme ================= */
         function loadPrefs() {
             try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); }
             catch (err) { return {}; }
@@ -3097,11 +3834,6 @@
             var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
             applyTheme(next);
             savePrefs({ theme: next });
-        }
-        function setPageWidth(width) {
-            document.documentElement.style.setProperty('--page-width', width);
-            document.getElementById('widthSelect').value = width;
-            savePrefs({ width: width });
         }
 
         /* ================= Keyboard shortcuts ================= */
@@ -3170,25 +3902,37 @@
                 (typeof window.matchMedia === 'function' &&
                  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
             applyTheme(theme);
-            if (prefs.width) setPageWidth(prefs.width);
+            applyPageSetup();
 
             var restored = false;
             try {
                 var draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-                if (draft && typeof draft.content === 'string' && draft.content.trim() &&
-                    sanitizeHTML(draft.content) !== '<p>Start typing your rich text document here...</p>') {
-                    editor.innerHTML = sanitizeHTML(draft.content);
-                    if (typeof draft.filename === 'string' && draft.filename) {
-                        currentFileName = draft.filename;
+                if (draft && typeof draft === 'object') {
+                    if (draft.pageSetup) {
+                        pageSetup = normalisePageSetup(draft.pageSetup);
+                        applyPageSetup();
                     }
-                    dirty = draft.dirty !== false;
-                    restored = true;
+                    if (typeof draft.content === 'string' && draft.content.trim() &&
+                        sanitizeHTML(draft.content) !== '<p>Start typing your rich text document here...</p>') {
+                        editor.innerHTML = sanitizeHTML(draft.content);
+                        if (typeof draft.filename === 'string' && draft.filename) {
+                            currentFileName = draft.filename;
+                        }
+                        dirty = draft.dirty !== false;
+                        restored = true;
+                    } else if (draft.pageSetup) {
+                        // Layout-only draft (empty document): keep its name
+                        // and dirty flag so the setup is not silently lost.
+                        if (typeof draft.filename === 'string' && draft.filename) {
+                            currentFileName = draft.filename;
+                        }
+                        dirty = draft.dirty === true;
+                    }
                 }
             } catch (err) { /* corrupt draft: start empty */ }
             refreshEmptyClass();
             updateDocMeta();
             updateCounts();
-            updatePrintMeta();
             if (restored) setStatus('Draft restored from autosave');
             editor.focus();
         })();
