@@ -649,10 +649,10 @@ function renderRace(){
   if(p.boost>0){ /* speed lines */
     ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=3;
     for(i=0;i<10;i++){
-      var a=rand(i*7+Math.floor(G.t*14))*Math.PI*2;
-      var x1=W/2+Math.cos(a)*W*0.36,y1=H/2+Math.sin(a)*H*0.36;
+      var ang=rand(i*7+Math.floor(G.t*14))*Math.PI*2;
+      var x1=W/2+Math.cos(ang)*W*0.36,y1=H/2+Math.sin(ang)*H*0.36;
       ctx.beginPath();ctx.moveTo(x1,y1);
-      ctx.lineTo(W/2+Math.cos(a)*W*0.48,H/2+Math.sin(a)*H*0.48);ctx.stroke();
+      ctx.lineTo(W/2+Math.cos(ang)*W*0.48,H/2+Math.sin(ang)*H*0.48);ctx.stroke();
     }
   }
   drawHUD();
@@ -822,12 +822,12 @@ function renderIntro(){
   ctx.globalAlpha=1;
   /* title */
   var titleA=clamp((t-0.7)/1.1,0,1);
-  ctx.globalAlpha=titleA;ctx.textAlign='center';
+  ctx.globalAlpha=titleA;ctx.textAlign='center';ctx.textBaseline='alphabetic';
   ctx.font='bold 64px sans-serif';
   ctx.fillStyle='rgba(0,0,0,0.35)';ctx.fillText('CAPY KART',W/2+3,86);
   ctx.fillStyle='#fff8e1';ctx.fillText('CAPY KART',W/2,83);
   ctx.font='bold 24px sans-serif';ctx.fillStyle='#1b5e20';
-  ctx.fillText('· The Unhurried Grand Prix ·',W/2,118);
+  ctx.fillText('· The Unhurried Grand Prix ·',W/2,122);
   ctx.globalAlpha=1;
   if(t>4.6){
     ctx.font='bold 21px sans-serif';ctx.fillStyle='#ffffff';
