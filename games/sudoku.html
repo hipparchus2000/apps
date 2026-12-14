@@ -71,7 +71,7 @@ var SudokuLogic=(function(){
   }
   function countSolutions(g,limit){
     g=g.slice();var count=0;
-    (function rec(){
+    function rec(){
       if(count>=limit)return;
       var pick=pickCell(g);
       if(!pick){count++;return;}
@@ -79,7 +79,8 @@ var SudokuLogic=(function(){
         g[pick.i]=pick.cs[k];rec();g[pick.i]=0;
         if(count>=limit)return;
       }
-    })();
+    }
+    rec();
     return count;
   }
   function solve(g){
@@ -98,13 +99,14 @@ var SudokuLogic=(function(){
   }
   function fullGrid(){
     var g=[];for(var i=0;i<81;i++)g.push(0);
-    (function rec(){
+    function rec(){
       var pick=pickCell(g);
       if(!pick)return true;
       var cs=shuffled(pick.cs);
       for(var k=0;k<cs.length;k++){g[pick.i]=cs[k];if(rec())return true;g[pick.i]=0;}
       return false;
-    })();
+    }
+    rec();
     return g;
   }
   var TARGETS={easy:42,medium:33,hard:27};
@@ -119,10 +121,10 @@ var SudokuLogic=(function(){
       var i=order[n], j=80-i;
       if(puzzle[i]===0)continue;
       var cells=(j!==i&&puzzle[j]!==0&&clues-2>=target)?[i,j]:[i];
-      var saved=cells.map(function(x){return puzzle[x];});
-      cells.forEach(function(x){puzzle[x]=0;});
+      var saved=[];for(var q=0;q<cells.length;q++)saved.push(puzzle[cells[q]]);
+      for(var q2=0;q2<cells.length;q2++)puzzle[cells[q2]]=0;
       if(countSolutions(puzzle,2)!==1){
-        cells.forEach(function(x,k){puzzle[x]=saved[k];});
+        for(var q3=0;q3<cells.length;q3++)puzzle[cells[q3]]=saved[q3];
       }else clues-=cells.length;
     }
     return {puzzle:puzzle,solution:solution,clues:clues};
@@ -167,7 +169,7 @@ if(typeof document!=='undefined'&&document.getElementById&&document.getElementBy
     setTimeout(function(){
       var g=SudokuLogic.generate(diffSel.value);
       puzzle=g.puzzle;solution=g.solution;values=puzzle.slice();
-      given=puzzle.map(function(v){return v!==0;});
+      given=[];for(var gi=0;gi<puzzle.length;gi++)given.push(puzzle[gi]!==0);
       notes=[];for(var i=0;i<81;i++)notes.push([]);
       selected=-1;seconds=0;done=false;checkedWrong={};
       save();render();startTimer();
@@ -299,7 +301,7 @@ if(typeof document!=='undefined'&&document.getElementById&&document.getElementBy
     if(d&&d.puzzle&&d.puzzle.length===81&&d.solution){
       puzzle=d.puzzle;solution=d.solution;values=d.values;notes=d.notes||[];
       while(notes.length<81)notes.push([]);
-      given=puzzle.map(function(v){return v!==0;});
+      given=[];for(var gi=0;gi<puzzle.length;gi++)given.push(puzzle[gi]!==0);
       if(d.diff)diffSel.value=d.diff;
       seconds=d.seconds||0;done=!!d.done;restored=true;
     }
