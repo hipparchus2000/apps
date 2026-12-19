@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Golf 3D: nine holes over rolling terrain, club selection, wind and putting">
+<meta name="theme-color" content="#1e5631">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Golf 3D">
+<link rel="manifest" href="./golf.manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232e7d46'/%3E%3Cline x1='50' y1='85' x2='50' y2='25' stroke='white' stroke-width='5'/%3E%3Cpath d='M50 25 L82 36 L50 47 Z' fill='%23d92b2b'/%3E%3C/svg%3E">
+<title>Golf 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(160deg,#0e2f1c,#1e5631 60%,#2e7d46);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center;padding:10px}
+h1{font-size:26px;letter-spacing:1px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0;align-items:center}
+button{padding:9px 14px;font-size:15px;font-weight:600;border:none;border-radius:8px;cursor:pointer;background:#e8f3e8;color:#12351f}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.45;cursor:default}
+button.on{background:#f2c14e}
+#status{font-size:17px;font-weight:700;min-height:24px;text-align:center}
+#msg{min-height:22px;text-align:center;opacity:.92}
+#wrap{position:relative;width:min(98vw,980px)}
+canvas{width:100%;display:block;border-radius:10px;background:#87b5d6;touch-action:none;cursor:crosshair}
+#swingwrap{position:absolute;left:12px;right:12px;bottom:12px;height:26px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.65);border-radius:8px;overflow:hidden}
+#swing{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#f2c14e,#d33)}
+#sweet{position:absolute;top:0;bottom:0;left:46%;width:8%;background:rgba(255,255,255,.35);border-left:2px solid #fff;border-right:2px solid #fff}
+.help{opacity:.85;font-size:13px;max-width:980px;text-align:center;margin-top:8px;line-height:1.5}
+#card{font-size:14px;font-weight:600;text-align:center}
+</style>
+</head>
+<body>
+<h1>⛳ Golf 3D</h1>
+<div class="bar" id="clubs"></div>
+<div class="bar">
+  <button id="swingBtn">Swing (Space)</button>
+  <button id="viewBtn">Overview</button>
+  <button id="newRound">New round</button>
+  <span id="card"></span>
+</div>
+<div id="status"></div>
+<div id="msg">Left/right arrows or drag to aim. Press Swing once to start the power meter, again to set power, a third time in the white zone for a straight shot.</div>
+<div id="wrap">
+  <canvas id="cv" width="980" height="560"></canvas>
+  <div id="swingwrap"><div id="sweet"></div><div id="swing"></div></div>
+</div>
+<div class="help">Nine holes, par 36. Watch the wind (top-left arrow). Sand slows the ball and kills bounce; water costs a penalty stroke and a drop. On the green the putter is chosen for you — read the slope.</div>
+<script>
+'use strict';
+/* Golf 3D — original single-file game. Heightfield terrain rendered as
+   shaded polygons on canvas, projectile + rolling ball physics, no libraries. */
+function rng(seed){var s=seed>>>0;return function(){
+  s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+var CLUBS=[
+  {name:'Driver',loft:0.19,speed:68},
+  {name:'3 Wood',loft:0.26,speed:66},
+  {name:'5 Iron',loft:0.42,speed:56},
+  {name:'7 Iron',loft:0.58,speed:46},
+  {name:'9 Iron',loft:0.76,speed:36},
+  {name:'Wedge',loft:0.98,speed:26},
+  {name:'Putter',loft:0.0,speed:9}
+];
+/* Course: hole runs +x from tee (0,0) to green (len, bend). Units metres. */
+function makeHole(idx){
+  var r=rng(1234+idx*777);
+  var pars=[4,3,5,4,4,3,5,4,4];
+  var len=[340,150,470,310,360,165,500,330,380][idx];
+  var bend=(r()*2-1)*55;
+  var bumps=[];
+  for(var i=0;i<26;i++)bumps.push({x:r()*(len+160)-80,y:(r()*2-1)*150,
+    a:(r()*2-1)*7,rad:35+r()*80});
+  var sands=[],trees=[],water=null;
+  var ns=2+Math.floor(r()*3);
+  for(i=0;i<ns;i++){var t=0.25+r()*0.7;
+    sands.push({x:len*t,y:bend*t*t+(r()*2-1)*26,rad:9+r()*10});}
+  if(idx%3===1)water={x:len*(0.45+r()*0.3),y:bend*0.4+(r()*2-1)*20,rad:16+r()*12};
+  for(i=0;i<46;i++){var tx=r()*(len+120)-60,ty=(r()*2-1)*140;
+    if(Math.abs(ty-bend*Math.pow(Math.max(0,Math.min(1,tx/len)),2))>26)
+      trees.push({x:tx,y:ty,h:7+r()*6});}
+  return {idx:idx,par:pars[idx],len:len,bend:bend,bumps:bumps,sands:sands,
+    trees:trees,water:water,pin:{x:len,y:bend},tee:{x:0,y:0},
+    wind:{x:(r()*2-1)*4.5,y:(r()*2-1)*4.5}};
+}
+function fairwayY(h,x){var t=Math.max(0,Math.min(1,x/h.len));return h.bend*t*t;}
+function heightAt(h,x,y){
+  var z=0;
+  for(var i=0;i<h.bumps.length;i++){var b=h.bumps[i];
+    var dx=x-b.x,dy=y-b.y,d2=(dx*dx+dy*dy)/(b.rad*b.rad);
+    if(d2<4)z+=b.a*Math.exp(-d2);}
+  // flatten tee and green
+  function flat(cx,cy,rad){var d=Math.hypot(x-cx,y-cy);
+    return d<rad?Math.pow(d/rad,2):1;}
+  var f=Math.min(flat(h.tee.x,h.tee.y,16),flat(h.pin.x,h.pin.y,20));
+  var greenZ=0; // green height = smoothed bump height at pin
+  for(i=0;i<h.bumps.length;i++){var b2=h.bumps[i];
+    var ddx=h.pin.x-b2.x,ddy=h.pin.y-b2.y;
+    greenZ+=b2.a*Math.exp(-(ddx*ddx+ddy*ddy)/(b2.rad*b2.rad));}
+  return z*f+greenZ*(1-f)* (Math.hypot(x-h.pin.x,y-h.pin.y)<20?1:0) +
+         (Math.hypot(x-h.tee.x,y-h.tee.y)<16?0:0);
+}
+function surfaceAt(h,x,y){
+  if(Math.hypot(x-h.pin.x,y-h.pin.y)<13)return'green';
+  if(Math.hypot(x-h.tee.x,y-h.tee.y)<9)return'tee';
+  if(h.water&&Math.hypot(x-h.water.x,y-h.water.y)<h.water.rad)return'water';
+  for(var i=0;i<h.sands.length;i++)
+    if(Math.hypot(x-h.sands[i].x,y-h.sands[i].y)<h.sands[i].rad)return'sand';
+  if(x>-14&&x<h.len+16&&Math.abs(y-fairwayY(h,x))<17)return'fairway';
+  return'rough';
+}
+var SURF={green:{roll:0.9,bounce:0.32},tee:{roll:1.1,bounce:0.4},
+  fairway:{roll:1.15,bounce:0.42},rough:{roll:2.6,bounce:0.22},
+  sand:{roll:5.5,bounce:0.05},water:{roll:99,bounce:0}};
+/* Ball: {x,y,z,vx,vy,vz,rest,holed,inWater} */
+function stepBall(h,b,dt){
+  if(b.rest||b.holed)return;
+  var ground=heightAt(h,b.x,b.y);
+  if(b.z>ground+0.02||b.vz>0){ // airborne
+    b.vz-=9.81*dt;
+    b.vx+=(h.wind.x-b.vx)*0.012*dt*8;
+    b.vy+=(h.wind.y-b.vy)*0.012*dt*8;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+    ground=heightAt(h,b.x,b.y);
+    if(b.z<=ground){
+      b.z=ground;
+      var surf=surfaceAt(h,b.x,b.y);
+      if(surf==='water'){b.inWater=true;b.rest=true;b.vx=b.vy=b.vz=0;return;}
+      if(Math.abs(b.vz)>2.2){b.vz=-b.vz*SURF[surf].bounce;
+        b.vx*=0.72;b.vy*=0.72;}
+      else b.vz=0;
+    }
+  }else{ // rolling
+    b.z=ground;
+    var e=1.2;
+    var gx=(heightAt(h,b.x+e,b.y)-heightAt(h,b.x-e,b.y))/(2*e);
+    var gy=(heightAt(h,b.x,b.y+e)-heightAt(h,b.x,b.y-e))/(2*e);
+    b.vx-=9.81*gx*dt;b.vy-=9.81*gy*dt;
+    var s=Math.hypot(b.vx,b.vy),surf2=surfaceAt(h,b.x,b.y);
+    if(surf2==='water'){b.inWater=true;b.rest=true;b.vx=b.vy=0;return;}
+    if(s>0){var ns=Math.max(0,s-SURF[surf2].roll*dt*(1+s*0.06));
+      b.vx*=ns/s;b.vy*=ns/s;}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    b.z=heightAt(h,b.x,b.y);
+    var pd=Math.hypot(b.x-h.pin.x,b.y-h.pin.y);
+    if(pd<0.55&&Math.hypot(b.vx,b.vy)<4.0){b.holed=true;b.rest=true;
+      b.x=h.pin.x;b.y=h.pin.y;b.vx=b.vy=0;return;}
+    var spd=Math.hypot(b.vx,b.vy);
+    b.slowT=spd<1.0?(b.slowT||0)+dt:0;
+    if((spd<0.32&&Math.hypot(gx,gy)<0.11)||b.slowT>5){
+      b.vx=b.vy=0;b.rest=true;b.slowT=0;}
+  }
+}
+function strike(h,b,angle,club,power,accuracy){
+  // accuracy -1..1 (0 = sweet spot): hooks/slices and loses power
+  var sp=club.speed*(0.25+0.75*power)*(1-Math.abs(accuracy)*0.18);
+  var dir=angle+accuracy*0.14;
+  var loft=club.loft*(0.7+0.5*power);
+  b.vx=Math.cos(dir)*sp*Math.cos(loft);
+  b.vy=Math.sin(dir)*sp*Math.cos(loft);
+  b.vz=sp*Math.sin(loft);
+  b.rest=false;b.inWater=false;
+  if(club.name==='Putter'){b.vz=0;b.z=heightAt(h,b.x,b.y);}
+}
+function simulateShot(h,b,seconds){
+  var t=0,dt=1/120,last={x:b.x,y:b.y};
+  while(t<seconds&&!b.rest&&!b.holed){stepBall(h,b,dt);t+=dt;}
+  return Math.hypot(b.x-last.x,b.y-last.y);
+}
+function suggestClub(dist,onGreen){
+  if(onGreen)return CLUBS.length-1;
+  var best=0;
+  for(var i=0;i<CLUBS.length-1;i++){
+    var carry=CLUBS[i].speed*CLUBS[i].speed*Math.sin(2*Math.max(0.12,CLUBS[i].loft))/9.81;
+    if(carry>=dist*0.92){best=i;break;}
+    best=i;
+  }
+  return best;
+}
+
+/* ---------------- game state + rendering ---------------- */
+var G=null,cv,ctx,W=980,H=560;
+function newRound(){
+  G={holeIdx:0,scores:[],strokes:0,overview:false,swingPhase:0,
+     power:0,accuracy:0,meter:0,meterDir:1,msg:''};
+  startHole(0);
+}
+function startHole(i){
+  G.hole=makeHole(i);G.strokes=0;G.swingPhase=0;G.power=0;
+  G.ball={x:0,y:0,z:heightAt(G.hole,0,0),vx:0,vy:0,vz:0,rest:true,holed:false,inWater:false};
+  G.lastRest={x:0,y:0};
+  aimAtPin();pickClub();
+  G.msg='Hole '+(i+1)+', par '+G.hole.par+', '+G.hole.len+'m. Wind '+
+    Math.round(Math.hypot(G.hole.wind.x,G.hole.wind.y))+' m/s.';
+}
+function distToPin(){return Math.hypot(G.hole.pin.x-G.ball.x,G.hole.pin.y-G.ball.y);}
+function aimAtPin(){G.aim=Math.atan2(G.hole.pin.y-G.ball.y,G.hole.pin.x-G.ball.x);}
+function pickClub(){
+  var onGreen=surfaceAt(G.hole,G.ball.x,G.ball.y)==='green';
+  G.club=suggestClub(distToPin(),onGreen);syncClubButtons();
+}
+function syncClubButtons(){
+  var box=document.getElementById('clubs');if(!box)return;
+  Array.prototype.forEach.call(box.children,function(btn,i){
+    btn.className=i===G.club?'on':'';});
+}
+function camera(){
+  if(G.overview){
+    var cx=G.hole.len/2,cy=G.hole.bend/2;
+    return{x:cx-40,y:cy-260,z:230,dir:Math.PI/2,pitch:0.72,f:620};
+  }
+  var b=G.ball,back=16;
+  return{x:b.x-Math.cos(G.aim)*back,y:b.y-Math.sin(G.aim)*back,
+    z:heightAt(G.hole,b.x,b.y)+7.5,dir:G.aim,pitch:0.16,f:640};
+}
+var CAM=null;
+function project(x,y,z){
+  var dx=x-CAM.x,dy=y-CAM.y,dz=z-CAM.z;
+  var fx=Math.cos(CAM.dir),fy=Math.sin(CAM.dir);
+  var fwd=dx*fx+dy*fy, right=-dx*fy+dy*fx;
+  var cp=Math.cos(CAM.pitch),sp=Math.sin(CAM.pitch);
+  var depth=fwd*cp+dz*sp, up=dz*cp-fwd*sp;
+  if(depth<1.2)return null;
+  return{x:W/2+right/depth*CAM.f,y:H*0.58-up/depth*CAM.f,s:CAM.f/depth,d:depth};
+}
+var SURFCOL={green:'#57b368',tee:'#4da75e',fairway:'#3f9e57',rough:'#2c7a40',
+  sand:'#e3cf9a',water:'#3a7bd5'};
+function shade(hex,amt){
+  var n=parseInt(hex.slice(1),16),r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+  return 'rgb('+r+','+g+','+b+')';
+}
+function draw(){
+  CAM=camera();
+  var sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#7fb2dd');sky.addColorStop(0.55,'#cfe6f5');sky.addColorStop(0.56,'#9db98a');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  var h=G.hole,step=G.overview?16:11,quads=[];
+  for(var x=-50;x<h.len+60;x+=step)for(var y=-160;y<160;y+=step){
+    var cx=x+step/2,cy=y+step/2;
+    var q=project(cx,cy,heightAt(h,cx,cy));
+    if(!q||q.x<-220||q.x>W+220||q.y<-160||q.y>H+160)continue;
+    quads.push({x:x,y:y,d:q.d});
+  }
+  quads.sort(function(a,b){return b.d-a.d;});
+  quads.forEach(function(qd){
+    var x=qd.x,y=qd.y;
+    var pts=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]].map(function(p){
+      return project(p[0],p[1],heightAt(h,p[0],p[1]));});
+    if(pts.indexOf(null)>=0)return;
+    var surf=surfaceAt(h,x+step/2,y+step/2);
+    var dz=heightAt(h,x+step,y+step/2)-heightAt(h,x,y+step/2);
+    ctx.beginPath();
+    pts.forEach(function(p,i){i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);});
+    ctx.closePath();
+    ctx.fillStyle=shade(SURFCOL[surf],Math.max(-46,Math.min(46,dz*16)));
+    ctx.fill();
+  });
+  // trees far-to-near
+  h.trees.map(function(t){return{t:t,q:project(t.x,t.y,heightAt(h,t.x,t.y))};})
+    .filter(function(o){return o.q&&o.q.x>-60&&o.q.x<W+60;})
+    .sort(function(a,b){return b.q.d-a.q.d;})
+    .forEach(function(o){
+      var q=o.q,hh=o.t.h*q.s,ww=Math.max(2,2.6*q.s);
+      ctx.strokeStyle='#5a3a1e';ctx.lineWidth=Math.max(1,0.35*q.s);
+      ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x,q.y-hh*0.35);ctx.stroke();
+      ctx.fillStyle='#1d5c33';
+      ctx.beginPath();ctx.moveTo(q.x-ww,q.y-hh*0.3);ctx.lineTo(q.x+ww,q.y-hh*0.3);
+      ctx.lineTo(q.x,q.y-hh);ctx.closePath();ctx.fill();
+    });
+  // pin + flag
+  var pq=project(h.pin.x,h.pin.y,heightAt(h,h.pin.x,h.pin.y));
+  if(pq){var fh=3.2*pq.s;
+    ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1,0.09*pq.s);
+    ctx.beginPath();ctx.moveTo(pq.x,pq.y);ctx.lineTo(pq.x,pq.y-fh);ctx.stroke();
+    ctx.fillStyle='#d92b2b';ctx.beginPath();ctx.moveTo(pq.x,pq.y-fh);
+    ctx.lineTo(pq.x+1.5*pq.s,pq.y-fh+0.45*pq.s);ctx.lineTo(pq.x,pq.y-fh+0.9*pq.s);
+    ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.ellipse(pq.x,pq.y,0.55*pq.s,0.2*pq.s,0,0,7);
+    ctx.fillStyle='#123';ctx.fill();}
+  // aim arrow
+  var b=G.ball;
+  if(b.rest&&!b.holed&&!G.overview){
+    var ax=b.x+Math.cos(G.aim)*14,ay=b.y+Math.sin(G.aim)*14;
+    var q0=project(b.x,b.y,b.z+0.3),q1=project(ax,ay,heightAt(h,ax,ay)+0.3);
+    if(q0&&q1){ctx.setLineDash([7,6]);ctx.strokeStyle='rgba(255,255,255,.9)';
+      ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(q0.x,q0.y);
+      ctx.lineTo(q1.x,q1.y);ctx.stroke();ctx.setLineDash([]);}
+  }
+  // ball + shadow
+  var sq=project(b.x,b.y,heightAt(h,b.x,b.y));
+  var bq=project(b.x,b.y,b.z+0.22);
+  if(sq){ctx.beginPath();ctx.ellipse(sq.x,sq.y,Math.max(2,0.3*sq.s),
+    Math.max(1,0.12*sq.s),0,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();}
+  if(bq){var r=Math.max(2.2,0.24*bq.s);
+    var g=ctx.createRadialGradient(bq.x-r*0.35,bq.y-r*0.4,r*0.2,bq.x,bq.y,r);
+    g.addColorStop(0,'#fff');g.addColorStop(1,'#aab3ab');
+    ctx.beginPath();ctx.arc(bq.x,bq.y,r,0,7);ctx.fillStyle=g;ctx.fill();}
+  // wind arrow
+  ctx.save();ctx.translate(46,46);
+  ctx.beginPath();ctx.arc(0,0,30,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();
+  var wa=Math.atan2(h.wind.y,h.wind.x)-CAM.dir;
+  ctx.rotate(-wa);ctx.strokeStyle='#fff';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-16,0);ctx.lineTo(16,0);
+  ctx.lineTo(8,-6);ctx.moveTo(16,0);ctx.lineTo(8,6);ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.textAlign='center';
+  ctx.fillText('wind '+Math.hypot(h.wind.x,h.wind.y).toFixed(0)+' m/s',46,92);
+  updateHud();
+}
+function updateHud(){
+  var st=document.getElementById('status');
+  var total=G.scores.reduce(function(a,s){return a+s;},0);
+  var parSoFar=G.scores.reduce(function(a,s,i){return a+makeHole(i).par;},0);
+  st.textContent='Hole '+(G.holeIdx+1)+' of 9 · Par '+G.hole.par+' · '+
+    Math.round(distToPin())+'m to pin · Strokes '+G.strokes+
+    (G.scores.length?' · Round '+(total-parSoFar>=0?'+':'')+(total-parSoFar):'');
+  if(G.msg)document.getElementById('msg').textContent=G.msg;
+  document.getElementById('card').textContent=G.scores.length?
+    'Card: '+G.scores.join(' '):'';
+  document.getElementById('swing').style.width=
+    (G.swingPhase?G.meter*100:0)+'%';
+}
+function afterShot(){
+  var b=G.ball;
+  if(b.holed){
+    G.scores[G.holeIdx]=G.strokes;
+    var diff=G.strokes-G.hole.par;
+    var name=diff<=-2?'Eagle!':diff===-1?'Birdie!':diff===0?'Par.':
+      diff===1?'Bogey.':diff===2?'Double bogey.':'+'+diff+'.';
+    if(G.holeIdx>=8){
+      var total=G.scores.reduce(function(a,s){return a+s;},0);
+      G.msg=name+' Round complete: '+total+' strokes (par 36, '+
+        (total-36>=0?'+':'')+(total-36)+'). Press New round to play again.';
+      G.roundOver=true;
+    }else{
+      G.msg=name+' Hole '+(G.holeIdx+1)+' done in '+G.strokes+'. Next hole…';
+      setTimeout(function(){G.holeIdx++;startHole(G.holeIdx);},1600);
+    }
+    return;
+  }
+  if(b.inWater){
+    G.strokes+=1;
+    b.x=G.lastRest.x;b.y=G.lastRest.y;b.z=heightAt(G.hole,b.x,b.y);
+    b.vx=b.vy=b.vz=0;b.rest=true;b.inWater=false;
+    G.msg='Splash! Penalty stroke, dropped back where you played from.';
+  }else{
+    G.lastRest={x:b.x,y:b.y};
+    var surf=surfaceAt(G.hole,b.x,b.y);
+    G.msg='On the '+surf+', '+Math.round(distToPin())+'m to the pin.';
+  }
+  aimAtPin();pickClub();
+}
+function swingPress(){
+  if(G.roundOver||!G.ball.rest||G.ball.holed)return;
+  if(G.swingPhase===0){G.swingPhase=1;G.meter=0;G.meterDir=1;
+    G.msg='Press again to set power…';}
+  else if(G.swingPhase===1){G.power=G.meter;G.swingPhase=2;G.meter=0;G.meterDir=1;
+    G.msg='Now press in the white zone for accuracy…';}
+  else{
+    G.accuracy=(G.meter-0.5)*2;G.swingPhase=0;
+    G.strokes++;
+    strike(G.hole,G.ball,G.aim,CLUBS[G.club],G.power,G.accuracy);
+    G.msg=CLUBS[G.club].name+' away…';
+  }
+}
+function init(){
+  cv=document.getElementById('cv');ctx=cv.getContext('2d');
+  var box=document.getElementById('clubs');
+  CLUBS.forEach(function(c,i){
+    var btn=document.createElement('button');btn.textContent=c.name;
+    btn.onclick=function(){G.club=i;syncClubButtons();};
+    box.appendChild(btn);
+  });
+  newRound();
+  document.getElementById('swingBtn').onclick=swingPress;
+  document.getElementById('newRound').onclick=function(){newRound();};
+  document.getElementById('viewBtn').onclick=function(){
+    G.overview=!G.overview;this.textContent=G.overview?'Behind ball':'Overview';};
+  var dragging=false,lastX=0;
+  cv.addEventListener('pointerdown',function(e){dragging=true;lastX=e.clientX;});
+  window.addEventListener('pointerup',function(){dragging=false;});
+  cv.addEventListener('pointermove',function(e){
+    if(!dragging)return;
+    G.aim+=(e.clientX-lastX)*0.0035;lastX=e.clientX;});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft')G.aim-=0.012;
+    if(e.key==='ArrowRight')G.aim+=0.012;
+    if(e.key===' '){e.preventDefault();swingPress();}
+  });
+  if('serviceWorker' in navigator){
+    try{navigator.serviceWorker.register('./golf-sw.js');}catch(e){}}
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(0.05,(now-last)/1000);last=now;
+    if(G.swingPhase){
+      G.meter+=G.meterDir*dt*(G.swingPhase===1?0.85:1.5);
+      if(G.meter>1){G.meter=1;G.meterDir=-1;}
+      if(G.meter<0){G.meter=0;G.meterDir=1;}
+    }
+    if(!G.ball.rest){
+      var steps=Math.max(1,Math.round(dt*120));
+      for(var i=0;i<steps&&!G.ball.rest;i++)stepBall(G.hole,G.ball,dt/steps);
+      if(G.ball.rest)afterShot();
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+if(typeof document!=='undefined')init();
+if(typeof module!=='undefined')module.exports={makeHole:makeHole,
+  heightAt:heightAt,surfaceAt:surfaceAt,stepBall:stepBall,strike:strike,
+  simulateShot:simulateShot,suggestClub:suggestClub,CLUBS:CLUBS};
+</script>
+<!-- LenaOS language support: generated by scripts/gen_i18n.py from
+     system/i18n/catalogue.txt. Do not edit by hand. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;
+border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<select id="lenaosLang" class="lenaos-lang" aria-label="Language"></select>
+<script>
+(function(){
+var PHRASES={"Welcome": {"en": "Welcome", "es": "Bienvenido", "de": "Willkommen", "fr": "Bienvenue", "pt": "Bem-vindo", "it": "Benvenuto", "nl": "Welkom", "pl": "Witaj", "ru": "Добро пожаловать", "zh": "欢迎", "ja": "ようこそ"}, "Settings": {"en": "Settings", "es": "Ajustes", "de": "Einstellungen", "fr": "Paramètres", "pt": "Definições", "it": "Impostazioni", "nl": "Instellingen", "pl": "Ustawienia", "ru": "Настройки", "zh": "设置", "ja": "設定"}, "Shut down": {"en": "Shut down", "es": "Apagar", "de": "Herunterfahren", "fr": "Éteindre", "pt": "Desligar", "it": "Spegnere", "nl": "Afsluiten", "pl": "Wyłącz", "ru": "Выключить", "zh": "关机", "ja": "シャットダウン"}, "Restart": {"en": "Restart", "es": "Reiniciar", "de": "Neustart", "fr": "Redémarrer", "pt": "Reiniciar", "it": "Riavvia", "nl": "Herstarten", "pl": "Uruchom ponownie", "ru": "Перезагрузить", "zh": "重启", "ja": "再起動"}, "Sleep": {"en": "Sleep", "es": "Reposo", "de": "Ruhezustand", "fr": "Veille", "pt": "Suspender", "it": "Sospensione", "nl": "Slaapstand", "pl": "Uśpienie", "ru": "Сон", "zh": "睡眠", "ja": "スリープ"}, "Copy": {"en": "Copy", "es": "Copiar", "de": "Kopieren", "fr": "Copier", "pt": "Copiar", "it": "Copia", "nl": "Kopiëren", "pl": "Kopiuj", "ru": "Копировать", "zh": "复制", "ja": "コピー"}, "Paste": {"en": "Paste", "es": "Pegar", "de": "Einfügen", "fr": "Coller", "pt": "Colar", "it": "Incolla", "nl": "Plakken", "pl": "Wklej", "ru": "Вставить", "zh": "粘贴", "ja": "貼り付け"}, "Cut": {"en": "Cut", "es": "Cortar", "de": "Ausschneiden", "fr": "Couper", "pt": "Cortar", "it": "Taglia", "nl": "Knippen", "pl": "Wytnij", "ru": "Вырезать", "zh": "剪切", "ja": "切り取り"}, "Print": {"en": "Print", "es": "Imprimir", "de": "Drucken", "fr": "Imprimer", "pt": "Imprimir", "it": "Stampa", "nl": "Afdrukken", "pl": "Drukuj", "ru": "Печать", "zh": "打印", "ja": "印刷"}, "File": {"en": "File", "es": "Archivo", "de": "Datei", "fr": "Fichier", "pt": "Ficheiro", "it": "File", "nl": "Bestand", "pl": "Plik", "ru": "Файл", "zh": "文件", "ja": "ファイル"}, "Edit": {"en": "Edit", "es": "Editar", "de": "Bearbeiten", "fr": "Modifier", "pt": "Editar", "it": "Modifica", "nl": "Bewerken", "pl": "Edytuj", "ru": "Правка", "zh": "编辑", "ja": "編集"}, "View": {"en": "View", "es": "Ver", "de": "Ansicht", "fr": "Affichage", "pt": "Ver", "it": "Vista", "nl": "Weergave", "pl": "Widok", "ru": "Вид", "zh": "查看", "ja": "表示"}, "Help": {"en": "Help", "es": "Ayuda", "de": "Hilfe", "fr": "Aide", "pt": "Ajuda", "it": "Aiuto", "nl": "Help", "pl": "Pomoc", "ru": "Справка", "zh": "帮助", "ja": "ヘルプ"}, "Search": {"en": "Search", "es": "Buscar", "de": "Suchen", "fr": "Rechercher", "pt": "Pesquisar", "it": "Cerca", "nl": "Zoeken", "pl": "Wyszukaj", "ru": "Поиск", "zh": "搜索", "ja": "検索"}, "Save": {"en": "Save", "es": "Guardar", "de": "Speichern", "fr": "Enregistrer", "pt": "Guardar", "it": "Salva", "nl": "Opslaan", "pl": "Zapisz", "ru": "Сохранить", "zh": "保存", "ja": "保存"}, "Open": {"en": "Open", "es": "Abrir", "de": "Öffnen", "fr": "Ouvrir", "pt": "Abrir", "it": "Apri", "nl": "Openen", "pl": "Otwórz", "ru": "Открыть", "zh": "打开", "ja": "開く"}, "Close": {"en": "Close", "es": "Cerrar", "de": "Schließen", "fr": "Fermer", "pt": "Fechar", "it": "Chiudi", "nl": "Sluiten", "pl": "Zamknij", "ru": "Закрыть", "zh": "关闭", "ja": "閉じる"}, "Cancel": {"en": "Cancel", "es": "Cancelar", "de": "Abbrechen", "fr": "Annuler", "pt": "Cancelar", "it": "Annulla", "nl": "Annuleren", "pl": "Anuluj", "ru": "Отмена", "zh": "取消", "ja": "キャンセル"}, "OK": {"en": "OK", "es": "Aceptar", "de": "OK", "fr": "OK", "pt": "OK", "it": "OK", "nl": "OK", "pl": "OK", "ru": "ОК", "zh": "确定", "ja": "OK"}, "Delete": {"en": "Delete", "es": "Eliminar", "de": "Löschen", "fr": "Supprimer", "pt": "Eliminar", "it": "Elimina", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "删除", "ja": "削除"}, "Rename": {"en": "Rename", "es": "Renombrar", "de": "Umbenennen", "fr": "Renommer", "pt": "Renomear", "it": "Rinomina", "nl": "Hernoemen", "pl": "Zmień nazwę", "ru": "Переименовать", "zh": "重命名", "ja": "名前の変更"}, "New": {"en": "New", "es": "Nuevo", "de": "Neu", "fr": "Nouveau", "pt": "Novo", "it": "Nuovo", "nl": "Nieuw", "pl": "Nowy", "ru": "Новый", "zh": "新建", "ja": "新規"}, "Back": {"en": "Back", "es": "Atrás", "de": "Zurück", "fr": "Retour", "pt": "Voltar", "it": "Indietro", "nl": "Terug", "pl": "Wstecz", "ru": "Назад", "zh": "返回", "ja": "戻る"}, "Home": {"en": "Home", "es": "Inicio", "de": "Startseite", "fr": "Accueil", "pt": "Início", "it": "Home", "nl": "Home", "pl": "Strona główna", "ru": "Главная", "zh": "主页", "ja": "ホーム"}, "Refresh": {"en": "Refresh", "es": "Actualizar", "de": "Aktualisieren", "fr": "Actualiser", "pt": "Atualizar", "it": "Aggiorna", "nl": "Vernieuwen", "pl": "Odśwież", "ru": "Обновить", "zh": "刷新", "ja": "更新"}, "Install": {"en": "Install", "es": "Instalar", "de": "Installieren", "fr": "Installer", "pt": "Instalar", "it": "Installa", "nl": "Installeren", "pl": "Instaluj", "ru": "Установить", "zh": "安装", "ja": "インストール"}, "Update": {"en": "Update", "es": "Actualizar", "de": "Aktualisieren", "fr": "Mettre à jour", "pt": "Atualizar", "it": "Aggiorna", "nl": "Bijwerken", "pl": "Aktualizuj", "ru": "Обновить", "zh": "更新", "ja": "アップデート"}, "Language": {"en": "Language", "es": "Idioma", "de": "Sprache", "fr": "Langue", "pt": "Idioma", "it": "Lingua", "nl": "Taal", "pl": "Język", "ru": "Язык", "zh": "语言", "ja": "言語"}, "Keyboard": {"en": "Keyboard", "es": "Teclado", "de": "Tastatur", "fr": "Clavier", "pt": "Teclado", "it": "Tastiera", "nl": "Toetsenbord", "pl": "Klawiatura", "ru": "Клавиатура", "zh": "键盘", "ja": "キーボード"}, "Weather": {"en": "Weather", "es": "Tiempo", "de": "Wetter", "fr": "Météo", "pt": "Tempo", "it": "Meteo", "nl": "Weer", "pl": "Pogoda", "ru": "Погода", "zh": "天气", "ja": "天気"}, "Calendar": {"en": "Calendar", "es": "Calendario", "de": "Kalender", "fr": "Calendrier", "pt": "Calendário", "it": "Calendario", "nl": "Kalender", "pl": "Kalendarz", "ru": "Календарь", "zh": "日历", "ja": "カレンダー"}, "Clock": {"en": "Clock", "es": "Reloj", "de": "Uhr", "fr": "Horloge", "pt": "Relógio", "it": "Orologio", "nl": "Klok", "pl": "Zegar", "ru": "Часы", "zh": "时钟", "ja": "時計"}, "Photos": {"en": "Photos", "es": "Fotos", "de": "Fotos", "fr": "Photos", "pt": "Fotografias", "it": "Foto", "nl": "Foto's", "pl": "Zdjęcia", "ru": "Фотографии", "zh": "照片", "ja": "写真"}, "Music": {"en": "Music", "es": "Música", "de": "Musik", "fr": "Musique", "pt": "Música", "it": "Musica", "nl": "Muziek", "pl": "Muzyka", "ru": "Музыка", "zh": "音乐", "ja": "音楽"}, "Email": {"en": "Email", "es": "Correo", "de": "E-Mail", "fr": "E-mail", "pt": "E-mail", "it": "E-mail", "nl": "E-mail", "pl": "Poczta", "ru": "Почта", "zh": "邮件", "ja": "メール"}, "Notes": {"en": "Notes", "es": "Notas", "de": "Notizen", "fr": "Notes", "pt": "Notas", "it": "Note", "nl": "Notities", "pl": "Notatki", "ru": "Заметки", "zh": "笔记", "ja": "メモ"}, "Calculator": {"en": "Calculator", "es": "Calculadora", "de": "Rechner", "fr": "Calculatrice", "pt": "Calculadora", "it": "Calcolatrice", "nl": "Rekenmachine", "pl": "Kalkulator", "ru": "Калькулятор", "zh": "计算器", "ja": "電卓"}, "Browser": {"en": "Browser", "es": "Navegador", "de": "Browser", "fr": "Navigateur", "pt": "Navegador", "it": "Browser", "nl": "Browser", "pl": "Przeglądarka", "ru": "Браузер", "zh": "浏览器", "ja": "ブラウザ"}, "Desktop": {"en": "Desktop", "es": "Escritorio", "de": "Desktop", "fr": "Bureau", "pt": "Ambiente de trabalho", "it": "Desktop", "nl": "Bureaublad", "pl": "Pulpit", "ru": "Рабочий стол", "zh": "桌面", "ja": "デスクトップ"}, "Apps": {"en": "Apps", "es": "Aplicaciones", "de": "Apps", "fr": "Applications", "pt": "Aplicações", "it": "App", "nl": "Apps", "pl": "Aplikacje", "ru": "Приложения", "zh": "应用", "ja": "アプリ"}, "Games": {"en": "Games", "es": "Juegos", "de": "Spiele", "fr": "Jeux", "pt": "Jogos", "it": "Giochi", "nl": "Games", "pl": "Gry", "ru": "Игры", "zh": "游戏", "ja": "ゲーム"}, "Score": {"en": "Score", "es": "Puntuación", "de": "Punktestand", "fr": "Score", "pt": "Pontuação", "it": "Punteggio", "nl": "Score", "pl": "Wynik", "ru": "Счёт", "zh": "分数", "ja": "スコア"}, "New game": {"en": "New game", "es": "Nueva partida", "de": "Neues Spiel", "fr": "Nouvelle partie", "pt": "Novo jogo", "it": "Nuova partita", "nl": "Nieuw spel", "pl": "Nowa gra", "ru": "Новая игра", "zh": "新游戏", "ja": "新しいゲーム"}, "Pause": {"en": "Pause", "es": "Pausa", "de": "Pause", "fr": "Pause", "pt": "Pausa", "it": "Pausa", "nl": "Pauze", "pl": "Pauza", "ru": "Пауза", "zh": "暂停", "ja": "一時停止"}, "Resume": {"en": "Resume", "es": "Continuar", "de": "Fortsetzen", "fr": "Reprendre", "pt": "Continuar", "it": "Riprendi", "nl": "Hervatten", "pl": "Wznów", "ru": "Продолжить", "zh": "继续", "ja": "再開"}, "Level": {"en": "Level", "es": "Nivel", "de": "Level", "fr": "Niveau", "pt": "Nível", "it": "Livello", "nl": "Niveau", "pl": "Poziom", "ru": "Уровень", "zh": "等级", "ja": "レベル"}, "Lives": {"en": "Lives", "es": "Vidas", "de": "Leben", "fr": "Vies", "pt": "Vidas", "it": "Vite", "nl": "Levens", "pl": "Życia", "ru": "Жизни", "zh": "生命", "ja": "ライフ"}, "Time": {"en": "Time", "es": "Hora", "de": "Zeit", "fr": "Heure", "pt": "Hora", "it": "Ora", "nl": "Tijd", "pl": "Czas", "ru": "Время", "zh": "时间", "ja": "時間"}, "Date": {"en": "Date", "es": "Fecha", "de": "Datum", "fr": "Date", "pt": "Data", "it": "Data", "nl": "Datum", "pl": "Data", "ru": "Дата", "zh": "日期", "ja": "日付"}, "Today": {"en": "Today", "es": "Hoy", "de": "Heute", "fr": "Aujourd'hui", "pt": "Hoje", "it": "Oggi", "nl": "Vandaag", "pl": "Dzisiaj", "ru": "Сегодня", "zh": "今天", "ja": "今日"}, "Tomorrow": {"en": "Tomorrow", "es": "Mañana", "de": "Morgen", "fr": "Demain", "pt": "Amanhã", "it": "Domani", "nl": "Morgen", "pl": "Jutro", "ru": "Завтра", "zh": "明天", "ja": "明日"}, "Yes": {"en": "Yes", "es": "Sí", "de": "Ja", "fr": "Oui", "pt": "Sim", "it": "Sì", "nl": "Ja", "pl": "Tak", "ru": "Да", "zh": "是", "ja": "はい"}, "No": {"en": "No", "es": "No", "de": "Nein", "fr": "Non", "pt": "Não", "it": "No", "nl": "Nee", "pl": "Nie", "ru": "Нет", "zh": "否", "ja": "いいえ"}, "On": {"en": "On", "es": "Activado", "de": "Ein", "fr": "Activé", "pt": "Ligado", "it": "Attivo", "nl": "Aan", "pl": "Włączone", "ru": "Вкл", "zh": "开", "ja": "オン"}, "Off": {"en": "Off", "es": "Desactivado", "de": "Aus", "fr": "Désactivé", "pt": "Desligado", "it": "Disattivo", "nl": "Uit", "pl": "Wyłączone", "ru": "Выкл", "zh": "关", "ja": "オフ"}, "Volume": {"en": "Volume", "es": "Volumen", "de": "Lautstärke", "fr": "Volume", "pt": "Volume", "it": "Volume", "nl": "Volume", "pl": "Głośność", "ru": "Громкость", "zh": "音量", "ja": "音量"}, "Brightness": {"en": "Brightness", "es": "Brillo", "de": "Helligkeit", "fr": "Luminosité", "pt": "Brilho", "it": "Luminosità", "nl": "Helderheid", "pl": "Jasność", "ru": "Яркость", "zh": "亮度", "ja": "明るさ"}, "Network": {"en": "Network", "es": "Red", "de": "Netzwerk", "fr": "Réseau", "pt": "Rede", "it": "Rete", "nl": "Netwerk", "pl": "Sieć", "ru": "Сеть", "zh": "网络", "ja": "ネットワーク"}, "Battery": {"en": "Battery", "es": "Batería", "de": "Akku", "fr": "Batterie", "pt": "Bateria", "it": "Batteria", "nl": "Batterij", "pl": "Bateria", "ru": "Батарея", "zh": "电池", "ja": "バッテリー"}, "User": {"en": "User", "es": "Usuario", "de": "Benutzer", "fr": "Utilisateur", "pt": "Utilizador", "it": "Utente", "nl": "Gebruiker", "pl": "Użytkownik", "ru": "Пользователь", "zh": "用户", "ja": "ユーザー"}, "Password": {"en": "Password", "es": "Contraseña", "de": "Passwort", "fr": "Mot de passe", "pt": "Palavra-passe", "it": "Password", "nl": "Wachtwoord", "pl": "Hasło", "ru": "Пароль", "zh": "密码", "ja": "パスワード"}, "Log in": {"en": "Log in", "es": "Iniciar sesión", "de": "Anmelden", "fr": "Se connecter", "pt": "Iniciar sessão", "it": "Accedi", "nl": "Inloggen", "pl": "Zaloguj się", "ru": "Войти", "zh": "登录", "ja": "ログイン"}, "Log out": {"en": "Log out", "es": "Cerrar sesión", "de": "Abmelden", "fr": "Se déconnecter", "pt": "Terminar sessão", "it": "Esci", "nl": "Uitloggen", "pl": "Wyloguj się", "ru": "Выйти", "zh": "退出", "ja": "ログアウト"}, "Lock": {"en": "Lock", "es": "Bloquear", "de": "Sperren", "fr": "Verrouiller", "pt": "Bloquear", "it": "Blocca", "nl": "Vergrendelen", "pl": "Zablokuj", "ru": "Заблокировать", "zh": "锁定", "ja": "ロック"}, "Error": {"en": "Error", "es": "Error", "de": "Fehler", "fr": "Erreur", "pt": "Erro", "it": "Errore", "nl": "Fout", "pl": "Błąd", "ru": "Ошибка", "zh": "错误", "ja": "エラー"}, "Loading": {"en": "Loading", "es": "Cargando", "de": "Lädt", "fr": "Chargement", "pt": "A carregar", "it": "Caricamento", "nl": "Laden", "pl": "Ładowanie", "ru": "Загрузка", "zh": "加载中", "ja": "読み込み中"}, "Ready": {"en": "Ready", "es": "Listo", "de": "Bereit", "fr": "Prêt", "pt": "Pronto", "it": "Pronto", "nl": "Gereed", "pl": "Gotowe", "ru": "Готово", "zh": "就绪", "ja": "準備完了"}, "Done": {"en": "Done", "es": "Hecho", "de": "Fertig", "fr": "Terminé", "pt": "Concluído", "it": "Fatto", "nl": "Klaar", "pl": "Gotowe", "ru": "Готово", "zh": "完成", "ja": "完了"}, "Add": {"en": "Add", "es": "Añadir", "de": "Hinzufügen", "fr": "Ajouter", "pt": "Adicionar", "it": "Aggiungi", "nl": "Toevoegen", "pl": "Dodaj", "ru": "Добавить", "zh": "添加", "ja": "追加"}, "Remove": {"en": "Remove", "es": "Quitar", "de": "Entfernen", "fr": "Retirer", "pt": "Remover", "it": "Rimuovi", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "移除", "ja": "削除"}, "Temperature": {"en": "Temperature", "es": "Temperatura", "de": "Temperatur", "fr": "Température", "pt": "Temperatura", "it": "Temperatura", "nl": "Temperatuur", "pl": "Temperatura", "ru": "Температура", "zh": "温度", "ja": "気温"}, "Change": {"en": "Change", "es": "Cambiar", "de": "Ändern", "fr": "Changer", "pt": "Alterar", "it": "Modifica", "nl": "Wijzigen", "pl": "Zmień", "ru": "Изменить", "zh": "更改", "ja": "変更"}, "Game over": {"en": "Game over", "es": "Fin del juego", "de": "Spiel vorbei", "fr": "Partie terminée", "pt": "Fim do jogo", "it": "Fine della partita", "nl": "Game over", "pl": "Koniec gry", "ru": "Игра окончена", "zh": "游戏结束", "ja": "ゲームオーバー"}, "You win": {"en": "You win", "es": "Has ganado", "de": "Du gewinnst", "fr": "Vous gagnez", "pt": "Você venceu", "it": "Hai vinto", "nl": "Je wint", "pl": "Wygrana", "ru": "Вы выиграли", "zh": "你赢了", "ja": "勝ちました"}, "You lose": {"en": "You lose", "es": "Has perdido", "de": "Du verlierst", "fr": "Vous perdez", "pt": "Você perdeu", "it": "Hai perso", "nl": "Je verliest", "pl": "Przegrana", "ru": "Вы проиграли", "zh": "你输了", "ja": "負けました"}, "Start": {"en": "Start", "es": "Empezar", "de": "Start", "fr": "Commencer", "pt": "Começar", "it": "Inizia", "nl": "Start", "pl": "Start", "ru": "Старт", "zh": "开始", "ja": "スタート"}, "Undo": {"en": "Undo", "es": "Deshacer", "de": "Rückgängig", "fr": "Annuler", "pt": "Desfazer", "it": "Annulla", "nl": "Ongedaan maken", "pl": "Cofnij", "ru": "Отменить", "zh": "撤销", "ja": "元に戻す"}, "Hint": {"en": "Hint", "es": "Pista", "de": "Hinweis", "fr": "Indice", "pt": "Dica", "it": "Suggerimento", "nl": "Hint", "pl": "Podpowiedź", "ru": "Подсказка", "zh": "提示", "ja": "ヒント"}, "Moves": {"en": "Moves", "es": "Movimientos", "de": "Züge", "fr": "Coups", "pt": "Jogadas", "it": "Mosse", "nl": "Zetten", "pl": "Ruchy", "ru": "Ходы", "zh": "步数", "ja": "手数"}, "Best": {"en": "Best", "es": "Mejor", "de": "Bestleistung", "fr": "Meilleur", "pt": "Melhor", "it": "Migliore", "nl": "Beste", "pl": "Najlepszy", "ru": "Лучший", "zh": "最佳", "ja": "ベスト"}, "Easy": {"en": "Easy", "es": "Fácil", "de": "Leicht", "fr": "Facile", "pt": "Fácil", "it": "Facile", "nl": "Makkelijk", "pl": "Łatwy", "ru": "Лёгкий", "zh": "简单", "ja": "簡単"}, "Medium": {"en": "Medium", "es": "Medio", "de": "Mittel", "fr": "Moyen", "pt": "Médio", "it": "Medio", "nl": "Gemiddeld", "pl": "Średni", "ru": "Средний", "zh": "中等", "ja": "普通"}, "Hard": {"en": "Hard", "es": "Difícil", "de": "Schwer", "fr": "Difficile", "pt": "Difícil", "it": "Difficile", "nl": "Moeilijk", "pl": "Trudny", "ru": "Сложный", "zh": "困难", "ja": "難しい"}, "Player": {"en": "Player", "es": "Jugador", "de": "Spieler", "fr": "Joueur", "pt": "Jogador", "it": "Giocatore", "nl": "Speler", "pl": "Gracz", "ru": "Игрок", "zh": "玩家", "ja": "プレイヤー"}}, FLAGS={"en": "🇬🇧 English", "es": "🇪🇸 Español", "de": "🇩🇪 Deutsch", "fr": "🇫🇷 Français", "pt": "🇵🇹 Português", "it": "🇮🇹 Italiano", "nl": "🇳🇱 Nederlands", "pl": "🇵🇱 Polski", "ru": "🇷🇺 Русский", "zh": "🇨🇳 中文", "ja": "🇯🇵 日本語"};
+var sel=document.getElementById('lenaosLang');
+Object.keys(FLAGS).forEach(function(k){var o=document.createElement('option');
+o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+var lang=localStorage.getItem('lenaos-lang')||
+ (navigator.language||'en').slice(0,2);
+if(!FLAGS[lang])lang='en';
+sel.value=lang;
+
+function tr(node){
+ if(node.nodeType===3){
+   var t=node.nodeValue, key=t.trim();
+   if(PHRASES[key]){
+     if(!node._lenaosOrig)node._lenaosOrig=key;
+     var src=node._lenaosOrig;
+     node.nodeValue=t.replace(key,PHRASES[src][lang]||src);
+   }
+ }else if(node.childNodes){
+   for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+ }
+}
+function apply(){document.documentElement.lang=lang;tr(document.body);}
+sel.onchange=function(){lang=sel.value;
+ localStorage.setItem('lenaos-lang',lang);apply();};
+if(window.MutationObserver){new MutationObserver(function(m){m.forEach(function(x){
+ x.addedNodes.forEach(tr);});}).observe(document.body,
+ {childList:true,subtree:true});}
+apply();
+})();
+</script>
+</body>
+</html>
