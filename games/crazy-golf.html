@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Crazy Golf 3D: nine seaside holes with a windmill, ramps, tunnels and moving obstacles">
+<meta name="theme-color" content="#7a1f3d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crazy Golf">
+<link rel="manifest" href="./crazy-golf.manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232e9e5b'/%3E%3Ccircle cx='30' cy='72' r='12' fill='white'/%3E%3Cline x1='72' y1='85' x2='72' y2='20' stroke='white' stroke-width='5'/%3E%3Cpath d='M72 20 L95 30 L72 40 Z' fill='%23e33'/%3E%3C/svg%3E">
+<title>Crazy Golf 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(165deg,#123a5e,#7a1f3d 70%,#c94f30);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center;padding:10px}
+h1{font-size:27px;letter-spacing:1px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0;align-items:center}
+button{padding:9px 15px;font-size:15px;font-weight:700;border:none;border-radius:9px;cursor:pointer;background:#fff3d6;color:#4a1430}
+button:hover{filter:brightness(1.07)}button:disabled{opacity:.45;cursor:default}
+#puttBtn{background:#ffd23f}
+#status{font-size:17px;font-weight:700;min-height:24px;text-align:center}
+#msg{min-height:22px;text-align:center;opacity:.94;max-width:980px}
+#wrap{position:relative;width:min(98vw,980px)}
+canvas{width:100%;display:block;border-radius:12px;background:#8fd0e8;touch-action:none;cursor:crosshair;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#powerwrap{position:absolute;left:12px;right:12px;bottom:12px;height:24px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.65);border-radius:8px;overflow:hidden}
+#power{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#ffd23f,#e33)}
+.help{opacity:.88;font-size:13px;max-width:980px;text-align:center;margin-top:8px;line-height:1.5}
+#card{font-size:14px;font-weight:700;text-align:center}
+</style>
+</head>
+<body>
+<h1>🎪 Crazy Golf 3D</h1>
+<div class="bar">
+  <button id="puttBtn">Hold to putt (Space)</button>
+  <button id="viewBtn">Top view</button>
+  <button id="prevBtn">◀ Hole</button>
+  <button id="nextBtn">Hole ▶</button>
+  <button id="newBtn">New round</button>
+  <span id="card"></span>
+</div>
+<div id="status"></div>
+<div id="msg">Drag on the course to aim and set power, release to putt. Or use ◀ ▶ to aim and hold Space.</div>
+<div id="wrap">
+  <canvas id="cv" width="980" height="580"></canvas>
+  <div id="powerwrap"><div id="power"></div></div>
+</div>
+<div class="help">Nine seaside holes: time the windmill, ride the ramps, thread the tunnel and dodge the moving lighthouse obstacle. Too much pace at the cup and it lips out.</div>
+<script>
+'use strict';
+/* Crazy Golf 3D — original single-file game. Software-3D canvas rendering,
+   rolling physics with height from ramps, rotating/moving obstacles,
+   no libraries. Coordinates in metres on each hole's green. */
+var BALL_R=0.11, CUP_R=0.16, GRAV=9.8, FRICTION=1.35, REST=0.72;
+function seg(x1,y1,x2,y2,h){return{x1:x1,y1:y1,x2:x2,y2:y2,h:h||0.28};}
+function circ(x,y,r,kind){return{x:x,y:y,r:r,kind:kind||'bumper'};}
+var HOLES=[
+ {name:'Windmill',par:2,w:14,h:6,tee:[1.2,3],cup:[12.6,3],
+  walls:[seg(6.4,0,6.4,2.25),seg(6.4,3.75,6.4,6)],
+  circles:[],ramps:[],windmill:{x:6.4,y:3,len:1.45,speed:1.15}},
+ {name:'The Ramp',par:2,w:15,h:6.5,tee:[1.2,3.25],cup:[13.7,3.25],
+  walls:[],circles:[circ(10.6,1.5,0.42),circ(10.6,5,0.42)],
+  ramps:[{x:5.4,y:1.9,w:3.2,h:2.7,dx:1,dy:0,rise:0.85}]},
+ {name:'Tunnel',par:3,w:15,h:7,tee:[1.2,1.4],cup:[13.8,5.6],
+  walls:[seg(5,2.6,10,2.6),seg(5,4.4,10,4.4),seg(5,2.6,5,3.25),seg(5,3.75,5,4.4),seg(10,2.6,10,3.25),seg(10,3.75,10,4.4)],
+  circles:[circ(3,5.4,0.45),circ(12,1.6,0.45)],ramps:[],tunnel:{x:7.5,y:3.5}},
+ {name:'Lighthouse',par:3,w:14,h:7,tee:[1.2,3.5],cup:[12.8,3.5],
+  walls:[seg(4.5,0,4.5,2.2),seg(4.5,4.8,4.5,7),seg(9.5,0,9.5,2.2),seg(9.5,4.8,9.5,7)],
+  circles:[circ(7,3.5,0.55,'lighthouse')],ramps:[],
+  mover:{x1:7,y1:1.1,x2:7,y2:5.9,r:0.34,speed:0.55}},
+ {name:'Loop-de-loop',par:3,w:15,h:7,tee:[1.2,3.5],cup:[13.8,3.5],
+  walls:[seg(5.6,0,5.6,2.5),seg(5.6,4.5,5.6,7),seg(9.4,0,9.4,2.5),seg(9.4,4.5,9.4,7)],
+  circles:[circ(7.5,1.3,0.4),circ(7.5,5.7,0.4)],
+  ramps:[{x:6.2,y:2.4,w:1.5,h:2.2,dx:1,dy:0,rise:0.55},{x:7.7,y:2.4,w:1.5,h:2.2,dx:-1,dy:0,rise:0.55}]},
+ {name:'Castle Gate',par:3,w:14,h:8,tee:[1.2,4],cup:[12.8,4],
+  walls:[seg(6.8,0,6.8,3.1),seg(6.8,4.9,6.8,8),seg(3.4,1.6,3.4,3.2),seg(3.4,4.8,3.4,6.4),seg(10.2,1.6,10.2,3.2),seg(10.2,4.8,10.2,6.4)],
+  circles:[circ(5,4,0.38),circ(8.6,4,0.38)],ramps:[],windmill:{x:6.8,y:4,len:1.7,speed:-0.95}},
+ {name:'Waterfall',par:3,w:15,h:7,tee:[1.2,5.6],cup:[13.8,1.6],
+  walls:[seg(4.8,3.4,10.2,3.4)],
+  circles:[circ(7.5,5.6,0.45),circ(7.5,1.6,0.45)],
+  ramps:[{x:10.6,y:3.6,w:2.6,h:2.8,dx:0,dy:-1,rise:0.7},{x:1.8,y:0.6,w:2.6,h:2.8,dx:0,dy:1,rise:0.7}]},
+ {name:'Pinball',par:4,w:14,h:8,tee:[1.2,4],cup:[12.8,4],
+  walls:[seg(4,2,6,2),seg(8,6,10,6),seg(4,6,6,6),seg(8,2,10,2)],
+  circles:[circ(4,4,0.4),circ(7,2.2,0.4),circ(7,5.8,0.4),circ(10,4,0.4),circ(7,4,0.34)],ramps:[]},
+ {name:'Pier Head',par:4,w:16,h:7.5,tee:[1.2,3.75],cup:[14.8,3.75],
+  walls:[seg(5.2,0,5.2,2.7),seg(5.2,4.8,5.2,7.5),seg(10.8,0,10.8,2.7),seg(10.8,4.8,10.8,7.5)],
+  circles:[circ(8,1.6,0.42),circ(8,5.9,0.42)],
+  ramps:[{x:6.6,y:2.3,w:2.8,h:2.9,dx:1,dy:0,rise:0.8}],
+  windmill:{x:10.8,y:3.75,len:1.9,speed:1.35}}
+];
+function boundaryWalls(hole){
+  return [seg(0,0,hole.w,0),seg(hole.w,0,hole.w,hole.h),
+          seg(hole.w,hole.h,0,hole.h),seg(0,hole.h,0,0)];
+}
+function surfaceHeight(hole,x,y){
+  var z=0;
+  (hole.ramps||[]).forEach(function(r){
+    if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h){
+      var t=r.dx!==0?(r.dx>0?(x-r.x)/r.w:1-(x-r.x)/r.w)
+                     :(r.dy>0?(y-r.y)/r.h:1-(y-r.y)/r.h);
+      z=Math.max(z,t*r.rise);
+    }
+  });
+  return z;
+}
+function surfaceSlope(hole,x,y){
+  var e=0.05;
+  return {x:(surfaceHeight(hole,x+e,y)-surfaceHeight(hole,x-e,y))/(2*e),
+          y:(surfaceHeight(hole,x,y+e)-surfaceHeight(hole,x,y-e))/(2*e)};
+}
+function windmillBlades(hole,time){
+  if(!hole.windmill)return[];
+  var wm=hole.windmill,a=time*wm.speed,blades=[];
+  for(var i=0;i<2;i++){
+    var ang=a+i*Math.PI;
+    blades.push(seg(wm.x,wm.y,wm.x+Math.cos(ang)*wm.len,
+                    wm.y+Math.sin(ang)*wm.len,0.5));
+  }
+  return blades;
+}
+function moverPos(hole,time){
+  if(!hole.mover)return null;
+  var m=hole.mover,t=(Math.sin(time*m.speed*Math.PI*2)+1)/2;
+  return {x:m.x1+(m.x2-m.x1)*t,y:m.y1+(m.y2-m.y1)*t,r:m.r,kind:'mover'};
+}
+function collideSegment(b,s){
+  var dx=s.x2-s.x1,dy=s.y2-s.y1,len2=dx*dx+dy*dy;
+  var t=len2?((b.x-s.x1)*dx+(b.y-s.y1)*dy)/len2:0;
+  t=Math.max(0,Math.min(1,t));
+  var px=s.x1+dx*t,py=s.y1+dy*t;
+  var ox=b.x-px,oy=b.y-py,d=Math.hypot(ox,oy),min=BALL_R+0.045;
+  if(d>=min||d===0)return false;
+  var nx=ox/d,ny=oy/d;
+  b.x=px+nx*min;b.y=py+ny*min;
+  var vn=b.vx*nx+b.vy*ny;
+  if(vn<0){b.vx-=(1+REST)*vn*nx;b.vy-=(1+REST)*vn*ny;}
+  return true;
+}
+function collideCircle(b,c){
+  var ox=b.x-c.x,oy=b.y-c.y,d=Math.hypot(ox,oy),min=BALL_R+c.r;
+  if(d>=min||d===0)return false;
+  var nx=ox/d,ny=oy/d;
+  b.x=c.x+nx*min;b.y=c.y+ny*min;
+  var vn=b.vx*nx+b.vy*ny;
+  if(vn<0){b.vx-=(1+REST)*vn*nx;b.vy-=(1+REST)*vn*ny;}
+  return true;
+}
+function stepBall(b,hole,dt,time){
+  if(b.holed)return'holed';
+  var ground=surfaceHeight(hole,b.x,b.y);
+  if(b.z>ground+0.001||b.vz>0){
+    b.vz-=GRAV*dt;b.z+=b.vz*dt;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    var g2=surfaceHeight(hole,b.x,b.y);
+    if(b.z<=g2){b.z=g2;b.vz=b.vz<-1.2?-b.vz*0.35:0;}
+  }else{
+    b.z=ground;
+    var sl=surfaceSlope(hole,b.x,b.y);
+    b.vx-=GRAV*sl.x*dt*0.85;b.vy-=GRAV*sl.y*dt*0.85;
+    var sp=Math.hypot(b.vx,b.vy);
+    if(sp>0){
+      var ns=Math.max(0,sp-FRICTION*dt);
+      b.vx*=ns/sp;b.vy*=ns/sp;
+    }
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    var ng=surfaceHeight(hole,b.x,b.y);
+    if(ng<b.z-0.12)b.vz=Math.max(0,-(b.z-ng))*2.2;
+    else b.z=ng;
+    if(Math.hypot(b.vx,b.vy)<0.045&&Math.abs(sl.x)+Math.abs(sl.y)<0.02){
+      b.vx=0;b.vy=0;
+    }
+  }
+  if(b.z<0.55){
+    boundaryWalls(hole).concat(hole.walls||[]).forEach(function(s){collideSegment(b,s);});
+    (hole.circles||[]).forEach(function(c){collideCircle(b,c);});
+    windmillBlades(hole,time).forEach(function(s){collideSegment(b,s);});
+    var mv=moverPos(hole,time);if(mv)collideCircle(b,mv);
+  }
+  var dc=Math.hypot(b.x-hole.cup[0],b.y-hole.cup[1]);
+  var speed=Math.hypot(b.vx,b.vy);
+  if(dc<CUP_R&&b.z<0.05){
+    if(speed<1.55){b.holed=true;b.x=hole.cup[0];b.y=hole.cup[1];b.vx=b.vy=b.vz=0;return'holed';}
+    return'lipout';
+  }
+  return speed<0.001&&b.vz===0?'stopped':'';
+}
+function putt(b,angle,power){
+  var v=0.6+power*6.4;
+  b.vx=Math.cos(angle)*v;b.vy=Math.sin(angle)*v;b.vz=0;b.holed=false;
+  return v;
+}
+function simulate(hole,angle,power,startTime,from){
+  var b={x:from?from.x:hole.tee[0],y:from?from.y:hole.tee[1],z:0,vx:0,vy:0,vz:0,holed:false};
+  b.z=surfaceHeight(hole,b.x,b.y);
+  putt(b,angle,power);
+  var dt=1/240,t=startTime||0;
+  for(var i=0;i<240*30;i++){
+    var ev=stepBall(b,hole,dt,t);t+=dt;
+    if(ev==='holed'||ev==='stopped')break;
+  }
+  return b;
+}
+if(typeof module!=='undefined')module.exports={HOLES:HOLES,stepBall:stepBall,
+  putt:putt,simulate:simulate,surfaceHeight:surfaceHeight,
+  windmillBlades:windmillBlades,moverPos:moverPos};
+
+if(typeof document!=='undefined'){
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var holeIdx=0,strokes=[],curStrokes=0,aim=0,power=0,charging=false,
+    rolling=false,topView=false,time0=performance.now()/1000,lastT=time0,
+    ball=null,dragging=false;
+function hole(){return HOLES[holeIdx];}
+function now(){return performance.now()/1000-time0;}
+function resetBall(){
+  ball={x:hole().tee[0],y:hole().tee[1],z:0,vx:0,vy:0,vz:0,holed:false};
+  ball.z=surfaceHeight(hole(),ball.x,ball.y);
+  aim=Math.atan2(hole().cup[1]-ball.y,hole().cup[0]-ball.x);
+  rolling=false;power=0;curStrokes=0;
+}
+function status(){
+  var total=strokes.reduce(function(a,s){return a+(s||0);},0);
+  var par=HOLES.reduce(function(a,h){return a+h.par;},0);
+  document.getElementById('status').textContent=
+    'Hole '+(holeIdx+1)+' of 9 · '+hole().name+' · Par '+hole().par+
+    ' · Strokes '+curStrokes;
+  document.getElementById('card').textContent=
+    'Card: '+HOLES.map(function(h,i){return strokes[i]==null?'–':strokes[i];}).join(' ')+
+    ' · Total '+total+' / par '+par;
+}
+function say(t){document.getElementById('msg').textContent=t;}
+function project(x,y,z){
+  var h=hole(),cx=h.w/2,cy=h.h/2;
+  var dx=x-cx,dy=y-cy;
+  var scale=Math.min(cv.width/(h.w*1.06),cv.height/(h.h*1.62));
+  if(topView){
+    return {x:cv.width/2+dx*scale*1.55,y:cv.height/2+dy*scale*1.55,s:scale*1.55};
+  }
+  var tilt=0.62;
+  var ry=dy*Math.cos(tilt)-z*Math.sin(tilt);
+  var depth=dy*Math.sin(tilt)+z*Math.cos(tilt);
+  var persp=1+depth*0.018;
+  return {x:cv.width/2+dx*scale*persp,
+          y:cv.height*0.53+ry*scale*persp,s:scale*persp,depth:depth};
+}
+function poly(pts,fill,stroke){
+  ctx.beginPath();
+  pts.forEach(function(p,i){i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);});
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}
+}
+function drawWall(s,color){
+  var a=project(s.x1,s.y1,0),b=project(s.x2,s.y2,0),
+      c=project(s.x2,s.y2,s.h),d=project(s.x1,s.y1,s.h);
+  poly([a,b,c,d],color,'rgba(0,0,0,.25)');
+}
+function draw(){
+  var h=hole(),t=now();
+  var sky=ctx.createLinearGradient(0,0,0,cv.height);
+  sky.addColorStop(0,'#8fd0e8');sky.addColorStop(0.55,'#cdeef5');sky.addColorStop(1,'#f7e3b0');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#2e7fb8';ctx.fillRect(0,cv.height*0.30,cv.width,cv.height*0.16);
+  ctx.fillStyle='rgba(255,255,255,.55)';
+  for(var i=0;i<14;i++)ctx.fillRect((i*83+t*22)%cv.width,cv.height*(0.33+(i%3)*0.035),34,3);
+  for(var gx=0;gx<h.w;gx++)for(var gy=0;gy<h.h;gy++){
+    var z1=surfaceHeight(h,gx,gy),z2=surfaceHeight(h,gx+1,gy),
+        z3=surfaceHeight(h,gx+1,gy+1),z4=surfaceHeight(h,gx,gy+1);
+    var ramp=Math.max(z1,z2,z3,z4)>0.02;
+    poly([project(gx,gy,z1),project(gx+1,gy,z2),
+          project(gx+1,gy+1,z3),project(gx,gy+1,z4)],
+         ramp?'#57b96a':(((gx+gy)%2)?'#35a85c':'#2e9e5b'));
+  }
+  var tee=project(h.tee[0],h.tee[1],0.01);
+  ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(tee.x,tee.y,7,0,7);ctx.fill();
+  var cup=project(h.cup[0],h.cup[1],0.01);
+  ctx.fillStyle='#12351f';ctx.beginPath();
+  ctx.ellipse(cup.x,cup.y,9,topView?9:5,0,0,7);ctx.fill();
+  var fp=project(h.cup[0],h.cup[1],1.15);
+  ctx.strokeStyle='#fff';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(cup.x,cup.y);ctx.lineTo(fp.x,fp.y);ctx.stroke();
+  poly([fp,{x:fp.x+34,y:fp.y+9},{x:fp.x,y:fp.y+19}],'#e33');
+  if(h.tunnel){
+    var tp=project(h.tunnel.x,h.tunnel.y,0);
+    ctx.fillStyle='#8a5a2b';ctx.fillRect(tp.x-70,tp.y-58,140,58);
+    ctx.fillStyle='#3a2410';
+    ctx.beginPath();ctx.arc(tp.x,tp.y,34,Math.PI,0);ctx.fill();
+    ctx.fillRect(tp.x-34,tp.y-2,68,8);
+    ctx.fillStyle='#fff3d6';ctx.font='bold 15px sans-serif';ctx.textAlign='center';
+    ctx.fillText('TUNNEL',tp.x,tp.y-64);
+  }
+  (h.circles||[]).forEach(function(c){
+    var p=project(c.x,c.y,0),top=project(c.x,c.y,c.kind==='lighthouse'?1.5:0.42);
+    if(c.kind==='lighthouse'){
+      ctx.fillStyle='#e33';ctx.fillRect(p.x-13,top.y,26,p.y-top.y);
+      ctx.fillStyle='#fff';ctx.fillRect(p.x-13,top.y+(p.y-top.y)*0.35,26,(p.y-top.y)*0.22);
+      ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(top.x,top.y-6,10,0,7);ctx.fill();
+    }else{
+      ctx.fillStyle='#c94f30';ctx.beginPath();
+      ctx.ellipse(p.x,p.y,c.r*p.s,c.r*p.s*(topView?1:0.55),0,0,7);ctx.fill();
+      ctx.fillStyle='#ffd23f';ctx.beginPath();
+      ctx.arc(top.x,top.y,Math.max(5,c.r*p.s*0.55),0,7);ctx.fill();
+    }
+  });
+  var mv=moverPos(h,t);
+  if(mv){var mp=project(mv.x,mv.y,0.25);
+    ctx.fillStyle='#7a1f3d';ctx.beginPath();ctx.arc(mp.x,mp.y,mv.r*mp.s,0,7);ctx.fill();
+    ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(mp.x,mp.y,6,0,7);ctx.fill();}
+  boundaryWalls(h).concat(h.walls||[]).forEach(function(s){drawWall(s,'#a8324f');});
+  if(h.windmill){
+    var wm=h.windmill,base=project(wm.x,wm.y,0),hub=project(wm.x,wm.y,1.55);
+    poly([{x:base.x-38,y:base.y},{x:base.x+38,y:base.y},
+          {x:hub.x+18,y:hub.y},{x:hub.x-18,y:hub.y}],'#f4ead2','rgba(0,0,0,.25)');
+    poly([{x:hub.x-20,y:hub.y+4},{x:hub.x+20,y:hub.y+4},{x:hub.x,y:hub.y-30}],'#a8324f');
+    ctx.fillStyle='#12351f';ctx.beginPath();ctx.arc(base.x,base.y-4,13,Math.PI,0);ctx.fill();
+    windmillBlades(h,t).forEach(function(s){
+      var a=project(s.x1,s.y1,1.05),b=project(s.x2,s.y2,1.05);
+      ctx.strokeStyle='#fff';ctx.lineWidth=13;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      ctx.strokeStyle='#e33';ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    });
+    ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(hub.x,hub.y+18,8,0,7);ctx.fill();
+  }
+  if(!rolling&&!ball.holed){
+    var bp=project(ball.x,ball.y,ball.z+0.05);
+    var len=0.8+power*3.2;
+    var ap=project(ball.x+Math.cos(aim)*len,ball.y+Math.sin(aim)*len,ball.z+0.05);
+    ctx.strokeStyle='rgba(255,210,63,.95)';ctx.lineWidth=4;ctx.setLineDash([9,7]);
+    ctx.beginPath();ctx.moveTo(bp.x,bp.y);ctx.lineTo(ap.x,ap.y);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  var sh=project(ball.x,ball.y,surfaceHeight(h,ball.x,ball.y)+0.01);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();
+  ctx.ellipse(sh.x,sh.y,10,5,0,0,7);ctx.fill();
+  var bp2=project(ball.x,ball.y,ball.z+BALL_R);
+  var grad=ctx.createRadialGradient(bp2.x-3,bp2.y-4,2,bp2.x,bp2.y,11);
+  grad.addColorStop(0,'#fff');grad.addColorStop(1,'#c9d4dc');
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(bp2.x,bp2.y,10,0,7);ctx.fill();
+  document.getElementById('power').style.width=(power*100)+'%';
+}
+function frame(){
+  var t=now(),dt=Math.min(0.033,t-lastT);lastT=t;
+  if(charging&&!rolling)power=Math.min(1,power+dt*0.85);
+  if(rolling){
+    var ev='';
+    for(var i=0;i<4;i++)ev=stepBall(ball,hole(),dt/4,t);
+    if(ev==='holed'){
+      rolling=false;strokes[holeIdx]=curStrokes;
+      var diff=curStrokes-hole().par;
+      say(diff<0?'Holed! '+(diff===-1?'Birdie!':(-diff)+' under par!')
+        :diff===0?'Holed in par.':'Holed in '+curStrokes+'.');
+      status();
+      setTimeout(function(){
+        if(holeIdx<8){holeIdx++;resetBall();status();say('Hole '+(holeIdx+1)+': '+hole().name);}
+        else say('Round complete! Total '+strokes.reduce(function(a,s){return a+(s||0);},0)+' against par 27.');
+      },1400);
+    }else if(ev==='stopped'||(Math.hypot(ball.vx,ball.vy)<0.001&&ball.vz===0)){
+      rolling=false;power=0;
+      aim=Math.atan2(hole().cup[1]-ball.y,hole().cup[0]-ball.x);
+      say('Strokes '+curStrokes+'. Aim again.');
+    }
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+function doPutt(){
+  if(rolling||ball.holed||power<0.02)return;
+  curStrokes++;rolling=true;
+  putt(ball,aim,power);power=0;status();
+}
+function canvasPos(e){
+  var r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*cv.width/r.width,
+          y:(e.clientY-r.top)*cv.height/r.height};
+}
+cv.addEventListener('pointerdown',function(e){
+  if(rolling)return;dragging=true;cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',function(e){
+  if(!dragging||rolling)return;
+  var p=canvasPos(e),bp=project(ball.x,ball.y,ball.z);
+  var dx=p.x-bp.x,dy=p.y-bp.y;
+  aim=Math.atan2(-dy/(topView?1:0.62),-dx);
+  power=Math.min(1,Math.hypot(dx,dy)/260);
+});
+cv.addEventListener('pointerup',function(){
+  if(dragging){dragging=false;doPutt();}
+});
+var puttBtn=document.getElementById('puttBtn');
+puttBtn.addEventListener('pointerdown',function(){charging=true;});
+puttBtn.addEventListener('pointerup',function(){charging=false;doPutt();});
+document.addEventListener('keydown',function(e){
+  if(e.code==='ArrowLeft')aim-=0.045;
+  if(e.code==='ArrowRight')aim+=0.045;
+  if(e.code==='Space'&&!e.repeat){charging=true;e.preventDefault();}
+});
+document.addEventListener('keyup',function(e){
+  if(e.code==='Space'){charging=false;doPutt();}
+});
+document.getElementById('viewBtn').onclick=function(){
+  topView=!topView;this.textContent=topView?'3D view':'Top view';};
+document.getElementById('prevBtn').onclick=function(){
+  if(holeIdx>0){holeIdx--;resetBall();status();}};
+document.getElementById('nextBtn').onclick=function(){
+  if(holeIdx<8){holeIdx++;resetBall();status();}};
+document.getElementById('newBtn').onclick=function(){
+  holeIdx=0;strokes=[];resetBall();status();say('New round. Hole 1: Windmill — time the blades!');};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./crazy-golf-sw.js').catch(function(){});
+resetBall();status();requestAnimationFrame(frame);
+}
+</script>
+<!-- LenaOS language support: generated by scripts/gen_i18n.py from
+     system/i18n/catalogue.txt. Do not edit by hand. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;
+border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<select id="lenaosLang" class="lenaos-lang" aria-label="Language"></select>
+<script>
+(function(){
+var PHRASES={"Welcome": {"en": "Welcome", "es": "Bienvenido", "de": "Willkommen", "fr": "Bienvenue", "pt": "Bem-vindo", "it": "Benvenuto", "nl": "Welkom", "pl": "Witaj", "ru": "Добро пожаловать", "zh": "欢迎", "ja": "ようこそ"}, "Settings": {"en": "Settings", "es": "Ajustes", "de": "Einstellungen", "fr": "Paramètres", "pt": "Definições", "it": "Impostazioni", "nl": "Instellingen", "pl": "Ustawienia", "ru": "Настройки", "zh": "设置", "ja": "設定"}, "Shut down": {"en": "Shut down", "es": "Apagar", "de": "Herunterfahren", "fr": "Éteindre", "pt": "Desligar", "it": "Spegnere", "nl": "Afsluiten", "pl": "Wyłącz", "ru": "Выключить", "zh": "关机", "ja": "シャットダウン"}, "Restart": {"en": "Restart", "es": "Reiniciar", "de": "Neustart", "fr": "Redémarrer", "pt": "Reiniciar", "it": "Riavvia", "nl": "Herstarten", "pl": "Uruchom ponownie", "ru": "Перезагрузить", "zh": "重启", "ja": "再起動"}, "Sleep": {"en": "Sleep", "es": "Reposo", "de": "Ruhezustand", "fr": "Veille", "pt": "Suspender", "it": "Sospensione", "nl": "Slaapstand", "pl": "Uśpienie", "ru": "Сон", "zh": "睡眠", "ja": "スリープ"}, "Copy": {"en": "Copy", "es": "Copiar", "de": "Kopieren", "fr": "Copier", "pt": "Copiar", "it": "Copia", "nl": "Kopiëren", "pl": "Kopiuj", "ru": "Копировать", "zh": "复制", "ja": "コピー"}, "Paste": {"en": "Paste", "es": "Pegar", "de": "Einfügen", "fr": "Coller", "pt": "Colar", "it": "Incolla", "nl": "Plakken", "pl": "Wklej", "ru": "Вставить", "zh": "粘贴", "ja": "貼り付け"}, "Cut": {"en": "Cut", "es": "Cortar", "de": "Ausschneiden", "fr": "Couper", "pt": "Cortar", "it": "Taglia", "nl": "Knippen", "pl": "Wytnij", "ru": "Вырезать", "zh": "剪切", "ja": "切り取り"}, "Print": {"en": "Print", "es": "Imprimir", "de": "Drucken", "fr": "Imprimer", "pt": "Imprimir", "it": "Stampa", "nl": "Afdrukken", "pl": "Drukuj", "ru": "Печать", "zh": "打印", "ja": "印刷"}, "File": {"en": "File", "es": "Archivo", "de": "Datei", "fr": "Fichier", "pt": "Ficheiro", "it": "File", "nl": "Bestand", "pl": "Plik", "ru": "Файл", "zh": "文件", "ja": "ファイル"}, "Edit": {"en": "Edit", "es": "Editar", "de": "Bearbeiten", "fr": "Modifier", "pt": "Editar", "it": "Modifica", "nl": "Bewerken", "pl": "Edytuj", "ru": "Правка", "zh": "编辑", "ja": "編集"}, "View": {"en": "View", "es": "Ver", "de": "Ansicht", "fr": "Affichage", "pt": "Ver", "it": "Vista", "nl": "Weergave", "pl": "Widok", "ru": "Вид", "zh": "查看", "ja": "表示"}, "Help": {"en": "Help", "es": "Ayuda", "de": "Hilfe", "fr": "Aide", "pt": "Ajuda", "it": "Aiuto", "nl": "Help", "pl": "Pomoc", "ru": "Справка", "zh": "帮助", "ja": "ヘルプ"}, "Search": {"en": "Search", "es": "Buscar", "de": "Suchen", "fr": "Rechercher", "pt": "Pesquisar", "it": "Cerca", "nl": "Zoeken", "pl": "Wyszukaj", "ru": "Поиск", "zh": "搜索", "ja": "検索"}, "Save": {"en": "Save", "es": "Guardar", "de": "Speichern", "fr": "Enregistrer", "pt": "Guardar", "it": "Salva", "nl": "Opslaan", "pl": "Zapisz", "ru": "Сохранить", "zh": "保存", "ja": "保存"}, "Open": {"en": "Open", "es": "Abrir", "de": "Öffnen", "fr": "Ouvrir", "pt": "Abrir", "it": "Apri", "nl": "Openen", "pl": "Otwórz", "ru": "Открыть", "zh": "打开", "ja": "開く"}, "Close": {"en": "Close", "es": "Cerrar", "de": "Schließen", "fr": "Fermer", "pt": "Fechar", "it": "Chiudi", "nl": "Sluiten", "pl": "Zamknij", "ru": "Закрыть", "zh": "关闭", "ja": "閉じる"}, "Cancel": {"en": "Cancel", "es": "Cancelar", "de": "Abbrechen", "fr": "Annuler", "pt": "Cancelar", "it": "Annulla", "nl": "Annuleren", "pl": "Anuluj", "ru": "Отмена", "zh": "取消", "ja": "キャンセル"}, "OK": {"en": "OK", "es": "Aceptar", "de": "OK", "fr": "OK", "pt": "OK", "it": "OK", "nl": "OK", "pl": "OK", "ru": "ОК", "zh": "确定", "ja": "OK"}, "Delete": {"en": "Delete", "es": "Eliminar", "de": "Löschen", "fr": "Supprimer", "pt": "Eliminar", "it": "Elimina", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "删除", "ja": "削除"}, "Rename": {"en": "Rename", "es": "Renombrar", "de": "Umbenennen", "fr": "Renommer", "pt": "Renomear", "it": "Rinomina", "nl": "Hernoemen", "pl": "Zmień nazwę", "ru": "Переименовать", "zh": "重命名", "ja": "名前の変更"}, "New": {"en": "New", "es": "Nuevo", "de": "Neu", "fr": "Nouveau", "pt": "Novo", "it": "Nuovo", "nl": "Nieuw", "pl": "Nowy", "ru": "Новый", "zh": "新建", "ja": "新規"}, "Back": {"en": "Back", "es": "Atrás", "de": "Zurück", "fr": "Retour", "pt": "Voltar", "it": "Indietro", "nl": "Terug", "pl": "Wstecz", "ru": "Назад", "zh": "返回", "ja": "戻る"}, "Home": {"en": "Home", "es": "Inicio", "de": "Startseite", "fr": "Accueil", "pt": "Início", "it": "Home", "nl": "Home", "pl": "Strona główna", "ru": "Главная", "zh": "主页", "ja": "ホーム"}, "Refresh": {"en": "Refresh", "es": "Actualizar", "de": "Aktualisieren", "fr": "Actualiser", "pt": "Atualizar", "it": "Aggiorna", "nl": "Vernieuwen", "pl": "Odśwież", "ru": "Обновить", "zh": "刷新", "ja": "更新"}, "Install": {"en": "Install", "es": "Instalar", "de": "Installieren", "fr": "Installer", "pt": "Instalar", "it": "Installa", "nl": "Installeren", "pl": "Instaluj", "ru": "Установить", "zh": "安装", "ja": "インストール"}, "Update": {"en": "Update", "es": "Actualizar", "de": "Aktualisieren", "fr": "Mettre à jour", "pt": "Atualizar", "it": "Aggiorna", "nl": "Bijwerken", "pl": "Aktualizuj", "ru": "Обновить", "zh": "更新", "ja": "アップデート"}, "Language": {"en": "Language", "es": "Idioma", "de": "Sprache", "fr": "Langue", "pt": "Idioma", "it": "Lingua", "nl": "Taal", "pl": "Język", "ru": "Язык", "zh": "语言", "ja": "言語"}, "Keyboard": {"en": "Keyboard", "es": "Teclado", "de": "Tastatur", "fr": "Clavier", "pt": "Teclado", "it": "Tastiera", "nl": "Toetsenbord", "pl": "Klawiatura", "ru": "Клавиатура", "zh": "键盘", "ja": "キーボード"}, "Weather": {"en": "Weather", "es": "Tiempo", "de": "Wetter", "fr": "Météo", "pt": "Tempo", "it": "Meteo", "nl": "Weer", "pl": "Pogoda", "ru": "Погода", "zh": "天气", "ja": "天気"}, "Calendar": {"en": "Calendar", "es": "Calendario", "de": "Kalender", "fr": "Calendrier", "pt": "Calendário", "it": "Calendario", "nl": "Kalender", "pl": "Kalendarz", "ru": "Календарь", "zh": "日历", "ja": "カレンダー"}, "Clock": {"en": "Clock", "es": "Reloj", "de": "Uhr", "fr": "Horloge", "pt": "Relógio", "it": "Orologio", "nl": "Klok", "pl": "Zegar", "ru": "Часы", "zh": "时钟", "ja": "時計"}, "Photos": {"en": "Photos", "es": "Fotos", "de": "Fotos", "fr": "Photos", "pt": "Fotografias", "it": "Foto", "nl": "Foto's", "pl": "Zdjęcia", "ru": "Фотографии", "zh": "照片", "ja": "写真"}, "Music": {"en": "Music", "es": "Música", "de": "Musik", "fr": "Musique", "pt": "Música", "it": "Musica", "nl": "Muziek", "pl": "Muzyka", "ru": "Музыка", "zh": "音乐", "ja": "音楽"}, "Email": {"en": "Email", "es": "Correo", "de": "E-Mail", "fr": "E-mail", "pt": "E-mail", "it": "E-mail", "nl": "E-mail", "pl": "Poczta", "ru": "Почта", "zh": "邮件", "ja": "メール"}, "Notes": {"en": "Notes", "es": "Notas", "de": "Notizen", "fr": "Notes", "pt": "Notas", "it": "Note", "nl": "Notities", "pl": "Notatki", "ru": "Заметки", "zh": "笔记", "ja": "メモ"}, "Calculator": {"en": "Calculator", "es": "Calculadora", "de": "Rechner", "fr": "Calculatrice", "pt": "Calculadora", "it": "Calcolatrice", "nl": "Rekenmachine", "pl": "Kalkulator", "ru": "Калькулятор", "zh": "计算器", "ja": "電卓"}, "Browser": {"en": "Browser", "es": "Navegador", "de": "Browser", "fr": "Navigateur", "pt": "Navegador", "it": "Browser", "nl": "Browser", "pl": "Przeglądarka", "ru": "Браузер", "zh": "浏览器", "ja": "ブラウザ"}, "Desktop": {"en": "Desktop", "es": "Escritorio", "de": "Desktop", "fr": "Bureau", "pt": "Ambiente de trabalho", "it": "Desktop", "nl": "Bureaublad", "pl": "Pulpit", "ru": "Рабочий стол", "zh": "桌面", "ja": "デスクトップ"}, "Apps": {"en": "Apps", "es": "Aplicaciones", "de": "Apps", "fr": "Applications", "pt": "Aplicações", "it": "App", "nl": "Apps", "pl": "Aplikacje", "ru": "Приложения", "zh": "应用", "ja": "アプリ"}, "Games": {"en": "Games", "es": "Juegos", "de": "Spiele", "fr": "Jeux", "pt": "Jogos", "it": "Giochi", "nl": "Games", "pl": "Gry", "ru": "Игры", "zh": "游戏", "ja": "ゲーム"}, "Score": {"en": "Score", "es": "Puntuación", "de": "Punktestand", "fr": "Score", "pt": "Pontuação", "it": "Punteggio", "nl": "Score", "pl": "Wynik", "ru": "Счёт", "zh": "分数", "ja": "スコア"}, "New game": {"en": "New game", "es": "Nueva partida", "de": "Neues Spiel", "fr": "Nouvelle partie", "pt": "Novo jogo", "it": "Nuova partita", "nl": "Nieuw spel", "pl": "Nowa gra", "ru": "Новая игра", "zh": "新游戏", "ja": "新しいゲーム"}, "Pause": {"en": "Pause", "es": "Pausa", "de": "Pause", "fr": "Pause", "pt": "Pausa", "it": "Pausa", "nl": "Pauze", "pl": "Pauza", "ru": "Пауза", "zh": "暂停", "ja": "一時停止"}, "Resume": {"en": "Resume", "es": "Continuar", "de": "Fortsetzen", "fr": "Reprendre", "pt": "Continuar", "it": "Riprendi", "nl": "Hervatten", "pl": "Wznów", "ru": "Продолжить", "zh": "继续", "ja": "再開"}, "Level": {"en": "Level", "es": "Nivel", "de": "Level", "fr": "Niveau", "pt": "Nível", "it": "Livello", "nl": "Niveau", "pl": "Poziom", "ru": "Уровень", "zh": "等级", "ja": "レベル"}, "Lives": {"en": "Lives", "es": "Vidas", "de": "Leben", "fr": "Vies", "pt": "Vidas", "it": "Vite", "nl": "Levens", "pl": "Życia", "ru": "Жизни", "zh": "生命", "ja": "ライフ"}, "Time": {"en": "Time", "es": "Hora", "de": "Zeit", "fr": "Heure", "pt": "Hora", "it": "Ora", "nl": "Tijd", "pl": "Czas", "ru": "Время", "zh": "时间", "ja": "時間"}, "Date": {"en": "Date", "es": "Fecha", "de": "Datum", "fr": "Date", "pt": "Data", "it": "Data", "nl": "Datum", "pl": "Data", "ru": "Дата", "zh": "日期", "ja": "日付"}, "Today": {"en": "Today", "es": "Hoy", "de": "Heute", "fr": "Aujourd'hui", "pt": "Hoje", "it": "Oggi", "nl": "Vandaag", "pl": "Dzisiaj", "ru": "Сегодня", "zh": "今天", "ja": "今日"}, "Tomorrow": {"en": "Tomorrow", "es": "Mañana", "de": "Morgen", "fr": "Demain", "pt": "Amanhã", "it": "Domani", "nl": "Morgen", "pl": "Jutro", "ru": "Завтра", "zh": "明天", "ja": "明日"}, "Yes": {"en": "Yes", "es": "Sí", "de": "Ja", "fr": "Oui", "pt": "Sim", "it": "Sì", "nl": "Ja", "pl": "Tak", "ru": "Да", "zh": "是", "ja": "はい"}, "No": {"en": "No", "es": "No", "de": "Nein", "fr": "Non", "pt": "Não", "it": "No", "nl": "Nee", "pl": "Nie", "ru": "Нет", "zh": "否", "ja": "いいえ"}, "On": {"en": "On", "es": "Activado", "de": "Ein", "fr": "Activé", "pt": "Ligado", "it": "Attivo", "nl": "Aan", "pl": "Włączone", "ru": "Вкл", "zh": "开", "ja": "オン"}, "Off": {"en": "Off", "es": "Desactivado", "de": "Aus", "fr": "Désactivé", "pt": "Desligado", "it": "Disattivo", "nl": "Uit", "pl": "Wyłączone", "ru": "Выкл", "zh": "关", "ja": "オフ"}, "Volume": {"en": "Volume", "es": "Volumen", "de": "Lautstärke", "fr": "Volume", "pt": "Volume", "it": "Volume", "nl": "Volume", "pl": "Głośność", "ru": "Громкость", "zh": "音量", "ja": "音量"}, "Brightness": {"en": "Brightness", "es": "Brillo", "de": "Helligkeit", "fr": "Luminosité", "pt": "Brilho", "it": "Luminosità", "nl": "Helderheid", "pl": "Jasność", "ru": "Яркость", "zh": "亮度", "ja": "明るさ"}, "Network": {"en": "Network", "es": "Red", "de": "Netzwerk", "fr": "Réseau", "pt": "Rede", "it": "Rete", "nl": "Netwerk", "pl": "Sieć", "ru": "Сеть", "zh": "网络", "ja": "ネットワーク"}, "Battery": {"en": "Battery", "es": "Batería", "de": "Akku", "fr": "Batterie", "pt": "Bateria", "it": "Batteria", "nl": "Batterij", "pl": "Bateria", "ru": "Батарея", "zh": "电池", "ja": "バッテリー"}, "User": {"en": "User", "es": "Usuario", "de": "Benutzer", "fr": "Utilisateur", "pt": "Utilizador", "it": "Utente", "nl": "Gebruiker", "pl": "Użytkownik", "ru": "Пользователь", "zh": "用户", "ja": "ユーザー"}, "Password": {"en": "Password", "es": "Contraseña", "de": "Passwort", "fr": "Mot de passe", "pt": "Palavra-passe", "it": "Password", "nl": "Wachtwoord", "pl": "Hasło", "ru": "Пароль", "zh": "密码", "ja": "パスワード"}, "Log in": {"en": "Log in", "es": "Iniciar sesión", "de": "Anmelden", "fr": "Se connecter", "pt": "Iniciar sessão", "it": "Accedi", "nl": "Inloggen", "pl": "Zaloguj się", "ru": "Войти", "zh": "登录", "ja": "ログイン"}, "Log out": {"en": "Log out", "es": "Cerrar sesión", "de": "Abmelden", "fr": "Se déconnecter", "pt": "Terminar sessão", "it": "Esci", "nl": "Uitloggen", "pl": "Wyloguj się", "ru": "Выйти", "zh": "退出", "ja": "ログアウト"}, "Lock": {"en": "Lock", "es": "Bloquear", "de": "Sperren", "fr": "Verrouiller", "pt": "Bloquear", "it": "Blocca", "nl": "Vergrendelen", "pl": "Zablokuj", "ru": "Заблокировать", "zh": "锁定", "ja": "ロック"}, "Error": {"en": "Error", "es": "Error", "de": "Fehler", "fr": "Erreur", "pt": "Erro", "it": "Errore", "nl": "Fout", "pl": "Błąd", "ru": "Ошибка", "zh": "错误", "ja": "エラー"}, "Loading": {"en": "Loading", "es": "Cargando", "de": "Lädt", "fr": "Chargement", "pt": "A carregar", "it": "Caricamento", "nl": "Laden", "pl": "Ładowanie", "ru": "Загрузка", "zh": "加载中", "ja": "読み込み中"}, "Ready": {"en": "Ready", "es": "Listo", "de": "Bereit", "fr": "Prêt", "pt": "Pronto", "it": "Pronto", "nl": "Gereed", "pl": "Gotowe", "ru": "Готово", "zh": "就绪", "ja": "準備完了"}, "Done": {"en": "Done", "es": "Hecho", "de": "Fertig", "fr": "Terminé", "pt": "Concluído", "it": "Fatto", "nl": "Klaar", "pl": "Gotowe", "ru": "Готово", "zh": "完成", "ja": "完了"}, "Add": {"en": "Add", "es": "Añadir", "de": "Hinzufügen", "fr": "Ajouter", "pt": "Adicionar", "it": "Aggiungi", "nl": "Toevoegen", "pl": "Dodaj", "ru": "Добавить", "zh": "添加", "ja": "追加"}, "Remove": {"en": "Remove", "es": "Quitar", "de": "Entfernen", "fr": "Retirer", "pt": "Remover", "it": "Rimuovi", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "移除", "ja": "削除"}, "Temperature": {"en": "Temperature", "es": "Temperatura", "de": "Temperatur", "fr": "Température", "pt": "Temperatura", "it": "Temperatura", "nl": "Temperatuur", "pl": "Temperatura", "ru": "Температура", "zh": "温度", "ja": "気温"}, "Change": {"en": "Change", "es": "Cambiar", "de": "Ändern", "fr": "Changer", "pt": "Alterar", "it": "Modifica", "nl": "Wijzigen", "pl": "Zmień", "ru": "Изменить", "zh": "更改", "ja": "変更"}, "Game over": {"en": "Game over", "es": "Fin del juego", "de": "Spiel vorbei", "fr": "Partie terminée", "pt": "Fim do jogo", "it": "Fine della partita", "nl": "Game over", "pl": "Koniec gry", "ru": "Игра окончена", "zh": "游戏结束", "ja": "ゲームオーバー"}, "You win": {"en": "You win", "es": "Has ganado", "de": "Du gewinnst", "fr": "Vous gagnez", "pt": "Você venceu", "it": "Hai vinto", "nl": "Je wint", "pl": "Wygrana", "ru": "Вы выиграли", "zh": "你赢了", "ja": "勝ちました"}, "You lose": {"en": "You lose", "es": "Has perdido", "de": "Du verlierst", "fr": "Vous perdez", "pt": "Você perdeu", "it": "Hai perso", "nl": "Je verliest", "pl": "Przegrana", "ru": "Вы проиграли", "zh": "你输了", "ja": "負けました"}, "Start": {"en": "Start", "es": "Empezar", "de": "Start", "fr": "Commencer", "pt": "Começar", "it": "Inizia", "nl": "Start", "pl": "Start", "ru": "Старт", "zh": "开始", "ja": "スタート"}, "Undo": {"en": "Undo", "es": "Deshacer", "de": "Rückgängig", "fr": "Annuler", "pt": "Desfazer", "it": "Annulla", "nl": "Ongedaan maken", "pl": "Cofnij", "ru": "Отменить", "zh": "撤销", "ja": "元に戻す"}, "Hint": {"en": "Hint", "es": "Pista", "de": "Hinweis", "fr": "Indice", "pt": "Dica", "it": "Suggerimento", "nl": "Hint", "pl": "Podpowiedź", "ru": "Подсказка", "zh": "提示", "ja": "ヒント"}, "Moves": {"en": "Moves", "es": "Movimientos", "de": "Züge", "fr": "Coups", "pt": "Jogadas", "it": "Mosse", "nl": "Zetten", "pl": "Ruchy", "ru": "Ходы", "zh": "步数", "ja": "手数"}, "Best": {"en": "Best", "es": "Mejor", "de": "Bestleistung", "fr": "Meilleur", "pt": "Melhor", "it": "Migliore", "nl": "Beste", "pl": "Najlepszy", "ru": "Лучший", "zh": "最佳", "ja": "ベスト"}, "Easy": {"en": "Easy", "es": "Fácil", "de": "Leicht", "fr": "Facile", "pt": "Fácil", "it": "Facile", "nl": "Makkelijk", "pl": "Łatwy", "ru": "Лёгкий", "zh": "简单", "ja": "簡単"}, "Medium": {"en": "Medium", "es": "Medio", "de": "Mittel", "fr": "Moyen", "pt": "Médio", "it": "Medio", "nl": "Gemiddeld", "pl": "Średni", "ru": "Средний", "zh": "中等", "ja": "普通"}, "Hard": {"en": "Hard", "es": "Difícil", "de": "Schwer", "fr": "Difficile", "pt": "Difícil", "it": "Difficile", "nl": "Moeilijk", "pl": "Trudny", "ru": "Сложный", "zh": "困难", "ja": "難しい"}, "Player": {"en": "Player", "es": "Jugador", "de": "Spieler", "fr": "Joueur", "pt": "Jogador", "it": "Giocatore", "nl": "Speler", "pl": "Gracz", "ru": "Игрок", "zh": "玩家", "ja": "プレイヤー"}}, FLAGS={"en": "🇬🇧 English", "es": "🇪🇸 Español", "de": "🇩🇪 Deutsch", "fr": "🇫🇷 Français", "pt": "🇵🇹 Português", "it": "🇮🇹 Italiano", "nl": "🇳🇱 Nederlands", "pl": "🇵🇱 Polski", "ru": "🇷🇺 Русский", "zh": "🇨🇳 中文", "ja": "🇯🇵 日本語"};
+var sel=document.getElementById('lenaosLang');
+Object.keys(FLAGS).forEach(function(k){var o=document.createElement('option');
+o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+var lang=localStorage.getItem('lenaos-lang')||
+ (navigator.language||'en').slice(0,2);
+if(!FLAGS[lang])lang='en';
+sel.value=lang;
+
+function tr(node){
+ if(node.nodeType===3){
+   var t=node.nodeValue, key=t.trim();
+   if(PHRASES[key]){
+     if(!node._lenaosOrig)node._lenaosOrig=key;
+     var src=node._lenaosOrig;
+     node.nodeValue=t.replace(key,PHRASES[src][lang]||src);
+   }
+ }else if(node.childNodes){
+   for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+ }
+}
+function apply(){document.documentElement.lang=lang;tr(document.body);}
+sel.onchange=function(){lang=sel.value;
+ localStorage.setItem('lenaos-lang',lang);apply();};
+if(window.MutationObserver){new MutationObserver(function(m){m.forEach(function(x){
+ x.addedNodes.forEach(tr);});}).observe(document.body,
+ {childList:true,subtree:true});}
+apply();
+})();
+</script>
+</body>
+</html>
