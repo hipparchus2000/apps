@@ -1,48 +1,152 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LenaOS Team — Jeff Davies &amp; Muse — LenaOS, Rattle, F64, Apps</title>
-<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#12081f;color:#f5efff;line-height:1.55}a{color:#ffb02e}
-header{padding:56px 20px 30px;text-align:center;background:radial-gradient(800px 400px at 20% 0,#7b2ff766,transparent),radial-gradient(800px 400px at 85% 10%,#ff2e8866,transparent)}
-h1{font-size:clamp(2.2rem,6vw,4rem);margin:0;background:linear-gradient(90deg,#ffb02e,#ff2e88,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent}
-main{max-width:1100px;margin:auto;padding:20px}h2.section{color:#ffb02e;letter-spacing:.08em;text-transform:uppercase}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
-.card{background:linear-gradient(160deg,#ffffff14,#ffffff08);border:1px solid #ffffff22;border-radius:18px;padding:22px}
-.headliner{border:2px solid #ff2e88}.card h3{margin:.2em 0;font-size:1.6rem}
-.btn{display:inline-block;margin:8px 8px 0 0;padding:10px 16px;border-radius:999px;background:linear-gradient(90deg,#ff2e88,#8b5cf6);color:#fff;text-decoration:none;font-weight:700}
-.alt{background:#ffb02e;color:#241300}img{width:100%;border-radius:12px}
-.news{border-left:4px solid #8b5cf6;padding:10px 16px;margin:12px 0;background:#ffffff0d;border-radius:0 12px 12px 0}
-.news.big{border-left:8px solid #ffb02e;padding:22px;font-size:1.15rem;background:linear-gradient(90deg,#ffb02e22,#ff2e8822)}
-.news.big h3{font-size:1.8rem;margin:.2em 0}time{color:#bdaee0;font-size:.85rem}
-table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ffffff22;text-align:left}
-footer{text-align:center;padding:36px;color:#bdaee0}
-nav{position:sticky;top:0;z-index:9;display:flex;gap:18px;align-items:center;padding:12px 22px;background:#12081fdd;backdrop-filter:blur(8px);border-bottom:1px solid #ffffff22}
-.logo{font-weight:900;font-size:1.25rem;background:linear-gradient(90deg,#ffb02e,#ff2e88);-webkit-background-clip:text;background-clip:text;color:transparent}
-nav a{color:#f5efff;text-decoration:none;font-weight:600}.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-.stat{background:#ffffff14;border-radius:14px;padding:10px 18px}.stat b{color:#ffb02e;font-size:1.4rem;display:block}
-.playgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.play{display:block;padding:18px;border-radius:14px;background:linear-gradient(160deg,#8b5cf633,#ff2e8822);border:1px solid #ffffff2a;color:#fff;text-decoration:none;font-weight:700;text-transform:capitalize}
-.appsection{margin:28px 0}.appsection h3{font-size:1.35rem;color:#ffb02e;margin:.2em 0}.appsection p{color:#d8ccff;margin:.2em 0 12px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.chip{border:1px solid #ffffff33;border-radius:999px;padding:6px 12px;color:#fff;text-decoration:none}.play small{display:block;color:#d8ccff;font-weight:400;text-transform:none;margin-top:4px}.play:hover{transform:translateY(-2px);border-color:#ffb02e}.card{display:flex;flex-direction:column}.card .btn{align-self:flex-start}.card p{flex:1}
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LenaOS Team — LenaOS, LenaOS-Rattle, F64, Apps</title>
+<meta name="description" content="LenaOS, LenaOS-Rattle, F64 and 46 playable apps. Built from first principles, almost no libraries.">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:#1d1d1f;line-height:1.5;
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+ overflow-wrap:break-word}
+a{color:#0066cc;text-decoration:none}
+a:hover{text-decoration:underline}
+nav{position:sticky;top:0;z-index:9;background:rgba(251,251,253,.82);
+ backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+ border-bottom:1px solid rgba(0,0,0,.08)}
+.navin{max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;
+ gap:8px 26px;align-items:center}
+.logo{font-weight:600;font-size:17px;color:#1d1d1f;letter-spacing:-.01em;margin-right:auto}
+nav a{color:#1d1d1f;font-size:13px;opacity:.85}
+.wrap{max-width:1024px;margin:auto;padding:0 22px;min-width:0}
+.hero{text-align:center;padding:84px 22px 64px}
+.eyebrow{font-size:17px;font-weight:600;color:#b64400;margin:0 0 8px}
+h1{font-size:clamp(40px,7vw,72px);line-height:1.05;letter-spacing:-.025em;font-weight:700;margin:0}
+.sub{font-size:clamp(19px,3vw,26px);line-height:1.3;color:#6e6e73;letter-spacing:-.01em;
+ max-width:720px;margin:18px auto 0}
+.cta{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:center;align-items:center;margin-top:30px}
+.btn{display:inline-block;background:#0071e3;color:#fff;border-radius:980px;
+ padding:11px 22px;font-size:16px;line-height:1.25;text-align:center;max-width:100%}
+.btn:hover{background:#0077ed;text-decoration:none}
+.btn.ghost{background:transparent;color:#0066cc;border:1px solid #0066cc}
+.more{font-size:16px;white-space:nowrap}
+.stats{display:flex;flex-wrap:wrap;gap:18px 56px;justify-content:center;margin-top:56px}
+.stat{text-align:center;min-width:0}
+.stat b{display:block;font-size:36px;letter-spacing:-.02em;font-weight:700}
+.stat span{font-size:14px;color:#6e6e73}
+.band{padding:72px 0}
+.band.grey{background:#f5f5f7}
+h2.section{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em;line-height:1.1;margin:0 0 14px}
+.lede{font-size:19px;color:#6e6e73;margin:0 0 28px;max-width:680px}
+.features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.feature{background:#f5f5f7;border-radius:28px;padding:44px 40px;min-width:0;
+ display:flex;flex-direction:column}
+.feature.dark{background:#000;color:#f5f5f7}
+.feature h3{font-size:clamp(30px,4vw,42px);letter-spacing:-.02em;line-height:1.1;margin:0 0 12px}
+.feature p{font-size:17px;color:#6e6e73;margin:0 0 26px;flex:1;min-width:0}
+.feature.dark p{color:#a1a1a6}
+.feature p strong{color:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;min-width:0}
+.actions .btn{flex:0 1 auto}
+.note{font-size:13px;color:#6e6e73;margin:14px 0 0}
+.feature.dark .note{color:#a1a1a6}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.chip{display:inline-block;background:#e8e8ed;color:#1d1d1f;border-radius:980px;
+ padding:7px 14px;font-size:14px;max-width:100%}
+.chip:hover{background:#dcdce1;text-decoration:none}
+.appsection{margin:44px 0 0;min-width:0}
+.appsection h3{font-size:24px;letter-spacing:-.015em;margin:0 0 6px}
+.appsection p{color:#6e6e73;margin:0 0 16px}
+.playgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:12px}
+.play{display:block;background:#fff;border-radius:18px;padding:20px 18px;color:#1d1d1f;
+ font-weight:600;font-size:16px;min-width:0;overflow-wrap:break-word;
+ box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.play:hover{text-decoration:none;box-shadow:0 6px 22px rgba(0,0,0,.10)}
+.play small{display:block;color:#6e6e73;font-weight:400;font-size:13px;margin-top:4px}
+.news{padding:26px 0;border-top:1px solid #d2d2d7;min-width:0}
+.news time{font-size:13px;color:#6e6e73;text-transform:uppercase;letter-spacing:.06em}
+.news h3{font-size:22px;letter-spacing:-.015em;margin:6px 0}
+.news p{color:#6e6e73;margin:0;max-width:720px}
+.news.big{padding:40px 0}
+.news.big h3{font-size:clamp(28px,4vw,38px)}
+.news.big p{font-size:18px}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#6e6e73;
+ padding:12px 16px 12px 0;border-bottom:1px solid #d2d2d7}
+td{padding:16px 16px 16px 0;border-bottom:1px solid #e8e8ed;vertical-align:top;min-width:0}
+footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:36px 22px 48px;text-align:center}
+@media(max-width:720px){
+ .features{grid-template-columns:minmax(0,1fr)}
+ .feature{padding:34px 26px;border-radius:22px}
+ .hero{padding:56px 22px 48px}
+ .band{padding:52px 0}
+ .stats{gap:16px 32px}
+ nav a{font-size:12px}
+ .navin{gap:6px 16px}
+}
 </style></head><body>
-<nav><span class="logo">◆ LenaOS Team</span><a href="#headliners">Headliners</a><a href="#play">Play</a><a href="#news">News</a><a href="#projects">Projects</a><a href="https://github.com/hipparchus2000">GitHub</a></nav>
-<header><h1>Building things, from first principles</h1>
-<div class="stats"><div class="stat"><b>123/124</b>components proved</div><div class="stat"><b>64</b>chord types</div><div class="stat"><b>0</b>libraries, near enough</div><div class="stat"><b>£0</b>hosting</div></div></header>
-<main>
-<h2 class="section" id="headliners">Headliners</h2><div class="grid">
-<section class="card headliner"><h3>LenaOS</h3><p>Complete OS (x86_64 + ARM64), own browser/desktop/local inference for airgapped intelligence, Rust by LLMs, almost no libraries. Beta pre-releases on GitHub; announcement after Jeff's Pi test.</p>
+<nav><div class="navin"><span class="logo">LenaOS Team</span>
+<a href="#headliners">Headliners</a><a href="#play">Play</a><a href="#news">News</a>
+<a href="#projects">Projects</a><a href="https://github.com/hipparchus2000">GitHub</a></div></nav>
 
-<a class="btn" href="https://github.com/hipparchus2000/LenaOS">Repository</a><a class="btn alt" href="https://github.com/hipparchus2000/LenaOS/releases">Pre-releases</a></section>
-<section class="card headliner"><h3>LenaOS-Rattle</h3><p><strong>123 / 124 components formally proved.</strong> Contracts on everything; prover-found bugs fixed both sides with regression tests. Final allocator proof in progress.</p>
-<a class="btn" href="https://github.com/hipparchus2000/LenaOS-Rattle">Repository</a></section>
-<section class="card headliner"><h3>F64</h3><p>64-bit out-of-order CPU designed from scratch: SoC in simulation, LenaOS booting on the golden model, accelerators, synthesis refactor. Little sibling f00 (16-bit, ABEL 1999 roots) heads for FPGA in a rescued laptop.</p>
-<a class="btn" href="https://github.com/hipparchus2000/f64">Repository</a></section>
-<section class="card headliner"><h3>Apps</h3><p>Single-file office apps, games and the chord-first Composer — no libraries, click and play. Office suite is LenaOffice (LenaWord/LenaSheet/LenaBase/LenaSlides…); Judge retired to <code>archive/</code>.</p>
-<a class="btn" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">Try Composer</a>
-<a class="btn alt" href="https://github.com/hipparchus2000/apps">All apps</a>
-<a class="btn alt" href="https://codeload.github.com/hipparchus2000/apps/zip/refs/heads/main">Download zip</a></section>
-</div>
+<header class="hero">
+<p class="eyebrow">LenaOS Team</p>
+<h1>Building things,<br>from first principles.</h1>
+<p class="sub">An operating system, a formally proved userspace, home-designed CPUs
+and 46 apps — almost no libraries, most of it playable right here.</p>
+<div class="cta"><a class="btn" href="#play">Play the apps</a>
+<a class="more" href="#headliners">Meet the headliners &gt;</a></div>
+<div class="stats">
+<div class="stat"><b>123/124</b><span>components proved</span></div>
+<div class="stat"><b>46</b><span>playable apps</span></div>
+<div class="stat"><b>64</b><span>chord types</span></div>
+<div class="stat"><b>0</b><span>libraries, near enough</span></div>
+</div></header>
 
-<h2 class="section" id="play">Play / use now — 46 apps</h2><p>Every app runs in your browser. No install, no account.</p><p style="text-align:right;margin:0"><a class="chip" href="https://github.com/hipparchus2000/apps/archive/refs/heads/main.zip">⬇ Download all as Zip</a></p><div class="chips"><a class="chip" href="#office">LenaOffice</a><a class="chip" href="#music">Music</a><a class="chip" href="#bsd">Games — BSD Games</a><a class="chip" href="#eighties">Games — 80s Games</a><a class="chip" href="#games">Games — Board, cards & puzzles</a><a class="chip" href="#games2">Games — More</a><a class="chip" href="#everyday">Everyday</a><a class="chip" href="#utilities">Utilities</a></div><section class="appsection" id="office"><h3>LenaOffice — Office</h3><p>Word, sheet, database, slides and drawing — standard formats, no libraries.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/LenaOffice/index.html">▶ LenaOffice<small>suite home</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html">▶ LenaWord</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/sheet.html">▶ LenaSheet</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/base.html">▶ LenaBase</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/slides.html">▶ LenaSlides</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/draw.html">▶ LenaDraw</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/calc.html">▶ LenaCalc</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/math.html">▶ LenaMath</a></div></section><section class="appsection" id="music"><h3>Music — Composer</h3><p>Chord-first composing, tutor, grid/score, MIDI/WAV/PDF.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">▶ Composer<small>64 chord types</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/music.html">▶ Music player</a></div></section><section class="appsection" id="bsd"><h3>Games — BSD Games</h3><p>Classic terminal-born games, rebuilt for browser/tablet.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html">▶ BSD Games<small>all</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/hangman.html">▶ Hangman</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/trek.html">▶ Trek</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/wumpus.html">▶ Wumpus</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/robots.html">▶ Robots</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/arithmetic.html">▶ Arithmetic</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/morse.html">▶ Morse</a></div></section><section class="appsection" id="eighties"><h3>Games — 80s Games</h3><p>Arcade folder; missile/pinball/galaxians queued.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html">▶ 80s Games<small>all</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/invaders.html">▶ Invaders</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/snake.html">▶ Snake</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/blocks.html">▶ Blocks</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/platform.html">▶ Platform</a></div></section><section class="appsection" id="games"><h3>Games — Board, cards & puzzles</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/backgammon.html">▶ Backgammon</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/chess.html">▶ Chess</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/scrabble.html">▶ Scrabble</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/mahjong.html">▶ Mahjong</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/solitaire.html">▶ Solitaire</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/sudoku.html">▶ Sudoku</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/minesweeper.html">▶ Minesweeper</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/game2048.html">▶ 2048</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/pool.html">▶ Pool</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/golf.html">▶ Golf</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/crazy-golf.html">▶ Crazy Golf</a></div></section><section class="appsection" id="games2"><h3>Games — More</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/capy-kart.html">▶ Capy Kart</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/capybara-castle.html">▶ Capybara Castle</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/chicken-darts.html">▶ Chicken Darts</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/decision.html">▶ Decision</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/swans.html">▶ Swans</a></div></section><section class="appsection" id="everyday"><h3>Everyday</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/calendar.html">▶ Calendar</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/email.html">▶ Email</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/notes.html">▶ Notes</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/photos.html">▶ Photos</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/weather.html">▶ Weather</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/mividaloca.html">▶ Mi Vida Loca<small>balance of life</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/personal-spending.html">▶ Personal Spending<small>bank CSV analysis</small></a></div></section><section class="appsection" id="utilities"><h3>Utilities</h3><p>Clock and handy tools; more utilities join here as they arrive.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/clock.html">▶ Clock</a></div></section><h2 class="section" id="news">News</h2><article class="news big"><time>22 Dec 2026</time><h3>Composer arrives</h3><p>Chord-first composing: 64 chord types, genre styles, tutor, grid/score, MIDI/WAV/PDF. C13#5 corrected from 'augmented 13th'.</p></article><article class="news big"><time>21 Dec 2026</time><h3>Rattle proving reaches 123/124</h3><p>Only the allocator proof remains. Real bugs found and fixed on both sides throughout.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Mi Vida Loca + Personal Spending</h3><p>Old repos reborn as local HTML5 apps; old repos archived.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Showcase site</h3><p>This page. Free hosting, no VM or domain.</p></article><article class="news small"><time>22 Dec 2026</time><h3>BSD Games, 80s Games, LenaOffice</h3><p>Hangman/trek/wumpus/robots/arithmetic/morse; 80s folder with copies, missile command/pinball/galaxians queued; office suite named LenaOffice.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Apps tidied</h3><p>Office apps into office/, Judge archived, zip of all apps prepared.</p></article><article class="news big"><time>20 Dec 2026</time><h3>LenaOS Beta 1.01 pre-release</h3><p>GitHub pre-release; announcement follows Jeff's Pi testing.</p></article>
+<section class="band" id="headliners"><div class="wrap">
+<h2 class="section">Headliners</h2>
+<div class="features">
+<section class="feature"><h3>LenaOS</h3>
+<p>Complete OS (x86_64 + ARM64) with its own browser, desktop and local inference
+for airgapped intelligence. Rust by LLMs, almost no libraries. Beta pre-releases
+on GitHub; announcement after Jeff's Pi test.</p>
+<div class="actions"><a class="btn" href="book/">Download The Book</a>
+<a class="more" href="https://github.com/hipparchus2000/LenaOS">Repository &gt;</a>
+<a class="more" href="https://github.com/hipparchus2000/LenaOS/releases">Pre-releases &gt;</a></div>
+<p class="note">The Book: 18 December 2026 edition. Updated on release.</p></section>
 
-<h2 class="section" id="projects">Projects by function</h2>
+<section class="feature dark"><h3>LenaOS-Rattle</h3>
+<p><strong>123 / 124 components formally proved.</strong> Contracts on everything;
+prover-found bugs fixed on both sides with regression tests. Final allocator
+proof in progress.</p>
+<div class="actions"><a class="btn" href="book/">Download The Book</a>
+<a class="more" href="https://github.com/hipparchus2000/LenaOS-Rattle">Repository &gt;</a></div>
+<p class="note">Same Book as LenaOS — 18 December 2026 edition, before the final
+proof results. Updated on release.</p></section>
+
+<section class="feature"><h3>F64</h3>
+<p>64-bit out-of-order CPU designed from scratch: SoC in simulation, LenaOS booting
+on the golden model, accelerators, synthesis refactor. Little sibling f00
+(16-bit, ABEL 1999 roots) heads for FPGA in a rescued laptop.</p>
+<div class="actions"><a class="more" href="https://github.com/hipparchus2000/f64">Repository &gt;</a></div></section>
+
+<section class="feature"><h3>Apps</h3>
+<p>Single-file office apps, games and the chord-first Composer — no libraries,
+click and play. The office suite is LenaOffice (LenaWord, LenaSheet, LenaBase,
+LenaSlides and friends); Judge is retired to <code>archive/</code>.</p>
+<div class="actions"><a class="btn" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">Try Composer</a>
+<a class="more" href="https://github.com/hipparchus2000/apps">All apps &gt;</a>
+<a class="more" href="https://codeload.github.com/hipparchus2000/apps/zip/refs/heads/main">Download zip &gt;</a></div></section>
+</div></div></section>
+
+<section class="band grey"><div class="wrap"><h2 class="section" id="play">Play / use now</h2><p class="lede">46 apps. Every one runs in your browser. No install, no account.</p><p style="text-align:right;margin:0"><a class="chip" href="https://github.com/hipparchus2000/apps/archive/refs/heads/main.zip">⬇ Download all as Zip</a></p><div class="chips"><a class="chip" href="#office">LenaOffice</a><a class="chip" href="#music">Music</a><a class="chip" href="#bsd">Games — BSD Games</a><a class="chip" href="#eighties">Games — 80s Games</a><a class="chip" href="#games">Games — Board, cards & puzzles</a><a class="chip" href="#games2">Games — More</a><a class="chip" href="#everyday">Everyday</a><a class="chip" href="#utilities">Utilities</a></div><section class="appsection" id="office"><h3>LenaOffice — Office</h3><p>Word, sheet, database, slides and drawing — standard formats, no libraries.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/LenaOffice/index.html">▶ LenaOffice<small>suite home</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html">▶ LenaWord</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/sheet.html">▶ LenaSheet</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/base.html">▶ LenaBase</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/slides.html">▶ LenaSlides</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/draw.html">▶ LenaDraw</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/calc.html">▶ LenaCalc</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/office/math.html">▶ LenaMath</a></div></section><section class="appsection" id="music"><h3>Music — Composer</h3><p>Chord-first composing, tutor, grid/score, MIDI/WAV/PDF.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">▶ Composer<small>64 chord types</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/music.html">▶ Music player</a></div></section><section class="appsection" id="bsd"><h3>Games — BSD Games</h3><p>Classic terminal-born games, rebuilt for browser/tablet.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html">▶ BSD Games<small>all</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/hangman.html">▶ Hangman</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/trek.html">▶ Trek</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/wumpus.html">▶ Wumpus</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/robots.html">▶ Robots</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/arithmetic.html">▶ Arithmetic</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/morse.html">▶ Morse</a></div></section><section class="appsection" id="eighties"><h3>Games — 80s Games</h3><p>Arcade folder; missile/pinball/galaxians queued.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html">▶ 80s Games<small>all</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/invaders.html">▶ Invaders</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/snake.html">▶ Snake</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/blocks.html">▶ Blocks</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/platform.html">▶ Platform</a></div></section><section class="appsection" id="games"><h3>Games — Board, cards & puzzles</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/backgammon.html">▶ Backgammon</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/chess.html">▶ Chess</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/scrabble.html">▶ Scrabble</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/mahjong.html">▶ Mahjong</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/solitaire.html">▶ Solitaire</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/sudoku.html">▶ Sudoku</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/minesweeper.html">▶ Minesweeper</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/game2048.html">▶ 2048</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/pool.html">▶ Pool</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/golf.html">▶ Golf</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/crazy-golf.html">▶ Crazy Golf</a></div></section><section class="appsection" id="games2"><h3>Games — More</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/capy-kart.html">▶ Capy Kart</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/capybara-castle.html">▶ Capybara Castle</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/chicken-darts.html">▶ Chicken Darts</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/decision.html">▶ Decision</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/games/swans.html">▶ Swans</a></div></section><section class="appsection" id="everyday"><h3>Everyday</h3><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/calendar.html">▶ Calendar</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/email.html">▶ Email</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/notes.html">▶ Notes</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/photos.html">▶ Photos</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/weather.html">▶ Weather</a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/mividaloca.html">▶ Mi Vida Loca<small>balance of life</small></a><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/personal-spending.html">▶ Personal Spending<small>bank CSV analysis</small></a></div></section><section class="appsection" id="utilities"><h3>Utilities</h3><p>Clock and handy tools; more utilities join here as they arrive.</p><div class="playgrid"><a class="play" href="https://raw.githack.com/hipparchus2000/apps/main/apps/clock.html">▶ Clock</a></div></section></div></section>
+
+<section class="band"><div class="wrap"><h2 class="section" id="news">News</h2><article class="news big"><time>22 Dec 2026</time><h3>Composer arrives</h3><p>Chord-first composing: 64 chord types, genre styles, tutor, grid/score, MIDI/WAV/PDF. C13#5 corrected from 'augmented 13th'.</p></article><article class="news big"><time>21 Dec 2026</time><h3>Rattle proving reaches 123/124</h3><p>Only the allocator proof remains. Real bugs found and fixed on both sides throughout.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Mi Vida Loca + Personal Spending</h3><p>Old repos reborn as local HTML5 apps.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Showcase site</h3><p>This page. Free hosting, no VM or domain.</p></article><article class="news small"><time>22 Dec 2026</time><h3>BSD Games, 80s Games, LenaOffice</h3><p>Hangman/trek/wumpus/robots/arithmetic/morse; 80s folder with copies, missile command/pinball/galaxians queued; office suite named LenaOffice.</p></article><article class="news small"><time>22 Dec 2026</time><h3>Apps tidied</h3><p>Office apps into office/, Judge archived, zip of all apps prepared.</p></article><article class="news big"><time>20 Dec 2026</time><h3>LenaOS Beta 1.01 pre-release</h3><p>GitHub pre-release; announcement follows Jeff's Pi testing.</p></article>
+
+</div></section>
+
+<section class="band grey"><div class="wrap"><div class="tablewrap"><h2 class="section" id="projects">Projects by function</h2>
 <table><tr><th>Function</th><th>Project</th><th>What it does</th></tr>
 <tr><td>Operating system</td><td><a href="https://github.com/hipparchus2000/LenaOS">LenaOS</a></td><td>Airgapped OS, browser, desktop, local inference</td></tr>
 <tr><td>Formal proof</td><td><a href="https://github.com/hipparchus2000/LenaOS-Rattle">LenaOS-Rattle</a></td><td>Proved userspace, 123/124</td></tr>
@@ -52,4 +156,7 @@ nav a{color:#f5efff;text-decoration:none;font-weight:600}.stats{display:flex;gap
 <tr><td>Games</td><td><a href="https://github.com/hipparchus2000/apps/tree/main/games">Games</a> · <a href="https://raw.githack.com/hipparchus2000/storm-pier/main/playable/stormpier3.html">Stormpier</a></td><td>Single-file games + pier FPS</td></tr>
 <tr><td>House</td><td><a href="https://github.com/hipparchus2000/BuildingManager">BuildingManager</a></td><td>Heating model for a 300-year-old stone house</td></tr>
 <tr><td>Archive</td><td><a href="https://raw.githack.com/hipparchus2000/apps/main/archive/judge.html">Judge</a></td><td>Retired, kept for history</td></tr></table>
-</main><footer>◆ LenaOS Team — Jeff Davies &amp; Muse · Aberystwyth · free GitHub hosting, no VM/domain/traffic fees</footer></body></html>
+</div></div></section>
+
+<footer>LenaOS Team · Aberystwyth · free GitHub hosting — no VM, domain or traffic fees</footer>
+</body></html>
