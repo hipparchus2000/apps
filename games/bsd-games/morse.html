@@ -1,4 +1,30 @@
-<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Morse — BSD Games</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b1020;color:#d7ffe0;margin:0;padding:20px}main{max-width:760px;margin:auto}h1{color:#7CFC9A}a{color:#8be9fd}button{background:#16213d;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px 13px;margin:3px;cursor:pointer;font:inherit}button:hover{background:#24406e}button:disabled{opacity:.35}pre{background:#050814;padding:14px;border-radius:10px;overflow:auto;line-height:1.35}.big{font-size:28px;letter-spacing:4px}input{background:#050814;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px;font:inherit}</style></head><body>
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Morse — BSD Games</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b1020;color:#d7ffe0;margin:0;padding:20px}main{max-width:760px;margin:auto}h1{color:#7CFC9A}a{color:#8be9fd}button{background:#16213d;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px 13px;margin:3px;cursor:pointer;font:inherit}button:hover{background:#24406e}button:disabled{opacity:.35}pre{background:#050814;padding:14px;border-radius:10px;overflow:auto;line-height:1.35}.big{font-size:28px;letter-spacing:4px}input{background:#050814;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px;font:inherit}</style><style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 <style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
 <script>

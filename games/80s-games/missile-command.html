@@ -1,5 +1,31 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Missile Command</title>
-<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#070b1e;color:#eaf2ff;display:flex;flex-direction:column;align-items:center;padding:12px}h1{color:#7df9ff;margin:4px}canvas{background:linear-gradient(#050818,#101a3a);border:3px solid #3555ff;border-radius:8px;width:min(96vw,720px);height:auto;touch-action:none;cursor:crosshair}button{padding:10px 16px;border:0;border-radius:8px;background:#7df9ff;font-weight:700;cursor:pointer}.bar{display:flex;gap:10px;align-items:center;margin:8px;flex-wrap:wrap;justify-content:center}.help{opacity:.85;font-size:13px;text-align:center;max-width:640px}</style></head>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#070b1e;color:#eaf2ff;display:flex;flex-direction:column;align-items:center;padding:12px}h1{color:#7df9ff;margin:4px}canvas{background:linear-gradient(#050818,#101a3a);border:3px solid #3555ff;border-radius:8px;width:min(96vw,720px);height:auto;touch-action:none;cursor:crosshair}button{padding:10px 16px;border:0;border-radius:8px;background:#7df9ff;font-weight:700;cursor:pointer}.bar{display:flex;gap:10px;align-items:center;margin:8px;flex-wrap:wrap;justify-content:center}.help{opacity:.85;font-size:13px;text-align:center;max-width:640px}</style><style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
 <body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 <style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
