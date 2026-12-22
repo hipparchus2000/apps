@@ -78,7 +78,12 @@ mobile layout with 42px melody touch targets. No libraries; CSS only.
   import quantises to eighth steps, lowest note per bar → major root)
 - **WAV** export (offline render), **PDF** lead-sheet score
   (hand-written PDF, chord names + note heads + note names)
-- Project save/load as JSON; autosave in the browser
+- Project save/load as JSON; autosave in the browser. **Every
+  save/export asks for a name**: prompt for the title (default =
+  current song title, remembered in the project/autosave and used
+  for the file name, e.g. `my-tune.mid`), then a native Save-As
+  picker where the browser supports it, else a download with that
+  name; cancelling saves nothing
 - **Tutor**: step-by-step lessons at the top, contextual to your
   style, current chord and first suggested transition; play/pause
   (auto-advances, optional speak-aloud), next/back, dismiss and

@@ -76,6 +76,22 @@ export function decomposeDuration(steps: number): { steps: number; dotted: boole
     while (left >= v) { out.push({ steps: v, dotted: v === 6 || v === 3 }); left -= v; }
   return out;
 }
+/** File-name slug from a song title: "Raised-fifth bridge (demo)"
+ * -> "raised-fifth-bridge-demo". Empty titles fall back to "song". */
+export function slugifyTitle(title: string): string {
+  const slug = (title || "").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/g, "");
+  return slug || "song";
+}
+export function filenameForTitle(title: string, ext: string): string {
+  return slugifyTitle(title) + "." + ext.replace(/^\./, "");
+}
+/** Title remembered from a chosen file name, e.g. "my-tune.mid" -> "my tune". */
+export function titleFromFilename(name: string): string {
+  const base = (name || "").split(/[\\/]/).pop() || "";
+  return base.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim();
+}
 export const LENGTH_NAMES: Record<number,string> = {
   1:"quaver", 2:"crotchet", 3:"dotted crotchet", 4:"minim",
   5:"minim + quaver", 6:"dotted minim", 7:"dotted minim + quaver", 8:"semibreve" };
@@ -588,6 +604,7 @@ export function tutorSteps(song: Song, selBar = 0): TutorStep[] {
     { title:"6. Export and share", target:"filesPanel",
       text:`Save MIDI to open in other music programs (or join a MIDI file onto the end), ` +
            `export WAV to listen anywhere, or PDF for a printed lead sheet. ` +
+           `Every save asks for a title first and remembers it. ` +
            `Your song autosaves in this browser as you go.` },
   ];
 }
@@ -612,6 +629,42 @@ if (typeof document !== "undefined") {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   };
+  /** Every save/export asks for a name first: prompt for the title
+   * (default = current song title, remembered in the project and
+   * autosave), then a native Save-As picker where the browser has
+   * one (suggested file name from the title), else a download with
+   * that file name. Cancelling either step saves nothing. */
+  async function saveExport(kind: string, ext: string, type: string,
+      produce: () => Uint8Array|Blob|Promise<Uint8Array|Blob>,
+      suffix = ""): Promise<void> {
+    const asked = window.prompt(
+      `Save ${kind} — title (file name will be ${filenameForTitle(song.title, ext)}):`,
+      song.title);
+    if (asked === null) return;                       // cancelled
+    const title = asked.trim();
+    if (title) { song.title = title; save(); render(); }
+    const name = slugifyTitle(song.title) + suffix + "." + ext;
+    const bytes = await produce();
+    const blob = bytes instanceof Blob ? bytes : new Blob([bytes as any], {type});
+    const picker = (window as any).showSaveFilePicker;
+    if (picker) {
+      try {
+        const handle = await picker({ suggestedName: name,
+          types: [{ description: kind, accept: { [type]: ["." + ext.split(".").pop()] } }] });
+        const writable = await handle.createWritable();
+        await writable.write(blob); await writable.close();
+        const fromName = titleFromFilename(handle.name.replace(suffix + "." + ext, ""));
+        if (fromName && slugifyTitle(fromName) !== slugifyTitle(song.title)) {
+          song.title = fromName; save(); render();
+        }
+        return;
+      } catch (err: any) {
+        if (err && err.name === "AbortError") return; // cancelled picker
+        // fall through to plain download
+      }
+    }
+    download(blob, name, type);
+  }
 
   function render(): void {
     save();
@@ -1081,18 +1134,20 @@ if (typeof document !== "undefined") {
       const t0 = ac.currentTime + 0.08;
       schedule(ac, ac.destination, t0); startPlayhead(ac, t0); };
     $("stop").onclick = stop;
-    $("expMidi").onclick = ()=>download(songToMidi(song), "song.mid", "audio/midi");
-    $("expPdf").onclick = ()=>download(songToPdf(song), "score.pdf", "application/pdf");
-    $("expJson").onclick = ()=>download(new TextEncoder().encode(JSON.stringify(song,null,2)),
-      "song.composer.json", "application/json");
-    $("expWav").onclick = async ()=>{
+    $("expMidi").onclick = ()=>saveExport("MIDI", "mid", "audio/midi",
+      ()=>songToMidi(song));
+    $("expPdf").onclick = ()=>saveExport("PDF score", "pdf", "application/pdf",
+      ()=>songToPdf(song));
+    $("expJson").onclick = ()=>saveExport("project", "composer.json", "application/json",
+      ()=>new TextEncoder().encode(JSON.stringify(song,null,2)));
+    $("expWav").onclick = ()=>saveExport("WAV", "wav", "audio/wav", async ()=>{
       const sr = 44100, stepDur = 60/song.tempo/2;
       const dur = song.bars.length*STEPS*stepDur + 1;
       const off = new (window.OfflineAudioContext)(1, Math.ceil(sr*dur), sr);
       schedule(off, off.destination, 0.05);
       const buf = await off.startRendering();
-      download(encodeWav(buf.getChannelData(0), sr), "song.wav", "audio/wav");
-    };
+      return encodeWav(buf.getChannelData(0), sr);
+    });
     const fileIn = $("fileIn");
     let joinMode = false;
     $("impMidi").onclick = ()=>{ joinMode = false; fileIn.click(); };
@@ -1119,7 +1174,8 @@ if (typeof document !== "undefined") {
           stream.getTracks().forEach((t:any)=>t.stop());
           const blob = new Blob(recChunks, {type: recorder.mimeType});
           ($("recAudio") as any).src = URL.createObjectURL(blob);
-          ($("recDl") as any).onclick = ()=>download(blob, "recording.webm", blob.type);
+          ($("recDl") as any).onclick = ()=>saveExport("recording", "webm",
+            blob.type || "audio/webm", ()=>blob, "-recording");
           $("record").textContent = "● Record audio";
         };
         recorder.start(); $("record").textContent = "■ Stop recording";

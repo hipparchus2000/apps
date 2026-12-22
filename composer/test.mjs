@@ -4,7 +4,7 @@ import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          demoSong, genreDemo, GENRES, CHORD_CATALOGUE, normalizeQuality,
          voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
          stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
-         noteLengthAt, coveringNote, noteValueName, decomposeDuration } from "./composer.js";
+         noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -150,5 +150,14 @@ ok(JSON.stringify(decomposeDuration(7).map(d=>d.steps))==="[6,1]", "7 = dotted m
 ok(JSON.stringify(decomposeDuration(8).map(d=>d.steps))==="[8]", "8 = semibreve");
 for (let l=1;l<=16;l++)
   ok(decomposeDuration(l).reduce((a,d)=>a+d.steps,0)===l, `decompose ${l} sums to ${l}`);
+
+// Save naming: slug / filename / title remembered from filename
+ok(slugifyTitle("Raised-fifth bridge (demo)") === "raised-fifth-bridge-demo", "slug from title");
+ok(slugifyTitle("") === "song" && slugifyTitle("!!!") === "song", "empty title falls back to song");
+ok(slugifyTitle("Café del Mar!") === "cafe-del-mar", "slug strips accents/punctuation");
+ok(filenameForTitle("My Tune", "mid") === "my-tune.mid", "MIDI filename from title");
+ok(filenameForTitle("My Tune", "composer.json") === "my-tune.composer.json", "project filename");
+ok(titleFromFilename("my-tune.mid") === "my tune", "title from filename");
+ok(titleFromFilename("/tmp/My_Tune.wav") === "My Tune", "title from path filename");
 
 console.log(`\n${n} checks passed`);
