@@ -227,6 +227,85 @@ export function noteName(midi: number): string {
   return NOTE_NAMES[((midi%12)+12)%12] + (Math.floor(midi/12)-1);
 }
 
+/** Colour by scale degree (Hookpad-style, but always with a label —
+ * never colour alone). Degrees 1..7; chromatic notes get a neutral
+ * "tension" colour and an altered-degree label such as ♭II. */
+export const DEGREE_COLORS = ["#ffb43a","#4cc9f0","#b388ff","#7ee081",
+  "#ff7a9e","#ffd166","#9e9e9e"];
+export interface DegreeInfo { degree: number; roman: string; color: string;
+  chromatic: boolean; label: string; }
+const MAJOR_SCALE = [0,2,4,5,7,9,11], MINOR_SCALE = [0,2,3,5,7,8,10];
+const MAJOR_ROMAN = ["I","ii","iii","IV","V","vi","vii°"];
+const MINOR_ROMAN = ["i","ii°","III","iv","v","VI","VII"];
+export function scaleDegreeInfo(pc: number, keyRoot: number, keyMinor: boolean): DegreeInfo {
+  const rel = ((pc - keyRoot) % 12 + 12) % 12;
+  const scale = keyMinor ? MINOR_SCALE : MAJOR_SCALE;
+  const romans = keyMinor ? MINOR_ROMAN : MAJOR_ROMAN;
+  const idx = scale.indexOf(rel);
+  if (idx >= 0) return { degree: idx+1, roman: romans[idx],
+    color: DEGREE_COLORS[idx], chromatic: false,
+    label: `${romans[idx]} (degree ${idx+1})` };
+  // Chromatic: name it as an alteration of the nearest degree above
+  // (♭II for rel 1 in major — the Neapolitan root — ♭VI, ♭VII, …).
+  const above = scale.findIndex(v => v > rel);
+  const deg = above >= 0 ? above : 0;
+  const roman = "♭" + romans[deg].replace(/[°]/g,"").toUpperCase();
+  return { degree: deg+1, roman, color: "#e34ba9", chromatic: true,
+    label: `${roman} (chromatic tension)` };
+}
+/** Roman-numeral label for a chord in the key, e.g. "V", "ii", "♭II".
+ * Quality is already in the chord name; this says where it sits. */
+export function chordRoman(c: Chord, keyRoot: number, keyMinor: boolean): string {
+  const base = scaleDegreeInfo(c.root, keyRoot, keyMinor).roman;
+  const q = normalizeQuality(c.quality);
+  const core = base.replace("°","");
+  if (q === "dim" || q === "dim7" || q === "m7b5") return core.toLowerCase() + "°";
+  if (q.startsWith("min") || q.startsWith("m") && !q.startsWith("maj"))
+    return core.toLowerCase();
+  return core.toUpperCase();   // major/dominant/augmented: E major in C is III
+}
+/** Suggestion strength 0..100 from the voice-leading score, for the
+ * strength bar. Smooth (common tones + semitone slides) reads high;
+ * bold jumps read low — low is not bad, it is a bigger leap. */
+export function suggestionStrength(score: number): number {
+  return Math.max(8, Math.min(100, Math.round(score / 12 * 100)));
+}
+export function strengthLabel(score: number): string {
+  const s = suggestionStrength(score);
+  return s >= 65 ? "smooth" : s >= 40 ? "easy" : "bold leap";
+}
+/** Drag readout: "crotchet — 2 quavers". */
+export function durationReadout(steps: number): string {
+  const name = LENGTH_NAMES[steps] || noteValueName(steps);
+  return `${name} — ${steps} quaver${steps===1?"":"s"}`;
+}
+/** Playback position with a start bar and optional one-bar loop.
+ * Returns the sounding bar/step, or null when finished (non-loop). */
+export function playbackPosition(elapsedSec: number, tempo: number,
+    startBar: number, barCount: number, loop = false):
+    { bar: number; step: number } | null {
+  if (!(elapsedSec >= 0) || !(tempo > 0) || barCount <= 0) return null;
+  const stepDur = 60 / tempo / 2;
+  let idx = Math.floor(elapsedSec / stepDur);
+  if (loop) idx = idx % (barCount * STEPS);
+  else if (idx >= barCount * STEPS) return null;
+  return { bar: startBar + Math.floor(idx / STEPS), step: idx % STEPS };
+}
+/** Front-row "staple" chords for the key/genre (two-tier palette):
+ * big tappable strips up front, all 64 types behind "More chords". */
+export function stapleChords(song: Song): Chord[] {
+  const K = song.keyRoot, genre = song.genre || "any";
+  const mk = (r: number, q: Quality): Chord => ({ root: (K+r)%12, quality: q });
+  if (genre === "blues") return [mk(0,"7"),mk(5,"7"),mk(7,"7"),mk(0,"7#9"),mk(7,"9"),mk(9,"min7")];
+  if (genre === "jazz") return [mk(2,"m9"),mk(7,"7alt"),mk(0,"maj9"),mk(9,"7b9"),mk(5,"maj7#11"),mk(1,"7#11")];
+  if (genre === "gospel") return [mk(0,"maj9"),mk(4,"min7"),mk(5,"maj9"),mk(5,"m9"),mk(9,"7"),mk(7,"13sus4")];
+  if (song.keyMinor || genre === "modal")
+    return [mk(0,"min7"),mk(3,"maj"),mk(5,"min"),mk(7,"7"),mk(8,"maj"),mk(10,"maj"),mk(2,"m7b5")];
+  const pop = genre === "pop" || genre === "folk";
+  return [mk(0,pop?"maj":"maj7"),mk(2,"min7"),mk(4,"min7"),mk(5,pop?"add9":"maj7"),
+          mk(7,"7"),mk(9,"min"),mk(11,"m7b5")];
+}
+
 
 export const GENRES: {id:Genre; label:string; blurb:string; emphasis:string[]}[] = [
   {id:"any",label:"Any style",blurb:"Everything, no emphasis.",emphasis:[]},
@@ -621,9 +700,18 @@ if (typeof document !== "undefined") {
   let playhead: { bar: number; step: number } | null = null, playRaf: any = null;
   let suppressClick = false;
   let viewMode: string = "grid";
-  try { viewMode = localStorage.getItem("composer-view") || "grid"; } catch {}
+  try { viewMode = localStorage.getItem("composer-view") || "grid";
+    const qv = new URLSearchParams(window.location.search).get("view");
+    if (qv === "grid" || qv === "score" || qv === "both") viewMode = qv; } catch {}
+  let fitMode: string = "song", loopBarOn = false;
+  try { fitMode = localStorage.getItem("composer-fit") || "song";
+    const qf = new URLSearchParams(window.location.search).get("fit");
+    if (qf === "bar" || qf === "song") fitMode = qf; } catch {}
   const $ = (id:string) => document.getElementById(id);
-  const save = () => { try { localStorage.setItem("composer-song", JSON.stringify(song)); } catch {} };
+  const save = () => { try { localStorage.setItem("composer-song", JSON.stringify(song));
+    const el = $("autosave");
+    if (el) el.textContent = "Autosaved " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  } catch {} };
   const download = (bytes: Uint8Array|Blob, name: string, type: string) => {
     const blob = bytes instanceof Blob ? bytes : new Blob([bytes as any], {type});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -672,15 +760,52 @@ if (typeof document !== "undefined") {
     ($("keyRoot") as any).value = String(song.keyRoot);
     ($("keyMinor") as any).checked = song.keyMinor;
     ($("tempo") as any).value = String(song.tempo);
+    document.body.dataset.fit = fitMode;
+    ($("fitBar") as any).className = fitMode === "bar" ? "view-on" : "";
+    ($("fitSong") as any).className = fitMode === "song" ? "view-on" : "";
+    ($("loopBar") as any).className = loopBarOn ? "view-on" : "";
+    ($("loopBar") as any).setAttribute("aria-pressed", String(loopBarOn));
     const barsEl = $("bars"); barsEl.innerHTML = "";
+    const ovEl = $("overview"); ovEl.innerHTML = "";
     song.bars.forEach((bar, bi) => {
+      const deg = scaleDegreeInfo(bar.chord.root, song.keyRoot, song.keyMinor);
       const d = document.createElement("div");
       d.className = "bar" + (bi===selBar ? " sel" : "") +
         (playhead && bi===playhead.bar ? " playing" : "");
-      d.innerHTML = `<b>${chordName(bar.chord)}</b><span>${bar.melody.filter(n=>n!==null).length} notes</span>`;
+      d.style.setProperty("--deg", deg.color);
+      d.title = `Bar ${bi+1}: ${chordName(bar.chord)} — ${deg.label} in this key. Click to edit, double-click to play from here.`;
+      d.innerHTML = `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
+        `<span>bar ${bi+1} · ${bar.melody.filter(n=>n!==null).length} notes</span>`;
       d.onclick = () => { selBar = bi; render(); };
+      d.ondblclick = () => { selBar = bi; playFromBar(); };
       barsEl.appendChild(d);
+      const ov = document.createElement("button");
+      ov.className = "ov" + (bi===selBar ? " sel" : "") +
+        (playhead && bi===playhead.bar ? " playing" : "");
+      ov.style.setProperty("--deg", deg.color);
+      ov.textContent = `${chordRoman(bar.chord, song.keyRoot, song.keyMinor)} ${chordName(bar.chord)}`;
+      ov.title = `Jump to bar ${bi+1}`;
+      ov.onclick = () => { selBar = bi; render();
+        const lane = $("laneWrap"); if (lane) lane.scrollLeft = Math.max(0, bi*178 - 40); };
+      ovEl.appendChild(ov);
     });
+    // Two-tier palette, front row: staple chord strips for style/key.
+    const stapEl = $("staples"); stapEl.innerHTML = "";
+    for (const c of stapleChords(song)) {
+      const deg = scaleDegreeInfo(c.root, song.keyRoot, song.keyMinor);
+      const b = document.createElement("button");
+      b.className = "staple"; b.style.setProperty("--deg", deg.color);
+      b.innerHTML = `<small>${chordRoman(c, song.keyRoot, song.keyMinor)}</small>${chordName(c)}`;
+      b.title = `${chordName(c)} — ${chordFormula(c)} (${deg.label}). Tap to set bar ${selBar+1}.`;
+      b.onclick = () => { song.bars[selBar].chord = { ...c }; previewChord(c); render(); };
+      stapEl.appendChild(b);
+    }
+    const legend = $("degreeLegend");
+    if (legend) legend.innerHTML = [0,1,2,3,4,5,6].map(i => {
+      const pc = (song.keyRoot + (song.keyMinor ? MINOR_SCALE : MAJOR_SCALE)[i]) % 12;
+      const d = scaleDegreeInfo(pc, song.keyRoot, song.keyMinor);
+      return `<span style="--deg:${d.color}">${d.roman} ${NOTE_NAMES[pc]}</span>`;
+    }).join("") + `<span style="--deg:#e34ba9">♭… chromatic tension</span>`;
     const bar = song.bars[selBar];
     ($("chordRoot") as any).value = String(bar.chord.root);
     ($("genre") as any).value = song.genre || "any";
@@ -701,7 +826,8 @@ if (typeof document !== "undefined") {
     grid.appendChild(head);
     for (const n of palette) {
       const row = document.createElement("div"); row.className = "grow";
-      row.innerHTML = `<span class='rlabel'>${noteName(n)}</span>`;
+      const ndeg = scaleDegreeInfo(n % 12, song.keyRoot, song.keyMinor);
+      row.innerHTML = `<span class='rlabel' style='--deg:${ndeg.color}' title='${ndeg.label}'>${noteName(n)}</span>`;
       for (let s=0;s<STEPS;s++) {
         const cell = document.createElement("button");
         const cov = coveringNote(bar, s);
@@ -712,6 +838,7 @@ if (typeof document !== "undefined") {
           (isEnd ? " note-end" : "") +
           (playhead && selBar===playhead.bar && s===playhead.step ? " playing" : "");
         cell.dataset.step = String(s); cell.dataset.note = String(n);
+        cell.style.setProperty("--deg", ndeg.color);
         cell.title = cov && cov.note===n
           ? `${noteName(n)} — ${LENGTH_NAMES[cov.length] || cov.length+" steps"}; drag the right end to resize`
           : `${noteName(n)} step ${s+1}`;
@@ -740,16 +867,21 @@ if (typeof document !== "undefined") {
     const sug = $("suggestions"); sug.innerHTML = "";
     for (const s of suggestNext(bar.chord, song.keyRoot, song.keyMinor, song.genre || "any")) {
       const d = document.createElement("div"); d.className = "sug";
-      d.innerHTML = `<button>+ ${chordName(s.chord)}</button><p>${s.reason}</p>`;
+      const sdeg = scaleDegreeInfo(s.chord.root, song.keyRoot, song.keyMinor);
+      d.innerHTML = `<button style="border-top:6px solid ${sdeg.color}">+ ${chordName(s.chord)}<br><small>${chordRoman(s.chord, song.keyRoot, song.keyMinor)}</small></button>` +
+        `<div style="flex:1"><p>${s.reason}</p>` +
+        `<div class="strength" title="Voice-leading smoothness"><i style="width:${suggestionStrength(s.score)}%"></i></div>` +
+        `<p class="note">${strengthLabel(s.score)} · strength ${suggestionStrength(s.score)}/100</p></div>`;
       (d.querySelector("button") as any).onclick = () => {
         song.bars.splice(selBar+1, 0, emptyBar(s.chord)); selBar++; render(); };
       sug.appendChild(d);
     }
     renderScore();
     ($("gridWrap") as any).style.display = viewMode === "score" ? "none" : "";
-    ($("score") as any).style.display = viewMode === "score" ? "" : "none";
+    ($("score") as any).style.display = viewMode === "grid" ? "none" : "";
     ($("viewGrid") as any).className = viewMode === "grid" ? "view-on" : "";
     ($("viewScore") as any).className = viewMode === "score" ? "view-on" : "";
+    ($("viewBoth") as any).className = viewMode === "both" ? "view-on" : "";
     updateTutor();
   }
 
@@ -884,8 +1016,10 @@ if (typeof document !== "undefined") {
         if (dxSteps !== 0) {
           moved = true; suppressClick = true;
           const st = +noteEl.dataset.step;
-          setNoteLength(bar, st, noteLengthAt(bar, st) + dxSteps - applied);
+          const nl = setNoteLength(bar, st, noteLengthAt(bar, st) + dxSteps - applied);
           applied = dxSteps;
+          const ro = $("dragReadout");
+          if (ro) ro.textContent = durationReadout(nl);
           selBar = bi; render();
         }
       };
@@ -998,17 +1132,23 @@ if (typeof document !== "undefined") {
     const ac = ctx(); voice(ac, ac.destination, midi, ac.currentTime+0.02, 0.6,
       ($("melodyInst") as any).value, 0.25);
   }
-  function schedule(ac:any, dest:any, t0:number): number {
+  function previewChord(c: Chord): void {
+    const ac = ctx(), t = ac.currentTime + 0.02;
+    for (const pc of chordPitchClasses(c))
+      voice(ac, ac.destination, 48+pc, t, 1.1, ($("chordInst") as any).value, 0.10);
+    voice(ac, ac.destination, 36+(c.bass ?? c.root), t, 1.1, "piano", 0.14);
+  }
+  function schedule(ac:any, dest:any, t0:number, startBar = 0, barCount = song.bars.length): number {
     const stepDur = 60/song.tempo/2;
-    song.bars.forEach((bar, bi) => {
-      const bt = t0 + bi*STEPS*stepDur;
+    song.bars.slice(startBar, startBar+barCount).forEach((bar, i) => {
+      const bt = t0 + i*STEPS*stepDur;
       for (const pc of chordPitchClasses(bar.chord))
         voice(ac, dest, 48+pc, bt, STEPS*stepDur, ($("chordInst") as any).value, 0.10);
       voice(ac, dest, 36+(bar.chord.bass ?? bar.chord.root), bt, STEPS*stepDur, "piano", 0.14); // bass / slash note
       bar.melody.forEach((n, si) => { if (n !== null)
         voice(ac, dest, n, bt+si*stepDur, stepDur*noteLengthAt(bar,si)*1.05, ($("melodyInst") as any).value, 0.28); });
     });
-    return song.bars.length*STEPS*stepDur;
+    return barCount*STEPS*stepDur;
   }
   function clearPlayhead(): void {
     if (playRaf !== null) { cancelAnimationFrame(playRaf); playRaf = null; }
@@ -1021,10 +1161,11 @@ if (typeof document !== "undefined") {
   /** Light the quaver column that is sounding, in time with the audio
    * clock the notes were scheduled on; follow the playing bar in the
    * grid; clear the highlight at the end (no loop mode). */
-  function startPlayhead(ac: any, t0: number): void {
-    const tempo = song.tempo, barCount = song.bars.length;
+  function startPlayhead(ac: any, t0: number, startBar = 0,
+      barCount = song.bars.length, loop = false): void {
+    const tempo = song.tempo;
     const tick = () => {
-      const pos = stepAtTime(ac.currentTime - t0, tempo, barCount);
+      const pos = playbackPosition(ac.currentTime - t0, tempo, startBar, barCount, loop);
       if (!pos) {
         if (ac.currentTime < t0) { playRaf = requestAnimationFrame(tick); return; }
         playRaf = null; playhead = null; render(); return;   // finished: clear
@@ -1036,11 +1177,28 @@ if (typeof document !== "undefined") {
           c.classList.toggle("playing", +c.dataset.step === pos.step));
         document.querySelectorAll("#bars .bar").forEach((c: any, i: number) =>
           c.classList.toggle("playing", i === pos.bar));
-        if (viewMode === "score") renderScore();
+        document.querySelectorAll("#overview .ov").forEach((c: any, i: number) =>
+          c.classList.toggle("playing", i === pos.bar));
+        if (viewMode !== "grid") renderScore();
       }
       playRaf = requestAnimationFrame(tick);
     };
     playRaf = requestAnimationFrame(tick);
+  }
+
+  function playRange(startBar: number, barCount: number, loop = false): void {
+    stop(); const ac = ctx(); const t0 = ac.currentTime + 0.08;
+    if (loop) {
+      // Schedule several passes ahead; Stop cuts them. Playhead wraps.
+      const passDur = barCount*STEPS*60/song.tempo/2;
+      for (let pass = 0; pass < 32; pass++)
+        schedule(ac, ac.destination, t0 + pass*passDur, startBar, barCount);
+    } else schedule(ac, ac.destination, t0, startBar, barCount);
+    startPlayhead(ac, t0, startBar, barCount, loop);
+  }
+  function playFromBar(): void {
+    if (loopBarOn) playRange(selBar, 1, true);
+    else playRange(selBar, song.bars.length - selBar);
   }
 
   /** Drag the right-hand end of a note to lengthen/shorten it.
@@ -1067,7 +1225,11 @@ if (typeof document !== "undefined") {
       const onMove = (ev: any) => {
         const len = Math.round((ev.clientX - first.left - start * pitch) / pitch);
         const actual = setNoteLength(bar, start, len);
-        if (actual !== cov.length || moved) { moved = true; suppressClick = true; render(); }
+        const ro = $("dragReadout");
+        if (ro) ro.textContent = `${noteName(n)}: ${durationReadout(actual)}`;
+        if (actual !== cov.length || moved) { moved = true; suppressClick = true; render();
+          const ro2 = $("dragReadout");
+          if (ro2) ro2.textContent = `${noteName(n)}: ${durationReadout(actual)}`; }
       };
       const onUp = () => {
         window.removeEventListener("pointermove", onMove);
@@ -1113,6 +1275,13 @@ if (typeof document !== "undefined") {
       try { localStorage.setItem("composer-view", v); } catch {} render(); };
     $("viewGrid").onclick = () => setView("grid");
     $("viewScore").onclick = () => setView("score");
+    $("viewBoth").onclick = () => setView("both");
+    const setFit = (f: string) => { fitMode = f;
+      try { localStorage.setItem("composer-fit", f); } catch {} render(); };
+    $("fitBar").onclick = () => setFit("bar");
+    $("fitSong").onclick = () => setFit("song");
+    $("noteLength").onchange = (e:any) => { const ro = $("dragReadout");
+      if (ro) ro.textContent = "New notes: " + durationReadout(+e.target.value || 1); };
     $("title").oninput = (e:any)=>{ song.title = e.target.value; save(); };
     $("keyRoot").onchange = (e:any)=>{ song.keyRoot = +e.target.value; render(); };
     $("keyMinor").onchange = (e:any)=>{ song.keyMinor = e.target.checked; render(); };
@@ -1130,9 +1299,11 @@ if (typeof document !== "undefined") {
     $("delBar").onclick = ()=>{ if (song.bars.length>1) { song.bars.splice(selBar,1);
       selBar = Math.max(0, selBar-1); render(); } };
     $("clearBar").onclick = ()=>{ song.bars[selBar].melody = Array(STEPS).fill(null); song.bars[selBar].lengths = Array(STEPS).fill(1); render(); };
-    $("play").onclick = ()=>{ stop(); const ac = ctx();
-      const t0 = ac.currentTime + 0.08;
-      schedule(ac, ac.destination, t0); startPlayhead(ac, t0); };
+    $("play").onclick = ()=>{ if (loopBarOn) playRange(selBar, 1, true);
+      else playRange(0, song.bars.length); };
+    $("playFrom").onclick = playFromBar;
+    $("loopBar").onclick = ()=>{ loopBarOn = !loopBarOn; render();
+      if (loopBarOn) playRange(selBar, 1, true); else stop(); };
     $("stop").onclick = stop;
     $("expMidi").onclick = ()=>saveExport("MIDI", "mid", "audio/midi",
       ()=>songToMidi(song));
@@ -1147,6 +1318,12 @@ if (typeof document !== "undefined") {
       schedule(off, off.destination, 0.05);
       const buf = await off.startRendering();
       return encodeWav(buf.getChannelData(0), sr);
+    });
+    document.querySelectorAll("[data-export]").forEach((b:any) => {
+      b.onclick = () => { ($("exportMenu") as any).open = false;
+        const map: Record<string,string> = { wav:"expWav", midi:"expMidi",
+          pdf:"expPdf", json:"expJson" };
+        $(map[b.dataset.export]).click(); };
     });
     const fileIn = $("fileIn");
     let joinMode = false;

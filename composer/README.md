@@ -30,6 +30,36 @@ selected bar, beat-shaded melody grid, amber tutor highlight.
 High-contrast text, visible focus rings, reduced-motion support,
 mobile layout with 42px melody touch targets. No libraries; CSS only.
 
+## Slice 4 (22 Dec 2026) — research recommendations
+
+From a review of Hookpad, FL Studio, Ableton, Flat, Noteflight,
+MuseScore, Dorico, GarageBand, BandLab, Soundtrap and Chrome Song
+Maker, implemented the top ideas that fit a chord-first tool:
+
+- **Chord lane + overview strip**: bars in one aligned lane sharing
+  selection and playhead with grid/score; slim whole-song overview
+  above it, click a block to jump; **Fit bar / Fit song** zoom with
+  visible scrollbars (fixes "only first 4 quavers" properly)
+- **Colour by scale degree, always with a label**: each degree has a
+  colour used on chord cards, overview, staple strips, melody rows
+  and notes, with Roman numerals (I, ii, V, ♭II Neapolitan, III for
+  borrowed E major in C) and a legend; chromatic = magenta tension
+- **Grid | Score | Both**: both views stacked, same notes, shared
+  playhead (`?view=both&fit=bar` in the URL also works)
+- **Loop bar** and **Play from bar** (double-click a bar too);
+  playhead follows in lane, overview, grid and score
+- **Two-tier chord palette**: big staple strips for the style/key
+  up front (tap sets the bar and previews the chord), all 64 types
+  behind "More chords" with search and slash bass
+- **Suggestion strength bars**: voice-leading smoothness as a bar +
+  smooth/easy/bold-leap label with the plain-words reason (a low
+  bar is a bigger leap, not a worse chord)
+- **Drag readout**: stretching a note reads "crotchet — 2 quavers",
+  "minim — 4 quavers" live, in grid and score
+- **Title + autosave status** in the header ("Autosaved 01:27:15")
+  and an **Export menu** grouped Listen / Play elsewhere / Print;
+  every export still asks for a name
+
 ## Features (slice 2, 22 Dec 2026)
 
 - **Style selector**: any, blues, jazz, pop/rock, folk/country,

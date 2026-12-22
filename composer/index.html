@@ -41,9 +41,39 @@ display:flex;align-items:center;gap:10px}
 background:linear-gradient(90deg,var(--magenta),var(--amber))}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 label{font-size:13px;color:var(--muted)}
-#bars{display:flex;gap:10px;flex-wrap:wrap}
-.bar{border:1px solid #4a3678;border-radius:14px;padding:14px 16px;cursor:pointer;text-align:center;
+#laneWrap,#overviewWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
+#laneWrap::-webkit-scrollbar,#overviewWrap::-webkit-scrollbar{height:10px}
+#laneWrap::-webkit-scrollbar-track,#overviewWrap::-webkit-scrollbar-track{background:var(--field);border-radius:5px}
+#laneWrap::-webkit-scrollbar-thumb,#overviewWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
+#bars{display:flex;gap:10px;flex-wrap:nowrap;min-width:min-content}
+body[data-fit="song"] #bars{min-width:0;width:100%}
+body[data-fit="song"] .bar{flex:1 1 0;min-width:58px;padding:12px 6px}
+body[data-fit="bar"] .bar{flex:0 0 168px}
+.bar{border:1px solid #4a3678;border-top:6px solid var(--deg,#4a3678);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:center;
 background:linear-gradient(160deg,#241a47,#17112f);min-width:96px;transition:transform .12s,box-shadow .12s}
+.bar .roman{font-size:12px;font-weight:900;letter-spacing:.08em;color:var(--deg,#ffd9a0);display:block}
+#overview{display:flex;gap:4px;min-width:min-content;margin-bottom:10px}
+.ov{flex:1 0 52px;border:1px solid var(--line);border-top:5px solid var(--deg,#4a3678);border-radius:8px;
+padding:5px 4px;font-size:11px;font-weight:800;text-align:center;cursor:pointer;background:rgba(255,255,255,.04);color:var(--muted)}
+.ov.sel{outline:2px solid var(--amber);color:var(--ink)}
+.ov.playing{background:rgba(227,75,169,.45);color:#fff}
+#staples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.staple{flex:1 1 104px;padding:12px 8px;border-radius:12px;border:1px solid var(--line);
+border-top:6px solid var(--deg);background:linear-gradient(160deg,#2a1e52,#17112f);font-weight:800}
+.staple small{display:block;font-size:11px;color:var(--deg);letter-spacing:.08em}
+details.more{margin-top:6px}details.more summary{cursor:pointer;color:#ffd9a0;font-weight:700;padding:8px 0}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{border-left:10px solid var(--deg);padding-left:5px}
+.strength{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+.strength i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--magenta),var(--amber))}
+#autosave{font-size:12px;color:var(--faint)}
+#dragReadout{font-weight:800;color:#ffd9a0;min-height:1.2em}
+details.export{position:relative}details.export summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:700}
+details.export .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;
+background:#1d1538;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:210px;box-shadow:0 18px 45px rgba(0,0,0,.5)}
+details.export .menu span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint)}
+body[data-fit="song"] #score svg{min-width:0}
+body[data-fit="bar"] #score svg{min-width:900px}
 .bar:hover{transform:translateY(-2px)}
 .bar b{font-size:23px;display:block;letter-spacing:.01em}
 .bar span{font-size:11px;color:var(--faint)}
@@ -55,11 +85,11 @@ box-shadow:0 0 0 1px var(--amber),0 10px 30px rgba(227,75,169,.35)}
 #gridWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
 #grid{min-width:0}
 .grow{display:grid;grid-template-columns:46px repeat(8,minmax(0,1fr));gap:5px;align-items:center;margin-bottom:5px}
-.rlabel{text-align:right;font-size:12px;font-weight:700;color:var(--muted);padding-right:5px;overflow:hidden}
+.rlabel{text-align:right;font-size:12px;font-weight:800;color:var(--deg,var(--muted));padding-right:5px;overflow:hidden}
 .cell{min-width:0;width:100%;height:36px;border:1px solid #33265c;background:rgba(255,255,255,.045);border-radius:8px;font-size:12px;color:transparent;padding:0;touch-action:none}
 .grow .cell:nth-child(odd){background:rgba(139,92,246,.13)}
 button.cell:hover{background:rgba(227,75,169,.28);border-color:var(--magenta);transform:none}
-button.cell.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#2a1400;border-color:#ffd08a;
+button.cell.on{background:linear-gradient(135deg,var(--deg,var(--amber)),#ff7a45);color:#2a1400;border-color:#ffd08a;
 box-shadow:0 4px 18px rgba(255,150,50,.5);font-weight:900;border-radius:8px 2px 2px 8px}
 .grow button.cell.tied{background:linear-gradient(135deg,rgba(255,180,58,.75),rgba(255,122,69,.75));
 border-color:rgba(255,208,138,.8);border-radius:2px;box-shadow:0 4px 14px rgba(255,150,50,.35)}
@@ -104,14 +134,23 @@ box-shadow:0 6px 20px rgba(227,75,169,.35)}
 .tutor-hl{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,180,58,.18),0 18px 45px rgba(0,0,0,.4)}
 audio{max-width:100%}
 @media (max-width:640px){main{padding:14px 10px 28px;gap:14px}.panel{padding:14px}
-.bar{min-width:calc(50% - 6px);flex:1}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
+body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
 .grow{grid-template-columns:34px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.bar-top h1{font-size:19px}button,select,input{padding:10px 12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="bar-top">
   <h1>🎼 Composer</h1>
-  <input type="text" id="title" aria-label="Title">
-  <button id="play">▶ Play</button><button id="stop">■ Stop</button><button id="tutorOpen">🎓 Tutor</button>
+  <input type="text" id="title" aria-label="Song title">
+  <span id="autosave" aria-live="polite"></span>
+  <button id="play">▶ Play</button><button id="playFrom">▶ From bar</button>
+  <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
+  <button id="stop">■ Stop</button><button id="tutorOpen">🎓 Tutor</button>
+  <details class="export" id="exportMenu"><summary>Export ▾</summary><div class="menu">
+    <span>Listen</span><button data-export="wav">WAV audio</button>
+    <span>Play elsewhere</span><button data-export="midi">MIDI file</button>
+    <button data-export="json">Project file</button>
+    <span>Print</span><button data-export="pdf">PDF score</button>
+  </div></details>
   <label>Tempo <input type="number" id="tempo" min="40" max="240" style="width:64px"></label>
 </div>
 <main>
@@ -137,13 +176,23 @@ audio{max-width:100%}
       <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
   </div></section>
 
-  <section class="panel" id="chordsPanel"><h2>Chords — one per bar, click to edit</h2>
-    <div id="bars"></div>
+  <section class="panel" id="chordsPanel"><h2>Chord lane — one chord per bar, click to edit</h2>
+    <div id="overviewWrap"><div id="overview" aria-label="Song overview"></div></div>
+    <div class="row" style="margin-bottom:10px">
+      <button id="fitBar">Fit bar</button><button id="fitSong">Fit song</button>
+      <span class="note">Overview strip above: whole song, click a block to jump there.
+      Colour = scale degree, label = Roman numeral.</span></div>
+    <div id="laneWrap"><div id="bars"></div></div>
+    <h2 style="margin-top:14px">Staple chords for this style &amp; key — tap to set this bar</h2>
+    <div id="staples"></div>
+    <details class="more" id="moreChords"><summary>More chords — all 64 types, slash bass, search</summary>
     <div class="row" style="margin-top:10px">
       <label>This bar <select id="chordRoot"></select>
       <select id="chordQuality"></select></label>
       <label>Bass <select id="chordBass"></select></label>
       <label>Find chord <input type="text" id="chordSearch" placeholder="dim, #11, sus…" style="width:130px"></label>
+    </div></details>
+    <div class="row" style="margin-top:10px">
       <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
       <button id="clearBar">Clear melody</button>
     </div>
@@ -164,11 +213,14 @@ audio{max-width:100%}
         <option value="8">semibreve — whole bar (8)</option>
       </select></label>
       <span class="note">…or drag the right-hand end of a note to stretch/shorten it.</span>
+      <span id="dragReadout" aria-live="polite"></span>
       <span style="flex:1"></span>
       <button id="viewGrid">▦ Grid</button><button id="viewScore">𝄞 Score</button>
+      <button id="viewBoth">▦𝄞 Both</button>
     </div>
     <div id="gridWrap"><div id="grid"></div></div>
     <div id="score" style="display:none"></div>
+    <div class="legend" id="degreeLegend"></div>
     <p class="note">Rows are the notes of the selected chord (two octaves), columns are the 8 eighth-note
     steps (quavers) of the bar — all 8 fit on screen; on a very narrow screen the grid scrolls sideways.
     Because every row belongs to the chord, anything you click fits. Longer notes: choose a
@@ -176,7 +228,7 @@ audio{max-width:100%}
     <b>drag the right-hand end of a note</b> sideways (mouse or finger) to stretch or shorten
     it — it snaps to quaver steps. Click a note's head (●) to remove it. During playback the
     current quaver column lights up and the grid follows the playing bar.
-    <b>Grid / Score</b> buttons switch between this grid and conventional staff notation
+    <b>Grid / Score / Both</b> buttons switch between this grid, conventional staff notation, or both stacked (same notes, shared playhead)
     (treble clef, chord names, note values and rests); in Score view click the staff to
     place/remove a chord note, drag a note sideways to resize it, and the playing note
     lights up in time.</p>

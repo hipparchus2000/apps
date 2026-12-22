@@ -4,7 +4,8 @@ import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          demoSong, genreDemo, GENRES, CHORD_CATALOGUE, normalizeQuality,
          voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
          stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
-         noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename } from "./composer.js";
+         noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename,
+         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -159,5 +160,40 @@ ok(filenameForTitle("My Tune", "mid") === "my-tune.mid", "MIDI filename from tit
 ok(filenameForTitle("My Tune", "composer.json") === "my-tune.composer.json", "project filename");
 ok(titleFromFilename("my-tune.mid") === "my tune", "title from filename");
 ok(titleFromFilename("/tmp/My_Tune.wav") === "My Tune", "title from path filename");
+
+// Degree colours / Roman numerals (colour always with a label)
+ok(scaleDegreeInfo(0,0,false).roman==="I" && !scaleDegreeInfo(0,0,false).chromatic, "C in C major is I");
+ok(scaleDegreeInfo(7,0,false).roman==="V", "G in C major is V");
+ok(scaleDegreeInfo(9,0,false).roman==="vi", "A in C major is vi");
+ok(scaleDegreeInfo(1,0,false).roman==="♭II" && scaleDegreeInfo(1,0,false).chromatic, "Db root in C is Neapolitan ♭II chromatic");
+ok(scaleDegreeInfo(9,9,true).roman==="i", "A in A minor is i");
+ok(scaleDegreeInfo(4,9,true).roman==="v", "E in A minor is v (natural minor)");
+ok(chordRoman({root:7,quality:"7"},0,false)==="V", "G7 roman V");
+ok(chordRoman({root:4,quality:"maj"},0,false)==="III", "E major in C is III (borrowed)");
+ok(chordRoman({root:4,quality:"min"},0,false)==="iii", "E minor in C is iii");
+ok(chordRoman({root:11,quality:"m7b5"},0,false)==="vii°", "Bm7b5 in C is vii°");
+ok(chordRoman({root:1,quality:"maj"},0,false)==="♭II", "Neapolitan roman ♭II");
+ok(new Set([0,2,4,5,7,9,11].map(pc=>scaleDegreeInfo(pc,0,false).color)).size===7, "7 distinct degree colours");
+
+// Staple palette (two-tier front row)
+ok(stapleChords(demoSong()).length===7, "major staples = 7 diatonic");
+ok(chordName(stapleChords(genreDemo("blues",4))[0])==="E7", "blues staple I7 first");
+ok(stapleChords(genreDemo("jazz",0)).some(c=>c.quality==="7alt"), "jazz staples include altered V");
+ok(stapleChords(genreDemo("modal",9))[0].quality==="min7", "modal staple im7 first");
+for (const g of GENRES) ok(stapleChords(genreDemo(g.id,0)).every(c=>CHORD_CATALOGUE.some(x=>x.id===c.quality)), `${g.id} staples are catalogue chords`);
+
+// Suggestion strength + drag readout
+ok(suggestionStrength(0)===8 && suggestionStrength(12)===100 && suggestionStrength(99)===100, "strength clamped 8..100");
+ok(strengthLabel(12)==="smooth" && strengthLabel(0)==="bold leap", "strength labels");
+ok(durationReadout(1)==="quaver — 1 quaver" && durationReadout(2)==="crotchet — 2 quavers" &&
+   durationReadout(4)==="minim — 4 quavers" && durationReadout(8)==="semibreve — 8 quavers", "duration readout names");
+
+// Playback position: play-from-bar and loop boundaries
+ok(JSON.stringify(playbackPosition(0,120,2,2))==='{"bar":2,"step":0}', "play from bar 3 starts there");
+ok(JSON.stringify(playbackPosition(2,120,2,2))==='{"bar":3,"step":0}', "play-from advances a bar");
+ok(playbackPosition(4,120,2,2)===null, "play-from ends after its bars");
+ok(JSON.stringify(playbackPosition(2,120,1,1,true))==='{"bar":1,"step":0}', "loop bar wraps at bar end");
+ok(JSON.stringify(playbackPosition(2.25,120,1,1,true))==='{"bar":1,"step":1}', "loop bar second pass step 1");
+ok(playbackPosition(-1,120,0,4,true)===null, "loop null before start");
 
 console.log(`\n${n} checks passed`);
