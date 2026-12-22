@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personal Spending Analysis</title>
+<!-- LENAOS-LINK: component=personal-spending -->
+<style>body{font-family:system-ui;margin:0;background:#0d1b2e;color:#fff}main{max-width:1000px;margin:auto;padding:20px}h1{color:#ffb02e}.card{background:#ffffff14;border:1px solid #ffffff2a;border-radius:16px;padding:16px;margin:14px 0}button{background:#ffb02e;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ffffff22;text-align:left}select{padding:5px;border-radius:6px}.bar{height:16px;background:linear-gradient(90deg,#38bdf8,#ffb02e);border-radius:99px}small{color:#bcd}</style></head>
+<body><main><h1>Personal Spending Analysis</h1><p>Import a bank CSV. Auto-categorised from a built-in vendor list; change any category and the override is remembered locally. Nothing leaves this browser. AI categorisation: not needed yet — rules first.</p>
+<div class="card"><input type="file" id="file" accept=".csv,text/csv"> <button id="demo">Load demo data</button> <button id="export">Export categorised CSV</button><p id="summary"></p><div id="chart"></div></div>
+<div class="card"><table><thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Category</th></tr></thead><tbody id="rows"></tbody></table></div>
+<small>LenaOS Team · MVP — improve process next: monthly trend, budgets, own-inflation basket.</small></main>
+<script>
+const VENDORS=[['Fuel',['shell','bp ','esso','texaco','jet ','gulf','petrol','fuel']],['EV charging',['pod point','bp pulse','instavolt','gridserve','osprey','chargeplace','ev charging','tesla supercharger']],['Supermarket',['tesco','sainsbury','asda','morrisons','aldi','lidl','waitrose','co-op','coop','iceland','spar']],['Eating out',['mcdonald','kfc','burger','pizza','cafe','coffee','restaurant','pret','greggs']],['Utilities',['edf','british gas','octopus','eon','ovo','water','lebara','vodafone','ee ','sky','broadband']],['Transport',['trainline','national rail','bus','taxi','parking','dvla','halfords']],['Shopping',['amazon','ebay','argos','currys','ikea','b&q','screwfix','toolstation']],['Health',['pharmacy','boots','dentist','optician','nhs']],['Entertainment',['netflix','disney','spotify','cinema','steam','musicmagpie']],['Income',['salary','pension','hmrc','interest']]];
+const CATS=[...VENDORS.map(v=>v[0]),'Other'];
+let overrides=JSON.parse(localStorage.getItem('psa-overrides')||'{}');let tx=[];
+function vendorKey(d){return d.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).slice(0,2).join(' ')}
+function categorise(d){const k=vendorKey(d);if(overrides[k])return overrides[k];const s=' '+d.toLowerCase()+' ';for(const[c,words]of VENDORS)if(words.some(w=>s.includes(w)))return c;return 'Other'}
+function parseCSV(t){const lines=t.trim().split(/\r?\n/);const head=lines[0].toLowerCase().split(',');const di=head.findIndex(h=>h.includes('date')),de=head.findIndex(h=>/desc|name|detail|narrative/.test(h)),ai=head.findIndex(h=>/amount|value|debit|credit/.test(h));
+return lines.slice(1).map(l=>{const p=l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x=>x.replace(/^"|"$/g,''));const amt=parseFloat((p[ai]||'0').replace(/[£,]/g,''));return{date:p[di]||'',desc:p[de]||p[1]||'',amount:isNaN(amt)?0:amt}}).filter(x=>x.desc)}
+function render(){rows.innerHTML=tx.map((t,i)=>`<tr><td>${t.date}</td><td>${t.desc}</td><td>£${t.amount.toFixed(2)}</td><td><select data-i="${i}">${CATS.map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select></td></tr>`).join('');
+document.querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=tx[s.dataset.i];t.cat=s.value;overrides[vendorKey(t.desc)]=s.value;localStorage.setItem('psa-overrides',JSON.stringify(overrides));tx.forEach(x=>{if(vendorKey(x.desc)===vendorKey(t.desc))x.cat=s.value});render()});
+const totals={};tx.forEach(t=>{if(t.amount<0)totals[t.cat]=(totals[t.cat]||0)-t.amount});const max=Math.max(1,...Object.values(totals));
+chart.innerHTML=Object.entries(totals).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<p>${c} £${v.toFixed(2)}<div class="bar" style="width:${v/max*100}%"></div></p>`).join('');
+summary.textContent=tx.length?tx.length+' transactions · spending £'+Object.values(totals).reduce((a,b)=>a+b,0).toFixed(2):'No data yet — import CSV or load demo.'}
+file.onchange=async()=>{tx=parseCSV(await file.files[0].text());tx.forEach(t=>t.cat=categorise(t.desc));render()};
+demo.onclick=()=>{tx=parseCSV('Date,Description,Amount\n2026-12-01,TESCO STORES,-42.10\n2026-12-02,SHELL PETROL,-35.00\n2026-12-03,POD POINT EV CHARGING,-12.50\n2026-12-04,AMAZON UK,-19.99\n2026-12-05,EDF ENERGY,-88.00\n2026-12-06,PENSION,791.67');tx.forEach(t=>t.cat=categorise(t.desc));render()};
+document.getElementById('export').onclick=()=>{const csv='Date,Description,Amount,Category\n'+tx.map(t=>[t.date,'"'+t.desc+'"',t.amount,t.cat].join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spending-categorised.csv';a.click()};
+render();
+</script></body></html>

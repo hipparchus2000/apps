@@ -36,6 +36,10 @@ APPS -click link to open
 
 [Composer - chord-first](https://raw.githack.com/hipparchus2000/apps/main/composer/index.html)
 
+[Mi Vida Loca — balance of life](https://raw.githack.com/hipparchus2000/apps/main/apps/mividaloca.html)
+
+[Personal Spending Analysis](https://raw.githack.com/hipparchus2000/apps/main/apps/personal-spending.html) — bank CSV import, vendor auto-categorise, overrides remembered
+
 [Showcase](https://raw.githack.com/hipparchus2000/apps/main/showcase/index.html)
 
 Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script. Judge moved to archive/.
