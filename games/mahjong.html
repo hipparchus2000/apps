@@ -206,9 +206,14 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            font-size: 2.3rem;
+            /* Symbol fills the tile face (Jeff, 22 Dec): the Unicode
+               glyph carries its own inner rectangle with margins, so
+               2.3rem left it at roughly a third of the 48x64 face. */
+            font-size: 3.7rem;
+            line-height: 1;
             cursor: pointer;
-            box-shadow: inset 2px 2px 3px rgba(255, 255, 255, 0.95),
+            box-shadow: inset 0 0 0 2px rgba(120, 110, 70, 0.18),
+                inset 2px 2px 3px rgba(255, 255, 255, 0.95),
                 inset -2px -2px 3px rgba(0, 0, 0, 0.18),
                 calc(3px + var(--z) * 3px) calc(4px + var(--z) * 4px)
                     calc(3px + var(--z) * 3px) rgba(15, 20, 5, 0.55);
@@ -322,13 +327,17 @@
         }
 
         .tile-season-label {
-            font-family: Arial, sans-serif;
-            font-size: 11px;
+            /* Full word, never an abbreviation (Jeff, 22 Dec): serif
+               small-caps reads as engraved tile lettering. */
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 12px;
             line-height: 1.15;
-            font-weight: normal;
-            color: #000;
+            font-weight: 600;
+            font-variant: small-caps;
+            letter-spacing: 0.05em;
+            color: #4a4230;
             text-transform: none;
-            margin-top: 2px;
+            margin-top: 1px;
             max-width: 100%;
             overflow: hidden;
             white-space: nowrap;
@@ -337,9 +346,20 @@
 
         .tile-season-img,
         .tile-flower-img {
-            font-size: 18px;
-            line-height: 1.1;
+            font-size: 30px;
+            line-height: 1.05;
         }
+
+        /* Each season/flower gets its own colour. Index-based classes
+           so i18n translation of the names cannot break them. */
+        .tile-content.season-1 .tile-season-label { color: #b03060; }
+        .tile-content.season-2 .tile-season-label { color: #b8860b; }
+        .tile-content.season-3 .tile-season-label { color: #a0522d; }
+        .tile-content.season-4 .tile-season-label { color: #38618c; }
+        .tile-content.flower-1 .tile-season-label { color: #8e44ad; }
+        .tile-content.flower-2 .tile-season-label { color: #c2185b; }
+        .tile-content.flower-3 .tile-season-label { color: #b8860b; }
+        .tile-content.flower-4 .tile-season-label { color: #2e7d32; }
 
         @keyframes pulse {
             0%,
@@ -437,6 +457,32 @@
             max-width: 100%;
         }
     </style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
 </head>
 
 <body>
@@ -722,7 +768,7 @@ else init();
             // slightly) so the whole word fits the tile face.
             fitTileLabel(labelDiv, word) {
                 if (word.length > 8) {
-                    labelDiv.style.fontSize = '7px';
+                    labelDiv.style.fontSize = '6.5px';
                     labelDiv.style.letterSpacing = '-0.4px';
                     labelDiv.style.transform = 'scaleX(0.82)';
                 } else if (word.length > 6) {
@@ -739,6 +785,7 @@ else init();
                     const seasonNames = ['Spring', 'Summer', 'Autumn', 'Winter'];
                     const seasonIcons = ['🌸', '☀️', '🍂', '❄️'];
                     const idx = tile.value - 1;
+                    content.classList.add('season-' + tile.value);
 
                     const iconDiv = document.createElement('div');
                     iconDiv.className = 'tile-season-img';
@@ -756,6 +803,7 @@ else init();
                     const flowerNames = ['Plum', 'Orchid', 'Chrysanthemum', 'Bamboo'];
                     const flowerIcons = ['🌺', '🌼', '🌻', '🎋'];
                     const idx = tile.value - 1;
+                    content.classList.add('flower-' + tile.value);
 
                     const iconDiv = document.createElement('div');
                     iconDiv.className = 'tile-flower-img';
