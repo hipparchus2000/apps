@@ -101,6 +101,13 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:36px 22px 48px;te
 .appsection{border:1px solid #d2d2d7;border-radius:28px;padding:28px;background:rgba(255,255,255,.45)}
 @media(max-width:720px){.appsection{border-radius:22px;padding:20px}}
 .appsection{position:relative}
+.feature.dark{position:relative}
+.splash{position:absolute;top:18px;right:18px;width:132px;height:132px;background:#d70015;color:#fff;display:grid;place-items:center;text-align:center;transform:rotate(10deg);z-index:2;clip-path:polygon(50.0% 0.0%,57.8% 10.8%,69.1% 3.8%,72.2% 16.7%,85.4% 14.6%,83.3% 27.8%,96.2% 30.9%,89.2% 42.2%,100.0% 50.0%,89.2% 57.8%,96.2% 69.1%,83.3% 72.2%,85.4% 85.4%,72.2% 83.3%,69.1% 96.2%,57.8% 89.2%,50.0% 100.0%,42.2% 89.2%,30.9% 96.2%,27.8% 83.3%,14.6% 85.4%,16.7% 72.2%,3.8% 69.1%,10.8% 57.8%,0.0% 50.0%,10.8% 42.2%,3.8% 30.9%,16.7% 27.8%,14.6% 14.6%,27.8% 16.7%,30.9% 3.8%,42.2% 10.8%);filter:drop-shadow(0 6px 14px rgba(215,0,21,.45))}
+.splash span{display:block;padding:0 22px;font-weight:800;line-height:1.08;letter-spacing:-.01em}
+.splash b{display:block;font-size:30px;letter-spacing:-.02em}
+.splash i{display:block;font-style:normal;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.feature.dark h3,.feature.dark>p{padding-right:118px}
+@media(max-width:720px){.splash{width:104px;height:104px;top:12px;right:12px}.splash b{font-size:24px}.splash i{font-size:11px}.splash span{padding:0 17px}.feature.dark h3,.feature.dark>p{padding-right:88px}}
 .compatpill{position:absolute;top:24px;right:24px;background:#0071e3;color:#fff;border-radius:980px;padding:6px 14px;font-size:13px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;max-width:calc(100% - 40px)}
 #office h3,#office>p{padding-right:210px}
 @media(max-width:720px){.compatpill{top:16px;right:16px;font-size:12px;padding:5px 11px}#office h3{padding-right:0;margin-top:34px}#office>p{padding-right:0}}
@@ -142,7 +149,7 @@ on GitHub; announcement after Jeff's Pi test.</p>
 <a class="more" href="https://github.com/hipparchus2000/LenaOS/releases">Pre-releases &gt;</a></div>
 <p class="note">The Book: 18 December 2026 edition. Updated on release.</p></section>
 
-<section class="feature dark"><h3>LenaOS/Rattle</h3>
+<section class="feature dark"><span class="splash" role="img" aria-label="99 percent formally proved, 123 of 124 components"><span><b>99%</b><i>Formally Proved</i></span></span><h3>LenaOS/Rattle</h3>
 <p><strong>123 / 124 components formally proved.</strong> Contracts on everything;
 prover-found bugs fixed on both sides with regression tests. Final allocator
 proof in progress.</p>
