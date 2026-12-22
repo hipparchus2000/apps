@@ -212,10 +212,11 @@ else init();
   <button id="mode2p">2 Players</button>
   <button id="newGame">New game</button>
   <button id="viewBtn">Overhead view</button>
+  <button id="rotateBtn" aria-pressed="false">⟳ Rotate table</button>
   <span class="tray" id="tray"></span>
 </div>
 <div id="status"></div>
-<div id="msg">Move the mouse to aim. Hold mouse / touch to pull the cue back, release to shoot. Drag with right mouse (or two fingers) to orbit the camera. Click the white ball at bottom-right to set spin.</div>
+<div id="msg">Move to aim. Hold to pull the cue back, release to shoot. To walk round the table: tap “Rotate table” and drag, drag with two fingers, or right-drag. Tap the white ball at bottom-right to set spin.</div>
 <div id="wrap">
   <canvas id="cv" width="980" height="560"></canvas>
   <div id="powerwrap"><div id="power"></div></div>
@@ -383,8 +384,8 @@ function project(x,y,z){
   var rx=x*cy-y*sy, ry=x*sy+y*cy;         // rotate in plane
   var cp=Math.cos(G.pitch),sp=Math.sin(G.pitch);
   var depth=ry*cp+(z||0)*sp+330;
-  var scale=760/Math.max(60,depth);
-  return {x:W/2+rx*scale, y:H*0.54-(ry*sp-(z||0)*cp)*scale, s:scale, d:depth};
+  var scale=695/Math.max(60,depth);
+  return {x:W/2+rx*scale, y:H*0.52-(ry*sp-(z||0)*cp)*scale, s:scale, d:depth};
 }
 function poly(pts,fill,stroke){
   ctx.beginPath();
@@ -506,13 +507,22 @@ function screenToTable(sx,sy){
 function init(){
   cv=document.getElementById('cv');ctx=cv.getContext('2d');
   newGame(true);
-  var orbiting=false,lastX=0,lastY=0,pullStart=0;
+  var orbiting=false,lastX=0,lastY=0,pullStart=0,rotateMode=false;
+  var pointers={};
   function pos(e){var r=cv.getBoundingClientRect();
     return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
   function humanTurn(){return !G.over&&!ballsMoving(G.balls)&&
     !(G.vsCpu&&G.turn===1);}
   cv.addEventListener('pointermove',function(e){
     var p=pos(e);
+    if(pointers[e.pointerId])pointers[e.pointerId]=p;
+    var ids=Object.keys(pointers);
+    if(ids.length>=2){ /* two-finger drag orbits, cancels any pull */
+      var c={x:(pointers[ids[0]].x+pointers[ids[1]].x)/2,
+             y:(pointers[ids[0]].y+pointers[ids[1]].y)/2};
+      if(orbiting){G.yaw+=(c.x-lastX)*0.008;
+        G.pitch=Math.max(0.12,Math.min(1.45,G.pitch+(c.y-lastY)*0.005));}
+      orbiting=true;lastX=c.x;lastY=c.y;G.pulling=false;G.power=0;return;}
     if(orbiting){G.yaw+=(p.x-lastX)*0.008;
       G.pitch=Math.max(0.12,Math.min(1.45,G.pitch+(p.y-lastY)*0.005));
       lastX=p.x;lastY=p.y;return;}
@@ -522,7 +532,10 @@ function init(){
   });
   cv.addEventListener('pointerdown',function(e){
     var p=pos(e);
-    if(e.button===2||e.pointerType==='touch'&&e.isPrimary===false){
+    pointers[e.pointerId]=p;
+    try{cv.setPointerCapture(e.pointerId);}catch(err){}
+    if(Object.keys(pointers).length>=2){G.pulling=false;G.power=0;return;}
+    if(rotateMode||e.button===2||e.button===1||e.altKey){
       orbiting=true;lastX=p.x;lastY=p.y;return;}
     if(!humanTurn())return;
     if(G.ballInHand){
@@ -537,8 +550,9 @@ function init(){
     }
     G.pulling=true;pullStart=performance.now();
   });
-  window.addEventListener('pointerup',function(){
-    orbiting=false;
+  function endPointer(e){
+    delete pointers[e.pointerId];
+    if(Object.keys(pointers).length<2)orbiting=false;
     if(G.pulling&&humanTurn()){
       var held=(performance.now()-pullStart)/1000;
       G.power=Math.min(1,held/1.4);
@@ -546,7 +560,9 @@ function init(){
       G.power=0;
     }
     G.pulling=false;
-  });
+  }
+  window.addEventListener('pointerup',endPointer);
+  window.addEventListener('pointercancel',endPointer);
   cv.addEventListener('contextmenu',function(e){e.preventDefault();});
   document.addEventListener('keydown',function(e){
     if(!humanTurn())return;
@@ -571,6 +587,13 @@ function init(){
   document.getElementById('mode2p').onclick=function(){
     this.classList.add('on');document.getElementById('modeCpu').classList.remove('on');
     newGame(false);};
+  document.getElementById('rotateBtn').onclick=function(){
+    rotateMode=!rotateMode;
+    this.classList.toggle('on',rotateMode);
+    this.setAttribute('aria-pressed',rotateMode?'true':'false');
+    this.textContent=rotateMode?'✓ Rotating — drag table':'⟳ Rotate table';
+    G.msg=rotateMode?'Drag to walk round the table. Tap the button again to aim.'
+                   :'Aim and shoot.';};
   document.getElementById('viewBtn').onclick=function(){
     G.overhead=!G.overhead;
     G.pitch=G.overhead?1.45:0.62;G.yaw=-Math.PI/2;

@@ -381,14 +381,14 @@ if(typeof document!=='undefined'){
 var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 var holeIdx=Math.max(0,Math.min(8,(parseInt((location.search.match(/hole=(\d+)/)||[])[1],10)||1)-1)),strokes=[],curStrokes=0,aim=0,power=0,charging=false,
     rolling=false,topView=false,time0=performance.now()/1000,lastT=time0,
-    ball=null,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null;
+    ball=null,sinkT=0,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null;
 function hole(){return HOLES[holeIdx];}
 function now(){return performance.now()/1000-time0;}
 function resetBall(){
   ball={x:hole().tee[0],y:hole().tee[1],z:0,vx:0,vy:0,vz:0,holed:false};
   ball.z=surfaceHeight(hole(),ball.x,ball.y);
   aim=Math.atan2(hole().cup[1]-ball.y,hole().cup[0]-ball.x);
-  rolling=false;power=0;curStrokes=0;camYaw=aim;camPos=null;
+  rolling=false;power=0;curStrokes=0;camYaw=aim;camPos=null;sinkT=0;
 }
 function status(){
   var total=strokes.reduce(function(a,s){return a+(s||0);},0);
@@ -698,7 +698,22 @@ function draw(){
   });
   add(ball.x,ball.y,ball.z,function(){
     groundShadow(ball.x,ball.y,BALL_R*1.5);
-    drawSphere(ball.x,ball.y,ball.z+BALL_R,BALL_R*1.3,'#ffffff','#aebfca');
+    /* Sinking: ball drops into the cup and shrinks away over ~0.55s,
+       clipped at the cup rim so it visibly goes down the hole. */
+    var drop=sinkT>0?sinkT*sinkT:0;
+    var cz=ball.z+BALL_R-drop*(BALL_R*2.6);
+    var cr=BALL_R*1.3*(1-drop*0.55);
+    if(drop>0){
+      var cup=project(ball.x,ball.y,0.012);
+      ctx.save();ctx.beginPath();
+      ctx.rect(0,0,cv.width,cup.y+Math.max(2,CUP_R*cup.s*0.4));ctx.clip();
+      drawSphere(ball.x,ball.y,cz,cr,'#ffffff','#aebfca');
+      ctx.restore();
+      /* dark cup mouth redrawn over the dropping ball */
+      ctx.fillStyle='rgba(13,43,24,.55)';ctx.beginPath();
+      ctx.ellipse(cup.x,cup.y,Math.max(3,CUP_R*cup.s),
+                  Math.max(2,CUP_R*cup.s*(topView?1:0.45)),0,0,7);ctx.fill();
+    }else drawSphere(ball.x,ball.y,cz,cr,'#ffffff','#aebfca');
   });
   objs.sort(function(a,b){return b.d-a.d;});
   objs.forEach(function(o){o.fn();});
@@ -707,11 +722,12 @@ function draw(){
 function frame(){
   var t=now(),dt=Math.min(0.033,t-lastT);lastT=t;camDt=Math.max(dt,0.001);
   if(charging&&!rolling)power=Math.min(1,power+dt*0.85);
+  if(sinkT>0&&sinkT<1)sinkT=Math.min(1,sinkT+dt/0.55);
   if(rolling){
     var ev='';
     for(var i=0;i<4;i++)ev=stepBall(ball,hole(),dt/4,t);
     if(ev==='holed'){
-      rolling=false;strokes[holeIdx]=curStrokes;
+      rolling=false;sinkT=0.0001;strokes[holeIdx]=curStrokes;
       var diff=curStrokes-hole().par;
       say(diff<0?'Holed! '+(diff===-1?'Birdie!':(-diff)+' under par!')
         :diff===0?'Holed in par.':'Holed in '+curStrokes+'.');

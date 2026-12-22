@@ -295,11 +295,17 @@
         }
 
         /*
-         * Blocked tiles are always slightly dulled so the playable (free)
-         * tiles stand out; the "Grey blocked" toggle makes it unmistakable.
+         * Blocked tiles look exactly like free tiles unless the player
+         * turns on "Grey blocked" (Jeff playtest 22 Dec 2026: possible-move
+         * shading must respect the toggle). All dulling lives under
+         * body.show-blocked below.
          */
         .tile.blocked {
             cursor: default;
+        }
+
+        body.show-blocked .tile.blocked {
+            opacity: 0.45;
             box-shadow: inset 0 0 0 999px rgba(74, 78, 52, 0.20),
                 inset 2px 2px 3px rgba(255, 255, 255, 0.6),
                 inset -2px -2px 3px rgba(0, 0, 0, 0.18),
@@ -307,13 +313,9 @@
                     calc(3px + var(--z) * 3px) rgba(15, 20, 5, 0.55);
         }
 
-        .tile.blocked .tile-content {
+        body.show-blocked .tile.blocked .tile-content {
             opacity: 0.72;
             filter: saturate(0.45);
-        }
-
-        body.show-blocked .tile.blocked {
-            opacity: 0.45;
         }
 
         .tile-content {

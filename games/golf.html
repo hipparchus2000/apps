@@ -213,7 +213,7 @@ else init();
   <span id="card"></span>
 </div>
 <div id="status"></div>
-<div id="msg">Left/right arrows or drag to aim. Press Swing once to start the power meter, again to set power, a third time in the white zone for a straight shot.</div>
+<div id="msg">Drag or use ◀ ▶ to aim — club and ball are at the bottom centre. Press Swing once for power, again to set it, a third time in the white zone for a straight shot.</div>
 <div id="wrap">
   <canvas id="cv" width="980" height="560"></canvas>
   <div id="swingwrap"><div id="sweet"></div><div id="swing"></div></div>
@@ -341,13 +341,13 @@ function simulateShot(h,b,seconds){
 }
 function suggestClub(dist,onGreen){
   if(onGreen)return CLUBS.length-1;
-  var best=0;
-  for(var i=0;i<CLUBS.length-1;i++){
+  /* Shortest club that can reach; if none can, the longest (Driver).
+     (Was: fell through to Wedge on any long hole.) */
+  for(var i=CLUBS.length-2;i>=0;i--){
     var carry=CLUBS[i].speed*CLUBS[i].speed*Math.sin(2*Math.max(0.12,CLUBS[i].loft))/9.81;
-    if(carry>=dist*0.92){best=i;break;}
-    best=i;
+    if(carry>=dist*0.92)return i;
   }
-  return best;
+  return 0;
 }
 
 /* ---------------- game state + rendering ---------------- */
@@ -381,9 +381,12 @@ function camera(){
     var cx=G.hole.len/2,cy=G.hole.bend/2;
     return{x:cx-40,y:cy-260,z:230,dir:Math.PI/2,pitch:0.72,f:620};
   }
-  var b=G.ball,back=16;
+  var b=G.ball,back=18;
+  /* pitch is negative here on purpose: with this projection a positive
+     pitch pushes the near ball below the canvas (Jeff: "couldn't see
+     the golf club or the ball"). -0.20 puts ball+club in lower third. */
   return{x:b.x-Math.cos(G.aim)*back,y:b.y-Math.sin(G.aim)*back,
-    z:heightAt(G.hole,b.x,b.y)+7.5,dir:G.aim,pitch:0.16,f:640};
+    z:heightAt(G.hole,b.x,b.y)+8,dir:G.aim,pitch:-0.20,f:640};
 }
 var CAM=null;
 function project(x,y,z){
@@ -459,15 +462,49 @@ function draw(){
       ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(q0.x,q0.y);
       ctx.lineTo(q1.x,q1.y);ctx.stroke();ctx.setLineDash([]);}
   }
-  // ball + shadow
+  // ball + shadow (drawn big enough to see: real ball is 4cm at 11m)
   var sq=project(b.x,b.y,heightAt(h,b.x,b.y));
   var bq=project(b.x,b.y,b.z+0.22);
-  if(sq){ctx.beginPath();ctx.ellipse(sq.x,sq.y,Math.max(2,0.3*sq.s),
-    Math.max(1,0.12*sq.s),0,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();}
-  if(bq){var r=Math.max(2.2,0.24*bq.s);
+  if(sq){ctx.beginPath();ctx.ellipse(sq.x,sq.y,Math.max(3,0.3*sq.s),
+    Math.max(1.5,0.12*sq.s),0,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();}
+  if(bq){var r=Math.max(6,0.24*bq.s);
     var g=ctx.createRadialGradient(bq.x-r*0.35,bq.y-r*0.4,r*0.2,bq.x,bq.y,r);
     g.addColorStop(0,'#fff');g.addColorStop(1,'#aab3ab');
-    ctx.beginPath();ctx.arc(bq.x,bq.y,r,0,7);ctx.fillStyle=g;ctx.fill();}
+    ctx.beginPath();ctx.arc(bq.x,bq.y,r,0,7);ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle='rgba(20,40,25,.65)';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.beginPath();ctx.arc(bq.x-r*0.35,bq.y-r*0.4,r*0.22,0,7);
+    ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();}
+  // club: shaft + head beside the ball, waggle while aiming, swing on strike
+  if(b.rest&&!b.holed&&!G.overview&&bq){
+    var wag=G.swingPhase?Math.sin(performance.now()/160)*0.10
+                        :Math.sin(performance.now()/700)*0.04;
+    var side=0.85,backC=0.45+wag;
+    var hx=b.x-Math.cos(G.aim)*backC-Math.sin(G.aim)*side;
+    var hy=b.y-Math.sin(G.aim)*backC+Math.cos(G.aim)*side;
+    var head=project(hx,hy,heightAt(h,hx,hy)+0.12);
+    var grip=project(hx-Math.cos(G.aim)*0.5-Math.sin(G.aim)*0.55,
+                     hy-Math.sin(G.aim)*0.5+Math.cos(G.aim)*0.55,
+                     heightAt(h,hx,hy)+2.1);
+    if(head&&grip){
+      ctx.lineCap='round';
+      ctx.strokeStyle='#20242a';ctx.lineWidth=Math.max(4,0.10*head.s);
+      ctx.beginPath();ctx.moveTo(grip.x,grip.y);ctx.lineTo(head.x,head.y);ctx.stroke();
+      ctx.strokeStyle='#8a5a2b';ctx.lineWidth=Math.max(4,0.10*head.s);
+      var gx=grip.x+(head.x-grip.x)*0.22,gy=grip.y+(head.y-grip.y)*0.22;
+      ctx.beginPath();ctx.moveTo(grip.x,grip.y);ctx.lineTo(gx,gy);ctx.stroke();
+      /* club head: chunky block angled toward the ball */
+      var hw2=Math.max(11,0.45*head.s),hh2=Math.max(7,0.28*head.s);
+      ctx.save();ctx.translate(head.x,head.y);
+      ctx.rotate(Math.atan2(bq.y-head.y,bq.x-head.x));
+      ctx.fillStyle=CLUBS[G.club].name==='Putter'?'#c0c6cc':'#39424e';
+      ctx.strokeStyle='#10141a';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.rect(-hw2*0.3,-hh2/2,hw2,hh2);ctx.fill();ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle='rgba(255,255,255,.92)';
+      ctx.font='bold 13px sans-serif';ctx.textAlign='left';
+      ctx.fillText(CLUBS[G.club].name,grip.x+8,grip.y-6);
+    }
+  }
   // wind arrow
   ctx.save();ctx.translate(46,46);
   ctx.beginPath();ctx.arc(0,0,30,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();
