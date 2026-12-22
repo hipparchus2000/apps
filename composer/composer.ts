@@ -5,7 +5,7 @@
 
 export type Quality = string;
 export interface Chord { root: number; quality: Quality; bass?: number; } // root/bass = pitch class 0..11
-export interface Bar { chord: Chord; melody: (number|null)[]; lengths?: number[]; }
+export interface Bar { chord: Chord; melody: (number|null)[]; lengths?: number[]; section?: string; }
   // melody = MIDI note at its start step (null elsewhere), 8 eighth-steps;
   // lengths[s] = how many steps the note starting at s lasts (default 1).
   // Covered (tied) steps have melody null; the note is one merged note.
@@ -645,6 +645,140 @@ export function songToPdf(song: Song): Uint8Array {
 }
 
 
+// ---- Slice 5: share links, genre Sparks, sections, tutor tasks -------------
+export const SECTION_NAMES = ["Intro","Verse","Chorus","Bridge","12-bar","Turnaround","Outro"];
+/** Section label in force at bar i (last label at or before i). */
+export function sectionAt(song: Song, i: number): string {
+  let cur = "";
+  for (let j = 0; j <= Math.min(i, song.bars.length - 1); j++)
+    if (song.bars[j].section) cur = song.bars[j].section as string;
+  return cur;
+}
+/** Bars belonging to the section containing bar i: [start, end). */
+export function sectionRange(song: Song, i: number): { start: number; end: number; name: string } {
+  let start = 0;
+  for (let j = 0; j <= i && j < song.bars.length; j++) if (song.bars[j].section) start = j;
+  let end = song.bars.length;
+  for (let j = start + 1; j < song.bars.length; j++) if (song.bars[j].section) { end = j; break; }
+  return { start, end, name: song.bars[start]?.section || "Section" };
+}
+export interface Spark { name: string; blurb: string; prog: [number, Quality][]; }
+const SPARKS: Record<string, Spark[]> = {
+  blues: [
+    {name:"12-bar turnaround", blurb:"V7-IV7-I7-V9, the way home", prog:[[7,"7"],[5,"7"],[0,"7"],[7,"9"]]},
+    {name:"Quick change", blurb:"I7-IV7-I7-I7#9", prog:[[0,"7"],[5,"7"],[0,"7"],[0,"7#9"]]},
+    {name:"Slow blues lift", blurb:"I9-IV9-I9-V7", prog:[[0,"9"],[5,"9"],[0,"9"],[7,"7"]]}],
+  jazz: [
+    {name:"ii-V-I", blurb:"ii9-Valt-Imaj9-vi7b9 turnaround start", prog:[[2,"m9"],[7,"7alt"],[0,"maj9"],[9,"7b9"]]},
+    {name:"Tritone slide", blurb:"ii9-bII7#11-Imaj7#11", prog:[[2,"m9"],[1,"7#11"],[0,"maj7#11"],[9,"13#5"]]},
+    {name:"Rhythm changes", blurb:"I-vi-ii-V", prog:[[0,"maj7"],[9,"7"],[2,"m9"],[7,"13"]]}],
+  pop: [
+    {name:"Four-chord loop", blurb:"I-V-vi-IV", prog:[[0,"maj"],[7,"maj"],[9,"min"],[5,"add9"]]},
+    {name:"vi-IV-I-V", blurb:"the sad-start loop", prog:[[9,"min"],[5,"maj"],[0,"maj"],[7,"maj"]]},
+    {name:"Borrowed lift", blurb:"I-bVII-IV-I", prog:[[0,"maj"],[10,"maj"],[5,"maj"],[0,"maj"]]}],
+  folk: [
+    {name:"I-IV-V", blurb:"the whole folk map", prog:[[0,"maj"],[5,"maj"],[0,"maj"],[7,"7"]]},
+    {name:"Sus open strings", blurb:"Isus4-I-IV-V", prog:[[0,"sus4"],[0,"maj"],[5,"maj"],[7,"7"]]},
+    {name:"vi verse", blurb:"vi-IV-I-V", prog:[[9,"min"],[5,"maj"],[0,"maj"],[7,"7"]]}],
+  classical: [
+    {name:"Neapolitan drama", blurb:"I-bII-V-I", prog:[[0,"maj"],[1,"maj"],[7,"7"],[0,"maj"]]},
+    {name:"Deceptive", blurb:"I-vi-ii-V, avoid the full stop", prog:[[0,"maj"],[9,"min"],[2,"min"],[7,"7"]]},
+    {name:"Augmented sixth", blurb:"I-bVI7-V-I", prog:[[0,"maj"],[8,"7"],[7,"7"],[0,"maj"]]}],
+  modal: [
+    {name:"Andalusian fall", blurb:"i-bVII-bVI-V", prog:[[0,"min7"],[10,"maj"],[8,"maj"],[7,"7b9"]]},
+    {name:"Dorian loop", blurb:"im11-IV7-im11-bVII", prog:[[0,"m11"],[5,"7"],[0,"m11"],[10,"maj"]]},
+    {name:"Aeolian drift", blurb:"i-bVI-bIII-bVII", prog:[[0,"min7"],[8,"maj"],[3,"maj"],[10,"maj"]]}],
+  gospel: [
+    {name:"Amen walk", blurb:"Imaj9-IVmaj9-iv9-Imaj9", prog:[[0,"maj9"],[5,"maj9"],[5,"m9"],[0,"maj9"]]},
+    {name:"Walk-up", blurb:"I-iii-IV-V13sus", prog:[[0,"maj9"],[4,"min7"],[5,"maj9"],[7,"13sus4"]]},
+    {name:"Turnaround engine", blurb:"I-V/vi-ii-V13sus", prog:[[0,"maj9"],[9,"7"],[2,"m9"],[7,"13sus4"]]}],
+  any: [
+    {name:"Jeff's fall", blurb:"C-C13#5-E-F shape in your key", prog:[[0,"maj"],[0,"13#5"],[4,"maj"],[5,"maj"]]},
+    {name:"Four-chord loop", blurb:"I-V-vi-IV", prog:[[0,"maj"],[7,"maj"],[9,"min"],[5,"add9"]]},
+    {name:"ii-V-I", blurb:"ii9-Valt-Imaj9", prog:[[2,"m9"],[7,"7alt"],[0,"maj9"],[9,"7b9"]]}],
+};
+export function sparksFor(genre: Genre): Spark[] { return SPARKS[genre] || SPARKS.any; }
+/** Append a Spark as a new labelled section; returns first new bar index. */
+export function appendSpark(song: Song, spark: Spark, sectionName?: string): number {
+  const start = song.bars.length;
+  spark.prog.forEach(([r,q], i) => {
+    const bar = emptyBar({ root: (song.keyRoot + r) % 12, quality: q });
+    if (i === 0) bar.section = sectionName || spark.name;
+    const pal = melodyPalette(bar.chord).filter(n => n >= 64 && n <= 79);
+    if (pal.length) bar.melody = [pal[i % pal.length], null, pal[(i+2) % pal.length], null,
+                                   pal[(i+1) % pal.length], null, null, null];
+    song.bars.push(bar);
+  });
+  return start;
+}
+/** Duplicate the section containing bar i, inserted after it. Returns start. */
+export function duplicateSection(song: Song, i: number): number {
+  const { start, end } = sectionRange(song, i);
+  const copy: Bar[] = JSON.parse(JSON.stringify(song.bars.slice(start, end)));
+  song.bars.splice(end, 0, ...copy);
+  return end;
+}
+/** Compact share-link encoding: whole song in the URL hash, no account. */
+export function encodeSongShare(song: Song): string {
+  const compact = { v:1, t:song.title, k:song.keyRoot, m:song.keyMinor?1:0,
+    bpm:song.tempo, g:song.genre||"any",
+    b:song.bars.map(bar=>[bar.chord.root, normalizeQuality(bar.chord.quality),
+      bar.chord.bass===undefined?-1:bar.chord.bass, bar.section||"",
+      bar.melody.map(n=>n===null?0:n), (bar.lengths||Array(STEPS).fill(1)).slice(0,STEPS)]) };
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  let bin = ""; bytes.forEach(b=>{ bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+export function decodeSongShare(code: string): Song | null {
+  try {
+    const b64 = (code||"").replace(/-/g,"+").replace(/_/g,"/");
+    const bin = atob(b64 + "=".repeat((4 - b64.length % 4) % 4));
+    const bytes = Uint8Array.from(bin, c=>c.charCodeAt(0));
+    const c = JSON.parse(new TextDecoder().decode(bytes));
+    if (!c || c.v !== 1 || !Array.isArray(c.b) || !c.b.length || c.b.length > 256) return null;
+    const clampPc = (x:any)=>((Math.round(+x)||0)%12+12)%12;
+    const bars: Bar[] = c.b.map((raw:any)=>{
+      const [root, quality, bass, section, melody, lengths] = raw;
+      const bar = emptyBar({ root: clampPc(root), quality: normalizeQuality(String(quality||"maj")) });
+      if (+bass >= 0) bar.chord.bass = clampPc(bass);
+      if (typeof section === "string" && section) bar.section = section.slice(0,40);
+      bar.melody = Array.from({length:STEPS},(_,i)=>{
+        const n = Array.isArray(melody) ? +melody[i] : 0;
+        return n >= 21 && n <= 108 ? Math.round(n) : null; });
+      bar.lengths = Array.from({length:STEPS},(_,i)=>{
+        const l = Array.isArray(lengths) ? +lengths[i] : 1;
+        return l >= 1 && l <= STEPS ? Math.round(l) : 1; });
+      return bar;
+    });
+    const genre = GENRES.some(g=>g.id===c.g) ? c.g as Genre : "any";
+    return { title: String(c.t||"Shared song").slice(0,120), keyRoot: clampPc(c.k),
+      keyMinor: !!c.m, tempo: Math.max(40, Math.min(240, +c.bpm||96)), bars, genre };
+  } catch { return null; }
+}
+/** Tutor do-it-now check: has the user actually done this step's task? */
+export function tutorTaskDone(step: number, song: Song, selBar = 0): boolean {
+  const notes = song.bars.reduce((a,b)=>a+b.melody.filter(n=>n!==null).length,0);
+  const chords = new Set(song.bars.map(b=>b.chord.root+":"+normalizeQuality(b.chord.quality)));
+  switch (step) {
+    case 0: return !!song.genre && song.genre !== "any";
+    case 1: return chords.size >= 2;
+    case 2: return notes >= 3;
+    case 3: return song.bars.length >= 2 && chords.size >= 2;
+    case 4: return song.bars.length >= 4;
+    case 5: return notes >= 3 && song.bars.length >= 2;
+    default: return false;
+  }
+}
+export const TUTOR_TASKS = [
+  "Do it now: pick a style other than Any style.",
+  "Do it now: tap a staple chord to change this bar.",
+  "Do it now: click at least three melody notes in the grid.",
+  "Do it now: add a suggested transition as the next bar.",
+  "Do it now: grow the song to at least four bars (a Spark does it in one tap).",
+  "Do it now: press Share link and send the song to someone — no account needed.",
+];
+
+
 // ---- Tutor ------------------------------------------------------------------
 export interface TutorStep { title: string; text: string; target: string; }
 /** Step-by-step lessons, contextual to the current style, chord and
@@ -684,7 +818,8 @@ export function tutorSteps(song: Song, selBar = 0): TutorStep[] {
       text:`Save MIDI to open in other music programs (or join a MIDI file onto the end), ` +
            `export WAV to listen anywhere, or PDF for a printed lead sheet. ` +
            `Every save asks for a title first and remembers it. ` +
-           `Your song autosaves in this browser as you go.` },
+           `Your song autosaves in this browser as you go. ` +
+           `Share link puts the whole song in the web address — send it to anyone, no account.` },
   ];
 }
 
@@ -692,10 +827,13 @@ export function tutorSteps(song: Song, selBar = 0): TutorStep[] {
 declare const document: any, window: any, localStorage: any, navigator: any;
 if (typeof document !== "undefined") {
   let song: Song = demoSong();
-  try { const saved = localStorage.getItem("composer-song");
+  try { const m = window.location.hash.match(/#s=([A-Za-z0-9_-]+)/);
+    const shared = m ? decodeSongShare(m[1]) : null;
+    if (shared) song = shared;
+    else { const saved = localStorage.getItem("composer-song");
     if (saved) { song = JSON.parse(saved);
       song.bars.forEach(b => { b.chord.quality = normalizeQuality(b.chord.quality);
-        if (!b.lengths) b.lengths = Array(STEPS).fill(1); }); } } catch { /* fresh */ }
+        if (!b.lengths) b.lengths = Array(STEPS).fill(1); }); } } } catch { /* fresh */ }
   let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer: any = null, tutorDismissed = false, audioCtx: any = null, playing: any[] = [], recorder: any = null, recChunks: any[] = [];
   let playhead: { bar: number; step: number } | null = null, playRaf: any = null;
   let suppressClick = false;
@@ -774,7 +912,8 @@ if (typeof document !== "undefined") {
         (playhead && bi===playhead.bar ? " playing" : "");
       d.style.setProperty("--deg", deg.color);
       d.title = `Bar ${bi+1}: ${chordName(bar.chord)} — ${deg.label} in this key. Click to edit, double-click to play from here.`;
-      d.innerHTML = `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
+      d.innerHTML = (bar.section ? `<span class="section-chip">${bar.section.replace(/</g,"&lt;")}</span>` : "") +
+        `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
         `<span>bar ${bi+1} · ${bar.melody.filter(n=>n!==null).length} notes</span>`;
       d.onclick = () => { selBar = bi; render(); };
       d.ondblclick = () => { selBar = bi; playFromBar(); };
@@ -789,6 +928,19 @@ if (typeof document !== "undefined") {
         const lane = $("laneWrap"); if (lane) lane.scrollLeft = Math.max(0, bi*178 - 40); };
       ovEl.appendChild(ov);
     });
+    const sparkEl = $("sparks"); if (sparkEl) { sparkEl.innerHTML = "";
+      for (const spark of sparksFor(song.genre || "any")) {
+        const b = document.createElement("button"); b.className = "spark";
+        b.innerHTML = `✨ ${spark.name}<small>${spark.blurb} — adds 4 bars</small>`;
+        b.title = `Append "${spark.name}" as a new section`;
+        b.onclick = () => { selBar = appendSpark(song, spark); render(); };
+        sparkEl.appendChild(b);
+      } }
+    const secSel = $("sectionName") as any;
+    if (secSel) secSel.value = song.bars[selBar].section || "";
+    const secInfo = $("sectionInfo");
+    if (secInfo) { const r = sectionRange(song, selBar);
+      secInfo.textContent = `Section: ${r.name} (bars ${r.start+1}–${r.end})`; }
     // Two-tier palette, front row: staple chord strips for style/key.
     const stapEl = $("staples"); stapEl.innerHTML = "";
     for (const c of stapleChords(song)) {
@@ -1070,6 +1222,10 @@ if (typeof document !== "undefined") {
     ($("tutorTitle") as any).textContent =
       `Tutor — step ${tutorStep+1} of ${steps.length}: ${step.title}`;
     ($("tutorText") as any).textContent = step.text;
+    const taskEl = $("tutorTask");
+    if (taskEl) { const done = tutorTaskDone(tutorStep, song, selBar);
+      taskEl.textContent = (done ? "✓ Done — " : "") + (TUTOR_TASKS[tutorStep] || "");
+      taskEl.className = "note tutor-task" + (done ? " done" : ""); }
     ($("tutorPlay") as any).textContent = tutorPlaying ? "⏸ Pause tutor" : "▶ Play tutor";
     document.querySelectorAll(".tutor-hl").forEach((el:any)=>el.classList.remove("tutor-hl"));
     if (!tutorDismissed) {
@@ -1358,6 +1514,19 @@ if (typeof document !== "undefined") {
         recorder.start(); $("record").textContent = "■ Stop recording";
       } catch { alert("Microphone not available / permission refused."); }
     };
+    const doShare = async () => {
+      const url = window.location.href.split("#")[0] + "#s=" + encodeSongShare(song);
+      try { window.history.replaceState(null, "", url); } catch {}
+      try { await navigator.clipboard.writeText(url);
+        const el = $("autosave"); if (el) el.textContent = "Share link copied ✓";
+      } catch { window.prompt("Copy your share link:", url); }
+    };
+    $("shareLink").onclick = doShare;
+    const share2 = $("shareLink2"); if (share2) share2.onclick = doShare;
+    $("sectionName").onchange = (e:any)=>{ const v = e.target.value;
+      if (v) song.bars[selBar].section = v; else delete song.bars[selBar].section;
+      render(); };
+    $("dupSection").onclick = ()=>{ selBar = duplicateSection(song, selBar); render(); };
     $("tutorPlay").onclick = ()=>{ tutorPlaying ? tutorPause() : tutorPlay(); };
     $("tutorNext").onclick = ()=>tutorGo(1);
     $("tutorBack").onclick = ()=>tutorGo(-1);

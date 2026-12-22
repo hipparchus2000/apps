@@ -67,6 +67,14 @@ details.more{margin-top:6px}details.more summary{cursor:pointer;color:#ffd9a0;fo
 .strength{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
 .strength i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--magenta),var(--amber))}
 #autosave{font-size:12px;color:var(--faint)}
+#sparks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.spark{flex:1 1 160px;text-align:left;font-weight:800;border-color:rgba(255,180,58,.5);
+background:linear-gradient(160deg,rgba(74,45,20,.65),#17112f)}
+.spark small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
+.section-chip{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+color:#241100;background:linear-gradient(90deg,var(--amber),#ff7a45);border-radius:999px;padding:2px 9px;margin-bottom:5px}
+.tutor-task{margin-top:8px;font-weight:700;color:#ffd9a0}
+.tutor-task.done{color:#9fe8b1}
 #dragReadout{font-weight:800;color:#ffd9a0;min-height:1.2em}
 details.export{position:relative}details.export summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:700}
 details.export .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;
@@ -144,7 +152,7 @@ body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.s
   <span id="autosave" aria-live="polite"></span>
   <button id="play">▶ Play</button><button id="playFrom">▶ From bar</button>
   <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
-  <button id="stop">■ Stop</button><button id="tutorOpen">🎓 Tutor</button>
+  <button id="stop">■ Stop</button><button id="shareLink">🔗 Share link</button><button id="tutorOpen">🎓 Tutor</button>
   <details class="export" id="exportMenu"><summary>Export ▾</summary><div class="menu">
     <span>Listen</span><button data-export="wav">WAV audio</button>
     <span>Play elsewhere</span><button data-export="midi">MIDI file</button>
@@ -160,6 +168,7 @@ body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.s
     <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
     <label><input type="checkbox" id="tutorSpeak"> speak aloud</label>
     <button id="tutorDismiss">Dismiss</button></div>
+    <p class="note tutor-task" id="tutorTask" aria-live="polite"></p>
     <p class="note" style="margin-top:8px">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions.</p></section>
   <section class="panel" id="stylePanel"><h2>Style, key &amp; instruments</h2><div class="row">
     <label>Style <select id="genre"></select></label>
@@ -174,7 +183,9 @@ body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.s
     <label>Chords <select id="chordInst">
       <option value="strings">Strings</option><option value="piano">Piano-ish</option>
       <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
-  </div></section>
+  </div>
+  <h2 style="margin-top:14px">✨ Sparks — one tap adds a 4-bar section in this style</h2>
+  <div id="sparks"></div></section>
 
   <section class="panel" id="chordsPanel"><h2>Chord lane — one chord per bar, click to edit</h2>
     <div id="overviewWrap"><div id="overview" aria-label="Song overview"></div></div>
@@ -195,6 +206,12 @@ body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.s
     <div class="row" style="margin-top:10px">
       <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
       <button id="clearBar">Clear melody</button>
+      <label>Section starts here <select id="sectionName">
+        <option value="">— none —</option><option>Intro</option><option>Verse</option>
+        <option>Chorus</option><option>Bridge</option><option>12-bar</option>
+        <option>Turnaround</option><option>Outro</option></select></label>
+      <button id="dupSection">⧉ Duplicate section</button>
+      <span class="note" id="sectionInfo"></span>
     </div>
     <p class="note" id="chordFormula" style="margin-top:8px"></p>
     <p class="note">★ = staple chords for the chosen style. Slash chords: pick a bass note
@@ -244,12 +261,12 @@ body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.s
     <button id="joinMidi">Join MIDI onto end</button>
     <button id="expWav">Export WAV</button>
     <button id="expPdf">PDF score</button>
-    <button id="expJson">Save project</button>
+    <button id="expJson">Save project</button><button id="shareLink2">🔗 Copy share link</button>
     <input type="file" id="fileIn" accept=".mid,.midi,.json" hidden>
   </div>
   <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
   other programs. WAV export renders the instruments offline. MP3 is not included (it needs an encoder
-  library; WAV converts anywhere). Your song autosaves in this browser.</p></section>
+  library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></section>
 
   <section class="panel"><h2>Record audio in</h2><div class="row">
     <button id="record">● Record audio</button>

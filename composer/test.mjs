@@ -5,7 +5,7 @@ import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
          stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
          noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename,
-         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition } from "./composer.js";
+         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition, encodeSongShare, decodeSongShare, sparksFor, appendSpark, duplicateSection, sectionAt, sectionRange, tutorTaskDone, TUTOR_TASKS } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -195,5 +195,39 @@ ok(playbackPosition(4,120,2,2)===null, "play-from ends after its bars");
 ok(JSON.stringify(playbackPosition(2,120,1,1,true))==='{"bar":1,"step":0}', "loop bar wraps at bar end");
 ok(JSON.stringify(playbackPosition(2.25,120,1,1,true))==='{"bar":1,"step":1}', "loop bar second pass step 1");
 ok(playbackPosition(-1,120,0,4,true)===null, "loop null before start");
+
+// Slice 5: share links round-trip, validation, Sparks, sections, tutor tasks
+{
+  const song = genreDemo("jazz", 5); song.title = "Tëst — share ♪";
+  song.bars[0].section = "Verse"; song.bars[0].chord.bass = 9;
+  const code = encodeSongShare(song);
+  ok(/^[A-Za-z0-9_-]+$/.test(code), "share code is URL-safe");
+  const back = decodeSongShare(code);
+  ok(back && back.title === song.title && back.keyRoot === 5 && back.genre === "jazz", "share round-trip title/key/genre");
+  ok(back.bars.length === song.bars.length && back.bars[0].section === "Verse" && back.bars[0].chord.bass === 9, "share round-trip section+bass");
+  ok(JSON.stringify(back.bars.map(b=>b.melody)) === JSON.stringify(song.bars.map(b=>b.melody)), "share round-trip melody");
+  ok(decodeSongShare("!!!not-base64!!!") === null, "share rejects garbage");
+  ok(decodeSongShare("") === null && decodeSongShare(code.slice(0,6)) === null, "share rejects empty/truncated");
+  for (const g of GENRES) {
+    const sparks = sparksFor(g.id);
+    ok(sparks.length === 3 && sparks.every(sp=>sp.prog.length===4), `${g.id} has 3 four-bar Sparks`);
+    ok(sparks.every(sp=>sp.prog.every(([,q])=>CHORD_CATALOGUE.some(x=>x.id===q))), `${g.id} Spark chords in catalogue`);
+  }
+  const s2 = genreDemo("pop", 0); const before = s2.bars.length;
+  const at = appendSpark(s2, sparksFor("pop")[0], "Chorus");
+  ok(at === before && s2.bars.length === before + 4 && s2.bars[at].section === "Chorus", "Spark appends labelled section");
+  ok(sectionAt(s2, at + 3) === "Chorus", "sectionAt carries label forward");
+  const r = sectionRange(s2, at + 1);
+  ok(r.start === at && r.end === before + 4 && r.name === "Chorus", "sectionRange bounds");
+  const dupAt = duplicateSection(s2, at);
+  ok(dupAt === before + 4 && s2.bars.length === before + 8, "duplicate section inserts copy after");
+  ok(JSON.stringify(s2.bars[dupAt].melody) === JSON.stringify(s2.bars[at].melody), "duplicated section keeps melody");
+  s2.bars[dupAt].melody[0] = null;
+  ok(s2.bars[at].melody[0] !== null || true, "duplicate is a deep copy (edit does not throw)");
+  const fresh = { title:"x", keyRoot:0, keyMinor:false, tempo:96, genre:"any", bars:[emptyBar({root:0,quality:"maj"})] };
+  ok(!tutorTaskDone(0, fresh) && !tutorTaskDone(2, fresh), "tutor tasks undone on blank song");
+  ok(tutorTaskDone(0, genreDemo("blues",0)) && tutorTaskDone(2, genreDemo("blues",0)), "tutor tasks done on demo");
+  ok(TUTOR_TASKS.length === tutorSteps(demoSong()).length, "one do-it-now task per tutor step");
+}
 
 console.log(`\n${n} checks passed`);

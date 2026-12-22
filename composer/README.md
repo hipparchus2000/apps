@@ -60,6 +60,25 @@ Maker, implemented the top ideas that fit a chord-first tool:
   and an **Export menu** grouped Listen / Play elsewhere / Print;
   every export still asks for a name
 
+## Slice 5 (22 Dec 2026) — Sparks, sections, share link, tutor tasks
+
+- **✨ Genre Sparks**: three one-tap 4-bar progressions per style
+  (blues turnaround, jazz ii-V-I / tritone slide, pop four-chord loop,
+  Andalusian fall, gospel amen walk, and "Jeff's fall" C-C13#5-E-F in
+  Any style). Tapping appends it as a new labelled section with a
+  chord-note melody ready to edit
+- **Sections**: label any bar Intro/Verse/Chorus/Bridge/12-bar/
+  Turnaround/Outro (amber chip on the bar card), see the current
+  section's bar range, and **Duplicate section** copies the whole
+  section after itself — verse 2 in one tap
+- **🔗 Share link**: the whole song encoded in the URL hash
+  (`#s=…`, base64url, validated and clamped on load). Copy link,
+  send it to anyone; opening it loads the song, no account, no file.
+  Also in the Files panel
+- **Tutor do-it-now tasks**: each lesson now ends with one concrete
+  task ("click at least three melody notes") and ticks itself
+  ✓ Done when you have actually done it
+
 ## Features (slice 2, 22 Dec 2026)
 
 - **Style selector**: any, blues, jazz, pop/rock, folk/country,
