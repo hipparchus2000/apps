@@ -46,6 +46,6 @@ Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw,
 
 [BSD Games](https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
 
-[80s Games](https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html) — invaders/snake/blocks/platform copies; maze muncher, missile command, pinball, galaxians queued
+[80s Games](https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html) — invaders/snake/blocks/platform copies plus Maze Muncher, Missile Command and Breakout; pinball, galaxians queued
 
 [LenaOffice](https://raw.githack.com/hipparchus2000/apps/main/LenaOffice/index.html)

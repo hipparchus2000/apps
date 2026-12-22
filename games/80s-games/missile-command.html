@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Missile Command</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#070b1e;color:#eaf2ff;display:flex;flex-direction:column;align-items:center;padding:12px}h1{color:#7df9ff;margin:4px}canvas{background:linear-gradient(#050818,#101a3a);border:3px solid #3555ff;border-radius:8px;width:min(96vw,720px);height:auto;touch-action:none;cursor:crosshair}button{padding:10px 16px;border:0;border-radius:8px;background:#7df9ff;font-weight:700;cursor:pointer}.bar{display:flex;gap:10px;align-items:center;margin:8px;flex-wrap:wrap;justify-content:center}.help{opacity:.85;font-size:13px;text-align:center;max-width:640px}</style></head>
+<body><h1>Missile Command</h1><div class="bar"><span id="info"></span><button id="new">New game</button><button id="pause">Pause</button></div>
+<canvas id="c" width="720" height="520"></canvas>
+<p class="help">Click or tap the sky to launch an interceptor from the nearest base with missiles left. Explosions chain. Protect the six cities. Keys 1/2/3 choose a base.</p>
+<script>'use strict';
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),info=document.getElementById('info'),GY=470;
+let cities,bases,foes,shots,booms,score,wave,toSpawn,spawnT,paused,over,forced=-1,last=0;
+function newGame(){score=0;wave=1;over=false;paused=false;startWave(true);}
+function startWave(fresh){if(fresh||!cities) cities=[70,160,250,470,560,650].map(x=>({x,alive:true}));
+ bases=[40,360,680].map(x=>({x,ammo:10,alive:true}));foes=[];shots=[];booms=[];toSpawn=8+wave*4;spawnT=0;}
+function spawn(){const sx=Math.random()*720;const targets=[...cities.filter(c=>c.alive),...bases.filter(b=>b.alive)];
+ const t=targets.length?targets[Math.floor(Math.random()*targets.length)]:{x:360};
+ foes.push({x:sx,y:-10,sx,sy:-10,tx:t.x,ty:GY,speed:.45+wave*.07+Math.random()*.35,split:wave>1&&Math.random()<.22});}
+function fire(x,y){if(over||paused||y>GY-10)return;let cand=bases.map((b,i)=>({b,i})).filter(o=>o.b.alive&&o.b.ammo>0);
+ if(forced>=0)cand=cand.filter(o=>o.i===forced);
+ if(!cand.length)return;cand.sort((a,b)=>Math.abs(a.b.x-x)-Math.abs(b.b.x-x));const b=cand[0].b;b.ammo--;
+ shots.push({x:b.x,y:GY-18,sx:b.x,sy:GY-18,tx:x,ty:y,speed:7});}
+function boom(x,y,big){booms.push({x,y,r:2,max:big?52:42,dir:1});}
+function step(){if(over||paused)return;
+ if(toSpawn>0&&--spawnT<=0){spawn();toSpawn--;spawnT=Math.max(18,70-wave*6);}
+ for(const f of foes){const dx=f.tx-f.x,dy=f.ty-f.y,d=Math.hypot(dx,dy)||1;f.x+=dx/d*f.speed;f.y+=dy/d*f.speed;
+  if(f.split&&f.y>140&&Math.random()<.01){f.split=false;for(let i=0;i<2;i++){const t=cities[Math.floor(Math.random()*cities.length)];foes.push({x:f.x,y:f.y,sx:f.x,sy:f.y,tx:t.x,ty:GY,speed:f.speed,split:false});}}
+  if(f.y>=GY-4){f.dead=true;boom(f.x,GY-8,true);
+   for(const c of cities)if(c.alive&&Math.abs(c.x-f.x)<34)c.alive=false;
+   for(const b of bases)if(b.alive&&Math.abs(b.x-f.x)<34){b.alive=false;b.ammo=0;}}}
+ for(const s of shots){const dx=s.tx-s.x,dy=s.ty-s.y,d=Math.hypot(dx,dy)||1;
+  if(d<s.speed){s.dead=true;boom(s.tx,s.ty,false);}else{s.x+=dx/d*s.speed;s.y+=dy/d*s.speed;}}
+ for(const b of booms){b.r+=b.dir*1.4;if(b.r>=b.max)b.dir=-1;if(b.r<=0)b.dead=true;
+  for(const f of foes)if(!f.dead&&Math.hypot(f.x-b.x,f.y-b.y)<b.r){f.dead=true;score+=25*wave;boom(f.x,f.y,false);}}
+ foes=foes.filter(f=>!f.dead);shots=shots.filter(s=>!s.dead);booms=booms.filter(b=>!b.dead);
+ if(!cities.some(c=>c.alive)){over=true;return;}
+ if(!toSpawn&&!foes.length&&!booms.length){score+=cities.filter(c=>c.alive).length*100+bases.reduce((a,b)=>a+b.ammo,0)*5;wave++;startWave(false);}
+}
+function draw(){ctx.clearRect(0,0,720,520);
+ ctx.fillStyle='#fff';for(let i=0;i<60;i++)ctx.fillRect((i*137)%720,(i*89)%330,2,2);
+ ctx.fillStyle='#1d3a1d';ctx.fillRect(0,GY,720,50);ctx.fillStyle='#2e5b2e';ctx.fillRect(0,GY,720,6);
+ for(const c of cities){if(!c.alive){ctx.fillStyle='#444';ctx.fillRect(c.x-22,GY-6,44,6);continue;}
+  ctx.fillStyle='#ffd23f';[[ -20,18],[-8,28],[4,22],[14,14]].forEach(([o,h])=>ctx.fillRect(c.x+o,GY-h,10,h));
+  ctx.fillStyle='#7df9ff';for(let i=0;i<8;i++)ctx.fillRect(c.x-17+(i%4)*10,GY-24+Math.floor(i/4)*10,4,5);}
+ bases.forEach((b,i)=>{ctx.fillStyle=b.alive?'#8a93a6':'#333';ctx.beginPath();ctx.moveTo(b.x-30,GY);ctx.lineTo(b.x,GY-26);ctx.lineTo(b.x+30,GY);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(b.alive?`${i+1}: ${b.ammo}`:'✕',b.x,GY+22);});
+ ctx.lineWidth=2;for(const f of foes){ctx.strokeStyle='#ff4d6d';ctx.beginPath();ctx.moveTo(f.sx,f.sy);ctx.lineTo(f.x,f.y);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,3,0,7);ctx.fill();}
+ for(const s of shots){ctx.strokeStyle='#7df9ff';ctx.beginPath();ctx.moveTo(s.sx,s.sy);ctx.lineTo(s.x,s.y);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,3,0,7);ctx.fill();}
+ for(const b of booms){const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r);g.addColorStop(0,'rgba(255,255,220,.95)');g.addColorStop(.5,'rgba(255,160,40,.75)');g.addColorStop(1,'rgba(255,60,40,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();}
+ if(over){ctx.fillStyle='#ff4d6d';ctx.font='bold 44px system-ui';ctx.textAlign='center';ctx.fillText('THE END',360,240);}
+ info.textContent=`Score ${score} · Wave ${wave} · Cities ${cities.filter(c=>c.alive).length}/6 · Incoming ${foes.length+toSpawn}`+(paused?' · Paused':'');
+}
+function loop(ts){requestAnimationFrame(loop);if(ts-last<16)return;last=ts;step();draw();}
+function pos(e){const r=cv.getBoundingClientRect(),p=e.touches?e.touches[0]:e;return[(p.clientX-r.left)*720/r.width,(p.clientY-r.top)*520/r.height];}
+cv.addEventListener('pointerdown',e=>{const[x,y]=pos(e);fire(x,y);});
+addEventListener('keydown',e=>{if(e.key>='1'&&e.key<='3')forced=+e.key-1;if(e.key==='0')forced=-1;if(e.key===' '||e.key==='p')paused=!paused;});
+document.getElementById('new').onclick=newGame;document.getElementById('pause').onclick=()=>paused=!paused;
+newGame();requestAnimationFrame(loop);
+</script></body></html>

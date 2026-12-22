@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breakout</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#120826;color:#ffe9fb;display:flex;flex-direction:column;align-items:center;padding:12px}h1{color:#ff5fd2;margin:4px}canvas{background:#0a0618;border:3px solid #ff5fd2;border-radius:8px;width:min(96vw,640px);height:auto;touch-action:none}button{padding:10px 16px;border:0;border-radius:8px;background:#ff5fd2;color:#fff;font-weight:700;cursor:pointer}.bar{display:flex;gap:10px;align-items:center;margin:8px;flex-wrap:wrap;justify-content:center}.help{opacity:.85;font-size:13px;text-align:center}</style></head>
+<body><h1>Breakout</h1><div class="bar"><span id="info"></span><button id="new">New game</button><button id="pause">Pause</button></div>
+<canvas id="c" width="640" height="560"></canvas>
+<p class="help">Mouse, touch drag, or ← → / A D. Click / Space launches. Edge of the bat = sharper angle.</p>
+<script>'use strict';
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),info=document.getElementById('info');
+const COLS=['#ff4d6d','#ff9f43','#ffd23f','#2ed573','#4dd2ff','#b44dff'];
+let bricks,ball,paddle,score,lives,level,paused,over,launched,keys={},last=0;
+function makeBricks(){bricks=[];const rows=Math.min(6+level-1,8);
+ for(let r=0;r<rows;r++)for(let c=0;c<10;c++){if(level>1&&(r+c)%7===0)continue;
+  bricks.push({x:20+c*60,y:60+r*26,w:54,h:20,row:r,hp:r<2&&level>2?2:1,alive:true});}}
+function resetBall(){ball={x:paddle.x,y:500,vx:0,vy:0,r:8};launched=false;}
+function newGame(){score=0;lives=3;level=1;over=false;paused=false;paddle={x:320,w:96};makeBricks();resetBall();}
+function launch(){if(over||launched)return;launched=true;const sp=4.6+level*.35,a=(Math.random()*.6-.3)-Math.PI/2;ball.vx=Math.cos(a)*sp;ball.vy=Math.sin(a)*sp;}
+function step(){if(over||paused)return;
+ if(keys.left)paddle.x-=7;if(keys.right)paddle.x+=7;
+ paddle.x=Math.max(paddle.w/2,Math.min(640-paddle.w/2,paddle.x));
+ if(!launched){ball.x=paddle.x;ball.y=500;return;}
+ ball.x+=ball.vx;ball.y+=ball.vy;
+ if(ball.x<ball.r||ball.x>640-ball.r){ball.vx*=-1;ball.x=Math.max(ball.r,Math.min(640-ball.r,ball.x));}
+ if(ball.y<ball.r){ball.vy=Math.abs(ball.vy);ball.y=ball.r;}
+ if(ball.vy>0&&ball.y+ball.r>=512&&ball.y<532&&Math.abs(ball.x-paddle.x)<paddle.w/2+ball.r){
+  const rel=Math.max(-1,Math.min(1,(ball.x-paddle.x)/(paddle.w/2))),sp=Math.min(9,Math.hypot(ball.vx,ball.vy)*1.02),a=-Math.PI/2+rel*1.05;
+  ball.vx=Math.cos(a)*sp;ball.vy=Math.sin(a)*sp;ball.y=512-ball.r;}
+ for(const b of bricks){if(!b.alive)continue;
+  if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+b.w&&ball.y+ball.r>b.y&&ball.y-ball.r<b.y+b.h){
+   const overlapX=Math.min(ball.x+ball.r-b.x,b.x+b.w-(ball.x-ball.r)),overlapY=Math.min(ball.y+ball.r-b.y,b.y+b.h-(ball.y-ball.r));
+   if(overlapX<overlapY)ball.vx*=-1;else ball.vy*=-1;
+   if(--b.hp<=0){b.alive=false;score+=(6-b.row)*10;}else score+=5;
+   break;}}
+ if(ball.y>570){lives--;if(lives<=0)over=true;else resetBall();return;}
+ if(!bricks.some(b=>b.alive)){level++;score+=250;makeBricks();resetBall();}
+}
+function draw(){ctx.clearRect(0,0,640,560);
+ for(const b of bricks){if(!b.alive)continue;ctx.fillStyle=COLS[b.row%COLS.length];ctx.globalAlpha=b.hp>1?1:.85;
+  ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,4);ctx.fill();ctx.globalAlpha=1;
+  if(b.hp>1){ctx.strokeStyle='#fff';ctx.stroke();}}
+ ctx.fillStyle='#eaf2ff';ctx.beginPath();ctx.roundRect(paddle.x-paddle.w/2,512,paddle.w,14,7);ctx.fill();
+ ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,7);ctx.fill();
+ if(!launched&&!over){ctx.fillStyle='#fff';ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.fillText('Click or Space to launch',320,330);}
+ if(over){ctx.fillStyle='#ff4d6d';ctx.font='bold 42px system-ui';ctx.textAlign='center';ctx.fillText('GAME OVER',320,300);}
+ info.textContent=`Score ${score} · Lives ${lives} · Level ${level} · Bricks ${bricks.filter(b=>b.alive).length}`+(paused?' · Paused':'');
+}
+function loop(ts){requestAnimationFrame(loop);if(ts-last<16)return;last=ts;step();draw();}
+function moveTo(clientX){const r=cv.getBoundingClientRect();paddle.x=(clientX-r.left)*640/r.width;}
+cv.addEventListener('pointermove',e=>moveTo(e.clientX));
+cv.addEventListener('pointerdown',e=>{moveTo(e.clientX);launch();});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;
+ if(k===' '){launch();e.preventDefault();}if(k==='p')paused=!paused;});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false;});
+document.getElementById('new').onclick=newGame;document.getElementById('pause').onclick=()=>paused=!paused;
+newGame();requestAnimationFrame(loop);
+</script></body></html>
