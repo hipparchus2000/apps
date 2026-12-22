@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Single-file weather log: manual observations, clearly labelled sample data, optional online refresh, .jweather JSON">
+<meta name="description" content="Single-file weather log for Aberystwyth by default: manual observations, sample data only if you load it, optional online refresh, .jweather JSON">
 <meta name="theme-color" content="#117a65">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Weather">
@@ -63,6 +63,7 @@ sup { font-size:55%; }
 <div class="toolbar">
   <span class="title">Weather</span>
   <button id="btn-refresh">Refresh online (optional)</button>
+  <button id="btn-load-sample">Load sample data</button>
   <button id="btn-clear-sample">Clear sample data</button>
   <span class="sep"></span>
   <button id="btn-export">Export .jweather</button>
@@ -79,8 +80,9 @@ sup { font-size:55%; }
     <div id="obs-table"></div>
     <p class="note" id="summary"></p>
     <p class="note" style="margin-top:8px">This app is local-first: it works fully offline from observations you enter yourself.
-    Nothing is fetched unless you press "Refresh online", and that needs latitude/longitude below.
-    Sample rows are invented example data, labelled SAMPLE, and are never presented as live weather.</p>
+    Nothing is fetched unless you press "Refresh online". The place defaults to Aberystwyth
+    (52.41, -4.09); change it below if you are elsewhere. No sample data is loaded unless you
+    press "Load sample data"; sample rows are invented, labelled SAMPLE, and never live weather.</p>
   </div>
   <div class="sidebar panel">
     <h2>Place</h2>
@@ -167,6 +169,11 @@ function sampleWeather(){
 function emptyWeather(){
   return { format: 'jweather', version: 1, place: '', lat: null, lon: null, observations: [] };
 }
+/* First-run default: Aberystwyth, no observations. Sample data is opt-in
+   via the "Load sample data" button, never seeded automatically. */
+function defaultWeather(){
+  return { format: 'jweather', version: 1, place: 'Aberystwyth', lat: 52.41, lon: -4.09, observations: [] };
+}
 function serializeWeather(data){
   return JSON.stringify({ format: 'jweather', version: 1, place: data.place || '',
     lat: data.lat, lon: data.lon, observations: sortObservations(data.observations) }, null, 2);
@@ -213,6 +220,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = { cToF: cToF, validateObservation: validateObservation,
     sortObservations: sortObservations, latestObservation: latestObservation, hasSample: hasSample,
     summarise: summarise, sampleWeather: sampleWeather, emptyWeather: emptyWeather,
+    defaultWeather: defaultWeather,
     serializeWeather: serializeWeather, deserializeWeather: deserializeWeather,
     observationFromOpenMeteo: observationFromOpenMeteo };
 }
@@ -229,7 +237,13 @@ try {
   var saved = window.localStorage.getItem(KEY);
   if (saved) data = deserializeWeather(saved);
 } catch (e) { data = null; }
-if (!data) data = sampleWeather(); /* first run: labelled sample only */
+if (!data) data = defaultWeather(); /* first run: Aberystwyth, empty; sample is opt-in */
+/* Migrate the old auto-seeded sample: exactly the three invented rows and
+   the sample place name, nothing the user added. Replace with defaults. */
+if (data.place === 'Example Town (sample)' && data.observations.length === 3 &&
+    data.observations.every(function(o){ return o.source === 'sample'; })) {
+  data = defaultWeather();
+}
 
 function showMsg(text, kind){
   var m = $('msg'); m.textContent = text || '';
@@ -268,7 +282,9 @@ function render(){
     banner.className = 'banner';
     banner.textContent = 'OFFLINE / LOCAL DATA — this is not live weather. ' +
       (sample ? 'Rows labelled SAMPLE are invented example data. ' : '') +
-      'Add your own observations on the right, or press "Refresh online" (needs latitude/longitude) to try fetching current conditions.';
+      (!latest ? 'No observations yet for ' + (data.place || 'this place') + '. ' : '') +
+      'Press "Refresh online" to fetch current conditions, add your own observations on the right, ' +
+      'or press "Load sample data" for invented example rows.';
   }
   $('place-title').textContent = data.place ? 'Weather — ' + data.place : 'Weather (no place set)';
   if (document.activeElement !== $('place')) $('place').value = data.place || '';
@@ -353,10 +369,18 @@ $('btn-add-obs').onclick = function(){
     autosave(); render(); showMsg('Manual observation added.', 'ok');
   } catch (e) { showMsg(e.message, 'error'); }
 };
+$('btn-load-sample').onclick = function(){
+  if (hasSample(data.observations)){ showMsg('Sample data is already loaded.', 'ok'); return; }
+  data.observations = data.observations.concat(sampleWeather().observations);
+  autosave(); render();
+  showMsg('Sample data loaded — invented example rows, labelled SAMPLE, not live weather.', 'ok');
+};
 $('btn-clear-sample').onclick = function(){
   var before = data.observations.length;
   data.observations = data.observations.filter(function(o){ return o.source !== 'sample'; });
-  if (data.place.indexOf('(sample)') !== -1) data.place = '';
+  if (data.place.indexOf('(sample)') !== -1){
+    var d = defaultWeather(); data.place = d.place; data.lat = d.lat; data.lon = d.lon;
+  }
   autosave(); render();
   showMsg(before === data.observations.length ? 'No sample data to clear.' : 'Sample data cleared.', 'ok');
 };

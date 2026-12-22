@@ -23,11 +23,9 @@ GAMES - click Link to open
 
 APPS -click link to open
 
-[judge - archived](https://raw.githack.com/hipparchus2000/apps/main/archive/judge.html)
-
 [SpreadSheet](https://raw.githack.com/hipparchus2000/apps/main/office/sheet.html)
 
-[RichText Editor](https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html)
+[LenaWord](https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html)
 
 [Calculator](https://raw.githack.com/hipparchus2000/apps/main/office/calc.html)
 
@@ -41,7 +39,7 @@ APPS -click link to open
 
 [Showcase](https://raw.githack.com/hipparchus2000/apps/main/showcase/index.html)
 
-Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script. Judge moved to archive/.
+Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script.
 
 [BSD Games](https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
 
