@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lena Games</title>
+<style>
+:root{
+  --ink:#10131f;--panel:#1a1f33;--panel2:#222943;--line:#343d63;
+  --text:#f7f4ea;--muted:#b9bdd0;--amber:#ffc24b;--coral:#ff7a66;
+  --teal:#3fd0c9;--violet:#a78bfa;--green:#7bd88f;--blue:#62a8ff;
+  --radius:20px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;color:var(--text);
+  font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(560px 320px at 110% -60px,rgba(255,122,102,.28),transparent 65%),
+    radial-gradient(520px 340px at -20% 180px,rgba(63,208,201,.20),transparent 65%),
+    var(--ink);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,.row:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+header{padding:26px 20px 14px;max-width:980px;margin:0 auto}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--amber)}
+h1{margin:4px 0 6px;font-size:clamp(34px,9vw,54px);line-height:.98;letter-spacing:-.03em}
+h1 .dot{color:var(--coral)}
+.sub{color:var(--muted);font-size:16px;line-height:1.45;max-width:34em}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pill{border:1px solid var(--line);background:rgba(26,31,51,.75);border-radius:999px;
+  padding:6px 11px;font-size:13px;font-weight:700;color:#e8eaf4}
+.pill b{color:var(--amber)}
+
+.toolbar{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);
+  background:rgba(16,19,31,.88);border-bottom:1px solid rgba(52,61,99,.55)}
+.toolbar-inner{max-width:980px;margin:0 auto;padding:12px 20px 10px}
+.search{position:relative;display:block}
+.search .glass{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:18px;pointer-events:none}
+input{width:100%;padding:14px 48px 14px 44px;border-radius:16px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-size:17px}
+input::placeholder{color:#8d93ad}
+#clearSearch{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;
+  border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:22px;cursor:pointer;display:none}
+#clearSearch.show{display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:11px 2px 3px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:42px;padding:9px 14px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel);color:#e8eaf4;font-weight:750}
+.chip small{opacity:.65;font-weight:700;margin-left:5px}
+.chip.on{background:var(--amber);border-color:var(--amber);color:#241a02}
+.chip:active{transform:scale(.985)}
+
+main{max-width:980px;margin:0 auto;padding:18px 20px 8px}
+.count{color:var(--muted);font-size:14px;font-weight:700;margin:0 2px 12px}
+
+/* Similar games together: one rounded-border box per group, list inside. */
+.group{border:1.5px solid var(--accent);border-radius:24px;margin:0 0 18px;overflow:hidden;
+  background:linear-gradient(165deg,rgba(34,41,67,.92),rgba(26,31,51,.92) 60%);
+  box-shadow:0 10px 26px rgba(0,0,0,.28)}
+.group>h2{margin:0;padding:15px 18px 11px;font-size:15px;font-weight:900;
+  letter-spacing:.13em;text-transform:uppercase;color:var(--accent);
+  display:flex;align-items:baseline;gap:9px}
+.group>h2 small{color:var(--muted);letter-spacing:0;text-transform:none;font-size:13px;font-weight:750}
+.rows{border-top:1px solid rgba(52,61,99,.65)}
+.row{position:relative;display:flex;align-items:center;gap:14px;padding:13px 16px;cursor:pointer}
+.row+.row{border-top:1px solid rgba(52,61,99,.45)}
+.row:active{background:rgba(255,255,255,.05)}
+.medal{flex:0 0 auto;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;
+  font-size:23px;font-weight:900;color:#141827;background:var(--accent);
+  box-shadow:inset 0 -5px 0 rgba(0,0,0,.16)}
+.medal.small{font-size:17px;letter-spacing:-.04em}
+.row .words{flex:1;min-width:0}
+.row h3{margin:0 0 2px;font-size:19px;line-height:1.15;letter-spacing:-.015em}
+.tag{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+.foot{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+  font-size:13px;font-weight:850;text-align:right}
+.play{color:#fff}.play::before{content:"▶";color:var(--green);margin-right:6px;font-size:11px}
+.free{color:var(--green)}
+.locked{color:var(--amber)}
+.locked::before{content:"◆";margin-right:6px;font-size:10px}
+.star{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;
+  background:rgba(16,19,31,.42);color:#cfd4e8;font-size:20px;cursor:pointer}
+.star.on{color:var(--amber)}
+.empty{text-align:center;padding:42px 20px;border:1.5px dashed var(--line);
+  border-radius:24px;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:20px;margin-bottom:6px}
+.empty button{margin-top:14px;padding:11px 18px;border:0;border-radius:999px;
+  background:var(--amber);color:#241a02;font-weight:850;cursor:pointer}
+.note{max-width:980px;margin:0 auto;padding:14px 20px 34px;color:var(--muted);line-height:1.5}
+.note b{color:var(--text)}
+
+#viewer{position:fixed;inset:0;background:#fff;display:none;flex-direction:column;z-index:20}
+#viewer.open{display:flex}
+#bar{display:flex;gap:10px;align-items:center;background:var(--ink);
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+#bar button{min-height:44px;padding:10px 15px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel2);font-weight:800;cursor:pointer}
+#now{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+iframe{flex:1;border:0;width:100%;background:#fff}
+
+#sheet{position:fixed;inset:0;z-index:30;display:none;place-items:end center;
+  background:rgba(5,7,14,.62);padding:18px}
+#sheet.open{display:grid}
+.sheet-card{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);
+  border-radius:24px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.sheet-card .medal{margin-bottom:14px}
+.sheet-card h2{margin:0 0 8px;font-size:26px}
+.sheet-card p{color:var(--muted);line-height:1.55;margin:0 0 18px}
+.sheet-card button{width:100%;min-height:50px;border:0;border-radius:14px;cursor:pointer;
+  background:var(--amber);color:#241a02;font-weight:900;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+  <div class="eyebrow">One pack · every era</div>
+  <h1>Lena Games<span class="dot">.</span></h1>
+  <div class="sub">Arcade favourites, board games and the old BSD text classics — in one app, on your phone, with no account and nothing phoning home.</div>
+  <div class="pills" id="pills"></div>
+</header>
+
+<div class="toolbar"><div class="toolbar-inner">
+  <label class="search"><span class="glass" aria-hidden="true">⌕</span>
+    <input id="q" type="search" placeholder="Search games — try chess, golf, BSD…" aria-label="Search games" autocomplete="off" enterkeyhint="search">
+    <button id="clearSearch" type="button" aria-label="Clear search">×</button></label>
+  <div class="chips" id="chips" role="tablist" aria-label="Game categories"></div>
+</div></div>
+
+<main>
+  <p class="count" id="count" aria-live="polite"></p>
+  <div id="groups"></div>
+</main>
+<p class="note" id="unlockNote"></p>
+
+<div id="viewer">
+  <div id="bar"><button id="back">‹ Games</button><b id="now"></b><button id="fav">☆ Favourite</button></div>
+  <iframe id="frame" title="Game"></iframe>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-card">
+    <div class="medal" id="sheetMedal">◆</div>
+    <h2 id="sheetTitle"></h2><p id="sheetText"></p>
+    <button id="sheetClose">Back to games</button>
+  </div>
+</div>
+
+<script>
+const APP="lena-games", UNLOCK_KEY=APP+"-unlocked";
+// Catalogue is EMBEDDED, not fetched: the tablet test APK loads this page from
+// file:///android_asset/, and fetch() of a file: URL is rejected by Android
+// WebView — that left items empty, so the list and search found nothing
+// (Jeff, 22 Dec 2026). Keep this list in step with catalogue.json;
+// scripts/check-launcher.mjs fails if they drift apart.
+const ITEMS=[{"title":"2048","source":"games/game2048.html","file":"game2048.html","category":"Puzzle","free":true},{"title":"Mahjong","source":"games/mahjong.html","file":"mahjong.html","category":"Board","free":true},{"title":"Solitaire","source":"games/solitaire.html","file":"solitaire.html","category":"Cards","free":true},{"title":"Sudoku","source":"games/sudoku.html","file":"sudoku.html","category":"Puzzle","free":true},{"title":"Chess","source":"games/chess.html","file":"chess.html","category":"Board","free":true},{"title":"Minesweeper","source":"games/minesweeper.html","file":"minesweeper.html","category":"Puzzle","free":true},{"title":"Snake","source":"games/snake.html","file":"snake.html","category":"Arcade","free":true},{"title":"Breakout","source":"games/80s-games/breakout.html","file":"breakout.html","category":"Arcade","free":true},{"title":"Backgammon","source":"games/backgammon.html","file":"backgammon.html","category":"Board","free":false},{"title":"Blocks","source":"games/blocks.html","file":"blocks.html","category":"Arcade","free":false},{"title":"Capy Kart","source":"games/capy-kart.html","file":"capy-kart.html","category":"Racing","free":false},{"title":"Capybara Castle","source":"games/capybara-castle.html","file":"capybara-castle.html","category":"Arcade","free":false},{"title":"Chicken Darts","source":"games/chicken-darts.html","file":"chicken-darts.html","category":"Arcade","free":false},{"title":"Crazy Golf","source":"games/crazy-golf.html","file":"crazy-golf.html","category":"Sport","free":false},{"title":"Decision","source":"games/decision.html","file":"decision.html","category":"Party","free":false},{"title":"Golf","source":"games/golf.html","file":"golf.html","category":"Sport","free":false},{"title":"Invaders","source":"games/invaders.html","file":"invaders.html","category":"Arcade","free":false},{"title":"Maze Muncher","source":"games/80s-games/maze-muncher.html","file":"maze-muncher.html","category":"Arcade","free":false},{"title":"Missile Command","source":"games/80s-games/missile-command.html","file":"missile-command.html","category":"Arcade","free":false},{"title":"Platform","source":"games/platform.html","file":"platform.html","category":"Arcade","free":false},{"title":"Pool","source":"games/pool.html","file":"pool.html","category":"Sport","free":false},{"title":"Word Board","source":"games/scrabble.html","file":"scrabble.html","category":"Words","free":false},{"title":"Arithmetic","source":"games/bsd-games/arithmetic.html","file":"arithmetic.html","category":"BSD / text","free":false},{"title":"Hangman","source":"games/bsd-games/hangman.html","file":"hangman.html","category":"BSD / text","free":false},{"title":"Morse","source":"games/bsd-games/morse.html","file":"morse.html","category":"BSD / text","free":false},{"title":"Robots","source":"games/bsd-games/robots.html","file":"robots.html","category":"BSD / text","free":false},{"title":"Trek","source":"games/bsd-games/trek.html","file":"trek.html","category":"BSD / text","free":false},{"title":"Wumpus","source":"games/bsd-games/wumpus.html","file":"wumpus.html","category":"BSD / text","free":false}];
+// Entitlement: set by the store IAP plugin (Play Billing / StoreKit) after purchase/restore.
+// Until the plugin is wired, everything marked free works; locked items explain the one-off unlock.
+let items=ITEMS,cat="All",current=null;
+const favs=new Set(JSON.parse(localStorage.getItem(APP+"-favs")||"[]"));
+const recent=JSON.parse(localStorage.getItem(APP+"-recent")||"[]");
+const unlocked=()=>localStorage.getItem(UNLOCK_KEY)==="1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Display taxonomy: lead with the collections Jeff named — 80s arcade and BSD —
+// rather than the catalogue's filing categories.
+function shelf(i){
+  if(i.source.includes("80s-games"))return"80s Arcade";
+  if(i.source.includes("bsd-games"))return"BSD Classics";
+  if(i.category==="Board"||i.category==="Cards")return"Board & Cards";
+  if(i.category==="Puzzle")return"Puzzle";
+  if(i.category==="Sport"||i.category==="Party")return"Sport & Party";
+  return"Arcade & More";
+}
+const SHELVES=["80s Arcade","BSD Classics","Board & Cards","Puzzle","Sport & Party","Arcade & More"];
+const ACCENT={"80s Arcade":"var(--coral)","BSD Classics":"var(--teal)","Board & Cards":"var(--amber)",
+  "Puzzle":"var(--violet)","Sport & Party":"var(--green)","Arcade & More":"var(--blue)",
+  "★ Favourites":"var(--amber)","Recent":"var(--blue)"};
+const ICON={"2048":"2048","Mahjong":"東","Solitaire":"♠","Sudoku":"9","Chess":"♞","Minesweeper":"✹",
+  "Snake":"∿","Breakout":"▦","Backgammon":"◐","Blocks":"▚","Capy Kart":"◎","Capybara Castle":"♜",
+  "Chicken Darts":"✦","Crazy Golf":"⚑","Decision":"?","Golf":"⚑","Invaders":"▞","Maze Muncher":"●",
+  "Missile Command":"✛","Platform":"▬","Pool":"8","Word Board":"Aa","Arithmetic":"+","Hangman":"_",
+  "Morse":"·−","Robots":"▣","Trek":"★","Wumpus":"◉"};
+const TAG={"2048":"Slide, merge, chase the tile.","Mahjong":"Match the tiles, clear the board.",
+  "Solitaire":"The quiet classic, properly dealt.","Sudoku":"Nine by nine, no guessing needed.",
+  "Chess":"A full game against the machine.","Minesweeper":"Logic, nerve and one wrong click.",
+  "Snake":"Eat, grow, don't bite yourself.","Breakout":"Bat, ball and a wall of bricks.",
+  "Backgammon":"Race home and hit on the way.","Blocks":"Stack fast, keep the well clear.",
+  "Capy Kart":"A very relaxed kind of racing.","Capybara Castle":"Defend the castle, capybara-style.",
+  "Chicken Darts":"Darts, with poultry complications.","Crazy Golf":"Impossible holes, honest physics.",
+  "Decision":"Let the wheel settle it.","Golf":"Eighteen holes at your own pace.",
+  "Invaders":"They keep coming. Hold the line.","Maze Muncher":"Eat the dots, dodge the ghosts.",
+  "Missile Command":"Protect the cities from the sky.","Platform":"Run, jump, don't fall.",
+  "Pool":"Clear the table, mind the black.","Word Board":"Make words, claim the bonuses.",
+  "Arithmetic":"Mental maths against the clock.","Hangman":"Guess the word before the drawing ends.",
+  "Morse":"Learn the code by ear and eye.","Robots":"Outwit the robots, teleport wisely.",
+  "Trek":"Command the ship, hunt the Klingons.","Wumpus":"One cave, one Wumpus, three arrows."};
+// Names people actually type for renamed / lookalike games.
+const ALIAS={"Word Board":"scrabble words letters","Blocks":"tetris falling bricks",
+  "Maze Muncher":"pacman pac-man ghosts dots maze","Invaders":"space invaders aliens shooting",
+  "Solitaire":"patience cards klondike","Minesweeper":"mines bombs","Mahjong":"tiles chinese",
+  "Pool":"billiards snooker 8-ball","Trek":"star trek enterprise klingon",
+  "Wumpus":"hunt the wumpus cave","Robots":"bsd robots teleport",
+  "Capy Kart":"capybara kart racing driving","Breakout":"arkanoid bricks bat ball",
+  "Missile Command":"missiles cities defence defense","Arithmetic":"maths math sums bsd",
+  "Hangman":"bsd word guessing","Morse":"code dots dashes bsd","Chess":"board strategy",
+  "Backgammon":"dice board race","Snake":"eat grow","Platform":"jump run",
+  "Chicken Darts":"darts poultry","Decision":"wheel choice spinner"};
+
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+function haystack(i){
+  return norm([i.title,shelf(i),i.category,TAG[i.title]||"",ALIAS[i.title]||"",
+    i.file.replace(/[-.]/g," "),i.free?"free":"unlock"].join(" "));
+}
+function matches(i,needle){
+  const hay=haystack(i);
+  return norm(needle).split(/\s+/).filter(Boolean).every(t=>hay.includes(t));
+}
+
+function load(){
+  const free=items.filter(i=>i.free).length;
+  $("pills").innerHTML=
+    `<span class="pill"><b>${items.length}</b> games</span>`+
+    `<span class="pill"><b>${free}</b> free</span>`+
+    `<span class="pill">Works offline</span><span class="pill">No ads · no subscription</span>`;
+  renderChips();render();
+}
+function cats(){
+  const present=SHELVES.filter(s=>items.some(i=>shelf(i)===s));
+  return["All","★ Favourites","Recent",...present];
+}
+function catCount(c){
+  if(c==="All")return items.length;
+  if(c==="★ Favourites")return items.filter(i=>favs.has(i.title)).length;
+  if(c==="Recent")return recent.filter(t=>items.some(i=>i.title===t)).length;
+  return items.filter(i=>shelf(i)===c).length;
+}
+function renderChips(){
+  $("chips").innerHTML=cats().map(c=>
+    `<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}" role="tab" aria-selected="${c===cat}">${esc(c)}<small>${catCount(c)}</small></button>`).join("");
+  $("chips").querySelectorAll("button").forEach(b=>b.onclick=()=>{cat=b.dataset.c;renderChips();render()});
+}
+function visible(){
+  const needle=$("q").value.trim();
+  let v=items.filter(i=>!needle||matches(i,needle));
+  if(cat==="★ Favourites")v=v.filter(i=>favs.has(i.title));
+  else if(cat==="Recent")v=recent.map(t=>v.find(i=>i.title===t)).filter(Boolean);
+  else if(cat!=="All")v=v.filter(i=>shelf(i)===cat);
+  return v;
+}
+// Similar games together in one rounded box per group.
+function grouped(v){
+  if(cat==="★ Favourites"||cat==="Recent")return v.length?[[cat,v]]:[];
+  return SHELVES.map(s=>[s,v.filter(i=>shelf(i)===s)]).filter(([,g])=>g.length);
+}
+function row(i,openAll){
+  const open=i.free||openAll,icon=ICON[i.title]||i.title[0];
+  return `<article class="row" data-t="${esc(i.title)}" tabindex="0" role="button" aria-label="${esc(i.title)}${open?"":" (locked)"}">
+    <div class="medal ${icon.length>2?"small":""}" aria-hidden="true">${esc(icon)}</div>
+    <div class="words"><h3>${esc(i.title)}</h3>
+      <span class="tag">${esc(TAG[i.title]||"")}</span></div>
+    <span class="foot">${open?`<span class="play">Play</span>${i.free&&!openAll?`<span class="free">Free</span>`:""}`
+      :`<span class="locked">One-off unlock</span>`}</span>
+    <button class="star ${favs.has(i.title)?"on":""}" data-fav="${esc(i.title)}" aria-label="${favs.has(i.title)?"Remove":"Add"} ${esc(i.title)} ${favs.has(i.title)?"from":"to"} favourites">${favs.has(i.title)?"★":"☆"}</button>
+  </article>`;
+}
+function render(){
+  const v=visible(),openAll=unlocked(),needle=$("q").value.trim();
+  $("clearSearch").classList.toggle("show",!!needle);
+  $("count").textContent=!needle&&cat==="All"?`All ${items.length} games, grouped by kind`
+    :`${v.length} game${v.length===1?"":"s"}${needle?` matching “${needle}”`:""}${cat!=="All"?" · "+cat:""}`;
+  const groups=grouped(v);
+  $("groups").innerHTML=groups.length?groups.map(([name,g])=>
+    `<section class="group" style="--accent:${ACCENT[name]||"var(--amber)"}" aria-label="${esc(name)}">
+       <h2>${esc(name)}<small>${g.length} game${g.length===1?"":"s"}</small></h2>
+       <div class="rows">${g.map(i=>row(i,openAll)).join("")}</div>
+     </section>`).join("")
+  :`<div class="empty"><b>No games found</b>${cat==="★ Favourites"&&!needle?"Tap the star on any game to keep it here."
+      :cat==="Recent"&&!needle?"Games you play will line up here."
+      :`Nothing matches “${esc(needle)}”${cat!=="All"?" in "+esc(cat):""}. Try a shorter word — chess, golf, cards, BSD.`}
+      <br><button id="clear">Show all games</button></div>`;
+  $("groups").querySelectorAll(".row").forEach(c=>{
+    const go=()=>open(items.find(i=>i.title===c.dataset.t));
+    c.onclick=e=>{if(!e.target.closest(".star"))go()};
+    c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}};
+  });
+  $("groups").querySelectorAll("[data-fav]").forEach(b=>b.onclick=()=>{
+    favs.has(b.dataset.fav)?favs.delete(b.dataset.fav):favs.add(b.dataset.fav);
+    localStorage.setItem(APP+"-favs",JSON.stringify([...favs]));renderChips();render();
+  });
+  const clear=$("clear");if(clear)clear.onclick=showAll;
+  $("unlockNote").innerHTML=openAll?"<b>Full collection unlocked.</b> Thank you."
+    :`<b>${items.filter(i=>i.free).length} games are free.</b> The full collection is a single one-off unlock — no subscription, no ads, no account.`;
+}
+function showAll(){cat="All";$("q").value="";renderChips();render()}
+function open(i){
+  if(!i.free&&!unlocked()){
+    $("sheetMedal").textContent=ICON[i.title]||"◆";
+    $("sheetMedal").style.background=ACCENT[shelf(i)];
+    $("sheetTitle").textContent=i.title;
+    $("sheetText").textContent="This one is part of the full collection: a single one-off unlock, no subscription and no ads. The free games work right now.";
+    $("sheet").classList.add("open");$("sheetClose").focus();return;
+  }
+  current=i;$("now").textContent=i.title;$("frame").src="content/"+i.file;
+  $("viewer").classList.add("open");
+  $("fav").textContent=favs.has(i.title)?"★ Favourite":"☆ Favourite";
+  const r=[i.title,...recent.filter(t=>t!==i.title)].slice(0,12);
+  localStorage.setItem(APP+"-recent",JSON.stringify(r));recent.splice(0,recent.length,...r);
+}
+function close(){$("viewer").classList.remove("open");$("frame").src="about:blank";renderChips();render()}
+$("back").onclick=close;
+$("sheetClose").onclick=()=>$("sheet").classList.remove("open");
+$("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").classList.remove("open")};
+$("fav").onclick=()=>{if(!current)return;
+  favs.has(current.title)?favs.delete(current.title):favs.add(current.title);
+  localStorage.setItem(APP+"-favs",JSON.stringify([...favs]));
+  $("fav").textContent=favs.has(current.title)?"★ Favourite":"☆ Favourite"};
+$("q").oninput=render;
+$("q").onsearch=render;
+$("clearSearch").onclick=()=>{$("q").value="";render();$("q").focus()};
+// Android hardware back: Capacitor App plugin if present, else browser history.
+if(window.Capacitor?.Plugins?.App)Capacitor.Plugins.App.addListener("backButton",
+  ()=>$("viewer").classList.contains("open")?close():Capacitor.Plugins.App.exitApp());
+load();
+</script></body></html>

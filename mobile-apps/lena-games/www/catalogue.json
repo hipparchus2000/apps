@@ -1,0 +1,202 @@
+{
+  "app": "Lena Games",
+  "unlockProductId": "lena_games_full_unlock",
+  "items": [
+    {
+      "title": "2048",
+      "source": "games/game2048.html",
+      "file": "game2048.html",
+      "category": "Puzzle",
+      "free": true
+    },
+    {
+      "title": "Mahjong",
+      "source": "games/mahjong.html",
+      "file": "mahjong.html",
+      "category": "Board",
+      "free": true
+    },
+    {
+      "title": "Solitaire",
+      "source": "games/solitaire.html",
+      "file": "solitaire.html",
+      "category": "Cards",
+      "free": true
+    },
+    {
+      "title": "Sudoku",
+      "source": "games/sudoku.html",
+      "file": "sudoku.html",
+      "category": "Puzzle",
+      "free": true
+    },
+    {
+      "title": "Chess",
+      "source": "games/chess.html",
+      "file": "chess.html",
+      "category": "Board",
+      "free": true
+    },
+    {
+      "title": "Minesweeper",
+      "source": "games/minesweeper.html",
+      "file": "minesweeper.html",
+      "category": "Puzzle",
+      "free": true
+    },
+    {
+      "title": "Snake",
+      "source": "games/snake.html",
+      "file": "snake.html",
+      "category": "Arcade",
+      "free": true
+    },
+    {
+      "title": "Breakout",
+      "source": "games/80s-games/breakout.html",
+      "file": "breakout.html",
+      "category": "Arcade",
+      "free": true
+    },
+    {
+      "title": "Backgammon",
+      "source": "games/backgammon.html",
+      "file": "backgammon.html",
+      "category": "Board",
+      "free": false
+    },
+    {
+      "title": "Blocks",
+      "source": "games/blocks.html",
+      "file": "blocks.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Capy Kart",
+      "source": "games/capy-kart.html",
+      "file": "capy-kart.html",
+      "category": "Racing",
+      "free": false
+    },
+    {
+      "title": "Capybara Castle",
+      "source": "games/capybara-castle.html",
+      "file": "capybara-castle.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Chicken Darts",
+      "source": "games/chicken-darts.html",
+      "file": "chicken-darts.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Crazy Golf",
+      "source": "games/crazy-golf.html",
+      "file": "crazy-golf.html",
+      "category": "Sport",
+      "free": false
+    },
+    {
+      "title": "Decision",
+      "source": "games/decision.html",
+      "file": "decision.html",
+      "category": "Party",
+      "free": false
+    },
+    {
+      "title": "Golf",
+      "source": "games/golf.html",
+      "file": "golf.html",
+      "category": "Sport",
+      "free": false
+    },
+    {
+      "title": "Invaders",
+      "source": "games/invaders.html",
+      "file": "invaders.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Maze Muncher",
+      "source": "games/80s-games/maze-muncher.html",
+      "file": "maze-muncher.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Missile Command",
+      "source": "games/80s-games/missile-command.html",
+      "file": "missile-command.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Platform",
+      "source": "games/platform.html",
+      "file": "platform.html",
+      "category": "Arcade",
+      "free": false
+    },
+    {
+      "title": "Pool",
+      "source": "games/pool.html",
+      "file": "pool.html",
+      "category": "Sport",
+      "free": false
+    },
+    {
+      "title": "Word Board",
+      "source": "games/scrabble.html",
+      "file": "scrabble.html",
+      "category": "Words",
+      "free": false
+    },
+    {
+      "title": "Arithmetic",
+      "source": "games/bsd-games/arithmetic.html",
+      "file": "arithmetic.html",
+      "category": "BSD / text",
+      "free": false
+    },
+    {
+      "title": "Hangman",
+      "source": "games/bsd-games/hangman.html",
+      "file": "hangman.html",
+      "category": "BSD / text",
+      "free": false
+    },
+    {
+      "title": "Morse",
+      "source": "games/bsd-games/morse.html",
+      "file": "morse.html",
+      "category": "BSD / text",
+      "free": false
+    },
+    {
+      "title": "Robots",
+      "source": "games/bsd-games/robots.html",
+      "file": "robots.html",
+      "category": "BSD / text",
+      "free": false
+    },
+    {
+      "title": "Trek",
+      "source": "games/bsd-games/trek.html",
+      "file": "trek.html",
+      "category": "BSD / text",
+      "free": false
+    },
+    {
+      "title": "Wumpus",
+      "source": "games/bsd-games/wumpus.html",
+      "file": "wumpus.html",
+      "category": "BSD / text",
+      "free": false
+    }
+  ]
+}
