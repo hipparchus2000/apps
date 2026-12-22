@@ -171,6 +171,70 @@
             box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
         }
 
+        /* Stacked checkers are positioned by renderBoard() inside
+           their point (top/bottom % in 18% steps, at most 5 drawn),
+           so a stack can never overflow into the opposite half.
+           When both colours share a point each colour gets its own
+           narrower side-by-side column. */
+        .point .checker,
+        .bar .checker {
+            position: absolute;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            transform: translateX(-50%);
+        }
+
+        .point .checker {
+            width: min(44px, 88%);
+        }
+
+        .point .checker:hover,
+        .bar .checker:hover {
+            transform: translateX(-50%) scale(1.1);
+        }
+
+        .point .checker.moving,
+        .bar .checker.moving {
+            animation-name: moveCheckerStacked;
+        }
+
+        @keyframes moveCheckerStacked {
+            0% { transform: translateX(-50%) scale(1); }
+            25% { transform: translateX(-50%) scale(1.3) translateY(-30px); }
+            50% { transform: translateX(-50%) scale(1.3) translateY(-40px); }
+            75% { transform: translateX(-50%) scale(1.3) translateY(-30px); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+
+        /* Total-count badge on the last drawn checker when a stack
+           holds more than the 5 checkers drawn. */
+        .checker-count {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: Arial, sans-serif;
+            font-size: 18px;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        .checker.white .checker-count { color: #111; }
+        .checker.black .checker-count { color: #fff; }
+
+        /* Bar halves are positioning contexts for capped stacks. */
+        #bar-white, #bar-black {
+            position: relative;
+            flex: 1 1 0;
+            width: 100%;
+            min-height: 0;
+        }
+
+        .bar .checker {
+            width: min(34px, 80%);
+        }
+
         .info-panel {
             display: flex;
             justify-content: space-between;
@@ -472,10 +536,8 @@
                     'preserveAspectRatio="none" aria-hidden="true">' +
                     '<polygon points="' + pts + '" fill="' + fill + '"/></svg>';
 
-                checkers.forEach((color, index) => {
-                    const checker = createChecker(color, i);
-                    point.appendChild(checker);
-                });
+                renderStack(point, checkers, i,
+                    point.classList.contains('top'));
             }
 
             // Render bar
@@ -484,14 +546,10 @@
             barWhite.innerHTML = '';
             barBlack.innerHTML = '';
 
-            board[0].forEach(color => {
-                const checker = createChecker(color, 0);
-                if (color === 'white') {
-                    barWhite.appendChild(checker);
-                } else {
-                    barBlack.appendChild(checker);
-                }
-            });
+            renderStack(barWhite,
+                board[0].filter(c => c === 'white'), 0, true, true);
+            renderStack(barBlack,
+                board[0].filter(c => c === 'black'), 0, true, true);
 
             // Update off board counts
             document.getElementById('white-off').textContent = whiteOff;
@@ -500,6 +558,43 @@
             // Update player indicators
             document.getElementById('player-info').classList.toggle('active', currentPlayer === 'white');
             document.getElementById('computer-info').classList.toggle('active', currentPlayer === 'black');
+        }
+
+        // Draw a point's (or bar half's) checkers grouped by colour.
+        // At most 5 checkers per colour are drawn, stepped inside
+        // the point so nothing overflows; a stack of more than 5
+        // shows its total count as a badge on the last drawn
+        // checker. If both colours share a point, each colour is
+        // its own narrower column so neither hides the other.
+        function renderStack(container, checkers, pointNum, fromTop, isBar) {
+            const groups = ['white', 'black']
+                .map(color => ({ color,
+                    count: checkers.filter(c => c === color).length }))
+                .filter(g => g.count > 0);
+            const both = groups.length > 1;
+            groups.forEach((group, gi) => {
+                const drawn = Math.min(5, group.count);
+                for (let idx = 0; idx < drawn; idx++) {
+                    const checker = createChecker(group.color, pointNum);
+                    checker.style.left = both
+                        ? (gi === 0 ? '27%' : '73%') : '50%';
+                    if (both) checker.style.width = '46%';
+                    const step = isBar ? 15 : (both ? 15.5 : 18);
+                    checker.style[fromTop ? 'top' : 'bottom'] =
+                        (idx * step) + '%';
+                    checker.style.zIndex = 10 + idx;
+                    checker.dataset.count = group.count;
+                    if (group.count > 5 && idx === drawn - 1) {
+                        const badge = document.createElement('span');
+                        badge.className = 'checker-count';
+                        badge.textContent = group.count;
+                        checker.appendChild(badge);
+                        checker.title = group.count + ' ' +
+                            group.color + ' checkers';
+                    }
+                    container.appendChild(checker);
+                }
+            });
         }
 
         function createChecker(color, point) {

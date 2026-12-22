@@ -89,7 +89,9 @@
 
         @media (min-width: 768px) {
             .controls {
-                top: 10px;
+                /* Below the fixed language selector (top:6px at the
+                   top-right, z-index 99999) so it never covers New. */
+                top: 52px;
                 transform: none;
             }
         }
@@ -323,9 +325,9 @@
             font-family: Arial, sans-serif;
             font-size: 11px;
             line-height: 1.15;
-            font-weight: bold;
+            font-weight: normal;
             color: #000;
-            text-transform: uppercase;
+            text-transform: none;
             margin-top: 2px;
             max-width: 100%;
             overflow: hidden;
@@ -567,13 +569,26 @@
                 return String.fromCodePoint(code);
             }
 
+            // Full season/flower words in Arial, non-bold (see
+            // .tile-season-label). Long words shrink (and narrow
+            // slightly) so the whole word fits the tile face.
+            fitTileLabel(labelDiv, word) {
+                if (word.length > 8) {
+                    labelDiv.style.fontSize = '7px';
+                    labelDiv.style.letterSpacing = '-0.4px';
+                    labelDiv.style.transform = 'scaleX(0.82)';
+                } else if (word.length > 6) {
+                    labelDiv.style.fontSize = '9px';
+                }
+            }
+
             renderTileContent(el, tile) {
                 const content = document.createElement('div');
                 content.className = 'tile-content';
 
                 if (tile.type === 'Seasons') {
                     // Render season tiles with text label and icon
-                    const seasonNames = ['SPR', 'SUM', 'AUT', 'WIN'];
+                    const seasonNames = ['Spring', 'Summer', 'Autumn', 'Winter'];
                     const seasonIcons = ['🌸', '☀️', '🍂', '❄️'];
                     const idx = tile.value - 1;
 
@@ -584,12 +599,13 @@
                     const labelDiv = document.createElement('div');
                     labelDiv.className = 'tile-season-label';
                     labelDiv.textContent = seasonNames[idx];
+                    this.fitTileLabel(labelDiv, seasonNames[idx]);
 
                     content.appendChild(iconDiv);
                     content.appendChild(labelDiv);
                 } else if (tile.type === 'Flowers') {
                     // Render flower tiles with text label and icon
-                    const flowerNames = ['PLUM', 'ORC', 'CHR', 'BAM'];
+                    const flowerNames = ['Plum', 'Orchid', 'Chrysanthemum', 'Bamboo'];
                     const flowerIcons = ['🌺', '🌼', '🌻', '🎋'];
                     const idx = tile.value - 1;
 
@@ -600,6 +616,7 @@
                     const labelDiv = document.createElement('div');
                     labelDiv.className = 'tile-season-label';
                     labelDiv.textContent = flowerNames[idx];
+                    this.fitTileLabel(labelDiv, flowerNames[idx]);
 
                     content.appendChild(iconDiv);
                     content.appendChild(labelDiv);
