@@ -2,6 +2,8 @@
 
 **[LenaOS Team showcase — everything playable in the browser](https://hipparchus2000.github.io/)**
 
+**Support:** [LenaOS Team on Patreon](https://www.patreon.com/c/LenaOSTeam) — page in draft, not launched yet; support tiers coming soon.
+
 [HTML Version](https://raw.githack.com/hipparchus2000/apps/main/apps.html)
 
 GAMES - click Link to open
