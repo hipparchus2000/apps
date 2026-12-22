@@ -1,6 +1,6 @@
 {
-  "name": "Rich Text Editor",
-  "short_name": "Editor",
+  "name": "LenaWord",
+  "short_name": "LenaWord",
   "description": "Full-featured rich text editor with formatting and document management",
   "start_url": "./richtext-editor.html",
   "display": "standalone",
@@ -24,7 +24,7 @@
   "categories": ["productivity", "utilities"],
   "screenshots": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 720'%3E%3Crect width='540' height='720' fill='%23f5f5f5'/%3E%3Crect width='540' height='80' fill='%232c3e50'/%3E%3Ctext x='270' y='50' font-size='32' font-weight='bold' fill='white' text-anchor='middle'%3ERich Text Editor%3C/text%3E%3Crect y='80' width='540' height='60' fill='%23ecf0f1'/%3E%3Ctext x='270' y='390' font-size='80' font-family='sans-serif' font-weight='bold' fill='%232c3e50' text-anchor='middle'%3EEditor%3C/text%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 720'%3E%3Crect width='540' height='720' fill='%23f5f5f5'/%3E%3Crect width='540' height='80' fill='%232c3e50'/%3E%3Ctext x='270' y='50' font-size='32' font-weight='bold' fill='white' text-anchor='middle'%3ELenaWord%3C/text%3E%3Crect y='80' width='540' height='60' fill='%23ecf0f1'/%3E%3Ctext x='270' y='390' font-size='80' font-family='sans-serif' font-weight='bold' fill='%232c3e50' text-anchor='middle'%3EEditor%3C/text%3E%3C/svg%3E",
       "sizes": "540x720",
       "type": "image/svg+xml",
       "form_factor": "narrow"
