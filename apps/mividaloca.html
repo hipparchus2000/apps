@@ -2,16 +2,50 @@
 <title>Mi Vida Loca — balance of life</title>
 <!-- LENAOS-LINK: component=mividaloca -->
 <style>body{font-family:system-ui;margin:0;background:#17102b;color:#fff}main{max-width:900px;margin:auto;padding:20px}h1{color:#ffb02e}.card{background:#ffffff14;border:1px solid #ffffff2a;border-radius:16px;padding:16px;margin:14px 0}button{background:#ffb02e;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}input,select{padding:9px;border-radius:8px;border:1px solid #888;width:100%;box-sizing:border-box;margin:4px 0}label{color:#d8ccff}.bar{height:14px;background:#333;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cf6,#ff2e88)}small{color:#d8ccff}</style></head>
-<body><main><h1>Mi Vida Loca</h1><p>Balance of life — roles, one small commitment each, Sunday check. Local only, saved in this browser.</p>
+<body><main><h1>Mi Vida Loca</h1><p>Balance of life — seven roles, one small commitment each, Sunday check. Local only, saved in this browser.</p>
+<p><small>Sharpen the saw: keep renewing the physical, social/emotional, mental and spiritual dimensions — the roles below are where that renewal happens.</small></p>
 <div class="card"><h2>Sunday check</h2><p id="sunday"></p><div id="roles"></div></div>
-<div class="card"><h2>Add role</h2><label>Role<input id="role" placeholder="e.g. Partner, Maker, Friend, Body, Home"></label><label>Small commitment this week<input id="commit" placeholder="One small, doable thing"></label><button id="add">Add role</button></div>
+<div class="card"><h2>Add role</h2><label>Role<input id="role" placeholder="e.g. Home, Dog, Garden"></label><label>Small commitment this week<input id="commit" placeholder="One small, doable thing"></label><button id="add">Add role</button></div>
 <div class="card"><h2>Quarterly zoom-out</h2><p>Every fourth Sunday: are the roles still the right roles? What gets more, what gets less, what stops?</p><label>Notes<textarea id="notes" rows="4" style="width:100%"></textarea></label><button id="saveNotes">Save notes</button></div>
 <small>LenaOS Team · MVP — improve process next: tutor, reminders, export.</small></main>
 <script>
-const KEY='mividaloca-v1';let s=JSON.parse(localStorage.getItem(KEY)||'null')||{roles:[{name:'Maker',commit:'Ship one small thing',score:7,done:false},{name:'Body',commit:'Walk by the sea',score:6,done:false},{name:'Partner & friends',commit:'One proper conversation',score:7,done:false},{name:'Home',commit:'One small fix',score:5,done:false}],notes:''};
+const KEY='mividaloca-v1';
+const SEVEN=[
+ {name:'Partner',commit:'One proper conversation',score:5,done:false},
+ {name:'Family',commit:'Call or message one family member',score:5,done:false},
+ {name:'Maker/builder',commit:'Ship one small thing',score:5,done:false},
+ {name:'Athlete/health',commit:'Walk by the sea',score:5,done:false},
+ {name:'Friend/neighbour',commit:'Check in on one friend or neighbour',score:5,done:false},
+ {name:'Learner',commit:'Learn one new thing',score:5,done:false},
+ {name:'Citizen/community',commit:'Do one small thing for the community',score:5,done:false}];
+// v1 default role -> seven-role name. Home has no seven-role equivalent, so it is kept as an extra role.
+const MAP={'Maker':'Maker/builder','Body':'Athlete/health','Partner & friends':'Partner'};
+// Roles that existed in v1: if the user deleted one, migration must not resurrect it.
+const V1NAMES=['Maker','Body','Partner & friends','Home'];
+function migrate(old){
+ if(!old||!Array.isArray(old.roles))return{version:2,roles:SEVEN.map(r=>({...r})),notes:''};
+ if(old.version>=2)return old;
+ const byName={};const extras=[];
+ for(const r of old.roles){
+   const target=MAP[r.name]||(SEVEN.some(x=>x.name===r.name)?r.name:null);
+   if(target&&!byName[target])byName[target]={...r,name:target};
+   else extras.push(r); // Home and custom roles survive untouched
+ }
+ const roles=[];
+ for(const seed of SEVEN){
+   if(byName[seed.name])roles.push(byName[seed.name]);
+   else if(!V1NAMES.some(n=>(MAP[n]||n)===seed.name))roles.push({...seed}); // genuinely new role: add it
+   // else: it was a v1 default the user deleted — leave it deleted
+ }
+ return{version:2,roles:roles.concat(extras),notes:old.notes||''};
+}
+let raw=null;try{raw=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+let s=migrate(raw);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(s));
+save(); // persist migration (or fresh seed) straight away
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){const d=new Date();document.getElementById('sunday').textContent=(d.getDay()===0?'Today is Sunday — check-in day.':'Next Sunday check-in: review each role, tick commitments, set next week.')+' Average balance: '+(s.roles.reduce((a,r)=>a+r.score,0)/Math.max(1,s.roles.length)).toFixed(1)+'/10';
-document.getElementById('roles').innerHTML=s.roles.map((r,i)=>`<div class="card"><b>${r.name}</b> — ${r.commit}<div class="bar"><i style="width:${r.score*10}%"></i></div><label>Balance ${r.score}/10 <input type="range" min="1" max="10" value="${r.score}" data-i="${i}" class="score"></label><label><input type="checkbox" ${r.done?'checked':''} data-i="${i}" class="done" style="width:auto"> commitment done</label> <button data-i="${i}" class="del">Remove</button></div>`).join('');
+document.getElementById('roles').innerHTML=s.roles.map((r,i)=>`<div class="card"><b>${esc(r.name)}</b> — ${esc(r.commit)}<div class="bar"><i style="width:${r.score*10}%"></i></div><label>Balance ${r.score}/10 <input type="range" min="1" max="10" value="${r.score}" data-i="${i}" class="score"></label><label><input type="checkbox" ${r.done?'checked':''} data-i="${i}" class="done" style="width:auto"> commitment done</label> <button data-i="${i}" class="del">Remove</button></div>`).join('');
 document.querySelectorAll('.score').forEach(e=>e.oninput=()=>{s.roles[e.dataset.i].score=+e.value;save();render()});
 document.querySelectorAll('.done').forEach(e=>e.onchange=()=>{s.roles[e.dataset.i].done=e.checked;save()});
 document.querySelectorAll('.del').forEach(e=>e.onclick=()=>{s.roles.splice(e.dataset.i,1);save();render()});}
