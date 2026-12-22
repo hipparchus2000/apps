@@ -1,0 +1,778 @@
+// LENAOS-LINK: a2c3e394-e129-402f-98a8-ee46fd076428 component=composer area=chord-first-composer
+// Chord-first composer. TypeScript source; compile to composer.js with
+// `tsc composer.ts --target es2020 --module es2020` (see README.md).
+// No libraries: WebAudio, hand-written MIDI / WAV / PDF writers.
+
+export type Quality = string;
+export interface Chord { root: number; quality: Quality; bass?: number; } // root/bass = pitch class 0..11
+export interface Bar { chord: Chord; melody: (number|null)[]; }   // melody = MIDI notes, 8 eighth-steps
+export type Genre = "any"|"blues"|"jazz"|"pop"|"folk"|"classical"|"modal"|"gospel";
+export interface Song { title: string; keyRoot: number; keyMinor: boolean; tempo: number; bars: Bar[]; genre?: Genre; }
+
+export const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+export const STEPS = 8;
+
+// Chord catalogue. NOTE on "augmented 13th": not a standard symbol
+// (a few systems accept Caug13 as an alias). The standard spelling is
+// a dominant 13th with a raised fifth: C13(#5), formula 1 3 #5 b7 9 13
+// (11 usually omitted). C7(b13) is the same G#/Ab pitch heard as a flat
+// 13th instead of a raised 5th. An augmented triad alone is 1 3 #5.
+export interface ChordType { id: Quality; suffix: string; label: string;
+  family: string; formula: string; intervals: number[]; }
+const ct = (id:string,suffix:string,label:string,family:string,formula:string,intervals:number[]): ChordType =>
+  ({id,suffix,label,family,formula,intervals});
+export const CHORD_CATALOGUE: ChordType[] = [
+  // Triads
+  ct("maj","","major","Triads","1 3 5",[0,4,7]),
+  ct("min","m","minor","Triads","1 b3 5",[0,3,7]),
+  ct("dim","dim","diminished","Triads","1 b3 b5",[0,3,6]),
+  ct("aug","aug","augmented","Triads","1 3 #5",[0,4,8]),
+  ct("sus2","sus2","suspended 2nd","Triads","1 2 5",[0,2,7]),
+  ct("sus4","sus4","suspended 4th","Triads","1 4 5",[0,5,7]),
+  ct("5","5","power chord","Triads","1 5",[0,7]),
+  ct("majb5","(b5)","major flat 5","Triads","1 3 b5",[0,4,6]),
+  ct("quartal","quartal","quartal (stacked 4ths)","Triads","1 4 b7 b3",[0,5,10,15]),
+  // Sixths and added notes (no seventh)
+  ct("6","6","major 6th","Sixths & added notes","1 3 5 6",[0,4,7,9]),
+  ct("m6","m6","minor 6th","Sixths & added notes","1 b3 5 6",[0,3,7,9]),
+  ct("add9","add9","added 9th","Sixths & added notes","1 3 5 9",[0,4,7,14]),
+  ct("madd9","madd9","minor added 9th","Sixths & added notes","1 b3 5 9",[0,3,7,14]),
+  ct("6/9","6/9","6/9","Sixths & added notes","1 3 5 6 9",[0,4,7,9,14]),
+  ct("m6/9","m6/9","minor 6/9","Sixths & added notes","1 b3 5 6 9",[0,3,7,9,14]),
+  ct("add11","add11","added 11th","Sixths & added notes","1 3 5 11",[0,4,7,17]),
+  ct("madd11","madd11","minor added 11th","Sixths & added notes","1 b3 5 11",[0,3,7,17]),
+  ct("add13","add13","added 13th (no 7th)","Sixths & added notes","1 3 5 13",[0,4,7,21]),
+  // Seventh chords
+  ct("maj7","maj7","major 7th","Sevenths","1 3 5 7",[0,4,7,11]),
+  ct("7","7","dominant 7th","Sevenths","1 3 5 b7",[0,4,7,10]),
+  ct("min7","m7","minor 7th","Sevenths","1 b3 5 b7",[0,3,7,10]),
+  ct("mMaj7","mMaj7","minor-major 7th","Sevenths","1 b3 5 7",[0,3,7,11]),
+  ct("m7b5","m7b5","half-diminished","Sevenths","1 b3 b5 b7",[0,3,6,10]),
+  ct("dim7","dim7","diminished 7th","Sevenths","1 b3 b5 bb7",[0,3,6,9]),
+  ct("aug7","7#5","augmented 7th (7#5)","Sevenths","1 3 #5 b7",[0,4,8,10]),
+  ct("augMaj7","maj7#5","augmented major 7th","Sevenths","1 3 #5 7",[0,4,8,11]),
+  ct("7b5","7b5","dominant 7 flat 5","Sevenths","1 3 b5 b7",[0,4,6,10]),
+  ct("maj7b5","maj7b5","major 7 flat 5","Sevenths","1 3 b5 7",[0,4,6,11]),
+  ct("7sus4","7sus4","dominant 7 suspended","Sevenths","1 4 5 b7",[0,5,7,10]),
+  ct("m7#5","m7#5","minor 7 sharp 5","Sevenths","1 b3 #5 b7",[0,3,8,10]),
+  // Major extensions
+  ct("maj9","maj9","major 9th","Major extensions","1 3 5 7 9",[0,4,7,11,14]),
+  ct("maj11","maj11","major 11th","Major extensions","1 3 5 7 9 11",[0,4,7,11,14,17]),
+  ct("maj13","maj13","major 13th","Major extensions","1 3 5 7 9 13",[0,4,7,11,14,21]),
+  ct("maj7#11","maj7#11","major 7 sharp 11 (Lydian)","Major extensions","1 3 5 7 #11",[0,4,7,11,18]),
+  ct("maj9#11","maj9#11","major 9 sharp 11","Major extensions","1 3 5 7 9 #11",[0,4,7,11,14,18]),
+  ct("maj13#11","maj13#11","major 13 sharp 11","Major extensions","1 3 5 7 9 #11 13",[0,4,7,11,14,18,21]),
+  // Dominant extensions
+  ct("9","9","dominant 9th","Dominant extensions","1 3 5 b7 9",[0,4,7,10,14]),
+  ct("11","11","dominant 11th","Dominant extensions","1 3 5 b7 9 11",[0,4,7,10,14,17]),
+  ct("13","13","dominant 13th","Dominant extensions","1 3 5 b7 9 13",[0,4,7,10,14,21]),
+  ct("9sus4","9sus4","9 suspended","Dominant extensions","1 4 5 b7 9",[0,5,7,10,14]),
+  ct("13sus4","13sus4","13 suspended","Dominant extensions","1 4 5 b7 9 13",[0,5,7,10,14,21]),
+  ct("7#11","7#11","dominant 7 sharp 11","Dominant extensions","1 3 5 b7 #11",[0,4,7,10,18]),
+  ct("9#11","9#11","dominant 9 sharp 11","Dominant extensions","1 3 5 b7 9 #11",[0,4,7,10,14,18]),
+  ct("13#11","13#11","dominant 13 sharp 11","Dominant extensions","1 3 5 b7 9 #11 13",[0,4,7,10,14,18,21]),
+  // Minor extensions
+  ct("m9","m9","minor 9th","Minor extensions","1 b3 5 b7 9",[0,3,7,10,14]),
+  ct("m11","m11","minor 11th","Minor extensions","1 b3 5 b7 9 11",[0,3,7,10,14,17]),
+  ct("m13","m13","minor 13th","Minor extensions","1 b3 5 b7 9 13",[0,3,7,10,14,21]),
+  ct("mMaj9","mMaj9","minor-major 9th","Minor extensions","1 b3 5 7 9",[0,3,7,11,14]),
+  ct("mMaj11","mMaj11","minor-major 11th","Minor extensions","1 b3 5 7 9 11",[0,3,7,11,14,17]),
+  ct("m9b5","m9b5","half-dim 9th","Minor extensions","1 b3 b5 b7 9",[0,3,6,10,14]),
+  // Altered dominants
+  ct("7b9","7b9","dominant 7 flat 9","Altered dominants","1 3 5 b7 b9",[0,4,7,10,13]),
+  ct("7#9","7#9","dominant 7 sharp 9","Altered dominants","1 3 5 b7 #9",[0,4,7,10,15]),
+  ct("7b13","7b13","dominant 7 flat 13","Altered dominants","1 3 5 b7 b13",[0,4,7,10,20]),
+  ct("13#5","13#5","dominant 13 sharp 5","Altered dominants","1 3 #5 b7 9 13",[0,4,8,10,14,21]),
+  ct("13b5","13b5","dominant 13 flat 5","Altered dominants","1 3 b5 b7 9 13",[0,4,6,10,14,21]),
+  ct("13b9","13b9","dominant 13 flat 9","Altered dominants","1 3 5 b7 b9 13",[0,4,7,10,13,21]),
+  ct("9b13","9b13","dominant 9 flat 13","Altered dominants","1 3 5 b7 9 b13",[0,4,7,10,14,20]),
+  ct("7b9b13","7b9b13","7 flat 9 flat 13","Altered dominants","1 3 5 b7 b9 b13",[0,4,7,10,13,20]),
+  ct("7b9#11","7b9#11","7 flat 9 sharp 11","Altered dominants","1 3 5 b7 b9 #11",[0,4,7,10,13,18]),
+  ct("7#9b13","7#9b13","7 sharp 9 flat 13","Altered dominants","1 3 5 b7 #9 b13",[0,4,7,10,15,20]),
+  ct("7#9#11","7#9#11","7 sharp 9 sharp 11","Altered dominants","1 3 5 b7 #9 #11",[0,4,7,10,15,18]),
+  ct("7b9#5","7b9#5","7 flat 9 sharp 5","Altered dominants","1 3 #5 b7 b9",[0,4,8,10,13]),
+  ct("7#9#5","7#9#5","7 sharp 9 sharp 5","Altered dominants","1 3 #5 b7 #9",[0,4,8,10,15]),
+  ct("7alt","7alt","altered dominant","Altered dominants","1 3 b7 b9 #9 #5/b13",[0,4,10,13,15,20]),
+];
+export const CHORD_TYPE: Record<Quality, ChordType> =
+  Object.fromEntries(CHORD_CATALOGUE.map(c => [c.id, c]));
+export const QUALITY_INTERVALS: Record<Quality, number[]> =
+  Object.fromEntries(CHORD_CATALOGUE.map(c => [c.id, c.intervals]));
+export const QUALITY_LABEL: Record<Quality,string> =
+  Object.fromEntries(CHORD_CATALOGUE.map(c => [c.id, `${c.label} (${c.formula})`]));
+/** Old slice-1 ids -> standard symbols (aug13 was not standard). */
+export const LEGACY_QUALITY: Record<string,Quality> = { aug13:"13#5" };
+export function normalizeQuality(q: Quality): Quality {
+  return LEGACY_QUALITY[q] || (CHORD_TYPE[q] ? q : "maj");
+}
+export function chordName(c: Chord): string {
+  const t = CHORD_TYPE[normalizeQuality(c.quality)];
+  let name = NOTE_NAMES[((c.root%12)+12)%12] + (t ? t.suffix : "");
+  if (c.bass !== undefined && ((c.bass%12)+12)%12 !== ((c.root%12)+12)%12)
+    name += "/" + NOTE_NAMES[((c.bass%12)+12)%12];
+  return name;
+}
+export function chordFormula(c: Chord): string {
+  const t = CHORD_TYPE[normalizeQuality(c.quality)];
+  return t ? `${t.label}: ${t.formula}` : "";
+}
+/** Pitch classes in the chord (13th folds to the 6th pitch class). */
+export function chordPitchClasses(c: Chord): number[] {
+  const pcs = QUALITY_INTERVALS[normalizeQuality(c.quality)].map(i => (c.root + i) % 12);
+  if (c.bass !== undefined) pcs.push(((c.bass % 12) + 12) % 12);
+  return [...new Set(pcs)].sort((a,b)=>a-b);
+}
+/** Voice-leading smoothness: common tones kept + semitone moves. Higher = smoother. */
+export function voiceLeadingScore(a: Chord, b: Chord): {common:number; semitone:number; score:number} {
+  const A = chordPitchClasses(a), B = chordPitchClasses(b);
+  const common = A.filter(pc => B.includes(pc)).length;
+  let semitone = 0;
+  for (const pc of A) if (!B.includes(pc) &&
+      (B.includes((pc+1)%12) || B.includes((pc+11)%12))) semitone++;
+  return { common, semitone, score: common*2 + semitone };
+}
+/** Melody palette: chord notes as MIDI numbers around middle C, two octaves. */
+export function melodyPalette(c: Chord): number[] {
+  const out: number[] = [];
+  for (const pc of chordPitchClasses(c)) for (const oct of [60, 72]) {
+    const n = oct + ((pc - 0 + 12) % 12); if (n >= 60 && n <= 84) out.push(n);
+  }
+  return [...new Set(out)].sort((a,b)=>b-a);
+}
+export function noteName(midi: number): string {
+  return NOTE_NAMES[((midi%12)+12)%12] + (Math.floor(midi/12)-1);
+}
+
+
+export const GENRES: {id:Genre; label:string; blurb:string; emphasis:string[]}[] = [
+  {id:"any",label:"Any style",blurb:"Everything, no emphasis.",emphasis:[]},
+  {id:"blues",label:"Blues",blurb:"Dominant 7ths everywhere, #9, 12-bar form, turnarounds.",emphasis:["7","9","7#9","13","7sus4","9sus4","dim7"]},
+  {id:"jazz",label:"Jazz",blurb:"ii-V-I, tritone subs, altered dominants, extensions.",emphasis:["min7","m9","m11","7","9","13","maj7","maj9","maj7#11","m7b5","dim7","7alt","7b9","7#9","7b13","13#5","7#11"]},
+  {id:"pop",label:"Pop / rock",blurb:"I-V-vi-IV, add9 and sus colour, borrowed bVII.",emphasis:["maj","min","add9","sus2","sus4","6","maj7","min7","5"]},
+  {id:"folk",label:"Folk / country",blurb:"I-IV-V, sus and add9, walking bass slash chords.",emphasis:["maj","min","sus4","sus2","add9","6","7","min7"]},
+  {id:"classical",label:"Classical",blurb:"Functional harmony, Neapolitan, augmented sixth, deceptive cadences.",emphasis:["maj","min","7","dim","dim7","aug","m7b5","maj7"]},
+  {id:"modal",label:"Minor / modal",blurb:"Aeolian and Dorian loops, bVI-bVII, Andalusian cadence.",emphasis:["min","min7","m9","m11","m13","maj","sus4","quartal","mMaj7"]},
+  {id:"gospel",label:"Gospel / soul",blurb:"Plagal amens, 9sus, secondary dominants, rich 13ths.",emphasis:["maj","maj7","maj9","min7","m9","7","9","13","9sus4","13sus4","dim7"]},
+];
+export function genreEmphasis(g: Genre): string[] {
+  const f = GENRES.find(x => x.id === g); return f ? f.emphasis : [];
+}
+/** Demo progression per genre, in the given key, chord-note melody. */
+export function genreDemo(genre: Genre, keyRoot = 0): Song {
+  const K = keyRoot;
+  const prog: Record<string, [number,Quality][]> = {
+    blues: [[0,"7"],[5,"7"],[0,"7"],[0,"7#9"],[5,"7"],[5,"7"],[0,"7"],[0,"7"],[7,"7"],[5,"7"],[0,"7"],[7,"9"]],
+    jazz: [[2,"m9"],[7,"7alt"],[0,"maj9"],[9,"7b9"],[2,"m9"],[1,"7#11"],[0,"maj7#11"],[9,"13#5"]],
+    pop: [[0,"maj"],[7,"maj"],[9,"min"],[5,"add9"],[0,"maj"],[7,"sus4"],[9,"min7"],[5,"maj"]],
+    folk: [[0,"maj"],[5,"maj"],[0,"maj"],[7,"7"],[0,"maj"],[9,"min"],[5,"sus4"],[7,"7"]],
+    classical: [[0,"maj"],[9,"min"],[2,"min"],[7,"7"],[0,"maj"],[1,"maj"],[7,"7"],[0,"maj"]],
+    modal: [[0,"min7"],[10,"maj"],[8,"maj"],[7,"7"],[0,"min7"],[10,"maj"],[8,"maj"],[7,"7b9"]],
+    gospel: [[0,"maj9"],[4,"min7"],[5,"maj9"],[5,"m9"],[0,"maj9"],[9,"7"],[2,"m9"],[7,"13sus4"]],
+    any: [[0,"maj"],[0,"13#5"],[4,"maj"],[5,"maj"]],
+  };
+  const list = prog[genre] || prog.any;
+  const bars = list.map(([r,q]) => emptyBar({root:(K+r)%12, quality:q}));
+  bars.forEach((bar,i) => {
+    const pal = melodyPalette(bar.chord).filter(n => n >= 64 && n <= 79);
+    if (pal.length) bar.melody = [pal[i%pal.length],null,pal[(i+2)%pal.length],null,
+                                  pal[(i+1)%pal.length],null,null,null];
+  });
+  const label = (GENRES.find(g=>g.id===genre)||GENRES[0]).label;
+  return { title:`${label} demo`, keyRoot:K, keyMinor: genre==="modal",
+           tempo: genre==="blues"?84:genre==="jazz"?120:96, bars, genre };
+}
+
+export interface Suggestion { chord: Chord; reason: string; score: number; }
+/** Plain-words chord transition suggestions, scored by voice leading
+ *  (common tones kept + semitone moves). Research basis: functional
+ *  harmony (descending fifths, ii-V-I), secondary dominants, modal
+ *  interchange, Neapolitan / augmented-sixth, tritone substitution,
+ *  diminished passing chords, chromatic mediants, deceptive cadence. */
+export function suggestNext(curIn: Chord, keyRoot: number, keyMinor: boolean, genre: Genre = "any"): Suggestion[] {
+  const cur: Chord = { ...curIn, quality: normalizeQuality(curIn.quality) };
+  const out: Suggestion[] = [];
+  const rel = ((cur.root - keyRoot) % 12 + 12) % 12;
+  const nm = (r:number) => NOTE_NAMES[((r%12)+12)%12];
+  const add = (root:number, quality:Quality, reason:string, bass?:number) => {
+    const chord: Chord = { root:((root%12)+12)%12, quality };
+    if (bass !== undefined) chord.bass = ((bass%12)+12)%12;
+    const vl = voiceLeadingScore(cur, chord);
+    out.push({ chord, score: vl.score,
+      reason: reason + ` [voice leading: ${vl.common} common tone${vl.common===1?"":"s"}, ${vl.semitone} semitone move${vl.semitone===1?"":"s"}]` });
+  };
+  const q = cur.quality;
+  const isDom = ["7","9","11","13","7b9","7#9","7b13","7alt","7b5","aug7","13#5","9sus4","7sus4"].includes(q)
+    || q.startsWith("7b") || q.startsWith("7#") || q.startsWith("13") && q!=="13sus4";
+
+  // Genre first: the moves that define the style.
+  if (genre === "blues") {
+    add(cur.root, "7", `Blues: make it a dominant 7th — in blues even I and IV are 7ths, the flat 7th is the grit.`);
+    add(keyRoot+5, "7", `Blues IV7 — the 12-bar lift (quick change if it comes in bar 2).`);
+    add(keyRoot+7, "7", `Blues V7 — top of the turnaround, falls back to I.`);
+    add(cur.root, "7#9", `The #9 "Hendrix chord" — major and minor third at once, pure blues-rock tension.`);
+    add(keyRoot, "9", `Back to I9 to start the 12 bars again.`);
+  } else if (genre === "jazz") {
+    add(keyRoot+2, "m9", `Jazz ii9 — start of ii-V-I, extensions are the colour.`);
+    add(keyRoot+7, "7alt", `Altered V — every tension bent, maximum pull home.`);
+    add(keyRoot+1, "7#11", `Tritone-substitute V with #11 — bass slides a semitone into I.`);
+    add(keyRoot, "maj7#11", `Lydian Imaj7#11 — home, but floating.`);
+    add(keyRoot+9, "7b9", `V/vi — secondary dominant, turnaround starts (I-vi-ii-V).`);
+  } else if (genre === "pop") {
+    add(keyRoot+7, "maj", `Pop V — I-V-vi-IV is the four-chord loop under half of pop.`);
+    add(keyRoot+9, "min", `Pop vi — the sad turn in the loop.`);
+    add(keyRoot+5, "add9", `Pop IVadd9 — open, ringing colour, no seventh needed.`);
+    add(keyRoot+10, "maj", `Borrowed bVII — rock lift, Mixolydian.`);
+  } else if (genre === "folk") {
+    add(keyRoot+5, "maj", `Folk IV — I-IV-V is the whole map, sing over it.`);
+    add(keyRoot+7, "7", `Folk V7 — the one dominant, pulls home.`);
+    add(cur.root, "sus4", `Suspend it — folk/country sus4 resolving to the major chord is the sound of open strings.`);
+    add(keyRoot+9, "min", `vi — the relative minor verse chord.`);
+  } else if (genre === "classical") {
+    add(keyRoot+1, "maj", `Neapolitan bII, first inversion — classical drama leaning into V.`, keyRoot+5);
+    add(keyRoot+8, "7", `Augmented-sixth colour — resolves outward to V.`);
+    add(keyRoot+1, "dim7", `Diminished passing chord — bass climbs by semitone.`);
+    add(keyRoot+9, "min", `Deceptive cadence to vi — avoid the full stop.`);
+  } else if (genre === "modal") {
+    add(keyRoot+10, "maj", `bVII — Aeolian loop, never quite lands, that is the point.`);
+    add(keyRoot+8, "maj", `bVI — Andalusian cadence step: i-bVII-bVI-V.`);
+    add(keyRoot+7, "7b9", `Andalusian V — the flamenco/minor dominant at the end of the fall.`);
+    add(keyRoot, "m11", `Dorian im11 — minor with a raised 6th glow (the 13th in the chord).`);
+  } else if (genre === "gospel") {
+    add(keyRoot+5, "maj9", `Gospel IVmaj9 — the plagal "amen" side, rich and warm.`);
+    add(keyRoot+5, "m9", `Borrowed iv9 — the gospel sigh before coming home.`);
+    add(keyRoot+7, "13sus4", `Soul V13sus — suspended dominant, resolves when it is ready.`);
+    add(keyRoot+4, "min7", `iii7 — gospel walk-up: I-iii-IV.`);
+    add(keyRoot+9, "7", `V/vi secondary dominant — gospel turnaround engine.`);
+  }
+  // Jeff's example, corrected: "augmented 13th" is not the standard
+  // symbol; C13#5 (1 3 #5 b7 9 13) is. C -> C13#5 -> E works because
+  // E and G# are common tones into E major and Bb slides up to B.
+  if (q === "maj") {
+    add(cur.root, "13#5",
+      `${chordName(cur)}13#5 between ${chordName(cur)} and ${nm(cur.root+4)} major: the raised 5th (${nm(cur.root+8)}) ` +
+      `becomes the 3rd of ${nm(cur.root+4)} major and the flat 7th slides up a semitone — ` +
+      `it sounds like it is waiting to fall into the next chord. (Standard symbol for what gets called an "augmented 13th".)`);
+    add(cur.root+4, "maj",
+      `${nm(cur.root+4)} major is a chromatic mediant — same shape, a major third up. ` +
+      `Bright and filmic; bridge it with ${chordName(cur)}13#5 if the jump feels bare.`);
+    add(cur.root+8, "maj", `${nm(cur.root+8)} major, the other chromatic mediant (major third down) — darker, borrowed-feeling.`);
+    add(cur.root, "aug", `Same root, raise the 5th: ${chordName(cur)}aug leans upward and wants to resolve a semitone up.`);
+    add(cur.root, "7", `Turn it into a dominant (${chordName(cur)}7) and it becomes V of ${nm(cur.root+5)} — a secondary dominant pulling a fourth up.`);
+  }
+  if (q === "aug" || q === "aug7" || q === "13#5") {
+    add(cur.root+4, "maj",
+      `The raised 5th (${nm(cur.root+8)}) is already the 3rd of ${nm(cur.root+4)} major — keep it, let the rest fall around it. The fall the augmented chord was waiting for.`);
+    add(cur.root+5, "maj", `Or fall the other way to ${nm(cur.root+5)} major, the subdominant side.`);
+    add(cur.root+9, "min", `Or ${nm(cur.root+9)} minor — the raised 5th becomes its root.`);
+  }
+  if (isDom && q !== "7sus4" && q !== "9sus4") {
+    add(cur.root+5, "maj", `A dominant wants to come home a fourth up (descending fifth): its tritone resolves inward to ${nm(cur.root+5)} major.`);
+    add(cur.root+5, "min", `Same homecoming, sadder: ${nm(cur.root+5)} minor.`);
+    add(cur.root+9, "min", `Deceptive cadence: dodge home to ${nm(cur.root+9)} minor (vi instead of I) and keep the story going.`);
+    add(cur.root+6, "7", `Tritone substitution: swap in the dominant a tritone away — same tritone inside, bass walks down by semitone.`);
+    add(cur.root+1, "maj7", `Slide up a semitone to ${nm(cur.root+1)}maj7 — the backdoor / semitone approach, smooth and jazzy.`);
+  }
+  if (q === "7sus4" || q === "9sus4" || q === "sus4" || q === "sus2") {
+    add(cur.root, "7", `Resolve the suspension: the 4th falls to the 3rd, ${chordName(cur)}sus becomes a plain dominant.`);
+    add(cur.root+5, "maj", `Or skip the resolution and land home on ${nm(cur.root+5)} major — the Mixolydian/soul move.`);
+  }
+  if (q === "dim" || q === "dim7") {
+    add(cur.root+1, "maj", `A diminished chord is a dominant with the root missing — it pulls up a semitone to ${nm(cur.root+1)} major.`);
+    add(cur.root+1, "min", `Or up a semitone to ${nm(cur.root+1)} minor, the classic passing-chord move.`);
+    add(cur.root+4, "dim7", `Diminished 7ths repeat every minor third — ${nm(cur.root+4)}dim7 is the same notes, a new doorway.`);
+  }
+  if (q === "m7b5") {
+    add(cur.root+5, "7b9", `Half-diminished to dominant: ii-V in minor, tension rising.`);
+    add(cur.root+5, "7", `Or plain V — ii-V, then home to minor.`);
+  }
+  if (q === "min" || q === "min7" || q === "m9" || q === "m11") {
+    add(cur.root+5, "7", `Minor ii to V: ${nm(cur.root+5)}7 sets up the pull home (descending fifth).`);
+    add(cur.root+3, "maj7", `Up a minor third to ${nm(cur.root+3)}maj7 — the relative major, a window of light.`);
+    add(cur.root+10, "maj", `${nm(cur.root+10)} major (bVII in minor) — the Mixolydian/Aeolian loop chord, rock and folk.`);
+    add(cur.root+8, "maj", `${nm(cur.root+8)} major (VI in minor) — broad and cinematic.`);
+  }
+  // Functional moves in the key.
+  if (!keyMinor) {
+    if (rel === 0) {
+      add(keyRoot+7,"7","V of the key — sets up the pull back home.");
+      add(keyRoot+9,"min","vi — the relative minor, same notes, darker mood.");
+      add(keyRoot+5,"maj","IV — lifts without leaving home.");
+      add(keyRoot+5,"min","Borrowed iv from the parallel minor (modal interchange) — instant wistfulness, minor plagal colour.");
+      add(keyRoot+1,"maj","Neapolitan bII (usually first inversion) — borrowed, dramatic, leans into V.", keyRoot+5);
+      add(keyRoot+10,"maj","Borrowed bVII — Mixolydian loop: I-bVII-IV, folk/rock, never quite lands.");
+      add(keyRoot+2,"7","V/V — secondary dominant: borrow a dominant to tonicise ii, descending-fifths chain starts.");
+      add(keyRoot+1,"dim7","#Idim7 — diminished passing chord between I and ii, bass climbs by semitone.");
+      add(keyRoot+8,"maj","Borrowed bVI — modal interchange, big cinematic lift.");
+      add(keyRoot+8,"7","Augmented-sixth colour (bVI7 here) — leans hard into V, classical drama.");
+      add(keyRoot+4,"7","V/vi — secondary dominant aiming at the relative minor.");
+    }
+    if (rel === 9) add(keyRoot+2,"min7","vi to ii — the iii-vi-ii-V-I descending-fifths walk home, next stop ii.");
+    if (rel === 4) add(keyRoot+9,"min","iii to vi — descending fifths, keep walking home.");
+    if (rel === 2) { add(keyRoot+7,"7","ii to V — tension rising, home next.");
+                     add(keyRoot+1,"7","Tritone-substitute V: bass slides down a semitone into I."); }
+    if (rel === 5) { add(keyRoot,"maj","IV back to I — a gentle plagal landing, the 'amen' cadence.");
+                     add(keyRoot+7,"7","IV to V — build to the dominant, home after."); }
+    if (rel === 7) { add(keyRoot,"maj","V to I — home.");
+                     add(keyRoot+9,"min","V to vi — deceptive cadence, dodge home."); }
+    if (rel === 8 && isDom) add(keyRoot+7,"7","Augmented sixth resolves outward to V.");
+    if (rel === 1 && q === "maj") add(keyRoot+7,"7","Neapolitan falls to V — the classical dramatic route home.");
+  } else {
+    if (rel === 0) {
+      add(keyRoot+7,"7b9","Major V with flat 9 in a minor key — the harmonic-minor pull home.");
+      add(keyRoot+3,"maj","III — the relative major, a window of light.");
+      add(keyRoot+8,"maj","VI — broad and cinematic in minor.");
+      add(keyRoot+10,"maj","bVII — Aeolian loop chord.");
+      add(keyRoot+1,"maj","Neapolitan bII in minor — dramatic, leans into V.", keyRoot+5);
+      add(keyRoot+5,"min","iv — the minor subdominant, stay in the shadows.");
+    }
+    if (rel === 2) add(keyRoot+7,"7","ii° to V — the minor-key walk home.");
+    if (rel === 5) add(keyRoot,"min","iv back to i — minor plagal landing.");
+    if (rel === 7) add(keyRoot,"min","V to i — home, minor.");
+  }
+  // De-duplicate by name, keep first (most specific) reason, best first
+  // within the order written: stable sort by score would bury the
+  // named moves, so keep written order and cap at 8.
+  const seen = new Set<string>(); return out.filter(s => {
+    const k = chordName(s.chord); if (seen.has(k)) return false; seen.add(k); return true;
+  }).slice(0, 12);
+}
+
+export function emptyBar(chord: Chord): Bar {
+  return { chord, melody: Array(STEPS).fill(null) };
+}
+export function demoSong(): Song {
+  // C major -> C13#5 -> E major, Jeff's example with the standard
+  // symbol (not "aug13"), with a chord-note melody.
+  const bars = [emptyBar({root:0,quality:"maj"}), emptyBar({root:0,quality:"13#5"}),
+                emptyBar({root:4,quality:"maj"}), emptyBar({root:5,quality:"maj"})];
+  bars[0].melody = [72,null,76,null,79,null,76,null];
+  bars[1].melody = [76,null,80,null,82,null,81,null];   // E G# Bb A(13th)
+  bars[2].melody = [76,null,null,71,null,68,null,null];
+  bars[3].melody = [72,null,69,null,65,null,null,null];
+  return { title:"Raised-fifth bridge (demo)", keyRoot:0, keyMinor:false, tempo:92, bars, genre:"any" };
+}
+
+// ---- MIDI (Standard MIDI File, format 1) ----------------------------------
+function vlq(n: number): number[] {
+  const out = [n & 0x7f]; n >>= 7;
+  while (n > 0) { out.unshift((n & 0x7f) | 0x80); n >>= 7; } return out;
+}
+export function songToMidi(song: Song): Uint8Array {
+  const TPQ = 480, step = TPQ/2;                       // eighth note
+  const track = (events: [number, number[]][]): number[] => {
+    events.sort((a,b)=>a[0]-b[0]); const bytes: number[] = []; let last = 0;
+    for (const [tick, ev] of events) { bytes.push(...vlq(tick-last), ...ev); last = tick; }
+    bytes.push(0x00, 0xff, 0x2f, 0x00);
+    return [0x4d,0x54,0x72,0x6b, (bytes.length>>>24)&255,(bytes.length>>>16)&255,
+            (bytes.length>>>8)&255, bytes.length&255, ...bytes];
+  };
+  const usPerBeat = Math.round(60_000_000 / song.tempo);
+  const meta: [number, number[]][] = [[0,[0xff,0x51,0x03,(usPerBeat>>16)&255,(usPerBeat>>8)&255,usPerBeat&255]]];
+  const chords: [number, number[]][] = [], melody: [number, number[]][] = [];
+  song.bars.forEach((bar, bi) => {
+    const t0 = bi * STEPS * step;
+    for (const pc of chordPitchClasses(bar.chord)) {
+      const n = 48 + pc;
+      chords.push([t0,[0x90,n,64]], [t0+STEPS*step-10,[0x80,n,0]]);
+    }
+    bar.melody.forEach((n, si) => { if (n !== null)
+      melody.push([t0+si*step,[0x91,n,96]], [t0+(si+1)*step-10,[0x81,n,0]]); });
+  });
+  const head = [0x4d,0x54,0x68,0x64,0,0,0,6, 0,1, 0,3, (TPQ>>8)&255, TPQ&255];
+  return new Uint8Array([...head, ...track(meta), ...track(chords), ...track(melody)]);
+}
+/** Minimal MIDI reader: note on/off -> quantised eighth-step bars.
+ *  Lowest note of each bar becomes a major chord root (honest heuristic). */
+export function midiToBars(data: Uint8Array, tempoHint = 120): Bar[] {
+  let p = 0; const u32 = () => (data[p++]<<24)|(data[p++]<<16)|(data[p++]<<8)|data[p++];
+  const u16 = () => (data[p++]<<8)|data[p++];
+  if (String.fromCharCode(...data.slice(0,4)) !== "MThd") throw new Error("not a MIDI file");
+  p = 4; const hlen = u32(); u16(); const ntracks = u16(); const tpq = u16() || 480; p = 8 + hlen;
+  const notes: {tick:number; note:number}[] = [];
+  for (let t = 0; t < ntracks && p < data.length; t++) {
+    if (String.fromCharCode(...data.slice(p,p+4)) !== "MTrk") break;
+    p += 4; const len = u32(); const end = p + len; let tick = 0, status = 0;
+    while (p < end) {
+      let delta = 0; while (data[p] & 0x80) delta = (delta<<7) | (data[p++] & 0x7f);
+      delta = (delta<<7) | data[p++]; tick += delta;
+      if (data[p] & 0x80) status = data[p++];
+      const hi = status & 0xf0;
+      if (status === 0xff) { p++; let l = 0; while (data[p] & 0x80) l = (l<<7)|(data[p++]&0x7f);
+        l = (l<<7)|data[p++]; p += l; }
+      else if (status === 0xf0 || status === 0xf7) { let l = 0;
+        while (data[p] & 0x80) l = (l<<7)|(data[p++]&0x7f); l = (l<<7)|data[p++]; p += l; }
+      else if (hi === 0x90 || hi === 0x80) { const n = data[p++], v = data[p++];
+        if (hi === 0x90 && v > 0) notes.push({tick, note:n}); }
+      else if (hi === 0xc0 || hi === 0xd0) p += 1; else p += 2;
+    }
+    p = end;
+  }
+  if (!notes.length) throw new Error("no notes in MIDI file");
+  const stepTicks = tpq/2;
+  const maxStep = Math.max(...notes.map(n => Math.round(n.tick/stepTicks)));
+  const bars: Bar[] = [];
+  for (let b = 0; b <= Math.floor(maxStep/STEPS); b++) bars.push(emptyBar({root:0,quality:"maj"}));
+  const lowest = new Map<number, number>();
+  for (const {tick, note} of notes) {
+    const s = Math.round(tick/stepTicks), b = Math.floor(s/STEPS);
+    if (note >= 60) { if (bars[b].melody[s%STEPS] === null) bars[b].melody[s%STEPS] = note; }
+    else if (!lowest.has(b) || note < lowest.get(b)!) lowest.set(b, note);
+  }
+  lowest.forEach((n,b) => bars[b].chord = { root: n%12, quality:"maj" });
+  void tempoHint; return bars;
+}
+
+// ---- WAV -------------------------------------------------------------------
+export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array {
+  const buf = new ArrayBuffer(44 + samples.length*2), v = new DataView(buf);
+  const wstr = (o:number,s:string) => { for (let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  wstr(0,"RIFF"); v.setUint32(4, 36+samples.length*2, true); wstr(8,"WAVEfmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sampleRate,true); v.setUint32(28,sampleRate*2,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true); wstr(36,"data");
+  v.setUint32(40, samples.length*2, true);
+  samples.forEach((s,i) => v.setInt16(44+i*2, Math.max(-1,Math.min(1,s))*32767, true));
+  return new Uint8Array(buf);
+}
+
+// ---- PDF lead sheet (hand-written, no library) ------------------------------
+export function songToPdf(song: Song): Uint8Array {
+  const esc = (s:string) => s.replace(/([()\\])/g, "\\$1");
+  let c = `BT /F1 20 Tf 56 770 Td (${esc(song.title)}) Tj ET\n`;
+  c += `BT /F1 11 Tf 56 748 Td (Key ${NOTE_NAMES[song.keyRoot]} ${song.keyMinor?"minor":"major"}   Tempo ${song.tempo}) Tj ET\n`;
+  const perRow = 4, x0 = 56, w = 118;
+  song.bars.forEach((bar, bi) => {
+    const row = Math.floor(bi/perRow), col = bi%perRow;
+    const x = x0 + col*w, yTop = 700 - row*110;
+    c += `BT /F1 13 Tf ${x} ${yTop+18} Td (${esc(chordName(bar.chord))}) Tj ET\n`;
+    for (let l=0;l<5;l++) c += `${x} ${yTop-l*8} m ${x+w-8} ${yTop-l*8} l S\n`;
+    c += `${x} ${yTop} m ${x} ${yTop-32} l S ${x+w-8} ${yTop} m ${x+w-8} ${yTop-32} l S\n`;
+    bar.melody.forEach((n, si) => { if (n === null) return;
+      const nx = x + 10 + si*((w-24)/STEPS);
+      const ny = yTop - 16 - (n-72)*2.2;              // rough pitch height
+      c += `1 0 0 0.7 ${nx.toFixed(1)} ${ny.toFixed(1)} cm 4 0 m 4 2.2 2.2 3.4 0 3.4 c -2.2 3.4 -4 2.2 -4 0 c -4 -2.2 -2.2 -3.4 0 -3.4 c 2.2 -3.4 4 -2.2 4 0 c f Q\n`.replace("1 0 0 0.7","q 1 0 0 0.7");
+      c += `BT /F1 6 Tf ${(nx-6).toFixed(1)} ${(yTop-46).toFixed(1)} Td (${esc(noteName(n))}) Tj ET\n`;
+    });
+  });
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${c.length} >>\nstream\n${c}endstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+  ];
+  let pdf = "%PDF-1.4\n"; const offsets: number[] = [];
+  objs.forEach((o,i) => { offsets.push(pdf.length); pdf += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length+1}\n0000000000 65535 f \n`;
+  offsets.forEach(o => pdf += String(o).padStart(10,"0") + " 00000 n \n");
+  pdf += `trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(pdf);
+}
+
+
+// ---- Tutor ------------------------------------------------------------------
+export interface TutorStep { title: string; text: string; target: string; }
+/** Step-by-step lessons, contextual to the current style, chord and
+ *  first transition suggestion. Pure so it is testable in node. */
+export function tutorSteps(song: Song, selBar = 0): TutorStep[] {
+  const genre = song.genre || "any";
+  const g = GENRES.find(x => x.id === genre) || GENRES[0];
+  const bar = song.bars[Math.min(selBar, song.bars.length - 1)] || song.bars[0];
+  const sug = bar ? suggestNext(bar.chord, song.keyRoot, song.keyMinor, genre)[0] : undefined;
+  const keyName = NOTE_NAMES[song.keyRoot] + (song.keyMinor ? " minor" : " major");
+  return [
+    { title:"1. Pick a style and key", target:"stylePanel",
+      text:`Style matters: you are in ${g.label} (${g.blurb}) in ${keyName}. ` +
+           `Change Style or Key above, or press "Load style demo" to hear a ready-made ` +
+           `${g.label} progression, then make it yours.` },
+    { title:"2. Choose a chord for the bar", target:"chordsPanel",
+      text: bar ? `This bar is ${chordName(bar.chord)} — ${chordFormula(bar.chord)}, ` +
+           `notes ${chordPitchClasses(bar.chord).map(pc=>NOTE_NAMES[pc]).join(" ")}. ` +
+           `Use the grouped chord picker (★ are ${g.label} staples), search by name like "dim" or "#11", ` +
+           `and try a bass note for a slash chord.` : "Pick a chord for the bar." },
+    { title:"3. Write a melody from the chord notes", target:"gridPanel",
+      text:`Every row of the grid is a note of ${bar ? chordName(bar.chord) : "the chord"}, ` +
+           `so anything you click fits. Click a few steps, spread them out, leave gaps — ` +
+           `then press Play and listen. Click a note again to remove it.` },
+    { title:"4. Try a suggested transition", target:"suggestionsPanel",
+      text: sug ? `Where next? First suggestion: ${chordName(sug.chord)}. ${sug.reason} ` +
+           `Press its + button to add it as the next bar, then write its melody the same way.` :
+           "Look at the suggested transitions and add one as the next bar." },
+    { title:"5. Shape the song", target:"chordsPanel",
+      text:`Add bars, click a bar to edit it, change tempo, swap instruments. ` +
+           `A good trick: repeat a progression, then change just the last chord — ` +
+           `that is a turnaround, and blues and jazz live on them.` },
+    { title:"6. Export and share", target:"filesPanel",
+      text:`Save MIDI to open in other music programs (or join a MIDI file onto the end), ` +
+           `export WAV to listen anywhere, or PDF for a printed lead sheet. ` +
+           `Your song autosaves in this browser as you go.` },
+  ];
+}
+
+// ---- Browser UI -------------------------------------------------------------
+declare const document: any, window: any, localStorage: any, navigator: any;
+if (typeof document !== "undefined") {
+  let song: Song = demoSong();
+  try { const saved = localStorage.getItem("composer-song");
+    if (saved) { song = JSON.parse(saved);
+      song.bars.forEach(b => b.chord.quality = normalizeQuality(b.chord.quality)); } } catch { /* fresh */ }
+  let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer: any = null, tutorDismissed = false, audioCtx: any = null, playing: any[] = [], recorder: any = null, recChunks: any[] = [];
+  const $ = (id:string) => document.getElementById(id);
+  const save = () => { try { localStorage.setItem("composer-song", JSON.stringify(song)); } catch {} };
+  const download = (bytes: Uint8Array|Blob, name: string, type: string) => {
+    const blob = bytes instanceof Blob ? bytes : new Blob([bytes as any], {type});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  };
+
+  function render(): void {
+    save();
+    ($("title") as any).value = song.title;
+    ($("keyRoot") as any).value = String(song.keyRoot);
+    ($("keyMinor") as any).checked = song.keyMinor;
+    ($("tempo") as any).value = String(song.tempo);
+    const barsEl = $("bars"); barsEl.innerHTML = "";
+    song.bars.forEach((bar, bi) => {
+      const d = document.createElement("div");
+      d.className = "bar" + (bi===selBar ? " sel" : "");
+      d.innerHTML = `<b>${chordName(bar.chord)}</b><span>${bar.melody.filter(n=>n!==null).length} notes</span>`;
+      d.onclick = () => { selBar = bi; render(); };
+      barsEl.appendChild(d);
+    });
+    const bar = song.bars[selBar];
+    ($("chordRoot") as any).value = String(bar.chord.root);
+    ($("genre") as any).value = song.genre || "any";
+    const g = GENRES.find(x => x.id === (song.genre || "any"));
+    ($("genreBlurb") as any).textContent = g ? g.blurb : "";
+    buildQualityOptions();
+    ($("chordQuality") as any).value = normalizeQuality(bar.chord.quality);
+    ($("chordBass") as any).value = bar.chord.bass === undefined ? "" : String(bar.chord.bass);
+    ($("chordFormula") as any).textContent =
+      `${chordName(bar.chord)} — ${chordFormula(bar.chord)} — notes ${chordPitchClasses(bar.chord).map(pc=>NOTE_NAMES[pc]).join(" ")}`;
+    // Melody grid: rows = chord notes, columns = eighth steps.
+    const grid = $("grid"); grid.innerHTML = "";
+    const palette = melodyPalette(bar.chord);
+    const head = document.createElement("div"); head.className = "grow head";
+    head.innerHTML = "<span class='rlabel'></span>" +
+      Array.from({length:STEPS},(_,i)=>`<span class='cell'>${i%2? "·" : (i/2+1)}</span>`).join("");
+    grid.appendChild(head);
+    for (const n of palette) {
+      const row = document.createElement("div"); row.className = "grow";
+      row.innerHTML = `<span class='rlabel'>${noteName(n)}</span>`;
+      for (let s=0;s<STEPS;s++) {
+        const cell = document.createElement("button");
+        cell.className = "cell" + (bar.melody[s]===n ? " on" : "");
+        cell.textContent = bar.melody[s]===n ? "●" : "";
+        cell.onclick = () => { bar.melody[s] = bar.melody[s]===n ? null : n; preview(n); render(); };
+        row.appendChild(cell);
+      }
+      grid.appendChild(row);
+    }
+    // Suggestions
+    const sug = $("suggestions"); sug.innerHTML = "";
+    for (const s of suggestNext(bar.chord, song.keyRoot, song.keyMinor, song.genre || "any")) {
+      const d = document.createElement("div"); d.className = "sug";
+      d.innerHTML = `<button>+ ${chordName(s.chord)}</button><p>${s.reason}</p>`;
+      (d.querySelector("button") as any).onclick = () => {
+        song.bars.splice(selBar+1, 0, emptyBar(s.chord)); selBar++; render(); };
+      sug.appendChild(d);
+    }
+    updateTutor();
+  }
+
+  function speak(text: string): void {
+    try {
+      const synth = (window as any).speechSynthesis;
+      if (!synth || !($("tutorSpeak") as any).checked) return;
+      synth.cancel();
+      const u = new (window as any).SpeechSynthesisUtterance(text);
+      u.rate = 1.0; synth.speak(u);
+    } catch { /* speech is optional */ }
+  }
+  function updateTutor(): void {
+    const panel = $("tutorPanel"); if (!panel) return;
+    panel.style.display = tutorDismissed ? "none" : "";
+    const steps = tutorSteps(song, selBar);
+    tutorStep = Math.max(0, Math.min(tutorStep, steps.length - 1));
+    const step = steps[tutorStep];
+    ($("tutorTitle") as any).textContent =
+      `Tutor — step ${tutorStep+1} of ${steps.length}: ${step.title}`;
+    ($("tutorText") as any).textContent = step.text;
+    ($("tutorPlay") as any).textContent = tutorPlaying ? "⏸ Pause tutor" : "▶ Play tutor";
+    document.querySelectorAll(".tutor-hl").forEach((el:any)=>el.classList.remove("tutor-hl"));
+    if (!tutorDismissed) {
+      const target = $(step.target);
+      if (target) target.classList.add("tutor-hl");
+    }
+  }
+  function tutorGo(delta: number): void {
+    const steps = tutorSteps(song, selBar);
+    tutorStep = Math.max(0, Math.min(steps.length - 1, tutorStep + delta));
+    if (tutorStep >= steps.length - 1 && delta > 0) tutorPause();
+    updateTutor();
+    if (tutorPlaying) speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
+    const target = $(steps[tutorStep].target);
+    if (target && target.scrollIntoView) target.scrollIntoView({behavior:"smooth", block:"center"});
+  }
+  function tutorPause(): void {
+    tutorPlaying = false;
+    if (tutorTimer) { clearInterval(tutorTimer); tutorTimer = null; }
+    try { (window as any).speechSynthesis?.cancel(); } catch {}
+    updateTutor();
+  }
+  function tutorPlay(): void {
+    tutorDismissed = false; tutorPlaying = true;
+    const steps = tutorSteps(song, selBar);
+    speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
+    if (tutorTimer) clearInterval(tutorTimer);
+    tutorTimer = setInterval(() => {
+      if (tutorStep >= tutorSteps(song, selBar).length - 1) { tutorPause(); return; }
+      tutorGo(1);
+    }, 9000);
+    updateTutor();
+  }
+
+  function ctx(): any {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function voice(ac:any, dest:any, midi:number, t:number, dur:number, kind:string, gainV:number): void {
+    const f = 440 * Math.pow(2, (midi-69)/12);
+    const o = ac.createOscillator(), g = ac.createGain(), flt = ac.createBiquadFilter();
+    o.frequency.value = f;
+    o.type = kind==="strings" ? "sawtooth" : kind==="organ" ? "square" :
+             kind==="pluck" ? "triangle" : "triangle";
+    flt.type = "lowpass"; flt.frequency.value = kind==="strings" ? 1400 : 3200;
+    const attack = kind==="strings" ? 0.25 : 0.01;
+    const peak = gainV * (kind==="organ" ? 0.5 : 1);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t+attack);
+    if (kind==="pluck" || kind==="piano")
+      g.gain.exponentialRampToValueAtTime(0.001, t+Math.min(dur, kind==="pluck"?0.5:1.4));
+    else { g.gain.setValueAtTime(peak, t+Math.max(attack, dur-0.08));
+           g.gain.linearRampToValueAtTime(0, t+dur); }
+    o.connect(flt); flt.connect(g); g.connect(dest);
+    o.start(t); o.stop(t+dur+0.05); playing.push(o);
+  }
+  function preview(midi:number): void {
+    const ac = ctx(); voice(ac, ac.destination, midi, ac.currentTime+0.02, 0.6,
+      ($("melodyInst") as any).value, 0.25);
+  }
+  function schedule(ac:any, dest:any, t0:number): number {
+    const stepDur = 60/song.tempo/2;
+    song.bars.forEach((bar, bi) => {
+      const bt = t0 + bi*STEPS*stepDur;
+      for (const pc of chordPitchClasses(bar.chord))
+        voice(ac, dest, 48+pc, bt, STEPS*stepDur, ($("chordInst") as any).value, 0.10);
+      voice(ac, dest, 36+(bar.chord.bass ?? bar.chord.root), bt, STEPS*stepDur, "piano", 0.14); // bass / slash note
+      bar.melody.forEach((n, si) => { if (n !== null)
+        voice(ac, dest, n, bt+si*stepDur, stepDur*1.8, ($("melodyInst") as any).value, 0.28); });
+    });
+    return song.bars.length*STEPS*stepDur;
+  }
+  function stop(): void { playing.forEach(o=>{try{o.stop()}catch{}}); playing = []; }
+
+  function buildQualityOptions(): void {
+    const filter = (($("chordSearch") as any).value || "").toLowerCase();
+    const emph = genreEmphasis(song.genre || "any");
+    const families: string[] = [];
+    for (const c of CHORD_CATALOGUE) if (!families.includes(c.family)) families.push(c.family);
+    let html = "";
+    const opt = (c: ChordType) =>
+      `<option value="${c.id}">${emph.includes(c.id) ? "★ " : ""}${c.suffix || "(major)"} — ${c.label}</option>`;
+    const match = (c: ChordType) => !filter ||
+      (c.id+" "+c.suffix+" "+c.label+" "+c.family+" "+c.formula).toLowerCase().includes(filter);
+    if (emph.length) {
+      const starred = CHORD_CATALOGUE.filter(c => emph.includes(c.id) && match(c));
+      if (starred.length) html += `<optgroup label="★ ${(song.genre||"").toUpperCase()} staples">` +
+        starred.map(opt).join("") + "</optgroup>";
+    }
+    for (const fam of families) {
+      const items = CHORD_CATALOGUE.filter(c => c.family === fam && match(c));
+      if (items.length) html += `<optgroup label="${fam}">` + items.map(opt).join("") + "</optgroup>";
+    }
+    ($("chordQuality") as any).innerHTML = html;
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const rootOpts = NOTE_NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+    $("keyRoot").innerHTML = rootOpts; $("chordRoot").innerHTML = rootOpts;
+    $("genre").innerHTML = GENRES.map(g=>`<option value="${g.id}">${g.label}</option>`).join("");
+    $("chordBass").innerHTML = `<option value="">root</option>` + rootOpts;
+    buildQualityOptions();
+    $("title").oninput = (e:any)=>{ song.title = e.target.value; save(); };
+    $("keyRoot").onchange = (e:any)=>{ song.keyRoot = +e.target.value; render(); };
+    $("keyMinor").onchange = (e:any)=>{ song.keyMinor = e.target.checked; render(); };
+    $("tempo").oninput = (e:any)=>{ song.tempo = Math.max(40, Math.min(240, +e.target.value||92)); save(); };
+    $("chordRoot").onchange = (e:any)=>{ song.bars[selBar].chord.root = +e.target.value; render(); };
+    $("chordQuality").onchange = (e:any)=>{ song.bars[selBar].chord.quality = e.target.value; render(); };
+    $("chordSearch").oninput = ()=>{ const cur = song.bars[selBar].chord.quality;
+      buildQualityOptions(); ($("chordQuality") as any).value = cur; };
+    $("chordBass").onchange = (e:any)=>{ const c = song.bars[selBar].chord;
+      if (e.target.value === "") delete c.bass; else c.bass = +e.target.value; render(); };
+    $("genre").onchange = (e:any)=>{ song.genre = e.target.value; render(); };
+    $("genreDemo").onclick = ()=>{ song = genreDemo(song.genre || "any", song.keyRoot);
+      selBar = 0; render(); };
+    $("addBar").onclick = ()=>{ song.bars.splice(selBar+1,0,emptyBar({...song.bars[selBar].chord})); selBar++; render(); };
+    $("delBar").onclick = ()=>{ if (song.bars.length>1) { song.bars.splice(selBar,1);
+      selBar = Math.max(0, selBar-1); render(); } };
+    $("clearBar").onclick = ()=>{ song.bars[selBar].melody = Array(STEPS).fill(null); render(); };
+    $("play").onclick = ()=>{ stop(); const ac = ctx(); schedule(ac, ac.destination, ac.currentTime+0.08); };
+    $("stop").onclick = stop;
+    $("expMidi").onclick = ()=>download(songToMidi(song), "song.mid", "audio/midi");
+    $("expPdf").onclick = ()=>download(songToPdf(song), "score.pdf", "application/pdf");
+    $("expJson").onclick = ()=>download(new TextEncoder().encode(JSON.stringify(song,null,2)),
+      "song.composer.json", "application/json");
+    $("expWav").onclick = async ()=>{
+      const sr = 44100, stepDur = 60/song.tempo/2;
+      const dur = song.bars.length*STEPS*stepDur + 1;
+      const off = new (window.OfflineAudioContext)(1, Math.ceil(sr*dur), sr);
+      schedule(off, off.destination, 0.05);
+      const buf = await off.startRendering();
+      download(encodeWav(buf.getChannelData(0), sr), "song.wav", "audio/wav");
+    };
+    const fileIn = $("fileIn");
+    let joinMode = false;
+    $("impMidi").onclick = ()=>{ joinMode = false; fileIn.click(); };
+    $("joinMidi").onclick = ()=>{ joinMode = true; fileIn.click(); };
+    fileIn.onchange = async (e:any)=>{
+      const f = e.target.files[0]; if (!f) return;
+      const data = new Uint8Array(await f.arrayBuffer());
+      try {
+        if (f.name.endsWith(".json")) { song = JSON.parse(new TextDecoder().decode(data));
+          song.bars.forEach((b:any) => b.chord.quality = normalizeQuality(b.chord.quality)); }
+        else { const bars = midiToBars(data);
+          if (joinMode) song.bars.push(...bars); else song.bars = bars; }
+        selBar = 0; render();
+      } catch (err:any) { alert("Could not read that file: " + err.message); }
+      e.target.value = "";
+    };
+    $("record").onclick = async ()=>{
+      if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        recChunks = []; recorder = new (window.MediaRecorder)(stream);
+        recorder.ondataavailable = (e:any)=>recChunks.push(e.data);
+        recorder.onstop = ()=>{
+          stream.getTracks().forEach((t:any)=>t.stop());
+          const blob = new Blob(recChunks, {type: recorder.mimeType});
+          ($("recAudio") as any).src = URL.createObjectURL(blob);
+          ($("recDl") as any).onclick = ()=>download(blob, "recording.webm", blob.type);
+          $("record").textContent = "● Record audio";
+        };
+        recorder.start(); $("record").textContent = "■ Stop recording";
+      } catch { alert("Microphone not available / permission refused."); }
+    };
+    $("tutorPlay").onclick = ()=>{ tutorPlaying ? tutorPause() : tutorPlay(); };
+    $("tutorNext").onclick = ()=>tutorGo(1);
+    $("tutorBack").onclick = ()=>tutorGo(-1);
+    $("tutorDismiss").onclick = ()=>{ tutorPause(); tutorDismissed = true; updateTutor(); };
+    $("tutorOpen").onclick = ()=>{ tutorDismissed = false; updateTutor();
+      $("tutorPanel").scrollIntoView({behavior:"smooth", block:"center"}); };
+    if ("serviceWorker" in navigator)
+      navigator.serviceWorker.register("./composer-sw.js").catch(()=>{});
+    render();
+  });
+}

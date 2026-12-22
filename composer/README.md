@@ -1,0 +1,94 @@
+# Composer — chord-first
+
+Pick a style and a chord, write a melody from the notes of that chord —
+every row of the grid belongs to the chord, so anything you click
+fits — and get suggested chord transitions with plain-words reasons
+and a voice-leading score (common tones kept + semitone moves).
+
+## The "augmented 13th" correction
+
+Jeff remembered an "augmented 13th" between C major and E major.
+Checked: **aug13 is not the standard symbol** (a few systems accept
+it as an alias). The standard spelling is a dominant 13th with a
+raised fifth: **C13#5**, formula `1 3 #5 b7 9 13` = C E G# Bb D A.
+C7(b13) is the same G#/Ab pitch heard as a flat 13th instead of a
+raised 5th; an augmented triad alone is `1 3 #5` (C E G#).
+The move still works, and better than remembered: C → C13#5 → E
+keeps E and G# as common tones into E major (G# becomes its 3rd)
+while Bb slides up a semitone to B — waiting to fall into the next
+chord. Old saved songs with `aug13` migrate to `13#5` on load.
+
+Open `index.html` (PWA: installable, works offline after first load).
+
+## Design (slice 3, 22 Dec 2026)
+
+Dark-studio redesign: midnight plum background with magenta/violet
+glows, glassy panels, amber Play button and melody notes (the things
+you act on), violet-magenta suggestion buttons, gradient title,
+sticky blurred transport bar, larger chord cards with a glowing
+selected bar, beat-shaded melody grid, amber tutor highlight.
+High-contrast text, visible focus rings, reduced-motion support,
+mobile layout with 42px melody touch targets. No libraries; CSS only.
+
+## Features (slice 2, 22 Dec 2026)
+
+- **Style selector**: any, blues, jazz, pop/rock, folk/country,
+  classical, minor/modal, gospel/soul. Style changes which chords
+  are starred (★ staples, listed first), which transitions are
+  suggested first, and the demo progression ("Load style demo":
+  blues 12-bar with #9 and turnaround, jazz ii-V-I with altered V
+  and tritone sub, pop I-V-vi-IV, folk I-IV-V, classical with
+  Neapolitan, modal Andalusian i-bVII-bVI-V, gospel plagal/borrowed iv)
+- **64 chord types** in 8 families (triads, sixths/added notes,
+  sevenths, major/dominant/minor extensions, altered dominants),
+  grouped picker with search/filter, formula and note names shown
+  for the selected chord, slash chords via a bass-note picker (C/E)
+- Transition suggestions expanded: secondary dominants, descending
+  fifths / iii-vi-ii-V-I, modal interchange and borrowed iv, minor
+  plagal, Neapolitan, augmented sixth, tritone substitution,
+  diminished passing, chromatic mediants, deceptive cadence,
+  Mixolydian loop, dominant/diminished resolution, suspension
+  resolution — each with plain-words reason + voice-leading score
+- Key (12 roots, major/minor), tempo, one chord per bar, 8 eighth-steps
+- Melody grid from chord notes, two octaves; click to toggle, previews
+- Instruments via WebAudio (no samples, no libraries): piano-ish,
+  strings, pluck, organ for melody and chords, plus bass/slash note
+- **MIDI** load / save / join-onto-end (Standard MIDI File, format 1;
+  import quantises to eighth steps, lowest note per bar → major root)
+- **WAV** export (offline render), **PDF** lead-sheet score
+  (hand-written PDF, chord names + note heads + note names)
+- Project save/load as JSON; autosave in the browser
+- **Tutor**: step-by-step lessons at the top, contextual to your
+  style, current chord and first suggested transition; play/pause
+  (auto-advances, optional speak-aloud), next/back, dismiss and
+  reopen any time; highlights the panel each step is about
+- Record audio in (microphone), play back, download the take
+
+## Limits, honestly
+
+- No MP3 export: that needs an encoder library, against the no-bloat
+  rule. WAV converts anywhere.
+- Recorded audio is not yet mixed into the WAV export.
+- MIDI import is a heuristic (melody ≥ middle C, chord = lowest note
+  as major); complex files will need tidying.
+- PDF score is a lead sheet, not engraved notation (no stems/beams,
+  rough pitch heights, note names printed under each note).
+- Note names are sharps only (A# not Bb), so Neapolitan shows as
+  C# major rather than Db.
+- Playback timing uses the WebAudio clock scheduled ahead —
+  sample-accurate playback, not hard real-time; no PTP (only needed
+  for multi-device sync).
+
+## Build
+
+TypeScript source is `composer.ts`; the page loads compiled
+`composer.js`. Rebuild after editing:
+
+```
+npm install --no-save typescript
+./node_modules/.bin/tsc composer.ts --target es2020 --module es2020 --strict
+node test.mjs
+```
+
+`composer.js` is committed so the page works from a plain checkout /
+raw.githack with no build step. No runtime libraries.

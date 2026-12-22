@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<!-- LENAOS-LINK: a2c3e394-e129-402f-98a8-ee46fd076428 component=composer area=chord-first-composer -->
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Chord-first composer: pick a chord, write a melody from its notes, get plain-words transition suggestions. MIDI, WAV and PDF score export.">
+<meta name="theme-color" content="#0c0918">
+<link rel="manifest" href="./composer.manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
+<title>Composer — chord-first</title>
+<style>
+:root{--bg:#0c0918;--panel:#17122b;--panel2:#1f1838;--ink:#f6f1ff;--muted:#cfc3e8;--faint:#a99bc9;
+--violet:#8b5cf6;--magenta:#e34ba9;--amber:#ffb43a;--line:#372a5c;--field:#100c22;--radius:16px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,system-ui,'Segoe UI',Tahoma,sans-serif;color:var(--ink);min-height:100vh;
+background:radial-gradient(900px 500px at 85% -10%,rgba(227,75,169,.28),transparent 60%),
+radial-gradient(800px 500px at -10% 10%,rgba(139,92,246,.35),transparent 60%),
+linear-gradient(160deg,#120d26,var(--bg) 55%,#090614);background-attachment:fixed}
+.bar-top{position:sticky;top:0;z-index:10;display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+padding:12px 16px;background:rgba(16,11,34,.86);backdrop-filter:blur(14px);
+border-bottom:1px solid rgba(255,180,58,.35);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.bar-top h1{font-size:21px;letter-spacing:.02em;margin-right:4px;
+background:linear-gradient(90deg,#fff,#ffc7ec 55%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bar-top input[type=text]{font-size:15px;padding:9px 12px;min-width:min(260px,70vw)}
+input,select,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px}
+input,select{padding:8px 10px}
+button{font-size:14px;padding:8px 13px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s,box-shadow .12s}
+button:hover{border-color:var(--violet);background:var(--panel2);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#play{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0;font-weight:800;
+box-shadow:0 6px 24px rgba(255,150,50,.45)}
+#play:hover{box-shadow:0 8px 30px rgba(255,150,50,.65)}
+#stop,#tutorOpen{background:linear-gradient(135deg,#3b256e,#5b2a86);border-color:#6d4bb0;font-weight:700}
+main{padding:20px 16px 36px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.panel{background:linear-gradient(165deg,rgba(38,28,72,.92),rgba(20,15,42,.94));
+border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+box-shadow:0 18px 45px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:#ffd9a0;margin-bottom:12px;
+display:flex;align-items:center;gap:10px}
+.panel h2::before{content:"";width:22px;height:3px;border-radius:2px;
+background:linear-gradient(90deg,var(--magenta),var(--amber))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{font-size:13px;color:var(--muted)}
+#bars{display:flex;gap:10px;flex-wrap:wrap}
+.bar{border:1px solid #4a3678;border-radius:14px;padding:14px 16px;cursor:pointer;text-align:center;
+background:linear-gradient(160deg,#241a47,#17112f);min-width:96px;transition:transform .12s,box-shadow .12s}
+.bar:hover{transform:translateY(-2px)}
+.bar b{font-size:23px;display:block;letter-spacing:.01em}
+.bar span{font-size:11px;color:var(--faint)}
+.bar.sel{border-color:var(--amber);background:linear-gradient(160deg,#4a2560,#2a1748);
+box-shadow:0 0 0 1px var(--amber),0 10px 30px rgba(227,75,169,.35)}
+.grow{display:flex;gap:5px;align-items:center;margin-bottom:5px}
+.rlabel{width:46px;text-align:right;font-size:12px;font-weight:700;color:var(--muted);padding-right:5px}
+.cell{flex:1;height:36px;border:1px solid #33265c;background:rgba(255,255,255,.045);border-radius:8px;font-size:12px;color:transparent;padding:0}
+.grow .cell:nth-child(odd){background:rgba(139,92,246,.13)}
+button.cell:hover{background:rgba(227,75,169,.28);border-color:var(--magenta);transform:none}
+button.cell.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#2a1400;border-color:#ffd08a;
+box-shadow:0 4px 18px rgba(255,150,50,.5);font-weight:900}
+.head .cell{border:0;background:none!important;height:20px;text-align:center;color:var(--faint);font-size:12px}
+.sug{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px;padding:12px;border-radius:12px;
+background:rgba(255,255,255,.04);border:1px solid rgba(139,92,246,.25)}
+.sug button{flex:0 0 104px;background:linear-gradient(135deg,var(--violet),var(--magenta));color:#fff;border:0;font-weight:800;
+box-shadow:0 6px 20px rgba(227,75,169,.35)}
+.sug p{font-size:14.5px;line-height:1.55;color:#efe8ff}
+.note{font-size:12.5px;color:var(--muted);line-height:1.55}
+#tutorPanel{border-color:rgba(255,180,58,.55);background:linear-gradient(165deg,rgba(74,45,20,.55),rgba(24,16,48,.95))}
+#tutorText{color:#fff7e8}
+.tutor-hl{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,180,58,.18),0 18px 45px rgba(0,0,0,.4)}
+audio{max-width:100%}
+@media (max-width:640px){main{padding:14px 10px 28px;gap:14px}.panel{padding:14px}
+.bar{min-width:calc(50% - 6px);flex:1}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
+.rlabel{width:34px}.cell{height:42px}.bar-top h1{font-size:19px}button,select,input{padding:10px 12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="bar-top">
+  <h1>🎼 Composer</h1>
+  <input type="text" id="title" aria-label="Title">
+  <button id="play">▶ Play</button><button id="stop">■ Stop</button><button id="tutorOpen">🎓 Tutor</button>
+  <label>Tempo <input type="number" id="tempo" min="40" max="240" style="width:64px"></label>
+</div>
+<main>
+  <section class="panel" id="tutorPanel"><h2 id="tutorTitle">Tutor</h2>
+    <p id="tutorText" style="font-size:15px;line-height:1.55;margin-bottom:10px"></p>
+    <div class="row"><button id="tutorPlay">▶ Play tutor</button>
+    <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
+    <label><input type="checkbox" id="tutorSpeak"> speak aloud</label>
+    <button id="tutorDismiss">Dismiss</button></div>
+    <p class="note" style="margin-top:8px">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions.</p></section>
+  <section class="panel" id="stylePanel"><h2>Style, key &amp; instruments</h2><div class="row">
+    <label>Style <select id="genre"></select></label>
+    <button id="genreDemo">Load style demo</button>
+    <span class="note" id="genreBlurb"></span>
+  </div><div class="row" style="margin-top:8px">
+    <label>Key <select id="keyRoot"></select></label>
+    <label><input type="checkbox" id="keyMinor"> minor</label>
+    <label>Melody <select id="melodyInst">
+      <option value="piano">Piano-ish</option><option value="strings">Strings</option>
+      <option value="pluck">Pluck</option><option value="organ">Organ</option></select></label>
+    <label>Chords <select id="chordInst">
+      <option value="strings">Strings</option><option value="piano">Piano-ish</option>
+      <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
+  </div></section>
+
+  <section class="panel" id="chordsPanel"><h2>Chords — one per bar, click to edit</h2>
+    <div id="bars"></div>
+    <div class="row" style="margin-top:10px">
+      <label>This bar <select id="chordRoot"></select>
+      <select id="chordQuality"></select></label>
+      <label>Bass <select id="chordBass"></select></label>
+      <label>Find chord <input type="text" id="chordSearch" placeholder="dim, #11, sus…" style="width:130px"></label>
+      <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
+      <button id="clearBar">Clear melody</button>
+    </div>
+    <p class="note" id="chordFormula" style="margin-top:8px"></p>
+    <p class="note">★ = staple chords for the chosen style. Slash chords: pick a bass note
+    different from the root, e.g. C/E. Note on names: “augmented 13th” is not the standard
+    symbol — the standard spelling is 13#5 (C13#5 = C E G# Bb D A).</p>
+  </section>
+
+  <section class="panel" id="gridPanel"><h2>Melody — notes from this chord, click a step</h2>
+    <div id="grid"></div>
+    <p class="note">Rows are the notes of the selected chord (two octaves), columns are eighth-note steps.
+    Because every row belongs to the chord, anything you click fits.</p>
+  </section>
+
+  <section class="panel" id="suggestionsPanel"><h2>Where next? Suggested transitions</h2>
+    <div id="suggestions"></div>
+  </section>
+
+  <section class="panel" id="filesPanel"><h2>Files</h2><div class="row">
+    <button id="expMidi">Save MIDI</button>
+    <button id="impMidi">Load MIDI / project</button>
+    <button id="joinMidi">Join MIDI onto end</button>
+    <button id="expWav">Export WAV</button>
+    <button id="expPdf">PDF score</button>
+    <button id="expJson">Save project</button>
+    <input type="file" id="fileIn" accept=".mid,.midi,.json" hidden>
+  </div>
+  <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
+  other programs. WAV export renders the instruments offline. MP3 is not included (it needs an encoder
+  library; WAV converts anywhere). Your song autosaves in this browser.</p></section>
+
+  <section class="panel"><h2>Record audio in</h2><div class="row">
+    <button id="record">● Record audio</button>
+    <audio id="recAudio" controls></audio>
+    <button id="recDl">Download recording</button>
+  </div>
+  <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
+  into the WAV export is a later slice.</p></section>
+</main>
+<script type="module" src="./composer.js"></script>
+</body></html>

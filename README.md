@@ -31,3 +31,5 @@ APPS -click link to open
 [Calculator](https://raw.githack.com/hipparchus2000/apps/main/apps/calc.html)
 
 [ClawChat](https://raw.githack.com/hipparchus2000/clawChat/main/frontend/index.html)
+
+[Composer - chord-first](https://raw.githack.com/hipparchus2000/apps/main/composer/index.html)
