@@ -36,4 +36,10 @@ APPS -click link to open
 
 [Showcase](https://raw.githack.com/hipparchus2000/apps/main/showcase/index.html)
 
-Office apps are in office/ (richtext, sheet, calc, slides, draw, math, base). Judge moved to archive/.
+Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script. Judge moved to archive/.
+
+[BSD Games](https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
+
+[80s Games](https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html) — invaders/snake/blocks/platform copies; maze muncher, missile command, pinball, galaxians queued
+
+[LenaOffice](https://raw.githack.com/hipparchus2000/apps/main/LenaOffice/index.html)

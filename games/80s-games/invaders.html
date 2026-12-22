@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="Space Invaders - Classic arcade shooter PWA game">
+    <link rel="manifest" href="invaders.manifest.json">
+    <title>Space Invaders</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #000;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #ui {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            color: #0f0;
+            font-size: 24px;
+            text-shadow: 0 0 10px #0f0;
+            z-index: 10;
+            font-weight: bold;
+        }
+
+        #gameOver {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #f00;
+            font-size: 48px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #f00;
+            z-index: 20;
+            display: none;
+            text-align: center;
+        }
+
+        #gameOver .subtitle {
+            font-size: 24px;
+            margin-top: 20px;
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 255, 0, 0.2);
+            border: 2px solid #0f0;
+            border-radius: 10px;
+            color: #0f0;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+
+        .control-btn:active {
+            background: rgba(0, 255, 0, 0.4);
+        }
+
+        #installPrompt {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: #0f0;
+            padding: 30px;
+            border: 2px solid #0f0;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.5);
+        }
+
+        #installPrompt h2 {
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        #installPrompt button {
+            margin: 10px;
+            padding: 15px 30px;
+            font-size: 18px;
+            border: 2px solid #0f0;
+            border-radius: 8px;
+            cursor: pointer;
+            background: rgba(0, 255, 0, 0.2);
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+
+        #installPrompt button:hover {
+            background: rgba(0, 255, 0, 0.4);
+        }
+
+        @media (min-width: 768px) {
+            #controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui">
+        <div>SCORE: <span id="score">0</span></div>
+        <div>LIVES: <span id="lives">3</span></div>
+        <div>LEVEL: <span id="level">1</span></div>
+    </div>
+
+    <div id="gameOver">
+        <div>GAME OVER</div>
+        <div class="subtitle">Press SPACE or tap FIRE to restart</div>
+    </div>
+
+    <div id="controls">
+        <button class="control-btn" id="leftBtn">◄</button>
+        <button class="control-btn" id="fireBtn">●</button>
+        <button class="control-btn" id="rightBtn">►</button>
+    </div>
+
+    <div id="installPrompt">
+        <h2>Install Space Invaders?</h2>
+        <p>Play offline anytime!</p>
+        <button id="installBtn">Install</button>
+        <button id="cancelBtn">Not Now</button>
+    </div>
+
+    <script>
+        // PWA Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('invaders-sw.js')
+                .then(reg => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed'));
+        }
+
+        // Install prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installPrompt').style.display = 'block';
+        });
+
+        document.getElementById('installBtn').addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+            }
+            document.getElementById('installPrompt').style.display = 'none';
+        });
+
+        document.getElementById('cancelBtn').addEventListener('click', () => {
+            document.getElementById('installPrompt').style.display = 'none';
+        });
+
+        // Game Code
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game State
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let gameOver = false;
+        let gameStarted = true;
+
+        // Sound Generation
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playShoot() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        function playExplosion() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.type = 'sawtooth';
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.3);
+
+            gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+
+        function playHit() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.type = 'square';
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.05);
+        }
+
+        // Player
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 80,
+            width: 50,
+            height: 30,
+            speed: 5
+        };
+
+        // Bullets
+        let bullets = [];
+        const bulletSpeed = 7;
+        const bulletCooldown = 300;
+        let lastBulletTime = 0;
+
+        // Aliens
+        let aliens = [];
+        let alienDirection = 1;
+        let alienSpeed = 1;
+        let alienMoveDown = false;
+
+        // Alien bullets
+        let alienBullets = [];
+        const alienBulletSpeed = 3;
+
+        // Barriers
+        let barriers = [];
+
+        // Input
+        const keys = {};
+        let touchLeft = false;
+        let touchRight = false;
+        let touchFire = false;
+
+        // Initialize game
+        function initGame() {
+            score = 0;
+            lives = 3;
+            level = 1;
+            gameOver = false;
+            bullets = [];
+            alienBullets = [];
+            player.x = canvas.width / 2;
+            createAliens();
+            createBarriers();
+            updateUI();
+            document.getElementById('gameOver').style.display = 'none';
+        }
+
+        function createAliens() {
+            aliens = [];
+            const rows = 5;
+            const cols = 11;
+            const alienWidth = 40;
+            const alienHeight = 30;
+            const padding = 10;
+            const offsetX = (canvas.width - (cols * (alienWidth + padding))) / 2;
+            const offsetY = 80;
+
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    aliens.push({
+                        x: offsetX + col * (alienWidth + padding),
+                        y: offsetY + row * (alienHeight + padding),
+                        width: alienWidth,
+                        height: alienHeight,
+                        type: row < 1 ? 3 : row < 3 ? 2 : 1,
+                        alive: true,
+                        frame: 0
+                    });
+                }
+            }
+            alienSpeed = 1 + level * 0.3;
+        }
+
+        function createBarriers() {
+            barriers = [];
+            const barrierCount = 4;
+            const barrierWidth = 80;
+            const barrierHeight = 60;
+            const spacing = (canvas.width - barrierCount * barrierWidth) / (barrierCount + 1);
+
+            for (let i = 0; i < barrierCount; i++) {
+                const barrier = {
+                    x: spacing + i * (barrierWidth + spacing),
+                    y: canvas.height - 200,
+                    width: barrierWidth,
+                    height: barrierHeight,
+                    blocks: []
+                };
+
+                // Create block grid for barrier
+                const blockSize = 8;
+                for (let by = 0; by < barrierHeight; by += blockSize) {
+                    for (let bx = 0; bx < barrierWidth; bx += blockSize) {
+                        // Create rounded barrier shape
+                        const centerX = barrierWidth / 2;
+                        const dx = bx - centerX;
+                        const dy = by;
+                        const distance = Math.sqrt(dx * dx + dy * dy * 0.5);
+                        if (distance < barrierWidth / 2 && dy > barrierHeight / 4) {
+                            barrier.blocks.push({
+                                x: bx,
+                                y: by,
+                                size: blockSize,
+                                health: 3
+                            });
+                        }
+                    }
+                }
+                barriers.push(barrier);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('lives').textContent = lives;
+            document.getElementById('level').textContent = level;
+        }
+
+        // Draw functions
+        function drawPlayer() {
+            ctx.fillStyle = '#0f0';
+            ctx.fillRect(player.x - player.width / 2, player.y, player.width, player.height);
+
+            // Cannon
+            ctx.fillRect(player.x - 5, player.y - 10, 10, 10);
+
+            // Add some detail
+            ctx.fillStyle = '#0a0';
+            ctx.fillRect(player.x - player.width / 2 + 5, player.y + 5, player.width - 10, player.height - 10);
+        }
+
+        function drawAlien(alien) {
+            if (!alien.alive) return;
+
+            const colors = ['#f00', '#f80', '#ff0'];
+            ctx.fillStyle = colors[alien.type - 1];
+
+            const frame = Math.floor(Date.now() / 500) % 2;
+            const w = alien.width;
+            const h = alien.height;
+            const x = alien.x;
+            const y = alien.y;
+
+            // Simple alien shape
+            ctx.fillRect(x + w * 0.1, y, w * 0.8, h * 0.3);
+            ctx.fillRect(x, y + h * 0.3, w, h * 0.4);
+            ctx.fillRect(x + w * 0.1, y + h * 0.7, w * 0.3, h * 0.3);
+            ctx.fillRect(x + w * 0.6, y + h * 0.7, w * 0.3, h * 0.3);
+
+            // Eyes
+            ctx.fillStyle = '#000';
+            ctx.fillRect(x + w * 0.25, y + h * 0.4, w * 0.15, h * 0.2);
+            ctx.fillRect(x + w * 0.6, y + h * 0.4, w * 0.15, h * 0.2);
+
+            // Animate legs
+            if (frame === 1) {
+                ctx.fillStyle = colors[alien.type - 1];
+                ctx.fillRect(x + w * 0.15, y + h * 0.7, w * 0.2, h * 0.3);
+                ctx.fillRect(x + w * 0.65, y + h * 0.7, w * 0.2, h * 0.3);
+            }
+        }
+
+        function drawBullet(bullet) {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(bullet.x - 2, bullet.y, 4, 12);
+        }
+
+        function drawAlienBullet(bullet) {
+            ctx.fillStyle = '#f00';
+            ctx.fillRect(bullet.x - 2, bullet.y, 4, 12);
+        }
+
+        function drawBarriers() {
+            ctx.fillStyle = '#0f0';
+            barriers.forEach(barrier => {
+                barrier.blocks.forEach(block => {
+                    if (block.health > 0) {
+                        ctx.globalAlpha = block.health / 3;
+                        ctx.fillRect(
+                            barrier.x + block.x,
+                            barrier.y + block.y,
+                            block.size,
+                            block.size
+                        );
+                    }
+                });
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // Update functions
+        function updatePlayer() {
+            if (keys['ArrowLeft'] || keys['a'] || touchLeft) {
+                player.x -= player.speed;
+            }
+            if (keys['ArrowRight'] || keys['d'] || touchRight) {
+                player.x += player.speed;
+            }
+
+            // Keep player on screen
+            player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
+
+            // Update position for resize
+            player.y = canvas.height - 80;
+        }
+
+        function updateBullets() {
+            bullets = bullets.filter(bullet => {
+                bullet.y -= bulletSpeed;
+                return bullet.y > 0;
+            });
+        }
+
+        function updateAlienBullets() {
+            alienBullets = alienBullets.filter(bullet => {
+                bullet.y += alienBulletSpeed;
+                return bullet.y < canvas.height;
+            });
+        }
+
+        function updateAliens() {
+            let hitEdge = false;
+
+            aliens.forEach(alien => {
+                if (!alien.alive) return;
+
+                alien.x += alienSpeed * alienDirection;
+
+                if (alien.x <= 0 || alien.x + alien.width >= canvas.width) {
+                    hitEdge = true;
+                }
+            });
+
+            if (hitEdge) {
+                alienDirection *= -1;
+                aliens.forEach(alien => {
+                    if (alien.alive) {
+                        alien.y += 20;
+                        // Check if aliens reached player
+                        if (alien.y + alien.height >= player.y) {
+                            endGame();
+                        }
+                    }
+                });
+            }
+
+            // Random alien shooting
+            if (Math.random() < 0.02) {
+                const aliveAliens = aliens.filter(a => a.alive);
+                if (aliveAliens.length > 0) {
+                    const shooter = aliveAliens[Math.floor(Math.random() * aliveAliens.length)];
+                    alienBullets.push({
+                        x: shooter.x + shooter.width / 2,
+                        y: shooter.y + shooter.height
+                    });
+                }
+            }
+        }
+
+        function checkCollisions() {
+            // Bullet vs Aliens
+            bullets.forEach((bullet, bulletIndex) => {
+                aliens.forEach(alien => {
+                    if (alien.alive &&
+                        bullet.x >= alien.x &&
+                        bullet.x <= alien.x + alien.width &&
+                        bullet.y >= alien.y &&
+                        bullet.y <= alien.y + alien.height) {
+                        alien.alive = false;
+                        bullets.splice(bulletIndex, 1);
+                        score += alien.type * 10;
+                        updateUI();
+                        playExplosion();
+
+                        // Check if all aliens destroyed
+                        if (aliens.every(a => !a.alive)) {
+                            level++;
+                            updateUI();
+                            setTimeout(() => {
+                                createAliens();
+                            }, 1000);
+                        }
+                    }
+                });
+            });
+
+            // Bullets vs Barriers
+            bullets.forEach((bullet, bulletIndex) => {
+                barriers.forEach(barrier => {
+                    barrier.blocks.forEach(block => {
+                        if (block.health > 0 &&
+                            bullet.x >= barrier.x + block.x &&
+                            bullet.x <= barrier.x + block.x + block.size &&
+                            bullet.y >= barrier.y + block.y &&
+                            bullet.y <= barrier.y + block.y + block.size) {
+                            block.health--;
+                            bullets.splice(bulletIndex, 1);
+                        }
+                    });
+                });
+            });
+
+            // Alien bullets vs Barriers
+            alienBullets.forEach((bullet, bulletIndex) => {
+                barriers.forEach(barrier => {
+                    barrier.blocks.forEach(block => {
+                        if (block.health > 0 &&
+                            bullet.x >= barrier.x + block.x &&
+                            bullet.x <= barrier.x + block.x + block.size &&
+                            bullet.y >= barrier.y + block.y &&
+                            bullet.y <= barrier.y + block.y + block.size) {
+                            block.health--;
+                            alienBullets.splice(bulletIndex, 1);
+                        }
+                    });
+                });
+            });
+
+            // Alien bullets vs Player
+            alienBullets.forEach((bullet, bulletIndex) => {
+                if (bullet.x >= player.x - player.width / 2 &&
+                    bullet.x <= player.x + player.width / 2 &&
+                    bullet.y >= player.y &&
+                    bullet.y <= player.y + player.height) {
+                    alienBullets.splice(bulletIndex, 1);
+                    lives--;
+                    updateUI();
+                    playHit();
+
+                    if (lives <= 0) {
+                        endGame();
+                    }
+                }
+            });
+        }
+
+        function shoot() {
+            const now = Date.now();
+            if (now - lastBulletTime > bulletCooldown) {
+                bullets.push({
+                    x: player.x,
+                    y: player.y
+                });
+                lastBulletTime = now;
+                playShoot();
+            }
+        }
+
+        function endGame() {
+            gameOver = true;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        // Input handling
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if ((e.key === ' ' || e.key === 'Spacebar') && !gameOver) {
+                e.preventDefault();
+                shoot();
+            }
+            if ((e.key === ' ' || e.key === 'Spacebar') && gameOver) {
+                e.preventDefault();
+                initGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Touch controls
+        document.getElementById('leftBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchLeft = true;
+        });
+        document.getElementById('leftBtn').addEventListener('touchend', () => {
+            touchLeft = false;
+        });
+
+        document.getElementById('rightBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchRight = true;
+        });
+        document.getElementById('rightBtn').addEventListener('touchend', () => {
+            touchRight = false;
+        });
+
+        document.getElementById('fireBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameOver) {
+                shoot();
+            } else {
+                initGame();
+            }
+        });
+
+        // Mouse controls for desktop
+        document.getElementById('leftBtn').addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            touchLeft = true;
+        });
+        document.getElementById('leftBtn').addEventListener('mouseup', () => {
+            touchLeft = false;
+        });
+
+        document.getElementById('rightBtn').addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            touchRight = true;
+        });
+        document.getElementById('rightBtn').addEventListener('mouseup', () => {
+            touchRight = false;
+        });
+
+        document.getElementById('fireBtn').addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            if (!gameOver) {
+                shoot();
+            } else {
+                initGame();
+            }
+        });
+
+        // Game loop
+        function gameLoop() {
+            // Clear canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw stars background
+            ctx.fillStyle = '#fff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 137.5) % canvas.width;
+                const y = (i * 217.3) % canvas.height;
+                ctx.fillRect(x, y, 2, 2);
+            }
+
+            if (!gameOver) {
+                updatePlayer();
+                updateBullets();
+                updateAlienBullets();
+                updateAliens();
+                checkCollisions();
+            }
+
+            drawBarriers();
+            drawPlayer();
+            bullets.forEach(drawBullet);
+            alienBullets.forEach(drawAlienBullet);
+            aliens.forEach(drawAlien);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        initGame();
+        gameLoop();
+    </script>
+<!-- LenaOS language support: generated by scripts/gen_i18n.py from
+     system/i18n/catalogue.txt. Do not edit by hand. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;
+border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<select id="lenaosLang" class="lenaos-lang" aria-label="Language"></select>
+<script>
+(function(){
+var PHRASES={"Welcome": {"en": "Welcome", "es": "Bienvenido", "de": "Willkommen", "fr": "Bienvenue", "pt": "Bem-vindo", "it": "Benvenuto", "nl": "Welkom", "pl": "Witaj", "ru": "Добро пожаловать", "zh": "欢迎", "ja": "ようこそ"}, "Settings": {"en": "Settings", "es": "Ajustes", "de": "Einstellungen", "fr": "Paramètres", "pt": "Definições", "it": "Impostazioni", "nl": "Instellingen", "pl": "Ustawienia", "ru": "Настройки", "zh": "设置", "ja": "設定"}, "Shut down": {"en": "Shut down", "es": "Apagar", "de": "Herunterfahren", "fr": "Éteindre", "pt": "Desligar", "it": "Spegnere", "nl": "Afsluiten", "pl": "Wyłącz", "ru": "Выключить", "zh": "关机", "ja": "シャットダウン"}, "Restart": {"en": "Restart", "es": "Reiniciar", "de": "Neustart", "fr": "Redémarrer", "pt": "Reiniciar", "it": "Riavvia", "nl": "Herstarten", "pl": "Uruchom ponownie", "ru": "Перезагрузить", "zh": "重启", "ja": "再起動"}, "Sleep": {"en": "Sleep", "es": "Reposo", "de": "Ruhezustand", "fr": "Veille", "pt": "Suspender", "it": "Sospensione", "nl": "Slaapstand", "pl": "Uśpienie", "ru": "Сон", "zh": "睡眠", "ja": "スリープ"}, "Copy": {"en": "Copy", "es": "Copiar", "de": "Kopieren", "fr": "Copier", "pt": "Copiar", "it": "Copia", "nl": "Kopiëren", "pl": "Kopiuj", "ru": "Копировать", "zh": "复制", "ja": "コピー"}, "Paste": {"en": "Paste", "es": "Pegar", "de": "Einfügen", "fr": "Coller", "pt": "Colar", "it": "Incolla", "nl": "Plakken", "pl": "Wklej", "ru": "Вставить", "zh": "粘贴", "ja": "貼り付け"}, "Cut": {"en": "Cut", "es": "Cortar", "de": "Ausschneiden", "fr": "Couper", "pt": "Cortar", "it": "Taglia", "nl": "Knippen", "pl": "Wytnij", "ru": "Вырезать", "zh": "剪切", "ja": "切り取り"}, "Print": {"en": "Print", "es": "Imprimir", "de": "Drucken", "fr": "Imprimer", "pt": "Imprimir", "it": "Stampa", "nl": "Afdrukken", "pl": "Drukuj", "ru": "Печать", "zh": "打印", "ja": "印刷"}, "File": {"en": "File", "es": "Archivo", "de": "Datei", "fr": "Fichier", "pt": "Ficheiro", "it": "File", "nl": "Bestand", "pl": "Plik", "ru": "Файл", "zh": "文件", "ja": "ファイル"}, "Edit": {"en": "Edit", "es": "Editar", "de": "Bearbeiten", "fr": "Modifier", "pt": "Editar", "it": "Modifica", "nl": "Bewerken", "pl": "Edytuj", "ru": "Правка", "zh": "编辑", "ja": "編集"}, "View": {"en": "View", "es": "Ver", "de": "Ansicht", "fr": "Affichage", "pt": "Ver", "it": "Vista", "nl": "Weergave", "pl": "Widok", "ru": "Вид", "zh": "查看", "ja": "表示"}, "Help": {"en": "Help", "es": "Ayuda", "de": "Hilfe", "fr": "Aide", "pt": "Ajuda", "it": "Aiuto", "nl": "Help", "pl": "Pomoc", "ru": "Справка", "zh": "帮助", "ja": "ヘルプ"}, "Search": {"en": "Search", "es": "Buscar", "de": "Suchen", "fr": "Rechercher", "pt": "Pesquisar", "it": "Cerca", "nl": "Zoeken", "pl": "Wyszukaj", "ru": "Поиск", "zh": "搜索", "ja": "検索"}, "Save": {"en": "Save", "es": "Guardar", "de": "Speichern", "fr": "Enregistrer", "pt": "Guardar", "it": "Salva", "nl": "Opslaan", "pl": "Zapisz", "ru": "Сохранить", "zh": "保存", "ja": "保存"}, "Open": {"en": "Open", "es": "Abrir", "de": "Öffnen", "fr": "Ouvrir", "pt": "Abrir", "it": "Apri", "nl": "Openen", "pl": "Otwórz", "ru": "Открыть", "zh": "打开", "ja": "開く"}, "Close": {"en": "Close", "es": "Cerrar", "de": "Schließen", "fr": "Fermer", "pt": "Fechar", "it": "Chiudi", "nl": "Sluiten", "pl": "Zamknij", "ru": "Закрыть", "zh": "关闭", "ja": "閉じる"}, "Cancel": {"en": "Cancel", "es": "Cancelar", "de": "Abbrechen", "fr": "Annuler", "pt": "Cancelar", "it": "Annulla", "nl": "Annuleren", "pl": "Anuluj", "ru": "Отмена", "zh": "取消", "ja": "キャンセル"}, "OK": {"en": "OK", "es": "Aceptar", "de": "OK", "fr": "OK", "pt": "OK", "it": "OK", "nl": "OK", "pl": "OK", "ru": "ОК", "zh": "确定", "ja": "OK"}, "Delete": {"en": "Delete", "es": "Eliminar", "de": "Löschen", "fr": "Supprimer", "pt": "Eliminar", "it": "Elimina", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "删除", "ja": "削除"}, "Rename": {"en": "Rename", "es": "Renombrar", "de": "Umbenennen", "fr": "Renommer", "pt": "Renomear", "it": "Rinomina", "nl": "Hernoemen", "pl": "Zmień nazwę", "ru": "Переименовать", "zh": "重命名", "ja": "名前の変更"}, "New": {"en": "New", "es": "Nuevo", "de": "Neu", "fr": "Nouveau", "pt": "Novo", "it": "Nuovo", "nl": "Nieuw", "pl": "Nowy", "ru": "Новый", "zh": "新建", "ja": "新規"}, "Back": {"en": "Back", "es": "Atrás", "de": "Zurück", "fr": "Retour", "pt": "Voltar", "it": "Indietro", "nl": "Terug", "pl": "Wstecz", "ru": "Назад", "zh": "返回", "ja": "戻る"}, "Home": {"en": "Home", "es": "Inicio", "de": "Startseite", "fr": "Accueil", "pt": "Início", "it": "Home", "nl": "Home", "pl": "Strona główna", "ru": "Главная", "zh": "主页", "ja": "ホーム"}, "Refresh": {"en": "Refresh", "es": "Actualizar", "de": "Aktualisieren", "fr": "Actualiser", "pt": "Atualizar", "it": "Aggiorna", "nl": "Vernieuwen", "pl": "Odśwież", "ru": "Обновить", "zh": "刷新", "ja": "更新"}, "Install": {"en": "Install", "es": "Instalar", "de": "Installieren", "fr": "Installer", "pt": "Instalar", "it": "Installa", "nl": "Installeren", "pl": "Instaluj", "ru": "Установить", "zh": "安装", "ja": "インストール"}, "Update": {"en": "Update", "es": "Actualizar", "de": "Aktualisieren", "fr": "Mettre à jour", "pt": "Atualizar", "it": "Aggiorna", "nl": "Bijwerken", "pl": "Aktualizuj", "ru": "Обновить", "zh": "更新", "ja": "アップデート"}, "Language": {"en": "Language", "es": "Idioma", "de": "Sprache", "fr": "Langue", "pt": "Idioma", "it": "Lingua", "nl": "Taal", "pl": "Język", "ru": "Язык", "zh": "语言", "ja": "言語"}, "Keyboard": {"en": "Keyboard", "es": "Teclado", "de": "Tastatur", "fr": "Clavier", "pt": "Teclado", "it": "Tastiera", "nl": "Toetsenbord", "pl": "Klawiatura", "ru": "Клавиатура", "zh": "键盘", "ja": "キーボード"}, "Weather": {"en": "Weather", "es": "Tiempo", "de": "Wetter", "fr": "Météo", "pt": "Tempo", "it": "Meteo", "nl": "Weer", "pl": "Pogoda", "ru": "Погода", "zh": "天气", "ja": "天気"}, "Calendar": {"en": "Calendar", "es": "Calendario", "de": "Kalender", "fr": "Calendrier", "pt": "Calendário", "it": "Calendario", "nl": "Kalender", "pl": "Kalendarz", "ru": "Календарь", "zh": "日历", "ja": "カレンダー"}, "Clock": {"en": "Clock", "es": "Reloj", "de": "Uhr", "fr": "Horloge", "pt": "Relógio", "it": "Orologio", "nl": "Klok", "pl": "Zegar", "ru": "Часы", "zh": "时钟", "ja": "時計"}, "Photos": {"en": "Photos", "es": "Fotos", "de": "Fotos", "fr": "Photos", "pt": "Fotografias", "it": "Foto", "nl": "Foto's", "pl": "Zdjęcia", "ru": "Фотографии", "zh": "照片", "ja": "写真"}, "Music": {"en": "Music", "es": "Música", "de": "Musik", "fr": "Musique", "pt": "Música", "it": "Musica", "nl": "Muziek", "pl": "Muzyka", "ru": "Музыка", "zh": "音乐", "ja": "音楽"}, "Email": {"en": "Email", "es": "Correo", "de": "E-Mail", "fr": "E-mail", "pt": "E-mail", "it": "E-mail", "nl": "E-mail", "pl": "Poczta", "ru": "Почта", "zh": "邮件", "ja": "メール"}, "Notes": {"en": "Notes", "es": "Notas", "de": "Notizen", "fr": "Notes", "pt": "Notas", "it": "Note", "nl": "Notities", "pl": "Notatki", "ru": "Заметки", "zh": "笔记", "ja": "メモ"}, "Calculator": {"en": "Calculator", "es": "Calculadora", "de": "Rechner", "fr": "Calculatrice", "pt": "Calculadora", "it": "Calcolatrice", "nl": "Rekenmachine", "pl": "Kalkulator", "ru": "Калькулятор", "zh": "计算器", "ja": "電卓"}, "Browser": {"en": "Browser", "es": "Navegador", "de": "Browser", "fr": "Navigateur", "pt": "Navegador", "it": "Browser", "nl": "Browser", "pl": "Przeglądarka", "ru": "Браузер", "zh": "浏览器", "ja": "ブラウザ"}, "Desktop": {"en": "Desktop", "es": "Escritorio", "de": "Desktop", "fr": "Bureau", "pt": "Ambiente de trabalho", "it": "Desktop", "nl": "Bureaublad", "pl": "Pulpit", "ru": "Рабочий стол", "zh": "桌面", "ja": "デスクトップ"}, "Apps": {"en": "Apps", "es": "Aplicaciones", "de": "Apps", "fr": "Applications", "pt": "Aplicações", "it": "App", "nl": "Apps", "pl": "Aplikacje", "ru": "Приложения", "zh": "应用", "ja": "アプリ"}, "Games": {"en": "Games", "es": "Juegos", "de": "Spiele", "fr": "Jeux", "pt": "Jogos", "it": "Giochi", "nl": "Games", "pl": "Gry", "ru": "Игры", "zh": "游戏", "ja": "ゲーム"}, "Score": {"en": "Score", "es": "Puntuación", "de": "Punktestand", "fr": "Score", "pt": "Pontuação", "it": "Punteggio", "nl": "Score", "pl": "Wynik", "ru": "Счёт", "zh": "分数", "ja": "スコア"}, "New game": {"en": "New game", "es": "Nueva partida", "de": "Neues Spiel", "fr": "Nouvelle partie", "pt": "Novo jogo", "it": "Nuova partita", "nl": "Nieuw spel", "pl": "Nowa gra", "ru": "Новая игра", "zh": "新游戏", "ja": "新しいゲーム"}, "Pause": {"en": "Pause", "es": "Pausa", "de": "Pause", "fr": "Pause", "pt": "Pausa", "it": "Pausa", "nl": "Pauze", "pl": "Pauza", "ru": "Пауза", "zh": "暂停", "ja": "一時停止"}, "Resume": {"en": "Resume", "es": "Continuar", "de": "Fortsetzen", "fr": "Reprendre", "pt": "Continuar", "it": "Riprendi", "nl": "Hervatten", "pl": "Wznów", "ru": "Продолжить", "zh": "继续", "ja": "再開"}, "Level": {"en": "Level", "es": "Nivel", "de": "Level", "fr": "Niveau", "pt": "Nível", "it": "Livello", "nl": "Niveau", "pl": "Poziom", "ru": "Уровень", "zh": "等级", "ja": "レベル"}, "Lives": {"en": "Lives", "es": "Vidas", "de": "Leben", "fr": "Vies", "pt": "Vidas", "it": "Vite", "nl": "Levens", "pl": "Życia", "ru": "Жизни", "zh": "生命", "ja": "ライフ"}, "Time": {"en": "Time", "es": "Hora", "de": "Zeit", "fr": "Heure", "pt": "Hora", "it": "Ora", "nl": "Tijd", "pl": "Czas", "ru": "Время", "zh": "时间", "ja": "時間"}, "Date": {"en": "Date", "es": "Fecha", "de": "Datum", "fr": "Date", "pt": "Data", "it": "Data", "nl": "Datum", "pl": "Data", "ru": "Дата", "zh": "日期", "ja": "日付"}, "Today": {"en": "Today", "es": "Hoy", "de": "Heute", "fr": "Aujourd'hui", "pt": "Hoje", "it": "Oggi", "nl": "Vandaag", "pl": "Dzisiaj", "ru": "Сегодня", "zh": "今天", "ja": "今日"}, "Tomorrow": {"en": "Tomorrow", "es": "Mañana", "de": "Morgen", "fr": "Demain", "pt": "Amanhã", "it": "Domani", "nl": "Morgen", "pl": "Jutro", "ru": "Завтра", "zh": "明天", "ja": "明日"}, "Yes": {"en": "Yes", "es": "Sí", "de": "Ja", "fr": "Oui", "pt": "Sim", "it": "Sì", "nl": "Ja", "pl": "Tak", "ru": "Да", "zh": "是", "ja": "はい"}, "No": {"en": "No", "es": "No", "de": "Nein", "fr": "Non", "pt": "Não", "it": "No", "nl": "Nee", "pl": "Nie", "ru": "Нет", "zh": "否", "ja": "いいえ"}, "On": {"en": "On", "es": "Activado", "de": "Ein", "fr": "Activé", "pt": "Ligado", "it": "Attivo", "nl": "Aan", "pl": "Włączone", "ru": "Вкл", "zh": "开", "ja": "オン"}, "Off": {"en": "Off", "es": "Desactivado", "de": "Aus", "fr": "Désactivé", "pt": "Desligado", "it": "Disattivo", "nl": "Uit", "pl": "Wyłączone", "ru": "Выкл", "zh": "关", "ja": "オフ"}, "Volume": {"en": "Volume", "es": "Volumen", "de": "Lautstärke", "fr": "Volume", "pt": "Volume", "it": "Volume", "nl": "Volume", "pl": "Głośność", "ru": "Громкость", "zh": "音量", "ja": "音量"}, "Brightness": {"en": "Brightness", "es": "Brillo", "de": "Helligkeit", "fr": "Luminosité", "pt": "Brilho", "it": "Luminosità", "nl": "Helderheid", "pl": "Jasność", "ru": "Яркость", "zh": "亮度", "ja": "明るさ"}, "Network": {"en": "Network", "es": "Red", "de": "Netzwerk", "fr": "Réseau", "pt": "Rede", "it": "Rete", "nl": "Netwerk", "pl": "Sieć", "ru": "Сеть", "zh": "网络", "ja": "ネットワーク"}, "Battery": {"en": "Battery", "es": "Batería", "de": "Akku", "fr": "Batterie", "pt": "Bateria", "it": "Batteria", "nl": "Batterij", "pl": "Bateria", "ru": "Батарея", "zh": "电池", "ja": "バッテリー"}, "User": {"en": "User", "es": "Usuario", "de": "Benutzer", "fr": "Utilisateur", "pt": "Utilizador", "it": "Utente", "nl": "Gebruiker", "pl": "Użytkownik", "ru": "Пользователь", "zh": "用户", "ja": "ユーザー"}, "Password": {"en": "Password", "es": "Contraseña", "de": "Passwort", "fr": "Mot de passe", "pt": "Palavra-passe", "it": "Password", "nl": "Wachtwoord", "pl": "Hasło", "ru": "Пароль", "zh": "密码", "ja": "パスワード"}, "Log in": {"en": "Log in", "es": "Iniciar sesión", "de": "Anmelden", "fr": "Se connecter", "pt": "Iniciar sessão", "it": "Accedi", "nl": "Inloggen", "pl": "Zaloguj się", "ru": "Войти", "zh": "登录", "ja": "ログイン"}, "Log out": {"en": "Log out", "es": "Cerrar sesión", "de": "Abmelden", "fr": "Se déconnecter", "pt": "Terminar sessão", "it": "Esci", "nl": "Uitloggen", "pl": "Wyloguj się", "ru": "Выйти", "zh": "退出", "ja": "ログアウト"}, "Lock": {"en": "Lock", "es": "Bloquear", "de": "Sperren", "fr": "Verrouiller", "pt": "Bloquear", "it": "Blocca", "nl": "Vergrendelen", "pl": "Zablokuj", "ru": "Заблокировать", "zh": "锁定", "ja": "ロック"}, "Error": {"en": "Error", "es": "Error", "de": "Fehler", "fr": "Erreur", "pt": "Erro", "it": "Errore", "nl": "Fout", "pl": "Błąd", "ru": "Ошибка", "zh": "错误", "ja": "エラー"}, "Loading": {"en": "Loading", "es": "Cargando", "de": "Lädt", "fr": "Chargement", "pt": "A carregar", "it": "Caricamento", "nl": "Laden", "pl": "Ładowanie", "ru": "Загрузка", "zh": "加载中", "ja": "読み込み中"}, "Ready": {"en": "Ready", "es": "Listo", "de": "Bereit", "fr": "Prêt", "pt": "Pronto", "it": "Pronto", "nl": "Gereed", "pl": "Gotowe", "ru": "Готово", "zh": "就绪", "ja": "準備完了"}, "Done": {"en": "Done", "es": "Hecho", "de": "Fertig", "fr": "Terminé", "pt": "Concluído", "it": "Fatto", "nl": "Klaar", "pl": "Gotowe", "ru": "Готово", "zh": "完成", "ja": "完了"}, "Add": {"en": "Add", "es": "Añadir", "de": "Hinzufügen", "fr": "Ajouter", "pt": "Adicionar", "it": "Aggiungi", "nl": "Toevoegen", "pl": "Dodaj", "ru": "Добавить", "zh": "添加", "ja": "追加"}, "Remove": {"en": "Remove", "es": "Quitar", "de": "Entfernen", "fr": "Retirer", "pt": "Remover", "it": "Rimuovi", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "移除", "ja": "削除"}, "Temperature": {"en": "Temperature", "es": "Temperatura", "de": "Temperatur", "fr": "Température", "pt": "Temperatura", "it": "Temperatura", "nl": "Temperatuur", "pl": "Temperatura", "ru": "Температура", "zh": "温度", "ja": "気温"}, "Change": {"en": "Change", "es": "Cambiar", "de": "Ändern", "fr": "Changer", "pt": "Alterar", "it": "Modifica", "nl": "Wijzigen", "pl": "Zmień", "ru": "Изменить", "zh": "更改", "ja": "変更"}, "Game over": {"en": "Game over", "es": "Fin del juego", "de": "Spiel vorbei", "fr": "Partie terminée", "pt": "Fim do jogo", "it": "Fine della partita", "nl": "Game over", "pl": "Koniec gry", "ru": "Игра окончена", "zh": "游戏结束", "ja": "ゲームオーバー"}, "You win": {"en": "You win", "es": "Has ganado", "de": "Du gewinnst", "fr": "Vous gagnez", "pt": "Você venceu", "it": "Hai vinto", "nl": "Je wint", "pl": "Wygrana", "ru": "Вы выиграли", "zh": "你赢了", "ja": "勝ちました"}, "You lose": {"en": "You lose", "es": "Has perdido", "de": "Du verlierst", "fr": "Vous perdez", "pt": "Você perdeu", "it": "Hai perso", "nl": "Je verliest", "pl": "Przegrana", "ru": "Вы проиграли", "zh": "你输了", "ja": "負けました"}, "Start": {"en": "Start", "es": "Empezar", "de": "Start", "fr": "Commencer", "pt": "Começar", "it": "Inizia", "nl": "Start", "pl": "Start", "ru": "Старт", "zh": "开始", "ja": "スタート"}, "Undo": {"en": "Undo", "es": "Deshacer", "de": "Rückgängig", "fr": "Annuler", "pt": "Desfazer", "it": "Annulla", "nl": "Ongedaan maken", "pl": "Cofnij", "ru": "Отменить", "zh": "撤销", "ja": "元に戻す"}, "Hint": {"en": "Hint", "es": "Pista", "de": "Hinweis", "fr": "Indice", "pt": "Dica", "it": "Suggerimento", "nl": "Hint", "pl": "Podpowiedź", "ru": "Подсказка", "zh": "提示", "ja": "ヒント"}, "Moves": {"en": "Moves", "es": "Movimientos", "de": "Züge", "fr": "Coups", "pt": "Jogadas", "it": "Mosse", "nl": "Zetten", "pl": "Ruchy", "ru": "Ходы", "zh": "步数", "ja": "手数"}, "Best": {"en": "Best", "es": "Mejor", "de": "Bestleistung", "fr": "Meilleur", "pt": "Melhor", "it": "Migliore", "nl": "Beste", "pl": "Najlepszy", "ru": "Лучший", "zh": "最佳", "ja": "ベスト"}, "Easy": {"en": "Easy", "es": "Fácil", "de": "Leicht", "fr": "Facile", "pt": "Fácil", "it": "Facile", "nl": "Makkelijk", "pl": "Łatwy", "ru": "Лёгкий", "zh": "简单", "ja": "簡単"}, "Medium": {"en": "Medium", "es": "Medio", "de": "Mittel", "fr": "Moyen", "pt": "Médio", "it": "Medio", "nl": "Gemiddeld", "pl": "Średni", "ru": "Средний", "zh": "中等", "ja": "普通"}, "Hard": {"en": "Hard", "es": "Difícil", "de": "Schwer", "fr": "Difficile", "pt": "Difícil", "it": "Difficile", "nl": "Moeilijk", "pl": "Trudny", "ru": "Сложный", "zh": "困难", "ja": "難しい"}, "Player": {"en": "Player", "es": "Jugador", "de": "Spieler", "fr": "Joueur", "pt": "Jogador", "it": "Giocatore", "nl": "Speler", "pl": "Gracz", "ru": "Игрок", "zh": "玩家", "ja": "プレイヤー"}}, FLAGS={"en": "🇬🇧 English", "es": "🇪🇸 Español", "de": "🇩🇪 Deutsch", "fr": "🇫🇷 Français", "pt": "🇵🇹 Português", "it": "🇮🇹 Italiano", "nl": "🇳🇱 Nederlands", "pl": "🇵🇱 Polski", "ru": "🇷🇺 Русский", "zh": "🇨🇳 中文", "ja": "🇯🇵 日本語"};
+var sel=document.getElementById('lenaosLang');
+Object.keys(FLAGS).forEach(function(k){var o=document.createElement('option');
+o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+var lang=localStorage.getItem('lenaos-lang')||
+ (navigator.language||'en').slice(0,2);
+if(!FLAGS[lang])lang='en';
+sel.value=lang;
+
+function tr(node){
+ if(node.nodeType===3){
+   var t=node.nodeValue, key=t.trim();
+   if(PHRASES[key]){
+     if(!node._lenaosOrig)node._lenaosOrig=key;
+     var src=node._lenaosOrig;
+     node.nodeValue=t.replace(key,PHRASES[src][lang]||src);
+   }
+ }else if(node.childNodes){
+   for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+ }
+}
+function apply(){document.documentElement.lang=lang;tr(document.body);}
+sel.onchange=function(){lang=sel.value;
+ localStorage.setItem('lenaos-lang',lang);apply();};
+if(window.MutationObserver){new MutationObserver(function(m){m.forEach(function(x){
+ x.addedNodes.forEach(tr);});}).observe(document.body,
+ {childList:true,subtree:true});}
+apply();
+})();
+</script>
+</body>
+</html>

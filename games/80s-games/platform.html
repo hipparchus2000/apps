@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="A classic platformer game with coins and portals">
+<meta name="theme-color" content="#667eea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Platform">
+<link rel="manifest" href="./platform.manifest.json">
+<title>Platform Adventure</title>
+<style>
+  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #222; font-family: Arial; }
+  canvas { border: 3px solid #444; }
+  #info { position: absolute; top: 20px; color: white; font-size: 24px; }
+</style>
+</head>
+<body>
+<div id="info">Coins: <span id="coins">0</span> | Reach the GOLD PORTAL!</div>
+<canvas id="game" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const coinText = document.getElementById('coins');
+
+// Game state
+let keys = {};
+let coins = 0;
+let gameWon = false;
+let currentLevel = 1;
+
+// Audio context for 8-bit music
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let musicPlaying = false;
+let musicTimeout = null;
+
+// 8-bit platformer music generator
+function playNote(frequency, startTime, duration, type = 'square') {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.value = frequency;
+
+  gain.gain.setValueAtTime(0.1, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+function playChiptune() {
+  if (!musicPlaying) return;
+
+  const now = audioCtx.currentTime;
+  const beat = 0.15; // Tempo
+
+  // Melody notes (frequencies in Hz)
+  const melody = [
+    523.25, 659.25, 783.99, 659.25, 523.25, 659.25, 783.99, 1046.5, // Main theme
+    587.33, 698.46, 880.00, 698.46, 587.33, 698.46, 880.00, 1174.7, // Variation
+    523.25, 659.25, 783.99, 659.25, 523.25, 659.25, 783.99, 1046.5,
+    493.88, 587.33, 739.99, 880.00, 739.99, 587.33, 523.25, 493.88
+  ];
+
+  // Bass line
+  const bass = [261.63, 261.63, 329.63, 329.63, 293.66, 293.66, 246.94, 246.94];
+
+  // Play melody
+  melody.forEach((freq, i) => {
+    playNote(freq, now + i * beat, beat * 0.9, 'square');
+  });
+
+  // Play bass (lower octave, longer notes)
+  bass.forEach((freq, i) => {
+    playNote(freq * 0.5, now + i * beat * 4, beat * 3.8, 'triangle');
+  });
+
+  // Loop the music
+  if (musicPlaying) {
+    musicTimeout = setTimeout(() => playChiptune(), melody.length * beat * 1000);
+  }
+}
+
+// Start music on first user interaction
+function startMusic() {
+  if (!musicPlaying) {
+    musicPlaying = true;
+    audioCtx.resume();
+    playChiptune();
+  }
+}
+
+// Stop music
+function stopMusic() {
+  musicPlaying = false;
+  if (musicTimeout) {
+    clearTimeout(musicTimeout);
+    musicTimeout = null;
+  }
+}
+
+// Sound effect for collecting coins
+function playCoinSound() {
+  const now = audioCtx.currentTime;
+  const notes = [523.25, 659.25, 783.99]; // C, E, G - ascending arpeggio
+  notes.forEach((freq, i) => {
+    playNote(freq, now + i * 0.05, 0.08, 'square');
+  });
+}
+
+// Sound effect for winning
+function playWinSound() {
+  const now = audioCtx.currentTime;
+  const victoryMelody = [
+    523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0 // Ascending victory fanfare
+  ];
+  victoryMelody.forEach((freq, i) => {
+    playNote(freq, now + i * 0.1, 0.15, 'square');
+  });
+  // Add some bass notes
+  playNote(261.63, now, 0.3, 'triangle');
+  playNote(329.63, now + 0.3, 0.3, 'triangle');
+  playNote(392.00, now + 0.6, 0.4, 'triangle');
+}
+
+// Sound effect for falling "ahhhggg"
+function playFallSound() {
+  const now = audioCtx.currentTime;
+  const duration = 0.8;
+
+  // Descending pitch to simulate falling scream
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(800, now); // Start high
+  osc.frequency.exponentialRampToValueAtTime(200, now + duration); // Drop low
+
+  // Fade out
+  gain.gain.setValueAtTime(0.15, now);
+  gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+// Player
+const player = {
+  x: 50, y: 200, width: 30, height: 30,
+  velX: 0, velY: 0,
+  speed: 5, jumpPower: 12,
+  grounded: false, color: '#4CAF50'
+};
+
+// Level data
+const levels = {
+  1: {
+    platforms: [
+      {x: 0, y: 350, width: 200, height: 50},
+      {x: 250, y: 300, width: 150, height: 20},
+      {x: 450, y: 250, width: 100, height: 20},
+      {x: 600, y: 200, width: 150, height: 20},
+      {x: 350, y: 150, width: 100, height: 20},
+      {x: 0, y: 100, width: 150, height: 20},
+      {x: 700, y: 350, width: 100, height: 50}
+    ],
+    coins: [
+      {x: 300, y: 260, width: 20, height: 20, collected: false},
+      {x: 480, y: 210, width: 20, height: 20, collected: false},
+      {x: 650, y: 160, width: 20, height: 20, collected: false},
+      {x: 50, y: 60, width: 20, height: 20, collected: false},
+      {x: 400, y: 110, width: 20, height: 20, collected: false}
+    ],
+    goal: {x: 720, y: 300, width: 40, height: 50},
+    background: '#87CEEB'
+  },
+  2: {
+    platforms: [
+      {x: 0, y: 380, width: 800, height: 20}, // Floor
+      {x: 0, y: 0, width: 20, height: 400}, // Left wall
+      {x: 780, y: 0, width: 20, height: 400}, // Right wall
+      {x: 100, y: 300, width: 80, height: 60, color: '#8B4513'}, // Sofa
+      {x: 300, y: 320, width: 60, height: 60, color: '#654321'}, // Table
+      {x: 500, y: 250, width: 100, height: 20}, // Upper platform
+      {x: 650, y: 180, width: 100, height: 20}, // Stairs
+      {x: 650, y: 220, width: 100, height: 20}
+    ],
+    coins: [
+      {x: 120, y: 260, width: 20, height: 20, collected: false},
+      {x: 320, y: 280, width: 20, height: 20, collected: false},
+      {x: 520, y: 210, width: 20, height: 20, collected: false},
+      {x: 670, y: 140, width: 20, height: 20, collected: false},
+      {x: 400, y: 100, width: 20, height: 20, collected: false}
+    ],
+    goal: {x: 700, y: 130, width: 40, height: 50},
+    background: '#2C1810',
+    lift: {x: 400, y: 300, width: 60, height: 15, velY: -2, minY: 100, maxY: 340}
+  }
+};
+
+// Current level references
+let platforms = levels[1].platforms;
+let coinArray = levels[1].coins;
+let goal = levels[1].goal;
+let lift = null;
+
+// Input handling
+document.addEventListener('keydown', (e) => {
+  startMusic();
+  keys[e.key] = true;
+});
+document.addEventListener('keyup', (e) => keys[e.key] = false);
+
+// Load level
+function loadLevel(levelNum) {
+  currentLevel = levelNum;
+  const level = levels[levelNum];
+  platforms = level.platforms;
+  coinArray = level.coins;
+  goal = level.goal;
+  lift = level.lift ? {...level.lift} : null;
+
+  // Reset player
+  player.x = 50;
+  player.y = 200;
+  player.velX = 0;
+  player.velY = 0;
+
+  // Reset game state
+  gameWon = false;
+  coins = 0;
+  coinText.textContent = coins;
+
+  // Restart music
+  if (!musicPlaying) {
+    musicPlaying = true;
+    playChiptune();
+  }
+}
+
+// Collision detection
+function checkCollision(rect1, rect2) {
+  return rect1.x < rect2.x + rect2.width &&
+         rect1.x + rect1.width > rect2.x &&
+         rect1.y < rect2.y + rect2.height &&
+         rect1.y + rect1.height > rect2.y;
+}
+
+// Game loop
+function gameLoop() {
+  if (gameWon) return;
+
+  // Clear canvas with level background
+  ctx.fillStyle = levels[currentLevel].background;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Update lift if it exists
+  if (lift) {
+    lift.y += lift.velY;
+    if (lift.y <= lift.minY || lift.y >= lift.maxY) {
+      lift.velY *= -1; // Reverse direction
+    }
+  }
+  
+  // Player movement
+  if (keys['ArrowLeft']) player.velX = -player.speed;
+  else if (keys['ArrowRight']) player.velX = player.speed;
+  else player.velX *= 0.8; // Friction
+  
+  if (keys[' '] && player.grounded) {
+    player.velY = -player.jumpPower;
+  }
+  
+  // Gravity
+  player.velY += 0.5;
+  
+  // Update position
+  player.x += player.velX;
+  player.y += player.velY;
+  
+  // Collision with platforms (including lift)
+  player.grounded = false;
+  const allPlatforms = lift ? [...platforms, lift] : platforms;
+
+  allPlatforms.forEach(p => {
+    if (checkCollision(player, p)) {
+      // Landing on top
+      if (player.velY > 0 && player.y < p.y) {
+        player.y = p.y - player.height;
+        player.velY = 0;
+        player.grounded = true;
+        // Move with lift
+        if (p === lift) {
+          player.y += lift.velY;
+        }
+      }
+      // Hitting from below
+      else if (player.velY < 0 && player.y > p.y) {
+        player.y = p.y + p.height;
+        player.velY = 0;
+      }
+      // Side collisions
+      else if (player.velX > 0 && player.x < p.x) {
+        player.x = p.x - player.width;
+      } else if (player.velX < 0 && player.x > p.x) {
+        player.x = p.x + p.width;
+      }
+    }
+  });
+  
+  // Keep player in bounds
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+  if (player.y > canvas.height) {
+    playFallSound(); // Play falling scream
+    player.x = 50; player.y = 200; // Respawn
+    player.velX = 0; player.velY = 0; // Reset velocity
+  }
+  
+  // Draw platforms
+  platforms.forEach(p => {
+    ctx.fillStyle = p.color || '#8B4513';
+    ctx.fillRect(p.x, p.y, p.width, p.height);
+  });
+
+  // Draw lift
+  if (lift) {
+    ctx.fillStyle = '#666';
+    ctx.fillRect(lift.x, lift.y, lift.width, lift.height);
+    // Lift cable
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lift.x + lift.width/2, 0);
+    ctx.lineTo(lift.x + lift.width/2, lift.y);
+    ctx.stroke();
+  }
+  
+  // Draw coins
+  coinArray.forEach(coin => {
+    if (!coin.collected) {
+      // 3D rotation around vertical axis
+      const time = Date.now() / 500;
+      const rotationAngle = time % (Math.PI * 2);
+      const scale = Math.cos(rotationAngle); // Scale for 3D effect
+
+      ctx.save();
+      ctx.translate(coin.x + coin.width/2, coin.y + coin.height/2);
+
+      // Draw coin as ellipse with varying width for 3D rotation
+      const coinRadius = coin.width / 2;
+      const scaledWidth = Math.abs(scale) * coinRadius;
+
+      // Outer gold circle
+      ctx.beginPath();
+      ctx.ellipse(0, 0, scaledWidth + 2, coinRadius + 2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFA500'; // Orange border
+      ctx.fill();
+
+      // Inner gold circle
+      ctx.beginPath();
+      ctx.ellipse(0, 0, scaledWidth, coinRadius, 0, 0, Math.PI * 2);
+      ctx.fillStyle = scale > 0 ? '#FFD700' : '#DAA520'; // Different shades for front/back
+      ctx.fill();
+
+      // Add shine effect
+      if (Math.abs(scale) > 0.3) {
+        ctx.beginPath();
+        ctx.ellipse(-scaledWidth/3, -coinRadius/3, Math.abs(scaledWidth/3), coinRadius/3, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Collect coin
+      if (checkCollision(player, coin)) {
+        coin.collected = true;
+        coins++;
+        coinText.textContent = coins;
+        playCoinSound();
+      }
+    }
+  });
+  
+  // Draw goal (golden portal)
+  if (!gameWon) {
+    const pulse = Math.sin(Date.now() / 200) * 5;
+    ctx.fillStyle = '#FFD700';
+    ctx.fillRect(goal.x - pulse/2, goal.y - pulse/2, goal.width + pulse, goal.height + pulse);
+    ctx.fillStyle = '#FFA500';
+    ctx.font = '20px Arial';
+    ctx.fillText('GOAL', goal.x + 2, goal.y + 30);
+  }
+  
+  // Check win condition
+  if (checkCollision(player, goal) && !gameWon) {
+    gameWon = true;
+    stopMusic(); // Stop the music loop
+    playWinSound();
+
+    // Check if there's a next level
+    if (currentLevel < Object.keys(levels).length) {
+      // Show level complete message
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#FFD700';
+      ctx.font = 'bold 36px Arial';
+      ctx.fillText('LEVEL COMPLETE!', 220, 180);
+      ctx.font = '20px Arial';
+      ctx.fillText(`Coins: ${coins}/5`, 320, 220);
+      ctx.fillText('Loading next level...', 280, 260);
+
+      // Load next level after delay
+      setTimeout(() => {
+        loadLevel(currentLevel + 1);
+        gameLoop();
+      }, 2000);
+    } else {
+      // Final victory
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#FFD700';
+      ctx.font = 'bold 48px Arial';
+      ctx.fillText('YOU WIN!', 260, 200);
+      ctx.font = '24px Arial';
+      ctx.fillText(`Total Coins: ${coins}/5`, 300, 250);
+    }
+  }
+  
+  // Draw player (simple character)
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+  // Eyes
+  ctx.fillStyle = 'white';
+  ctx.fillRect(player.x + 5, player.y + 6, 6, 6);
+  ctx.fillRect(player.x + 19, player.y + 6, 6, 6);
+  ctx.fillStyle = 'black';
+  ctx.fillRect(player.x + 7, player.y + 8, 2, 2);
+  ctx.fillRect(player.x + 21, player.y + 8, 2, 2);
+  
+  requestAnimationFrame(gameLoop);
+}
+
+// Start game
+gameLoop();
+
+// Register service worker for PWA functionality
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./platform-sw.js')
+      .then((registration) => {
+        console.log('ServiceWorker registration successful:', registration.scope);
+      })
+      .catch((error) => {
+        console.log('ServiceWorker registration failed:', error);
+      });
+  });
+}
+</script>
+<!-- LenaOS language support: generated by scripts/gen_i18n.py from
+     system/i18n/catalogue.txt. Do not edit by hand. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;
+border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<select id="lenaosLang" class="lenaos-lang" aria-label="Language"></select>
+<script>
+(function(){
+var PHRASES={"Welcome": {"en": "Welcome", "es": "Bienvenido", "de": "Willkommen", "fr": "Bienvenue", "pt": "Bem-vindo", "it": "Benvenuto", "nl": "Welkom", "pl": "Witaj", "ru": "Добро пожаловать", "zh": "欢迎", "ja": "ようこそ"}, "Settings": {"en": "Settings", "es": "Ajustes", "de": "Einstellungen", "fr": "Paramètres", "pt": "Definições", "it": "Impostazioni", "nl": "Instellingen", "pl": "Ustawienia", "ru": "Настройки", "zh": "设置", "ja": "設定"}, "Shut down": {"en": "Shut down", "es": "Apagar", "de": "Herunterfahren", "fr": "Éteindre", "pt": "Desligar", "it": "Spegnere", "nl": "Afsluiten", "pl": "Wyłącz", "ru": "Выключить", "zh": "关机", "ja": "シャットダウン"}, "Restart": {"en": "Restart", "es": "Reiniciar", "de": "Neustart", "fr": "Redémarrer", "pt": "Reiniciar", "it": "Riavvia", "nl": "Herstarten", "pl": "Uruchom ponownie", "ru": "Перезагрузить", "zh": "重启", "ja": "再起動"}, "Sleep": {"en": "Sleep", "es": "Reposo", "de": "Ruhezustand", "fr": "Veille", "pt": "Suspender", "it": "Sospensione", "nl": "Slaapstand", "pl": "Uśpienie", "ru": "Сон", "zh": "睡眠", "ja": "スリープ"}, "Copy": {"en": "Copy", "es": "Copiar", "de": "Kopieren", "fr": "Copier", "pt": "Copiar", "it": "Copia", "nl": "Kopiëren", "pl": "Kopiuj", "ru": "Копировать", "zh": "复制", "ja": "コピー"}, "Paste": {"en": "Paste", "es": "Pegar", "de": "Einfügen", "fr": "Coller", "pt": "Colar", "it": "Incolla", "nl": "Plakken", "pl": "Wklej", "ru": "Вставить", "zh": "粘贴", "ja": "貼り付け"}, "Cut": {"en": "Cut", "es": "Cortar", "de": "Ausschneiden", "fr": "Couper", "pt": "Cortar", "it": "Taglia", "nl": "Knippen", "pl": "Wytnij", "ru": "Вырезать", "zh": "剪切", "ja": "切り取り"}, "Print": {"en": "Print", "es": "Imprimir", "de": "Drucken", "fr": "Imprimer", "pt": "Imprimir", "it": "Stampa", "nl": "Afdrukken", "pl": "Drukuj", "ru": "Печать", "zh": "打印", "ja": "印刷"}, "File": {"en": "File", "es": "Archivo", "de": "Datei", "fr": "Fichier", "pt": "Ficheiro", "it": "File", "nl": "Bestand", "pl": "Plik", "ru": "Файл", "zh": "文件", "ja": "ファイル"}, "Edit": {"en": "Edit", "es": "Editar", "de": "Bearbeiten", "fr": "Modifier", "pt": "Editar", "it": "Modifica", "nl": "Bewerken", "pl": "Edytuj", "ru": "Правка", "zh": "编辑", "ja": "編集"}, "View": {"en": "View", "es": "Ver", "de": "Ansicht", "fr": "Affichage", "pt": "Ver", "it": "Vista", "nl": "Weergave", "pl": "Widok", "ru": "Вид", "zh": "查看", "ja": "表示"}, "Help": {"en": "Help", "es": "Ayuda", "de": "Hilfe", "fr": "Aide", "pt": "Ajuda", "it": "Aiuto", "nl": "Help", "pl": "Pomoc", "ru": "Справка", "zh": "帮助", "ja": "ヘルプ"}, "Search": {"en": "Search", "es": "Buscar", "de": "Suchen", "fr": "Rechercher", "pt": "Pesquisar", "it": "Cerca", "nl": "Zoeken", "pl": "Wyszukaj", "ru": "Поиск", "zh": "搜索", "ja": "検索"}, "Save": {"en": "Save", "es": "Guardar", "de": "Speichern", "fr": "Enregistrer", "pt": "Guardar", "it": "Salva", "nl": "Opslaan", "pl": "Zapisz", "ru": "Сохранить", "zh": "保存", "ja": "保存"}, "Open": {"en": "Open", "es": "Abrir", "de": "Öffnen", "fr": "Ouvrir", "pt": "Abrir", "it": "Apri", "nl": "Openen", "pl": "Otwórz", "ru": "Открыть", "zh": "打开", "ja": "開く"}, "Close": {"en": "Close", "es": "Cerrar", "de": "Schließen", "fr": "Fermer", "pt": "Fechar", "it": "Chiudi", "nl": "Sluiten", "pl": "Zamknij", "ru": "Закрыть", "zh": "关闭", "ja": "閉じる"}, "Cancel": {"en": "Cancel", "es": "Cancelar", "de": "Abbrechen", "fr": "Annuler", "pt": "Cancelar", "it": "Annulla", "nl": "Annuleren", "pl": "Anuluj", "ru": "Отмена", "zh": "取消", "ja": "キャンセル"}, "OK": {"en": "OK", "es": "Aceptar", "de": "OK", "fr": "OK", "pt": "OK", "it": "OK", "nl": "OK", "pl": "OK", "ru": "ОК", "zh": "确定", "ja": "OK"}, "Delete": {"en": "Delete", "es": "Eliminar", "de": "Löschen", "fr": "Supprimer", "pt": "Eliminar", "it": "Elimina", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "删除", "ja": "削除"}, "Rename": {"en": "Rename", "es": "Renombrar", "de": "Umbenennen", "fr": "Renommer", "pt": "Renomear", "it": "Rinomina", "nl": "Hernoemen", "pl": "Zmień nazwę", "ru": "Переименовать", "zh": "重命名", "ja": "名前の変更"}, "New": {"en": "New", "es": "Nuevo", "de": "Neu", "fr": "Nouveau", "pt": "Novo", "it": "Nuovo", "nl": "Nieuw", "pl": "Nowy", "ru": "Новый", "zh": "新建", "ja": "新規"}, "Back": {"en": "Back", "es": "Atrás", "de": "Zurück", "fr": "Retour", "pt": "Voltar", "it": "Indietro", "nl": "Terug", "pl": "Wstecz", "ru": "Назад", "zh": "返回", "ja": "戻る"}, "Home": {"en": "Home", "es": "Inicio", "de": "Startseite", "fr": "Accueil", "pt": "Início", "it": "Home", "nl": "Home", "pl": "Strona główna", "ru": "Главная", "zh": "主页", "ja": "ホーム"}, "Refresh": {"en": "Refresh", "es": "Actualizar", "de": "Aktualisieren", "fr": "Actualiser", "pt": "Atualizar", "it": "Aggiorna", "nl": "Vernieuwen", "pl": "Odśwież", "ru": "Обновить", "zh": "刷新", "ja": "更新"}, "Install": {"en": "Install", "es": "Instalar", "de": "Installieren", "fr": "Installer", "pt": "Instalar", "it": "Installa", "nl": "Installeren", "pl": "Instaluj", "ru": "Установить", "zh": "安装", "ja": "インストール"}, "Update": {"en": "Update", "es": "Actualizar", "de": "Aktualisieren", "fr": "Mettre à jour", "pt": "Atualizar", "it": "Aggiorna", "nl": "Bijwerken", "pl": "Aktualizuj", "ru": "Обновить", "zh": "更新", "ja": "アップデート"}, "Language": {"en": "Language", "es": "Idioma", "de": "Sprache", "fr": "Langue", "pt": "Idioma", "it": "Lingua", "nl": "Taal", "pl": "Język", "ru": "Язык", "zh": "语言", "ja": "言語"}, "Keyboard": {"en": "Keyboard", "es": "Teclado", "de": "Tastatur", "fr": "Clavier", "pt": "Teclado", "it": "Tastiera", "nl": "Toetsenbord", "pl": "Klawiatura", "ru": "Клавиатура", "zh": "键盘", "ja": "キーボード"}, "Weather": {"en": "Weather", "es": "Tiempo", "de": "Wetter", "fr": "Météo", "pt": "Tempo", "it": "Meteo", "nl": "Weer", "pl": "Pogoda", "ru": "Погода", "zh": "天气", "ja": "天気"}, "Calendar": {"en": "Calendar", "es": "Calendario", "de": "Kalender", "fr": "Calendrier", "pt": "Calendário", "it": "Calendario", "nl": "Kalender", "pl": "Kalendarz", "ru": "Календарь", "zh": "日历", "ja": "カレンダー"}, "Clock": {"en": "Clock", "es": "Reloj", "de": "Uhr", "fr": "Horloge", "pt": "Relógio", "it": "Orologio", "nl": "Klok", "pl": "Zegar", "ru": "Часы", "zh": "时钟", "ja": "時計"}, "Photos": {"en": "Photos", "es": "Fotos", "de": "Fotos", "fr": "Photos", "pt": "Fotografias", "it": "Foto", "nl": "Foto's", "pl": "Zdjęcia", "ru": "Фотографии", "zh": "照片", "ja": "写真"}, "Music": {"en": "Music", "es": "Música", "de": "Musik", "fr": "Musique", "pt": "Música", "it": "Musica", "nl": "Muziek", "pl": "Muzyka", "ru": "Музыка", "zh": "音乐", "ja": "音楽"}, "Email": {"en": "Email", "es": "Correo", "de": "E-Mail", "fr": "E-mail", "pt": "E-mail", "it": "E-mail", "nl": "E-mail", "pl": "Poczta", "ru": "Почта", "zh": "邮件", "ja": "メール"}, "Notes": {"en": "Notes", "es": "Notas", "de": "Notizen", "fr": "Notes", "pt": "Notas", "it": "Note", "nl": "Notities", "pl": "Notatki", "ru": "Заметки", "zh": "笔记", "ja": "メモ"}, "Calculator": {"en": "Calculator", "es": "Calculadora", "de": "Rechner", "fr": "Calculatrice", "pt": "Calculadora", "it": "Calcolatrice", "nl": "Rekenmachine", "pl": "Kalkulator", "ru": "Калькулятор", "zh": "计算器", "ja": "電卓"}, "Browser": {"en": "Browser", "es": "Navegador", "de": "Browser", "fr": "Navigateur", "pt": "Navegador", "it": "Browser", "nl": "Browser", "pl": "Przeglądarka", "ru": "Браузер", "zh": "浏览器", "ja": "ブラウザ"}, "Desktop": {"en": "Desktop", "es": "Escritorio", "de": "Desktop", "fr": "Bureau", "pt": "Ambiente de trabalho", "it": "Desktop", "nl": "Bureaublad", "pl": "Pulpit", "ru": "Рабочий стол", "zh": "桌面", "ja": "デスクトップ"}, "Apps": {"en": "Apps", "es": "Aplicaciones", "de": "Apps", "fr": "Applications", "pt": "Aplicações", "it": "App", "nl": "Apps", "pl": "Aplikacje", "ru": "Приложения", "zh": "应用", "ja": "アプリ"}, "Games": {"en": "Games", "es": "Juegos", "de": "Spiele", "fr": "Jeux", "pt": "Jogos", "it": "Giochi", "nl": "Games", "pl": "Gry", "ru": "Игры", "zh": "游戏", "ja": "ゲーム"}, "Score": {"en": "Score", "es": "Puntuación", "de": "Punktestand", "fr": "Score", "pt": "Pontuação", "it": "Punteggio", "nl": "Score", "pl": "Wynik", "ru": "Счёт", "zh": "分数", "ja": "スコア"}, "New game": {"en": "New game", "es": "Nueva partida", "de": "Neues Spiel", "fr": "Nouvelle partie", "pt": "Novo jogo", "it": "Nuova partita", "nl": "Nieuw spel", "pl": "Nowa gra", "ru": "Новая игра", "zh": "新游戏", "ja": "新しいゲーム"}, "Pause": {"en": "Pause", "es": "Pausa", "de": "Pause", "fr": "Pause", "pt": "Pausa", "it": "Pausa", "nl": "Pauze", "pl": "Pauza", "ru": "Пауза", "zh": "暂停", "ja": "一時停止"}, "Resume": {"en": "Resume", "es": "Continuar", "de": "Fortsetzen", "fr": "Reprendre", "pt": "Continuar", "it": "Riprendi", "nl": "Hervatten", "pl": "Wznów", "ru": "Продолжить", "zh": "继续", "ja": "再開"}, "Level": {"en": "Level", "es": "Nivel", "de": "Level", "fr": "Niveau", "pt": "Nível", "it": "Livello", "nl": "Niveau", "pl": "Poziom", "ru": "Уровень", "zh": "等级", "ja": "レベル"}, "Lives": {"en": "Lives", "es": "Vidas", "de": "Leben", "fr": "Vies", "pt": "Vidas", "it": "Vite", "nl": "Levens", "pl": "Życia", "ru": "Жизни", "zh": "生命", "ja": "ライフ"}, "Time": {"en": "Time", "es": "Hora", "de": "Zeit", "fr": "Heure", "pt": "Hora", "it": "Ora", "nl": "Tijd", "pl": "Czas", "ru": "Время", "zh": "时间", "ja": "時間"}, "Date": {"en": "Date", "es": "Fecha", "de": "Datum", "fr": "Date", "pt": "Data", "it": "Data", "nl": "Datum", "pl": "Data", "ru": "Дата", "zh": "日期", "ja": "日付"}, "Today": {"en": "Today", "es": "Hoy", "de": "Heute", "fr": "Aujourd'hui", "pt": "Hoje", "it": "Oggi", "nl": "Vandaag", "pl": "Dzisiaj", "ru": "Сегодня", "zh": "今天", "ja": "今日"}, "Tomorrow": {"en": "Tomorrow", "es": "Mañana", "de": "Morgen", "fr": "Demain", "pt": "Amanhã", "it": "Domani", "nl": "Morgen", "pl": "Jutro", "ru": "Завтра", "zh": "明天", "ja": "明日"}, "Yes": {"en": "Yes", "es": "Sí", "de": "Ja", "fr": "Oui", "pt": "Sim", "it": "Sì", "nl": "Ja", "pl": "Tak", "ru": "Да", "zh": "是", "ja": "はい"}, "No": {"en": "No", "es": "No", "de": "Nein", "fr": "Non", "pt": "Não", "it": "No", "nl": "Nee", "pl": "Nie", "ru": "Нет", "zh": "否", "ja": "いいえ"}, "On": {"en": "On", "es": "Activado", "de": "Ein", "fr": "Activé", "pt": "Ligado", "it": "Attivo", "nl": "Aan", "pl": "Włączone", "ru": "Вкл", "zh": "开", "ja": "オン"}, "Off": {"en": "Off", "es": "Desactivado", "de": "Aus", "fr": "Désactivé", "pt": "Desligado", "it": "Disattivo", "nl": "Uit", "pl": "Wyłączone", "ru": "Выкл", "zh": "关", "ja": "オフ"}, "Volume": {"en": "Volume", "es": "Volumen", "de": "Lautstärke", "fr": "Volume", "pt": "Volume", "it": "Volume", "nl": "Volume", "pl": "Głośność", "ru": "Громкость", "zh": "音量", "ja": "音量"}, "Brightness": {"en": "Brightness", "es": "Brillo", "de": "Helligkeit", "fr": "Luminosité", "pt": "Brilho", "it": "Luminosità", "nl": "Helderheid", "pl": "Jasność", "ru": "Яркость", "zh": "亮度", "ja": "明るさ"}, "Network": {"en": "Network", "es": "Red", "de": "Netzwerk", "fr": "Réseau", "pt": "Rede", "it": "Rete", "nl": "Netwerk", "pl": "Sieć", "ru": "Сеть", "zh": "网络", "ja": "ネットワーク"}, "Battery": {"en": "Battery", "es": "Batería", "de": "Akku", "fr": "Batterie", "pt": "Bateria", "it": "Batteria", "nl": "Batterij", "pl": "Bateria", "ru": "Батарея", "zh": "电池", "ja": "バッテリー"}, "User": {"en": "User", "es": "Usuario", "de": "Benutzer", "fr": "Utilisateur", "pt": "Utilizador", "it": "Utente", "nl": "Gebruiker", "pl": "Użytkownik", "ru": "Пользователь", "zh": "用户", "ja": "ユーザー"}, "Password": {"en": "Password", "es": "Contraseña", "de": "Passwort", "fr": "Mot de passe", "pt": "Palavra-passe", "it": "Password", "nl": "Wachtwoord", "pl": "Hasło", "ru": "Пароль", "zh": "密码", "ja": "パスワード"}, "Log in": {"en": "Log in", "es": "Iniciar sesión", "de": "Anmelden", "fr": "Se connecter", "pt": "Iniciar sessão", "it": "Accedi", "nl": "Inloggen", "pl": "Zaloguj się", "ru": "Войти", "zh": "登录", "ja": "ログイン"}, "Log out": {"en": "Log out", "es": "Cerrar sesión", "de": "Abmelden", "fr": "Se déconnecter", "pt": "Terminar sessão", "it": "Esci", "nl": "Uitloggen", "pl": "Wyloguj się", "ru": "Выйти", "zh": "退出", "ja": "ログアウト"}, "Lock": {"en": "Lock", "es": "Bloquear", "de": "Sperren", "fr": "Verrouiller", "pt": "Bloquear", "it": "Blocca", "nl": "Vergrendelen", "pl": "Zablokuj", "ru": "Заблокировать", "zh": "锁定", "ja": "ロック"}, "Error": {"en": "Error", "es": "Error", "de": "Fehler", "fr": "Erreur", "pt": "Erro", "it": "Errore", "nl": "Fout", "pl": "Błąd", "ru": "Ошибка", "zh": "错误", "ja": "エラー"}, "Loading": {"en": "Loading", "es": "Cargando", "de": "Lädt", "fr": "Chargement", "pt": "A carregar", "it": "Caricamento", "nl": "Laden", "pl": "Ładowanie", "ru": "Загрузка", "zh": "加载中", "ja": "読み込み中"}, "Ready": {"en": "Ready", "es": "Listo", "de": "Bereit", "fr": "Prêt", "pt": "Pronto", "it": "Pronto", "nl": "Gereed", "pl": "Gotowe", "ru": "Готово", "zh": "就绪", "ja": "準備完了"}, "Done": {"en": "Done", "es": "Hecho", "de": "Fertig", "fr": "Terminé", "pt": "Concluído", "it": "Fatto", "nl": "Klaar", "pl": "Gotowe", "ru": "Готово", "zh": "完成", "ja": "完了"}, "Add": {"en": "Add", "es": "Añadir", "de": "Hinzufügen", "fr": "Ajouter", "pt": "Adicionar", "it": "Aggiungi", "nl": "Toevoegen", "pl": "Dodaj", "ru": "Добавить", "zh": "添加", "ja": "追加"}, "Remove": {"en": "Remove", "es": "Quitar", "de": "Entfernen", "fr": "Retirer", "pt": "Remover", "it": "Rimuovi", "nl": "Verwijderen", "pl": "Usuń", "ru": "Удалить", "zh": "移除", "ja": "削除"}, "Temperature": {"en": "Temperature", "es": "Temperatura", "de": "Temperatur", "fr": "Température", "pt": "Temperatura", "it": "Temperatura", "nl": "Temperatuur", "pl": "Temperatura", "ru": "Температура", "zh": "温度", "ja": "気温"}, "Change": {"en": "Change", "es": "Cambiar", "de": "Ändern", "fr": "Changer", "pt": "Alterar", "it": "Modifica", "nl": "Wijzigen", "pl": "Zmień", "ru": "Изменить", "zh": "更改", "ja": "変更"}, "Game over": {"en": "Game over", "es": "Fin del juego", "de": "Spiel vorbei", "fr": "Partie terminée", "pt": "Fim do jogo", "it": "Fine della partita", "nl": "Game over", "pl": "Koniec gry", "ru": "Игра окончена", "zh": "游戏结束", "ja": "ゲームオーバー"}, "You win": {"en": "You win", "es": "Has ganado", "de": "Du gewinnst", "fr": "Vous gagnez", "pt": "Você venceu", "it": "Hai vinto", "nl": "Je wint", "pl": "Wygrana", "ru": "Вы выиграли", "zh": "你赢了", "ja": "勝ちました"}, "You lose": {"en": "You lose", "es": "Has perdido", "de": "Du verlierst", "fr": "Vous perdez", "pt": "Você perdeu", "it": "Hai perso", "nl": "Je verliest", "pl": "Przegrana", "ru": "Вы проиграли", "zh": "你输了", "ja": "負けました"}, "Start": {"en": "Start", "es": "Empezar", "de": "Start", "fr": "Commencer", "pt": "Começar", "it": "Inizia", "nl": "Start", "pl": "Start", "ru": "Старт", "zh": "开始", "ja": "スタート"}, "Undo": {"en": "Undo", "es": "Deshacer", "de": "Rückgängig", "fr": "Annuler", "pt": "Desfazer", "it": "Annulla", "nl": "Ongedaan maken", "pl": "Cofnij", "ru": "Отменить", "zh": "撤销", "ja": "元に戻す"}, "Hint": {"en": "Hint", "es": "Pista", "de": "Hinweis", "fr": "Indice", "pt": "Dica", "it": "Suggerimento", "nl": "Hint", "pl": "Podpowiedź", "ru": "Подсказка", "zh": "提示", "ja": "ヒント"}, "Moves": {"en": "Moves", "es": "Movimientos", "de": "Züge", "fr": "Coups", "pt": "Jogadas", "it": "Mosse", "nl": "Zetten", "pl": "Ruchy", "ru": "Ходы", "zh": "步数", "ja": "手数"}, "Best": {"en": "Best", "es": "Mejor", "de": "Bestleistung", "fr": "Meilleur", "pt": "Melhor", "it": "Migliore", "nl": "Beste", "pl": "Najlepszy", "ru": "Лучший", "zh": "最佳", "ja": "ベスト"}, "Easy": {"en": "Easy", "es": "Fácil", "de": "Leicht", "fr": "Facile", "pt": "Fácil", "it": "Facile", "nl": "Makkelijk", "pl": "Łatwy", "ru": "Лёгкий", "zh": "简单", "ja": "簡単"}, "Medium": {"en": "Medium", "es": "Medio", "de": "Mittel", "fr": "Moyen", "pt": "Médio", "it": "Medio", "nl": "Gemiddeld", "pl": "Średni", "ru": "Средний", "zh": "中等", "ja": "普通"}, "Hard": {"en": "Hard", "es": "Difícil", "de": "Schwer", "fr": "Difficile", "pt": "Difícil", "it": "Difficile", "nl": "Moeilijk", "pl": "Trudny", "ru": "Сложный", "zh": "困难", "ja": "難しい"}, "Player": {"en": "Player", "es": "Jugador", "de": "Spieler", "fr": "Joueur", "pt": "Jogador", "it": "Giocatore", "nl": "Speler", "pl": "Gracz", "ru": "Игрок", "zh": "玩家", "ja": "プレイヤー"}}, FLAGS={"en": "🇬🇧 English", "es": "🇪🇸 Español", "de": "🇩🇪 Deutsch", "fr": "🇫🇷 Français", "pt": "🇵🇹 Português", "it": "🇮🇹 Italiano", "nl": "🇳🇱 Nederlands", "pl": "🇵🇱 Polski", "ru": "🇷🇺 Русский", "zh": "🇨🇳 中文", "ja": "🇯🇵 日本語"};
+var sel=document.getElementById('lenaosLang');
+Object.keys(FLAGS).forEach(function(k){var o=document.createElement('option');
+o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+var lang=localStorage.getItem('lenaos-lang')||
+ (navigator.language||'en').slice(0,2);
+if(!FLAGS[lang])lang='en';
+sel.value=lang;
+
+function tr(node){
+ if(node.nodeType===3){
+   var t=node.nodeValue, key=t.trim();
+   if(PHRASES[key]){
+     if(!node._lenaosOrig)node._lenaosOrig=key;
+     var src=node._lenaosOrig;
+     node.nodeValue=t.replace(key,PHRASES[src][lang]||src);
+   }
+ }else if(node.childNodes){
+   for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+ }
+}
+function apply(){document.documentElement.lang=lang;tr(document.body);}
+sel.onchange=function(){lang=sel.value;
+ localStorage.setItem('lenaos-lang',lang);apply();};
+if(window.MutationObserver){new MutationObserver(function(m){m.forEach(function(x){
+ x.addedNodes.forEach(tr);});}).observe(document.body,
+ {childList:true,subtree:true});}
+apply();
+})();
+</script>
+</body>
+</html>
