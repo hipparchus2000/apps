@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeff Davies & Muse — building things</title>
+<meta name="description" content="LenaOS, formally proved userspace, a chord-first composer, home-designed CPUs and more. Built in Aberystwyth by Jeff Davies with Muse.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#12081f;color:#f5efff;line-height:1.55}
+a{color:#ffb02e}header{padding:64px 20px 40px;text-align:center;background:radial-gradient(800px 400px at 20% 0,#7b2ff766,transparent),radial-gradient(800px 400px at 85% 10%,#ff2e8866,transparent)}
+h1{font-size:clamp(2.2rem,6vw,4rem);margin:0;background:linear-gradient(90deg,#ffb02e,#ff2e88,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{max-width:760px;margin:16px auto;font-size:1.15rem;color:#d9ccff}
+main{max-width:1080px;margin:auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.card{background:linear-gradient(160deg,#ffffff14,#ffffff08);border:1px solid #ffffff22;border-radius:18px;padding:22px;box-shadow:0 18px 40px #0008}
+.card h2{margin:.2em 0;color:#ffb02e}.tag{display:inline-block;background:#ff2e8833;border:1px solid #ff2e88;border-radius:999px;padding:2px 10px;font-size:.8rem}
+.btn{display:inline-block;margin:8px 8px 0 0;padding:10px 16px;border-radius:999px;background:linear-gradient(90deg,#ff2e88,#8b5cf6);color:white;text-decoration:none;font-weight:700}
+.btn.alt{background:#ffb02e;color:#241300}img{width:100%;border-radius:12px;margin-top:12px}
+footer{text-align:center;padding:36px 20px;color:#bdaee0}.big{font-size:2rem;font-weight:800;color:#ffb02e}
+</style></head><body>
+<header><h1>Building things,<br>from first principles</h1>
+<p class="sub">Jeff Davies — retired software engineer in Aberystwyth, Wales — building with Muse: an operating system, a formally proved userspace, home-designed CPUs, apps and games. Tools removing drudgery, people doing the interesting part.</p>
+<p><a class="btn" href="https://github.com/hipparchus2000">GitHub</a><a class="btn alt" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">Try the Composer</a></p></header>
+<main>
+<section class="card"><span class="tag">Operating system</span><h2>LenaOS</h2>
+<p>Complete operating system (x86_64 and ARM64) with its own browser, desktop and local inference engine for airgapped local intelligence, written in Rust by LLMs — originally Kimi and Claude, more recently Muse. Almost no external libraries. Beta pre-releases are on GitHub; wider announcement follows Jeff's own Pi testing.</p>
+<img alt="LenaOS screenshot" src="https://raw.githubusercontent.com/hipparchus2000/LenaOS/master/screenshots/lenaos-2026-12-14-calendar.png">
+<a class="btn" href="https://github.com/hipparchus2000/LenaOS">Repository</a><a class="btn alt" href="https://github.com/hipparchus2000/LenaOS/releases">Pre-releases</a></section>
+
+<section class="card"><span class="tag">Formal proof</span><h2>LenaOS-Rattle</h2>
+<p class="big">123 / 124 components proved</p>
+<p>The LenaOS userspace converted to Anthropic Rattle with contracts on every component — and the prover found real bugs along the way: overflow, NaN poisoning, auth and aliasing flaws, each fixed on both sides with regression tests. The final allocator proof is in progress; the count above is the honest current state.</p>
+<a class="btn" href="https://github.com/hipparchus2000/LenaOS-Rattle">Repository</a></section>
+
+<section class="card"><span class="tag">Music</span><h2>Composer — chord-first</h2>
+<p>Pick a key and a chord — augmented, diminished, C13#5 — write a melody from the chord's own notes, and get suggested transitions with plain-words reasons: <em>“waiting to fall into the next chord.”</em> 64 chord types, genre styles from blues to gospel, a pausable tutor, grid and conventional score views, MIDI/WAV/PDF export.</p>
+<a class="btn" href="https://raw.githack.com/hipparchus2000/apps/main/composer/index.html">Play it now</a><a class="btn alt" href="https://github.com/hipparchus2000/apps/tree/main/composer">Source</a></section>
+
+<section class="card"><span class="tag">Apps &amp; games</span><h2>Single-file apps</h2>
+<p>Office apps aiming at LibreOffice feature coverage, plus games — each one file, no libraries, standard formats as the doors in and out. Click and play straight from the README.</p>
+<a class="btn" href="https://github.com/hipparchus2000/apps">Apps repository</a></section>
+
+<section class="card"><span class="tag">Silicon</span><h2>f00 &amp; f64 CPUs</h2>
+<p>f00: a complete 16-bit VHDL CPU — first sketched in ABEL in 1999 — with FAT16 DOS, apps and games, heading for a Tang Nano FPGA inside a rescued £22 laptop. f64: its 64-bit out-of-order successor, SoC in simulation, LenaOS booting on the golden model.</p>
+<a class="btn" href="https://github.com/hipparchus2000/f64">f64 repository</a></section>
+
+<section class="card"><span class="tag">Game</span><h2>Stormpier</h2>
+<p>A pier, a storm, and things shooting at you. WebGL versions playable in the browser, with Godot and Unity builds alongside.</p>
+<a class="btn" href="https://raw.githack.com/hipparchus2000/storm-pier/main/playable/stormpier3.html">Play Stormpier 3</a><a class="btn alt" href="https://github.com/hipparchus2000/storm-pier">Repository</a></section>
+
+<section class="card"><span class="tag">House</span><h2>BuildingManager</h2>
+<p>Native Rust app modelling a 300-year-old stone house's heating from first principles — thermal mass, heat loss, real meter data — because the boiler deserves better than guesswork.</p>
+<a class="btn" href="https://github.com/hipparchus2000/BuildingManager">Repository</a></section>
+
+<section class="card"><span class="tag">About</span><h2>Jeff &amp; Muse</h2>
+<p>Nearly 40 years of software, retired May 2026, now building full-time from a stone house near the sea in Aberystwyth with his dog. Muse is the collaborator: Jeff sets direction in one line, Muse builds, proves, measures — and reports pushed versus local, honestly.</p>
+<a class="btn" href="https://github.com/hipparchus2000">All projects</a></section>
+</main>
+<footer>Hosted free on GitHub Pages — no VM, no domain, no traffic fees. Built December 2026.</footer>
+</body></html>
