@@ -1,0 +1,55 @@
+{
+  "app": "Lena Office",
+  "unlockProductId": "lena_office_pro_unlock",
+  "items": [
+    {
+      "title": "LenaWord",
+      "source": "office/richtext-editor.html",
+      "file": "richtext-editor.html",
+      "category": "Documents",
+      "free": true
+    },
+    {
+      "title": "LenaSheet",
+      "source": "office/sheet.html",
+      "file": "sheet.html",
+      "category": "Spreadsheets",
+      "free": true
+    },
+    {
+      "title": "LenaSlides",
+      "source": "office/slides.html",
+      "file": "slides.html",
+      "category": "Presentations",
+      "free": true
+    },
+    {
+      "title": "LenaDraw",
+      "source": "office/draw.html",
+      "file": "draw.html",
+      "category": "Drawing",
+      "free": false
+    },
+    {
+      "title": "LenaMath",
+      "source": "office/math.html",
+      "file": "math.html",
+      "category": "Maths",
+      "free": false
+    },
+    {
+      "title": "LenaBase",
+      "source": "office/base.html",
+      "file": "base.html",
+      "category": "Databases",
+      "free": false
+    },
+    {
+      "title": "LenaCalc",
+      "source": "office/calc.html",
+      "file": "calc.html",
+      "category": "Calculator",
+      "free": true
+    }
+  ]
+}

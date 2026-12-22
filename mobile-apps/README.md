@@ -119,3 +119,16 @@ sha256 d39722262f66387d622918e3754a1283d0cf7156fc53badc67044e034820cf58,
 Drive LenaOSteam as lena-games-test-2026-12-22c.apk, emailed to Jeff.
 NOTE: lena-office/www/index.html has the same fetch() pattern and will
 need the same embedding fix before its next manual-shell APK.
+
+## Lena Office launcher fix 22 Dec 2026 (late)
+Same feedback/fix as Lena Games: search found nothing (same fetch()
+file:///android_asset/ root cause). Catalogue embedded in
+lena-office/www/index.html (kept in step with catalogue.json by
+scripts/check-office-launcher.mjs, 25 checks), apps render as grouped
+rounded boxes (Write & Present 2, Numbers 3, Graphics & Data 2),
+search matches title/group/tag/aliases (spreadsheet/excel→LenaSheet,
+powerpoint→LenaSlides, database/access→LenaBase, calc→LenaCalc+LenaSheet).
+Lena ochre / Office white header. Rebuilt lena-office-test.apk
+versionCode 3 / 0.1.2-test, 580,409 bytes, sha256
+72d54fdd9708640d8440aab33f2a03acd88034cf265ad912ca2446bae269aad8,
+Drive LenaOSteam as lena-office-test-2026-12-22c.apk, emailed to Jeff.
