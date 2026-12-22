@@ -20,7 +20,6 @@ GAMES - click Link to open
 
 [platform](https://raw.githack.com/hipparchus2000/apps/main/games/platform.html)
 
-[swans](https://raw.githack.com/hipparchus2000/apps/main/games/swans.html)
 
 APPS -click link to open
 
