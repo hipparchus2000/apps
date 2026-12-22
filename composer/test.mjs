@@ -2,7 +2,9 @@
 import assert from "node:assert";
 import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          demoSong, genreDemo, GENRES, CHORD_CATALOGUE, normalizeQuality,
-         voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf } from "./composer.js";
+         voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
+         stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
+         noteLengthAt, coveringNote, noteValueName, decomposeDuration } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -99,5 +101,54 @@ ok(/Blues/.test(steps[0].text) && /E major/.test(steps[0].text), "tutor step 1 c
 ok(/E7/.test(steps[1].text), "tutor step 2 names current chord");
 ok(steps.every(st => st.title && st.text && st.target), "tutor steps have title/text/highlight target");
 ok(tutorSteps(demoSong(), 1)[3].text.includes("E"), "tutor transition step uses suggestion");
+
+// Playhead: 120bpm -> step = 0.25s, 4 bars = 32 steps = 8s total.
+// Boundary values limit-1 / limit / limit+1 at start, step, bar, end.
+ok(stepAtTime(-0.001, 120, 4) === null, "playhead null just before start");
+ok(JSON.stringify(stepAtTime(0, 120, 4)) === '{"bar":0,"step":0}', "playhead bar0 step0 at t=0");
+ok(stepAtTime(0.249, 120, 4).step === 0, "playhead still step0 just before 0.25s");
+ok(stepAtTime(0.25, 120, 4).step === 1, "playhead step1 at exactly one step");
+ok(stepAtTime(0.251, 120, 4).step === 1, "playhead step1 just after boundary");
+ok(JSON.stringify(stepAtTime(1.999, 120, 4)) === '{"bar":0,"step":7}', "playhead last quaver of bar 0");
+ok(JSON.stringify(stepAtTime(2, 120, 4)) === '{"bar":1,"step":0}', "playhead bar1 step0 at bar boundary");
+ok(JSON.stringify(stepAtTime(7.999, 120, 4)) === '{"bar":3,"step":7}', "playhead final quaver");
+ok(stepAtTime(8, 120, 4) === null, "playhead clears exactly at end");
+ok(stepAtTime(8.001, 120, 4) === null, "playhead null after end");
+ok(stepAtTime(0, 120, 0) === null && stepAtTime(NaN, 120, 4) === null, "playhead null for no bars / NaN");
+ok(STEPS === 8, "8 quaver steps per bar");
+
+// Note lengths: place / clip at next note & bar end / cover / resize
+{
+  const b = emptyBar({root:0, quality:"maj"});
+  ok(placeNote(b, 0, 72, 4) === 4 && noteLengthAt(b,0) === 4, "minim placed, length 4");
+  ok(coveringNote(b,3).note === 72 && coveringNote(b,3).start === 0, "step 3 covered by tied note");
+  ok(coveringNote(b,4) === null, "step 4 not covered (limit)");
+  ok(placeNote(b, 6, 76, 8) === 2, "length clipped at bar end");
+  ok(setNoteLength(b, 0, 8) === 6, "resize clipped at next note start");
+  ok(setNoteLength(b, 0, 1) === 1 && coveringNote(b,1) === null, "shorten back to quaver");
+  ok(setNoteLength(b, 0, 0) === 1, "length floor is 1");
+  ok(setNoteLength(b, 2, 4) === 0, "no note at step: resize is no-op");
+  const legacy = { chord:{root:0,quality:"maj"}, melody:[72,null,null,null,null,null,null,null] };
+  ok(noteLengthAt(legacy,0) === 1, "legacy bar without lengths defaults to quaver");
+  // MIDI duration round-trip: minim survives save/load
+  const song2 = demoSong(); song2.bars = [emptyBar({root:0,quality:"maj"})];
+  placeNote(song2.bars[0], 0, 72, 4); placeNote(song2.bars[0], 4, 76, 2);
+  const back = midiToBars(songToMidi(song2));
+  ok(back[0].melody[0] === 72 && noteLengthAt(back[0],0) === 4, "MIDI round-trip minim length");
+  ok(back[0].melody[4] === 76 && noteLengthAt(back[0],4) === 2, "MIDI round-trip crotchet length");
+  ok(new TextDecoder().decode(songToPdf(song2)).includes("x4"), "PDF labels note length x4");
+  ok(/drag the right-hand end/.test(tutorSteps(demoSong(),0)[2].text), "tutor explains drag-end resize");
+}
+
+// Conventional note values / decomposition (score view + rests)
+ok(noteValueName(1)==="quaver" && noteValueName(2)==="crotchet" &&
+   noteValueName(4)==="minim" && noteValueName(8)==="semibreve" &&
+   noteValueName(16)==="breve", "note value names quaver..breve");
+ok(JSON.stringify(decomposeDuration(3))==='[{"steps":3,"dotted":true}]', "3 = dotted crotchet");
+ok(JSON.stringify(decomposeDuration(5).map(d=>d.steps))==="[4,1]", "5 = minim tied to quaver");
+ok(JSON.stringify(decomposeDuration(7).map(d=>d.steps))==="[6,1]", "7 = dotted minim tied to quaver");
+ok(JSON.stringify(decomposeDuration(8).map(d=>d.steps))==="[8]", "8 = semibreve");
+for (let l=1;l<=16;l++)
+  ok(decomposeDuration(l).reduce((a,d)=>a+d.steps,0)===l, `decompose ${l} sums to ${l}`);
 
 console.log(`\n${n} checks passed`);

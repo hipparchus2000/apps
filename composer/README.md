@@ -50,7 +50,28 @@ mobile layout with 42px melody touch targets. No libraries; CSS only.
   Mixolydian loop, dominant/diminished resolution, suspension
   resolution — each with plain-words reason + voice-leading score
 - Key (12 roots, major/minor), tempo, one chord per bar, 8 eighth-steps
-- Melody grid from chord notes, two octaves; click to toggle, previews
+  (quavers); all 8 steps fit on screen (CSS grid, `minmax(0,1fr)`
+  columns, sideways-scroll wrapper as fallback on very narrow screens)
+- Melody grid from chord notes, two octaves; click to toggle, previews.
+  **Longer notes**: pick a note length (quaver / crotchet / dotted
+  crotchet / minim / dotted minim / semibreve) before clicking, click
+  the next step on the same row to tie a note longer, or **drag the
+  right-hand end of a note** sideways (mouse or touch) to stretch or
+  shorten it, snapping to quaver steps, clipped at the next note / bar
+  end. Tied steps render as one merged note with a grip handle on its
+  end. Lengths are respected by playback, WAV, MIDI save/load and the
+  PDF score (duration bar + `xN` label)
+- **Playhead**: during playback the sounding quaver column lights up
+  in time with the audio clock, the grid follows the playing bar, and
+  the highlight clears on stop/end
+- **Grid / Score toggle**: conventional staff notation view (treble
+  clef, chord names, bar numbers, note values quaver/crotchet/minim/
+  semibreve with dots and ties for 3/5/7-step durations, rests for
+  gaps, sharps marked; breve is in the value table for 16 steps,
+  beyond one bar). Editable: click the staff to place/remove the
+  nearest chord note, drag a note sideways to resize it; the playing
+  note and step column light up in time with playback. View choice
+  is remembered
 - Instruments via WebAudio (no samples, no libraries): piano-ish,
   strings, pluck, organ for melody and chords, plus bass/slash note
 - **MIDI** load / save / join-onto-end (Standard MIDI File, format 1;

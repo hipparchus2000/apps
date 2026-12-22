@@ -4,6 +4,78 @@
 // No libraries: WebAudio, hand-written MIDI / WAV / PDF writers.
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const STEPS = 8;
+/** Playhead position for a playback elapsed time: which bar and which
+ * eighth-note step (quaver) is sounding. Null before the start and at
+ * or after the end, so the highlight clears when playback finishes. */
+export function stepAtTime(elapsedSec, tempo, barCount) {
+    if (!(elapsedSec >= 0) || !(tempo > 0) || barCount <= 0)
+        return null;
+    const stepDur = 60 / tempo / 2;
+    const idx = Math.floor(elapsedSec / stepDur);
+    if (idx >= barCount * STEPS)
+        return null;
+    return { bar: Math.floor(idx / STEPS), step: idx % STEPS };
+}
+/** Length in steps of the note starting at step s (1 if unset/invalid). */
+export function noteLengthAt(bar, s) {
+    const l = bar.lengths && bar.lengths[s];
+    return typeof l === "number" && l >= 1 ? Math.min(STEPS - s, Math.floor(l)) : 1;
+}
+/** The note covering step s, if any: its start, pitch and length. */
+export function coveringNote(bar, s) {
+    for (let i = Math.min(s, STEPS - 1); i >= 0; i--) {
+        const n = bar.melody[i];
+        if (n !== null && n !== undefined) {
+            const length = noteLengthAt(bar, i);
+            return s < i + length ? { start: i, note: n, length } : null;
+        }
+    }
+    return null;
+}
+/** Set the length of the note starting at `start`, clipped at the bar
+ * end and at the next note start. Returns the length actually set. */
+export function setNoteLength(bar, start, len) {
+    if (bar.melody[start] === null || bar.melody[start] === undefined)
+        return 0;
+    let max = STEPS - start;
+    for (let i = start + 1; i < STEPS; i++)
+        if (bar.melody[i] !== null && bar.melody[i] !== undefined) {
+            max = i - start;
+            break;
+        }
+    const actual = Math.max(1, Math.min(max, Math.round(len) || 1));
+    if (!bar.lengths)
+        bar.lengths = Array(STEPS).fill(1);
+    bar.lengths[start] = actual;
+    return actual;
+}
+/** Place a note of `len` steps at step s (clipped as above). */
+export function placeNote(bar, s, note, len = 1) {
+    bar.melody[s] = note;
+    return setNoteLength(bar, s, len);
+}
+/** Conventional note value for a duration in quaver steps. */
+export function noteValueName(steps) {
+    return { 1: "quaver", 2: "crotchet", 3: "dotted crotchet", 4: "minim",
+        6: "dotted minim", 8: "semibreve", 16: "breve" }[steps]
+        || steps + " quavers";
+}
+/** Split a duration into conventional tied values, e.g. 5 = minim
+ * tied to quaver, 7 = dotted minim tied to quaver, 3 = dotted crotchet. */
+export function decomposeDuration(steps) {
+    const out = [];
+    let left = Math.max(0, Math.floor(steps));
+    for (const v of [16, 8, 6, 4, 3, 2, 1])
+        while (left >= v) {
+            out.push({ steps: v, dotted: v === 6 || v === 3 });
+            left -= v;
+        }
+    return out;
+}
+export const LENGTH_NAMES = {
+    1: "quaver", 2: "crotchet", 3: "dotted crotchet", 4: "minim",
+    5: "minim + quaver", 6: "dotted minim", 7: "dotted minim + quaver", 8: "semibreve"
+};
 const ct = (id, suffix, label, family, formula, intervals) => ({ id, suffix, label, family, formula, intervals });
 export const CHORD_CATALOGUE = [
     // Triads
@@ -344,7 +416,7 @@ export function suggestNext(curIn, keyRoot, keyMinor, genre = "any") {
     }).slice(0, 12);
 }
 export function emptyBar(chord) {
-    return { chord, melody: Array(STEPS).fill(null) };
+    return { chord, melody: Array(STEPS).fill(null), lengths: Array(STEPS).fill(1) };
 }
 export function demoSong() {
     // C major -> C13#5 -> E major, Jeff's example with the standard
@@ -355,6 +427,8 @@ export function demoSong() {
     bars[1].melody = [76, null, 80, null, 82, null, 81, null]; // E G# Bb A(13th)
     bars[2].melody = [76, null, null, 71, null, 68, null, null];
     bars[3].melody = [72, null, 69, null, 65, null, null, null];
+    setNoteLength(bars[2], 0, 3); // dotted crotchet, drag its end to resize
+    setNoteLength(bars[3], 4, 4); // minim to the end of the bar
     return { title: "Raised-fifth bridge (demo)", keyRoot: 0, keyMinor: false, tempo: 92, bars, genre: "any" };
 }
 // ---- MIDI (Standard MIDI File, format 1) ----------------------------------
@@ -392,7 +466,7 @@ export function songToMidi(song) {
         }
         bar.melody.forEach((n, si) => {
             if (n !== null)
-                melody.push([t0 + si * step, [0x91, n, 96]], [t0 + (si + 1) * step - 10, [0x81, n, 0]]);
+                melody.push([t0 + si * step, [0x91, n, 96]], [t0 + (si + noteLengthAt(bar, si)) * step - 10, [0x81, n, 0]]);
         });
     });
     const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 3, (TPQ >> 8) & 255, TPQ & 255];
@@ -413,6 +487,7 @@ export function midiToBars(data, tempoHint = 120) {
     const tpq = u16() || 480;
     p = 8 + hlen;
     const notes = [];
+    const open = new Map();
     for (let t = 0; t < ntracks && p < data.length; t++) {
         if (String.fromCharCode(...data.slice(p, p + 4)) !== "MTrk")
             break;
@@ -446,8 +521,18 @@ export function midiToBars(data, tempoHint = 120) {
             }
             else if (hi === 0x90 || hi === 0x80) {
                 const n = data[p++], v = data[p++];
-                if (hi === 0x90 && v > 0)
-                    notes.push({ tick, note: n });
+                if (hi === 0x90 && v > 0) {
+                    const rec = { tick, end: tick, note: n };
+                    notes.push(rec);
+                    open.set((status & 0x0f) + ":" + n, rec);
+                }
+                else {
+                    const rec = open.get((status & 0x0f) + ":" + n);
+                    if (rec) {
+                        rec.end = tick;
+                        open.delete((status & 0x0f) + ":" + n);
+                    }
+                }
             }
             else if (hi === 0xc0 || hi === 0xd0)
                 p += 1;
@@ -464,11 +549,11 @@ export function midiToBars(data, tempoHint = 120) {
     for (let b = 0; b <= Math.floor(maxStep / STEPS); b++)
         bars.push(emptyBar({ root: 0, quality: "maj" }));
     const lowest = new Map();
-    for (const { tick, note } of notes) {
+    for (const { tick, end, note } of notes) {
         const s = Math.round(tick / stepTicks), b = Math.floor(s / STEPS);
         if (note >= 60) {
-            if (bars[b].melody[s % STEPS] === null)
-                bars[b].melody[s % STEPS] = note;
+            if (bars[b].melody[s % STEPS] === null && !coveringNote(bars[b], s % STEPS))
+                placeNote(bars[b], s % STEPS, note, Math.max(1, Math.round((end - tick) / stepTicks)));
         }
         else if (!lowest.has(b) || note < lowest.get(b))
             lowest.set(b, note);
@@ -516,7 +601,12 @@ export function songToPdf(song) {
             const nx = x + 10 + si * ((w - 24) / STEPS);
             const ny = yTop - 16 - (n - 72) * 2.2; // rough pitch height
             c += `1 0 0 0.7 ${nx.toFixed(1)} ${ny.toFixed(1)} cm 4 0 m 4 2.2 2.2 3.4 0 3.4 c -2.2 3.4 -4 2.2 -4 0 c -4 -2.2 -2.2 -3.4 0 -3.4 c 2.2 -3.4 4 -2.2 4 0 c f Q\n`.replace("1 0 0 0.7", "q 1 0 0 0.7");
-            c += `BT /F1 6 Tf ${(nx - 6).toFixed(1)} ${(yTop - 46).toFixed(1)} Td (${esc(noteName(n))}) Tj ET\n`;
+            const len = noteLengthAt(bar, si);
+            if (len > 1) {
+                const x2 = nx + (len - 1) * ((w - 24) / STEPS);
+                c += `2 w ${nx.toFixed(1)} ${ny.toFixed(1)} m ${x2.toFixed(1)} ${ny.toFixed(1)} l S 1 w\n`;
+            }
+            c += `BT /F1 6 Tf ${(nx - 6).toFixed(1)} ${(yTop - 46).toFixed(1)} Td (${esc(noteName(n))}${len > 1 ? " x" + len : ""}) Tj ET\n`;
         });
     });
     const objs = [
@@ -556,7 +646,10 @@ export function tutorSteps(song, selBar = 0) {
         { title: "3. Write a melody from the chord notes", target: "gridPanel",
             text: `Every row of the grid is a note of ${bar ? chordName(bar.chord) : "the chord"}, ` +
                 `so anything you click fits. Click a few steps, spread them out, leave gaps — ` +
-                `then press Play and listen. Click a note again to remove it.` },
+                `then press Play and listen. Click a note again to remove it. ` +
+                `For a longer note: pick a length (crotchet, minim…) before clicking, click the ` +
+                `next step on the same row to tie it longer, or drag the right-hand end of a ` +
+                `note sideways to stretch or shorten it — it snaps to quaver steps.` },
         { title: "4. Try a suggested transition", target: "suggestionsPanel",
             text: sug ? `Where next? First suggestion: ${chordName(sug.chord)}. ${sug.reason} ` +
                 `Press its + button to add it as the next bar, then write its melody the same way.` :
@@ -577,11 +670,22 @@ if (typeof document !== "undefined") {
         const saved = localStorage.getItem("composer-song");
         if (saved) {
             song = JSON.parse(saved);
-            song.bars.forEach(b => b.chord.quality = normalizeQuality(b.chord.quality));
+            song.bars.forEach(b => {
+                b.chord.quality = normalizeQuality(b.chord.quality);
+                if (!b.lengths)
+                    b.lengths = Array(STEPS).fill(1);
+            });
         }
     }
     catch { /* fresh */ }
     let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, playing = [], recorder = null, recChunks = [];
+    let playhead = null, playRaf = null;
+    let suppressClick = false;
+    let viewMode = "grid";
+    try {
+        viewMode = localStorage.getItem("composer-view") || "grid";
+    }
+    catch { }
     const $ = (id) => document.getElementById(id);
     const save = () => { try {
         localStorage.setItem("composer-song", JSON.stringify(song));
@@ -605,7 +709,8 @@ if (typeof document !== "undefined") {
         barsEl.innerHTML = "";
         song.bars.forEach((bar, bi) => {
             const d = document.createElement("div");
-            d.className = "bar" + (bi === selBar ? " sel" : "");
+            d.className = "bar" + (bi === selBar ? " sel" : "") +
+                (playhead && bi === playhead.bar ? " playing" : "");
             d.innerHTML = `<b>${chordName(bar.chord)}</b><span>${bar.melody.filter(n => n !== null).length} notes</span>`;
             d.onclick = () => { selBar = bi; render(); };
             barsEl.appendChild(d);
@@ -627,7 +732,7 @@ if (typeof document !== "undefined") {
         const head = document.createElement("div");
         head.className = "grow head";
         head.innerHTML = "<span class='rlabel'></span>" +
-            Array.from({ length: STEPS }, (_, i) => `<span class='cell'>${i % 2 ? "·" : (i / 2 + 1)}</span>`).join("");
+            Array.from({ length: STEPS }, (_, i) => `<span class='cell${playhead && selBar === playhead.bar && i === playhead.step ? " playing" : ""}' data-step='${i}'>${i % 2 ? "·" : (i / 2 + 1)}</span>`).join("");
         grid.appendChild(head);
         for (const n of palette) {
             const row = document.createElement("div");
@@ -635,9 +740,43 @@ if (typeof document !== "undefined") {
             row.innerHTML = `<span class='rlabel'>${noteName(n)}</span>`;
             for (let s = 0; s < STEPS; s++) {
                 const cell = document.createElement("button");
-                cell.className = "cell" + (bar.melody[s] === n ? " on" : "");
-                cell.textContent = bar.melody[s] === n ? "●" : "";
-                cell.onclick = () => { bar.melody[s] = bar.melody[s] === n ? null : n; preview(n); render(); };
+                const cov = coveringNote(bar, s);
+                const isStart = bar.melody[s] === n;
+                const isTied = !!cov && cov.note === n && cov.start < s;
+                const isEnd = !!cov && cov.note === n && s === cov.start + cov.length - 1;
+                cell.className = "cell" + (isStart ? " on" : isTied ? " tied" : "") +
+                    (isEnd ? " note-end" : "") +
+                    (playhead && selBar === playhead.bar && s === playhead.step ? " playing" : "");
+                cell.dataset.step = String(s);
+                cell.dataset.note = String(n);
+                cell.title = cov && cov.note === n
+                    ? `${noteName(n)} — ${LENGTH_NAMES[cov.length] || cov.length + " steps"}; drag the right end to resize`
+                    : `${noteName(n)} step ${s + 1}`;
+                cell.textContent = isStart ? "●" : "";
+                cell.onclick = () => {
+                    if (suppressClick)
+                        return;
+                    if (isStart) {
+                        bar.melody[s] = null;
+                        if (bar.lengths)
+                            bar.lengths[s] = 1;
+                    }
+                    else if (cov) {
+                        // Clicking the step just after a same-pitch note ties it longer.
+                        if (cov.note === n && s === cov.start + cov.length) { /* unreachable: cov covers s */ }
+                        else
+                            return; // covered by a tied note: drag its end, or remove it first
+                    }
+                    else {
+                        const prev = coveringNote(bar, s - 1);
+                        if (s > 0 && prev && prev.note === n && prev.start + prev.length === s)
+                            setNoteLength(bar, prev.start, prev.length + 1); // tie longer by one
+                        else
+                            placeNote(bar, s, n, +$("noteLength").value || 1);
+                        preview(n);
+                    }
+                    render();
+                };
                 row.appendChild(cell);
             }
             grid.appendChild(row);
@@ -656,7 +795,205 @@ if (typeof document !== "undefined") {
             };
             sug.appendChild(d);
         }
+        renderScore();
+        $("gridWrap").style.display = viewMode === "score" ? "none" : "";
+        $("score").style.display = viewMode === "score" ? "" : "none";
+        $("viewGrid").className = viewMode === "grid" ? "view-on" : "";
+        $("viewScore").className = viewMode === "score" ? "view-on" : "";
         updateTutor();
+    }
+    /** Conventional staff-notation view (treble clef): chord names,
+     * note values from durations (quaver/crotchet/minim/semibreve,
+     * dotted and tied where needed), rests for gaps, playhead highlight.
+     * Click staff to place/remove a chord note; drag a note sideways
+     * to resize it, same as dragging its end in the grid. */
+    const SCORE_W = 960, SCORE_PER = 4, SCORE_SYS_H = 150;
+    function scoreGeom() {
+        const systems = Math.max(1, Math.ceil(song.bars.length / SCORE_PER));
+        return { barW: (SCORE_W - 70) / SCORE_PER, systems,
+            height: systems * SCORE_SYS_H + 16 };
+    }
+    function renderScore() {
+        const el = $("score");
+        if (!el)
+            return;
+        const { barW, height } = scoreGeom();
+        const gap = 10; // staff line spacing
+        const pcLetter = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // C C# D D# E F F# G G# A A# B
+        const pcSharp = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+        const diatonic = (midi) => (Math.floor(midi / 12) - 1) * 7 + pcLetter[midi % 12];
+        let svg = `<svg viewBox="0 0 ${SCORE_W} ${height}" role="img" ` +
+            `aria-label="Score notation" xmlns="http://www.w3.org/2000/svg">`;
+        song.bars.forEach((bar, bi) => {
+            const sys = Math.floor(bi / SCORE_PER), col = bi % SCORE_PER;
+            const bx = 60 + col * barW, top = 46 + sys * SCORE_SYS_H; // top staff line (F5)
+            const stepW = (barW - 36) / STEPS;
+            const xAt = (s) => bx + 18 + s * stepW + stepW / 2;
+            const yAt = (midi) => top + (38 - diatonic(midi)) * (gap / 2);
+            if (col === 0)
+                svg += `<text x="14" y="${top + 34}" class="clef">𝄞</text>`;
+            if (bi === selBar)
+                svg += `<rect x="${bx}" y="${top - 30}" width="${barW}" height="104" class="score-sel"/>`;
+            if (playhead && bi === playhead.bar)
+                svg += `<rect x="${bx + 18 + playhead.step * stepW}" y="${top - 26}" width="${stepW}" ` +
+                    `height="96" class="score-playcol"/>`;
+            svg += `<text x="${bx + 8}" y="${top - 34}" class="score-chord">${chordName(bar.chord)}</text>`;
+            svg += `<text x="${bx + barW - 16}" y="${top - 34}" class="score-barnum">${bi + 1}</text>`;
+            for (let l = 0; l < 5; l++)
+                svg += `<line x1="${bx}" y1="${top + l * gap}" x2="${bx + barW}" y2="${top + l * gap}" class="staff"/>`;
+            svg += `<line x1="${bx + barW}" y1="${top}" x2="${bx + barW}" y2="${top + 4 * gap}" class="staff"/>`;
+            // rests for gaps, notes with values from durations
+            let s = 0;
+            while (s < STEPS) {
+                const cov = coveringNote(bar, s);
+                if (!cov || cov.start !== s) {
+                    if (cov) {
+                        s = cov.start + cov.length;
+                        continue;
+                    }
+                    let gapLen = 0;
+                    while (s + gapLen < STEPS && !coveringNote(bar, s + gapLen))
+                        gapLen++;
+                    let at = s;
+                    for (const part of decomposeDuration(gapLen)) {
+                        const x = xAt(at) + (part.steps - 1) * stepW / 2, mid = top + 2 * gap;
+                        const cls = "rest" + (playhead && bi === playhead.bar &&
+                            playhead.step >= at && playhead.step < at + part.steps ? " playing" : "");
+                        if (part.steps >= 8)
+                            svg += `<rect x="${x - 7}" y="${top + gap}" width="14" height="5" class="${cls}"/>`;
+                        else if (part.steps >= 4)
+                            svg += `<rect x="${x - 7}" y="${mid - 5}" width="14" height="5" class="${cls}"/>`;
+                        else if (part.steps >= 2)
+                            svg += `<path d="M ${x + 4} ${mid - 14} l -8 10 l 9 4 l -9 12" class="${cls} rest-stroke"/>`;
+                        else
+                            svg += `<path d="M ${x + 5} ${mid - 14} l -8 26" class="${cls} rest-stroke"/>` +
+                                `<circle cx="${x - 1}" cy="${mid - 8}" r="4" class="${cls}"/>`;
+                        if (part.dotted)
+                            svg += `<circle cx="${x + 14}" cy="${mid - gap / 2}" r="2.2" class="${cls}"/>`;
+                        at += part.steps;
+                    }
+                    s += gapLen;
+                    continue;
+                }
+                const n = cov.note, y = yAt(n);
+                const playing = playhead && bi === playhead.bar &&
+                    playhead.step >= s && playhead.step < s + cov.length;
+                svg += `<g class="score-note${playing ? " playing" : ""}" data-bar="${bi}" ` +
+                    `data-step="${s}" data-note="${n}">` +
+                    `<title>${noteName(n)} ${noteValueName(cov.length)} — drag sideways to resize, click head to remove</title>`;
+                let at = s, prevX = 0;
+                for (const part of decomposeDuration(cov.length)) {
+                    const x = xAt(at) + (part.steps - 1) * stepW / 2;
+                    const open = part.steps >= 4; // minim and longer: open head
+                    const stemDown = n >= 71;
+                    const sx = stemDown ? x - 6.5 : x + 6.5, sy = stemDown ? y + 34 : y - 34;
+                    for (let d = 28; d >= diatonic(n); d -= 2)
+                        if (d < 30)
+                            svg += `<line x1="${x - 11}" y1="${top + (38 - d) * gap / 2}" x2="${x + 11}" y2="${top + (38 - d) * gap / 2}" class="staff"/>`;
+                    for (let d = 40; d <= diatonic(n); d += 2)
+                        svg += `<line x1="${x - 11}" y1="${top + (38 - d) * gap / 2}" x2="${x + 11}" y2="${top + (38 - d) * gap / 2}" class="staff"/>`;
+                    if (pcSharp[n % 12])
+                        svg += `<text x="${x - 19}" y="${y + 5}" class="accidental">♯</text>`;
+                    if (prevX)
+                        svg += `<path d="M ${prevX + 7} ${y + 9} Q ${(prevX + x) / 2} ${y + 17} ${x - 7} ${y + 9}" class="tie"/>`;
+                    svg += `<ellipse cx="${x}" cy="${y}" rx="7" ry="5" ` +
+                        `transform="rotate(-15 ${x} ${y})" class="notehead${open ? " open" : ""}"/>`;
+                    if (part.steps < 8) {
+                        svg += `<line x1="${sx}" y1="${y}" x2="${sx}" y2="${sy}" class="stem"/>`;
+                        if (part.steps === 1)
+                            svg += `<path d="M ${sx} ${sy} q 10 ${stemDown ? -4 : 4} 8 ${stemDown ? -16 : 16}" class="flag"/>`;
+                    }
+                    if (part.dotted)
+                        svg += `<circle cx="${x + 13}" cy="${y - (diatonic(n) % 2 ? 0 : gap / 2)}" r="2.2" class="dot"/>`;
+                    prevX = x;
+                    at += part.steps;
+                }
+                svg += `</g>`;
+                s += cov.length;
+            }
+        });
+        el.innerHTML = svg + "</svg>";
+    }
+    /** Score editing: click staff places/removes the nearest chord note;
+     * drag a note sideways resizes it (snaps to quaver steps). */
+    function initScoreEdit() {
+        const el = $("score");
+        if (!el)
+            return;
+        el.addEventListener("pointerdown", (e) => {
+            const svgEl = el.querySelector("svg");
+            if (!svgEl)
+                return;
+            const rect = svgEl.getBoundingClientRect();
+            const { barW, height } = scoreGeom();
+            const vx = (e.clientX - rect.left) / rect.width * SCORE_W;
+            const vy = (e.clientY - rect.top) / rect.height * height;
+            const sys = Math.floor((vy - 16) / SCORE_SYS_H);
+            const col = Math.floor((vx - 60) / barW);
+            const bi = sys * SCORE_PER + col;
+            if (bi < 0 || bi >= song.bars.length || col < 0 || col >= SCORE_PER)
+                return;
+            const bar = song.bars[bi], bx = 60 + col * barW;
+            const stepW = (barW - 36) / STEPS;
+            const step = Math.max(0, Math.min(STEPS - 1, Math.floor((vx - bx - 18) / stepW)));
+            const noteEl = e.target.closest ? e.target.closest(".score-note") : null;
+            let moved = false, applied = 0;
+            const startX = e.clientX;
+            const onMove = (ev) => {
+                if (!noteEl)
+                    return;
+                const dxSteps = Math.round((ev.clientX - startX) / rect.width * SCORE_W / stepW);
+                if (dxSteps !== 0) {
+                    moved = true;
+                    suppressClick = true;
+                    const st = +noteEl.dataset.step;
+                    setNoteLength(bar, st, noteLengthAt(bar, st) + dxSteps - applied);
+                    applied = dxSteps;
+                    selBar = bi;
+                    render();
+                }
+            };
+            const onUp = (ev) => {
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", onUp);
+                if (moved) {
+                    setTimeout(() => { suppressClick = false; }, 50);
+                    return;
+                }
+                if (suppressClick)
+                    return;
+                selBar = bi;
+                if (noteEl && +noteEl.dataset.bar === bi) {
+                    const st = +noteEl.dataset.step;
+                    bar.melody[st] = null;
+                    if (bar.lengths)
+                        bar.lengths[st] = 1;
+                }
+                else {
+                    const top = 46 + sys * SCORE_SYS_H;
+                    const dia = 38 - Math.round((vy - top) / 5);
+                    const approx = (Math.floor(dia / 7) + 1) * 12 + [0, 2, 4, 5, 7, 9, 11][((dia % 7) + 7) % 7];
+                    const pal = melodyPalette(bar.chord);
+                    const n = pal.reduce((a, b) => Math.abs(b - approx) < Math.abs(a - approx) ? b : a, pal[0]);
+                    const cov = coveringNote(bar, step);
+                    if (!cov) {
+                        placeNote(bar, step, n, +$("noteLength").value || 1);
+                        preview(n);
+                    }
+                    else if (cov.start === step && cov.note === n) {
+                        bar.melody[step] = null;
+                        if (bar.lengths)
+                            bar.lengths[step] = 1;
+                    }
+                    else
+                        return;
+                }
+                render();
+                void ev;
+            };
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+        });
     }
     function speak(text) {
         try {
@@ -749,7 +1086,7 @@ if (typeof document !== "undefined") {
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(peak, t + attack);
         if (kind === "pluck" || kind === "piano")
-            g.gain.exponentialRampToValueAtTime(0.001, t + Math.min(dur, kind === "pluck" ? 0.5 : 1.4));
+            g.gain.exponentialRampToValueAtTime(0.001, t + Math.min(dur, Math.max(kind === "pluck" ? 0.5 : 1.4, dur * 0.95)));
         else {
             g.gain.setValueAtTime(peak, t + Math.max(attack, dur - 0.08));
             g.gain.linearRampToValueAtTime(0, t + dur);
@@ -774,15 +1111,109 @@ if (typeof document !== "undefined") {
             voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, STEPS * stepDur, "piano", 0.14); // bass / slash note
             bar.melody.forEach((n, si) => {
                 if (n !== null)
-                    voice(ac, dest, n, bt + si * stepDur, stepDur * 1.8, $("melodyInst").value, 0.28);
+                    voice(ac, dest, n, bt + si * stepDur, stepDur * noteLengthAt(bar, si) * 1.05, $("melodyInst").value, 0.28);
             });
         });
         return song.bars.length * STEPS * stepDur;
     }
-    function stop() { playing.forEach(o => { try {
-        o.stop();
+    function clearPlayhead() {
+        if (playRaf !== null) {
+            cancelAnimationFrame(playRaf);
+            playRaf = null;
+        }
+        if (playhead) {
+            playhead = null;
+            render();
+        }
     }
-    catch { } }); playing = []; }
+    function stop() {
+        playing.forEach(o => { try {
+            o.stop();
+        }
+        catch { } });
+        playing = [];
+        clearPlayhead();
+    }
+    /** Light the quaver column that is sounding, in time with the audio
+     * clock the notes were scheduled on; follow the playing bar in the
+     * grid; clear the highlight at the end (no loop mode). */
+    function startPlayhead(ac, t0) {
+        const tempo = song.tempo, barCount = song.bars.length;
+        const tick = () => {
+            const pos = stepAtTime(ac.currentTime - t0, tempo, barCount);
+            if (!pos) {
+                if (ac.currentTime < t0) {
+                    playRaf = requestAnimationFrame(tick);
+                    return;
+                }
+                playRaf = null;
+                playhead = null;
+                render();
+                return; // finished: clear
+            }
+            if (!playhead || pos.bar !== playhead.bar || pos.step !== playhead.step) {
+                playhead = pos;
+                if (pos.bar !== selBar) {
+                    selBar = pos.bar;
+                    render();
+                }
+                else
+                    document.querySelectorAll("#grid .cell").forEach((c) => c.classList.toggle("playing", +c.dataset.step === pos.step));
+                document.querySelectorAll("#bars .bar").forEach((c, i) => c.classList.toggle("playing", i === pos.bar));
+                if (viewMode === "score")
+                    renderScore();
+            }
+            playRaf = requestAnimationFrame(tick);
+        };
+        playRaf = requestAnimationFrame(tick);
+    }
+    /** Drag the right-hand end of a note to lengthen/shorten it.
+     * Mouse and touch (pointer events), snaps to quaver steps. */
+    function initNoteDrag() {
+        const grid = $("grid");
+        grid.addEventListener("pointerdown", (e) => {
+            const cell = e.target.closest ? e.target.closest(".cell[data-note]") : null;
+            if (!cell)
+                return;
+            const bar = song.bars[selBar], s = +cell.dataset.step, n = +cell.dataset.note;
+            const cov = coveringNote(bar, s);
+            if (!cov || cov.note !== n)
+                return;
+            const rect = cell.getBoundingClientRect();
+            const handleZone = Math.max(14, rect.width * 0.35);
+            const isEnd = s === cov.start + cov.length - 1;
+            if (!isEnd || e.clientX < rect.right - handleZone)
+                return; // only the end handle
+            e.preventDefault();
+            const start = cov.start;
+            const rowCells = cell.parentElement.querySelectorAll(".cell[data-note]");
+            const first = rowCells[0].getBoundingClientRect();
+            const pitch = rowCells.length > 1
+                ? rowCells[1].getBoundingClientRect().left - first.left : rect.width;
+            let moved = false;
+            const onMove = (ev) => {
+                const len = Math.round((ev.clientX - first.left - start * pitch) / pitch);
+                const actual = setNoteLength(bar, start, len);
+                if (actual !== cov.length || moved) {
+                    moved = true;
+                    suppressClick = true;
+                    render();
+                }
+            };
+            const onUp = () => {
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", onUp);
+                window.removeEventListener("pointercancel", onUp);
+                if (moved) {
+                    preview(n);
+                    setTimeout(() => { suppressClick = false; }, 50);
+                }
+            };
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+            window.addEventListener("pointercancel", onUp);
+        });
+    }
     function buildQualityOptions() {
         const filter = ($("chordSearch").value || "").toLowerCase();
         const emph = genreEmphasis(song.genre || "any");
@@ -814,6 +1245,18 @@ if (typeof document !== "undefined") {
         $("genre").innerHTML = GENRES.map(g => `<option value="${g.id}">${g.label}</option>`).join("");
         $("chordBass").innerHTML = `<option value="">root</option>` + rootOpts;
         buildQualityOptions();
+        initNoteDrag();
+        initScoreEdit();
+        const setView = (v) => {
+            viewMode = v;
+            try {
+                localStorage.setItem("composer-view", v);
+            }
+            catch { }
+            render();
+        };
+        $("viewGrid").onclick = () => setView("grid");
+        $("viewScore").onclick = () => setView("score");
         $("title").oninput = (e) => { song.title = e.target.value; save(); };
         $("keyRoot").onchange = (e) => { song.keyRoot = +e.target.value; render(); };
         $("keyMinor").onchange = (e) => { song.keyMinor = e.target.checked; render(); };
@@ -847,8 +1290,14 @@ if (typeof document !== "undefined") {
                 render();
             }
         };
-        $("clearBar").onclick = () => { song.bars[selBar].melody = Array(STEPS).fill(null); render(); };
-        $("play").onclick = () => { stop(); const ac = ctx(); schedule(ac, ac.destination, ac.currentTime + 0.08); };
+        $("clearBar").onclick = () => { song.bars[selBar].melody = Array(STEPS).fill(null); song.bars[selBar].lengths = Array(STEPS).fill(1); render(); };
+        $("play").onclick = () => {
+            stop();
+            const ac = ctx();
+            const t0 = ac.currentTime + 0.08;
+            schedule(ac, ac.destination, t0);
+            startPlayhead(ac, t0);
+        };
         $("stop").onclick = stop;
         $("expMidi").onclick = () => download(songToMidi(song), "song.mid", "audio/midi");
         $("expPdf").onclick = () => download(songToPdf(song), "score.pdf", "application/pdf");
