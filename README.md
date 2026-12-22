@@ -22,14 +22,18 @@ GAMES - click Link to open
 
 APPS -click link to open
 
-[try judge](https://raw.githack.com/hipparchus2000/apps/main/apps/judge.html)
+[judge - archived](https://raw.githack.com/hipparchus2000/apps/main/archive/judge.html)
 
-[SpreadSheet](https://raw.githack.com/hipparchus2000/apps/main/apps/sheet.html)
+[SpreadSheet](https://raw.githack.com/hipparchus2000/apps/main/office/sheet.html)
 
-[RichText Editor](https://raw.githack.com/hipparchus2000/apps/main/apps/richtext-editor.html)
+[RichText Editor](https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html)
 
-[Calculator](https://raw.githack.com/hipparchus2000/apps/main/apps/calc.html)
+[Calculator](https://raw.githack.com/hipparchus2000/apps/main/office/calc.html)
 
 [ClawChat](https://raw.githack.com/hipparchus2000/clawChat/main/frontend/index.html)
 
 [Composer - chord-first](https://raw.githack.com/hipparchus2000/apps/main/composer/index.html)
+
+[Showcase](https://raw.githack.com/hipparchus2000/apps/main/showcase/index.html)
+
+Office apps are in office/ (richtext, sheet, calc, slides, draw, math, base). Judge moved to archive/.
