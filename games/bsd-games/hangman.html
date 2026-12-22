@@ -1,1 +1,132 @@
-<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Hangman — BSD Games</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b1020;color:#d7ffe0;margin:0;padding:20px}main{max-width:760px;margin:auto}h1{color:#7CFC9A}a{color:#8be9fd}button{background:#16213d;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px 13px;margin:3px;cursor:pointer;font:inherit}button:hover{background:#24406e}button:disabled{opacity:.35}pre{background:#050814;padding:14px;border-radius:10px;overflow:auto;line-height:1.35}.big{font-size:28px;letter-spacing:4px}input{background:#050814;color:#fff;border:1px solid #3a5a8c;border-radius:8px;padding:9px;font:inherit}</style></head><body><main><p><a href=index.html>← BSD Games</a></p><h1>Hangman</h1><p>Guess the word before the drawing completes. Original word list, BSD-style.</p><pre id=g></pre><p class=big id=w></p><p id=m></p><div id=k></div><button onclick=newGame()>New word</button><script>const words='aberystwyth computer terminal keyboard harbour lighthouse composer orchestra elephant mountain riverbank starship galaxy penguin telescope adventure library workshop seaside'.split(' ');let word,got,wrong;const stages=['',' O',' O\n |',' O\n/|',' O\n/|\\',' O\n/|\\\n/',' O\n/|\\\n/ \\'];function draw(){g.textContent=' +---+\n |   |\n |'+(stages[wrong]||'')+'\n===  wrong '+wrong+'/6';w.textContent=[...word].map(c=>got.has(c)?c:'_').join(' ');[...k.children].forEach(b=>b.disabled=got.has(b.textContent)||wrong>=6||![...word].some(c=>!got.has(c)))}function guess(c){if(word.includes(c)){got.add(c);m.textContent='Yes.'}else{wrong++;m.textContent='No '+c+'.'}if([...word].every(c=>got.has(c)))m.textContent='You win! '+word;if(wrong>=6)m.textContent='Hanged. It was '+word;draw()}function newGame(){word=words[Math.random()*words.length|0];got=new Set;wrong=0;m.textContent='';k.innerHTML='';for(const c of 'abcdefghijklmnopqrstuvwxyz'){let b=document.createElement('button');b.textContent=c;b.onclick=()=>guess(c);k.append(b)}draw()}newGame();</script></main></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hangman — BSD Games</title>
+<style>
+  body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b1020;color:#d7ffe0;margin:0;padding:20px}
+  main{max-width:760px;margin:auto}
+  h1{color:#7CFC9A;margin-bottom:4px}
+  a{color:#8be9fd}
+  .stage{background:#050814;border-radius:12px;padding:10px;text-align:center}
+  svg{max-width:320px;width:100%;height:auto}
+  .gallows{stroke:#8be9fd;stroke-width:6;stroke-linecap:round;fill:none}
+  .rope{stroke:#f5d76e;stroke-width:4;stroke-linecap:round}
+  .body{stroke:#ff9ecb;stroke-width:6;stroke-linecap:round;fill:none}
+  .hidden{display:none}
+  .big{font-size:32px;letter-spacing:5px;text-align:center;min-height:42px}
+  #m{text-align:center;min-height:24px;font-size:18px}
+  #k{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px;margin:16px 0}
+  button{background:#16213d;color:#fff;border:1px solid #3a5a8c;border-radius:10px;min-height:52px;padding:10px;font:inherit;font-size:20px;cursor:pointer;touch-action:manipulation}
+  button:hover:not(:disabled),button:focus-visible{background:#24406e;outline:3px solid #7CFC9A;outline-offset:2px}
+  button:disabled{cursor:default;opacity:.45}
+  button.right{background:#14532d;border-color:#7CFC9A;opacity:1}
+  button.wrong{background:#5b1a1a;border-color:#ff7b7b;opacity:.75;text-decoration:line-through}
+  .controls{text-align:center}
+  .controls button{font-size:17px;padding:10px 18px}
+  .hint{text-align:center;color:#a8c7b8}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← BSD Games</a></p>
+  <h1>Hangman</h1>
+  <p>Guess the word before the drawing completes. Tap a letter, or press it on your keyboard.</p>
+
+  <div class="stage" aria-label="Hangman drawing">
+    <svg viewBox="0 0 240 260" role="img" aria-labelledby="drawingTitle">
+      <title id="drawingTitle">Gallows</title>
+      <!-- Gallows: base, upright, beam and brace -->
+      <path class="gallows" d="M20 245 H105 M55 245 V25 H175 M55 65 L95 25"/>
+      <!-- Rope drops from the end of the beam at x=175; the figure hangs centred on that same x. -->
+      <path class="rope" d="M175 25 V58"/>
+      <!-- Figure, centred on x=175 under the rope -->
+      <circle id="part0" class="body hidden" cx="175" cy="78" r="20"/>
+      <path id="part1" class="body hidden" d="M175 98 V155"/>
+      <path id="part2" class="body hidden" d="M175 112 L140 140"/>
+      <path id="part3" class="body hidden" d="M175 112 L210 140"/>
+      <path id="part4" class="body hidden" d="M175 155 L145 205"/>
+      <path id="part5" class="body hidden" d="M175 155 L205 205"/>
+    </svg>
+  </div>
+
+  <p class="big" id="w" aria-label="Word to guess"></p>
+  <p id="m" aria-live="polite"></p>
+  <div id="k" aria-label="Letter buttons"></div>
+  <p class="controls"><button id="new" type="button">New word</button></p>
+  <p class="hint">Tablet: tap the letters. PC: just type A–Z. Enter starts a new word.</p>
+</main>
+<script>
+const words = 'aberystwyth computer terminal keyboard harbour lighthouse composer orchestra elephant mountain riverbank starship galaxy penguin telescope adventure library workshop seaside'.split(' ');
+let word = '', guessed = new Set(), wrong = 0, over = false;
+const maxWrong = 6;
+const w = document.getElementById('w');
+const m = document.getElementById('m');
+const k = document.getElementById('k');
+
+function draw() {
+  for (let i = 0; i < maxWrong; i++) {
+    document.getElementById('part' + i).classList.toggle('hidden', i >= wrong);
+  }
+  w.textContent = [...word].map(c => guessed.has(c) ? c : '_').join(' ');
+  for (const b of k.children) {
+    const c = b.dataset.letter;
+    b.disabled = over || guessed.has(c);
+    b.classList.toggle('right', guessed.has(c) && word.includes(c));
+    b.classList.toggle('wrong', guessed.has(c) && !word.includes(c));
+  }
+}
+
+function guess(c) {
+  c = String(c).toLowerCase();
+  if (over || !/^[a-z]$/.test(c) || guessed.has(c)) return;
+  guessed.add(c);
+  if (word.includes(c)) {
+    m.textContent = 'Yes — ' + c.toUpperCase() + ' is in the word.';
+  } else {
+    wrong++;
+    m.textContent = 'No ' + c.toUpperCase() + '. Wrong guesses: ' + wrong + ' of ' + maxWrong + '.';
+  }
+  if ([...word].every(ch => guessed.has(ch))) {
+    over = true;
+    m.textContent = 'You win! The word was ' + word + '.';
+  } else if (wrong >= maxWrong) {
+    over = true;
+    m.textContent = 'Hanged. It was ' + word + '.';
+    w.textContent = [...word].join(' ');
+  }
+  draw();
+  if (over && wrong >= maxWrong) w.textContent = [...word].join(' ');
+}
+
+function newGame() {
+  word = words[Math.floor(Math.random() * words.length)];
+  guessed = new Set();
+  wrong = 0;
+  over = false;
+  m.textContent = 'Guess a letter.';
+  k.innerHTML = '';
+  for (const c of 'abcdefghijklmnopqrstuvwxyz') {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.toUpperCase();
+    b.dataset.letter = c;
+    b.setAttribute('aria-label', 'Guess letter ' + c.toUpperCase());
+    b.addEventListener('click', () => guess(c));
+    k.appendChild(b);
+  }
+  draw();
+}
+
+document.getElementById('new').addEventListener('click', newGame);
+document.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === 'Enter') { newGame(); return; }
+  if (/^[a-zA-Z]$/.test(event.key)) guess(event.key);
+});
+
+newGame();
+</script>
+</body>
+</html>
