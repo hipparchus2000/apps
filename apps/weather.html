@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Single-file weather log for Aberystwyth by default: manual observations, sample data only if you load it, optional online refresh, .jweather JSON">
+<meta name="description" content="Single-file weather log for your area: optional browser location or place search saved in local storage, Aberystwyth fallback, manual observations, sample data only if you load it, optional online refresh, .jweather JSON">
 <meta name="theme-color" content="#117a65">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Weather">
@@ -80,12 +80,19 @@ sup { font-size:55%; }
     <div id="obs-table"></div>
     <p class="note" id="summary"></p>
     <p class="note" style="margin-top:8px">This app is local-first: it works fully offline from observations you enter yourself.
-    Nothing is fetched unless you press "Refresh online". The place defaults to Aberystwyth
-    (52.41, -4.09); change it below if you are elsewhere. No sample data is loaded unless you
+    Nothing is fetched unless you press "Refresh online" or search for a place. On first run the
+    browser may ask to use your location; if you decline, the place falls back to Aberystwyth
+    (52.41, -4.09). Your chosen place is stored in this browser's local storage. No sample data is loaded unless you
     press "Load sample data"; sample rows are invented, labelled SAMPLE, and never live weather.</p>
   </div>
   <div class="sidebar panel">
     <h2>Place</h2>
+    <p class="note">Use your browser location, search for a place, or type coordinates.
+    The chosen place is saved in local storage on this device.</p>
+    <div class="row"><button id="btn-my-location" type="button">Use my location</button></div>
+    <label>Search for a place <input type="text" id="place-search" placeholder="e.g. Cardiff, York, Paris"></label>
+    <div class="row"><button id="btn-search-place" type="button">Search places</button></div>
+    <div id="place-results" class="row" aria-live="polite"></div>
     <label>Place name <input type="text" id="place" placeholder="e.g. Aberystwyth"></label>
     <label>Latitude (for optional online refresh) <input type="number" id="lat" step="any" placeholder="e.g. 52.41"></label>
     <label>Longitude <input type="number" id="lon" step="any" placeholder="e.g. -4.09"></label>
@@ -215,6 +222,25 @@ function observationFromOpenMeteo(json, whenStr){
     source: 'online'
   });
 }
+/* Place helpers: pure, so location/search handling can be tested. */
+function validatePlace(raw){
+  raw = raw || {};
+  var lat = numOrNull(raw.lat), lon = numOrNull(raw.lon);
+  if (lat === null || isNaN(lat) || lat < -90 || lat > 90) throw new Error('Latitude must be -90 to 90');
+  if (lon === null || isNaN(lon) || lon < -180 || lon > 180) throw new Error('Longitude must be -180 to 180');
+  return { place: String(raw.place || '').trim() || 'My location', lat: lat, lon: lon,
+    source: String(raw.source || 'manual') };
+}
+function placeFromGeocodingResult(r){
+  if (!r) throw new Error('No place result');
+  var parts = [r.name, r.admin1, r.country].filter(function(x){ return !!x; });
+  return validatePlace({ place: parts.join(', '), lat: r.latitude, lon: r.longitude, source: 'search' });
+}
+function placeFromCoords(lat, lon){
+  var p = validatePlace({ place: '', lat: lat, lon: lon, source: 'geolocation' });
+  p.place = 'My location (' + (Math.round(p.lat * 100) / 100) + ', ' + (Math.round(p.lon * 100) / 100) + ')';
+  return p;
+}
 /*CORE-END*/
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { cToF: cToF, validateObservation: validateObservation,
@@ -222,7 +248,8 @@ if (typeof module !== 'undefined' && module.exports) {
     summarise: summarise, sampleWeather: sampleWeather, emptyWeather: emptyWeather,
     defaultWeather: defaultWeather,
     serializeWeather: serializeWeather, deserializeWeather: deserializeWeather,
-    observationFromOpenMeteo: observationFromOpenMeteo };
+    observationFromOpenMeteo: observationFromOpenMeteo, validatePlace: validatePlace,
+    placeFromGeocodingResult: placeFromGeocodingResult, placeFromCoords: placeFromCoords };
 }
 </script>
 <script>
@@ -232,6 +259,8 @@ function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 var KEY = 'jweather-autosave-v1';
+var PLACE_KEY = 'jweather-place-v1';
+var hadSavedPlace = false;
 var data = null;
 try {
   var saved = window.localStorage.getItem(KEY);
@@ -244,6 +273,15 @@ if (data.place === 'Example Town (sample)' && data.observations.length === 3 &&
     data.observations.every(function(o){ return o.source === 'sample'; })) {
   data = defaultWeather();
 }
+/* A place the user chose (location, search or manual) wins over defaults
+   and survives reloads via local storage. */
+try {
+  var savedPlace = window.localStorage.getItem(PLACE_KEY);
+  if (savedPlace) {
+    var sp = validatePlace(JSON.parse(savedPlace));
+    data.place = sp.place; data.lat = sp.lat; data.lon = sp.lon; hadSavedPlace = true;
+  }
+} catch (e) { hadSavedPlace = false; }
 
 function showMsg(text, kind){
   var m = $('msg'); m.textContent = text || '';
@@ -256,6 +294,13 @@ function autosave(){
   } catch (e) {
     $('status').textContent = data.observations.length + ' observation(s) — autosave unavailable (' + e.message + '); export a .jweather file';
   }
+}
+function savePlace(p, message){
+  var v = validatePlace(p);
+  data.place = v.place; data.lat = v.lat; data.lon = v.lon; hadSavedPlace = true;
+  try { window.localStorage.setItem(PLACE_KEY, JSON.stringify(v)); } catch (e) {}
+  autosave(); render();
+  if (message) showMsg(message, 'ok');
 }
 function fmtNum(v, unit){
   return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + unit;
@@ -355,9 +400,65 @@ $('btn-save-place').onclick = function(){
       (lon !== null && (isNaN(lon) || lon < -180 || lon > 180))){
     showMsg('Latitude must be -90 to 90 and longitude -180 to 180.', 'error'); return;
   }
-  data.place = $('place').value.trim(); data.lat = lat; data.lon = lon;
-  autosave(); render(); showMsg('Place saved.', 'ok');
+  if (lat === null || lon === null){ showMsg('Enter latitude and longitude, use your location, or search for a place.', 'error'); return; }
+  savePlace({ place: $('place').value.trim(), lat: lat, lon: lon, source: 'manual' },
+    'Place saved in local storage.');
 };
+function useMyLocation(firstRun){
+  if (!navigator.geolocation){
+    if (!firstRun) showMsg('This browser has no geolocation. Search for a place instead; showing ' + data.place + '.', 'error');
+    return;
+  }
+  if (!firstRun) showMsg('Asking the browser for your location...', 'ok');
+  navigator.geolocation.getCurrentPosition(function(pos){
+    try {
+      savePlace(placeFromCoords(pos.coords.latitude, pos.coords.longitude),
+        'Location saved in local storage. Press "Refresh online" for current conditions.');
+    } catch (e) { showMsg('Location failed: ' + e.message, 'error'); }
+  }, function(err){
+    /* Denied/unavailable: keep the Aberystwyth fallback, remember that we
+       asked so first-run does not prompt every visit. The button retries. */
+    if (firstRun) {
+      try { window.localStorage.setItem(PLACE_KEY, JSON.stringify(
+        { place: data.place, lat: data.lat, lon: data.lon, source: 'fallback' })); } catch (e) {}
+    } else {
+      showMsg('Location not available (' + (err && err.message ? err.message : 'permission denied') +
+        '). Search for a place instead; showing ' + data.place + '.', 'error');
+    }
+  }, { timeout: 10000, maximumAge: 600000 });
+}
+$('btn-my-location').onclick = function(){ useMyLocation(false); };
+$('btn-search-place').onclick = function(){
+  var q = $('place-search').value.trim();
+  if (!q){ showMsg('Type a place name to search.', 'error'); return; }
+  if (typeof fetch !== 'function'){ showMsg('This browser has no fetch, so place search is unavailable.', 'error'); return; }
+  showMsg('Searching for "' + q + '"...', 'ok');
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) +
+        '&count=5&language=en&format=json')
+  .then(function(resp){ if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+  .then(function(json){
+    var results = (json && json.results) || [];
+    var box = $('place-results'); box.innerHTML = '';
+    if (!results.length){ showMsg('No places found for "' + q + '".', 'error'); return; }
+    showMsg('Choose a place to save it in local storage.', 'ok');
+    results.forEach(function(r){
+      var p;
+      try { p = placeFromGeocodingResult(r); } catch (e) { return; }
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'secondary'; b.textContent = p.place;
+      b.onclick = function(){
+        savePlace(p, 'Place saved in local storage: ' + p.place + '. Press "Refresh online" for current conditions.');
+        box.innerHTML = '';
+      };
+      box.appendChild(b);
+    });
+  }).catch(function(e){
+    showMsg('Place search failed (' + e.message + ') — you may be offline. Type coordinates instead.', 'error');
+  });
+};
+$('place-search').addEventListener('keydown', function(ev){
+  if (ev.key === 'Enter'){ ev.preventDefault(); $('btn-search-place').click(); }
+});
 $('btn-add-obs').onclick = function(){
   try {
     var o = validateObservation({
@@ -428,6 +529,7 @@ $('file-import').onchange = function(){
 };
 $('ob-when').value = nowLocalInput();
 autosave(); render();
+if (!hadSavedPlace) useMyLocation(true); /* first run: user's area, else Aberystwyth */
 try {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./weather-sw.js');
 } catch (e) {}
