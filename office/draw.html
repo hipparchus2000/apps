@@ -242,7 +242,6 @@ else init();
   <button id="btnOpen">Open…</button>
   <input type="file" id="fileInput" accept=".jdraw,.odg,.svg,application/json,image/svg+xml" hidden>
   <button id="btnSave">Save .odg</button>
-  <button id="btnExportOdg">Export .jdraw</button>
   <button id="btnExportSvg">Export .svg</button>
   <span class="sep"></span>
   <button id="btnUndo">Undo</button><button id="btnRedo">Redo</button>
@@ -3070,7 +3069,7 @@ $('btnExportSvg').addEventListener('click', () => {
     new Blob([exportSvgString()], { type: 'image/svg+xml' }));
   setStatus('Exported ' + state.fileName + '.svg');
 });
-$('btnExportOdg').addEventListener('click', saveNative);
+var _eo=$('btnExportOdg'); if(_eo)_eo.addEventListener('click', saveNative);
 $('btnOpen').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', async (ev) => {
   const file = ev.target.files[0];

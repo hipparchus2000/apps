@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lena Office</title>
+<title>LenaOffice</title>
 <style>
 :root{--ink:#0f141b;--panel:#1a2230;--panel2:#222d3f;--line:#36445c;--text:#f7f4ea;--muted:#b9c0cf;--ochre:#e89b3d;--teal:#3fd0c9;--violet:#a78bfa;--green:#7bd88f;--blue:#62a8ff;--coral:#ff7a66}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -88,11 +88,11 @@ const APP="lena-office", UNLOCK_KEY=APP+"-unlocked";
 // Catalogue is EMBEDDED, not fetched: the tablet test APK loads this page from
 // file:///android_asset/, and fetch() of a file: URL is rejected by Android
 // WebView — that left items empty, so the list and search found nothing
-// (Jeff, 22 Dec 2026; same bug/fix as Lena Games). Keep this list in step
+// (Jeff, 22 Dec 2026; same bug/fix as LenaGames). Keep this list in step
 // with catalogue.json; scripts/check-office-launcher.mjs fails if they drift.
-const ITEMS=[{"title":"LenaWord","source":"office/richtext-editor.html","file":"richtext-editor.html","category":"Documents","free":true},{"title":"LenaSheet","source":"office/sheet.html","file":"sheet.html","category":"Spreadsheets","free":true},{"title":"LenaSlides","source":"office/slides.html","file":"slides.html","category":"Presentations","free":true},{"title":"LenaDraw","source":"office/draw.html","file":"draw.html","category":"Drawing","free":false},{"title":"LenaMath","source":"office/math.html","file":"math.html","category":"Maths","free":false},{"title":"LenaBase","source":"office/base.html","file":"base.html","category":"Databases","free":false},{"title":"LenaCalc","source":"office/calc.html","file":"calc.html","category":"Calculator","free":true}];
+const ITEMS=[{"title":"LenaWord","source":"office/richtext-editor.html","file":"richtext-editor.html","category":"Documents","free":true},{"title":"LenaSheet","source":"office/sheet.html","file":"sheet.html","category":"Spreadsheets","free":true},{"title":"LenaSlides","source":"office/slides.html","file":"slides.html","category":"Presentations","free":true},{"title":"LenaDraw","source":"office/draw.html","file":"draw.html","category":"Drawing","free":true},{"title":"LenaMath","source":"office/math.html","file":"math.html","category":"Maths","free":true},{"title":"LenaBase","source":"office/base.html","file":"base.html","category":"Databases","free":true},{"title":"LenaCalc","source":"office/calc.html","file":"calc.html","category":"Calculator","free":true}];
 // Entitlement: set by the store IAP plugin (Play Billing / StoreKit) after purchase/restore.
-// Until the plugin is wired, everything marked free works; locked items explain the one-off unlock.
+// Jeff 23 Dec 2026: every LenaOffice app just opens — no store message.
 let items=ITEMS,cat="All",current=null;
 const favs=new Set(JSON.parse(localStorage.getItem(APP+"-favs")||"[]"));
 const recent=JSON.parse(localStorage.getItem(APP+"-recent")||"[]");
@@ -181,11 +181,11 @@ function render(){
   });
   const clear=$("clear");if(clear)clear.onclick=showAll;
   $("unlockNote").innerHTML=openAll?"<b>Full collection unlocked.</b> Thank you."
-    :`<b>Core apps free</b> (Word, Sheet, Slides, Calc). Pro — Draw, Math, Base — is a single one-off unlock, no subscription. Your documents stay yours; ODF is the default format.`;
+    :`<b>All apps open.</b> No subscription. Your documents stay yours; OpenOffice ODF formats are native.`;
 }
 function showAll(){cat="All";$("q").value="";renderChips();render()}
 function open(i){
-  if(!i.free&&!unlocked()){
+  if(false){ // store gate removed: all apps just open
     $("sheetMedal").textContent=ICON[i.title]||"◆";
     $("sheetMedal").style.background=ACCENT[shelf(i)];
     $("sheetTitle").textContent=i.title;

@@ -1,5 +1,5 @@
 {
-  "app": "Lena Office",
+  "app": "LenaOffice",
   "unlockProductId": "lena_office_pro_unlock",
   "items": [
     {
@@ -28,21 +28,21 @@
       "source": "office/draw.html",
       "file": "draw.html",
       "category": "Drawing",
-      "free": false
+      "free": true
     },
     {
       "title": "LenaMath",
       "source": "office/math.html",
       "file": "math.html",
       "category": "Maths",
-      "free": false
+      "free": true
     },
     {
       "title": "LenaBase",
       "source": "office/base.html",
       "file": "base.html",
       "category": "Databases",
-      "free": false
+      "free": true
     },
     {
       "title": "LenaCalc",

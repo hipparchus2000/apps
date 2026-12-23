@@ -277,7 +277,7 @@ else init();
     <div class="toolbar">
         <span class="title">Math</span>
         <button onclick="exportODF()" title="Save .odf OpenDocument formula (Ctrl+S)">Save</button>
-        <button onclick="loadFile()" title="Load .jmath, .odf formula, .mml, or .tex/.txt (Ctrl+O)">Load</button>
+        <button onclick="loadFile()" title="Load .odf formula, .mml, or .tex/.txt (Ctrl+O)">Load</button>
         <button onclick="saveJMath()" title="Export native .jmath">Export .jmath</button>
         <button onclick="importODF()" title="Import an ODF formula (.odf) or MathML (.mml) file">Import ODF</button>
         <button onclick="downloadMML()" title="Download MathML (.mml)">.mml</button>
@@ -2462,7 +2462,7 @@ async function handleLoadedFile(file) {
                       bytes[1] === 0x4B; // PK
         if (isZip || /\.odf$/i.test(name)) {
             const result = await parseODFBuffer(bytes);
-            currentFileName = name.replace(/\.odf$/i, '.jmath');
+            currentFileName = name;
             setSource(result.source, importReport(name, result));
         } else {
             const text = new TextDecoder().decode(bytes);
@@ -2473,7 +2473,7 @@ async function handleLoadedFile(file) {
                 setSource(result.source, importReport(name, result));
             } else if (trimmed.startsWith('{')) {
                 const src = validateJMath(JSON.parse(text));
-                currentFileName = name.replace(/\.json$/i, '.jmath');
+                currentFileName = name.replace(/\.(json|jmath)$/i, '.odf');
                 setSource(src, 'Loaded ' + name);
             } else {
                 currentFileName = name.replace(/\.(tex|txt)$/i, '.jmath');

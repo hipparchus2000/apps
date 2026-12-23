@@ -249,15 +249,15 @@ else init();
 <div class="toolbar">
   <span class="title">Database</span>
   <button id="btn-new">New</button>
-  <button id="btn-open">Open .jbase</button>
-  <button id="btn-save">Save .jbase</button>
+  <button id="btn-open">Open .odb</button>
+  <button id="btn-save">Save .odb</button>
   <span class="sep"></span>
   <button id="btn-undo">Undo</button>
   <button id="btn-redo">Redo</button>
   <span class="sep"></span>
   <button id="btn-csv-new">CSV import → new table</button>
   <button id="btn-csv-append">CSV import → current table</button>
-  <input type="file" id="file-open" accept=".jbase,.json,application/json" hidden>
+  <input type="file" id="file-open" accept=".odb,.jbase,.json,application/json" hidden>
   <input type="file" id="file-csv-new" accept=".csv,text/csv" hidden>
   <input type="file" id="file-csv-append" accept=".csv,text/csv" hidden>
 </div>
@@ -367,10 +367,10 @@ else init();
     <section class="panel" id="panel-help">
       <h2>Help &amp; formats</h2>
       <div class="note">
-        <p><b>Native format:</b> <code>.jbase</code> — plain JSON (<code>{format:'jbase', version:1, tables:[…], queries:[…]}</code>). Save/Open in the toolbar. That file is the real copy of your database.</p>
-        <p><b>Autosave:</b> the database is also autosaved to this browser's localStorage after every change, so reopening the page picks up where you left off. Honest limit: localStorage is typically capped around 5&nbsp;MB per site (it varies by browser), it is tied to this browser on this device, and clearing site data deletes it. The status bar shows the current autosave size. For anything you care about, Save a <code>.jbase</code> file.</p>
+        <p><b>Native format:</b> <code>.odb</code> — OpenDocument Base with an embedded HSQLDB database, the same format LibreOffice/OpenOffice Base saves. Legacy <code>.jbase</code> files still open; saving always writes <code>.odb</code>.</p>
+        <p><b>Autosave:</b> the database is also autosaved to this browser's localStorage after every change, so reopening the page picks up where you left off. Honest limit: localStorage is typically capped around 5&nbsp;MB per site (it varies by browser), it is tied to this browser on this device, and clearing site data deletes it. The status bar shows the current autosave size. For anything you care about, Save an <code>.odb</code> file.</p>
         <p><b>CSV:</b> import into a new table (column types are inferred: integer, real, boolean, date, else text; first row is the header) or append into the current table (columns matched by header name). Export any table or query result as CSV. A table can also be exported as JSON.</p>
-        <p><b>LibreOffice Base (.odb): not supported.</b> An .odb file embeds a real database engine (HSQLDB in older files, Firebird in current LibreOffice) inside the zip; the table data is not in the XML part, so writing a valid .odb from a single web page would mean reimplementing that engine's on-disk format. Rather than ship a file LibreOffice might reject or silently misread, this app does not pretend: use CSV to move tables between this app and LibreOffice Base/Calc (Base can import CSV via copy/paste or the text-file connection), and <code>.jbase</code> as the native format.</p>
+        <p><b>LibreOffice Base (.odb):</b> HSQLDB-based .odb files open and save here, tables, rows and saved queries included. Firebird-based .odb files (newer LibreOffice default) cannot be read here yet — in LibreOffice, save/migrate as HSQLDB, or move tables by CSV.</p>
         <p><b>Types:</b> text, integer, real, boolean, date (YYYY-MM-DD). Primary-key columns must be unique and non-empty; required columns must be non-empty. There is no foreign-key enforcement — joins are by value, as in the sample Books/AuthorId → Authors/id.</p>
         <p><b>Undo</b> keeps the last 50 states in memory (not saved in the file).</p>
       </div>
@@ -1678,13 +1678,178 @@ function executeSelect(db, q, outer, singleRow){
     return new RegExp(re+'$','i').test(value);
   }
 }
+
+/* ---- OpenDocument Base (.odb), native format (Jeff 23 Dec 2026) ----
+   .odb = ODF zip (mimetype application/vnd.oasis.opendocument.base)
+   with embedded HSQLDB files database/{properties,script,data}.
+   Tables/rows live in database/script as CREATE TABLE + INSERTs;
+   saved queries live in content.xml. Legacy .jbase still opens. */
+const ODB_MIMETYPE = 'application/vnd.oasis.opendocument.base';
+function odbXmlEsc(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function odbIdent(n){return '"'+String(n).replace(/"/g,'""')+'"';}
+function odbLiteral(v,type){
+  if(v===null||v===undefined) return 'NULL';
+  if(type==='boolean') return v?'TRUE':'FALSE';
+  if(type==='integer'||type==='real') return String(v);
+  return "'"+String(v).replace(/'/g,"''")+"'";
+}
+function odbScript(db){
+  const typeMap={text:'LONGVARCHAR',integer:'INTEGER',real:'DOUBLE',boolean:'BOOLEAN',date:'DATE'};
+  const lines=['CREATE SCHEMA PUBLIC AUTHORIZATION DBA'];
+  for(const t of db.tables){
+    const cols=t.columns.map(c=>odbIdent(c.name)+' '+typeMap[c.type]+((c.required||c.pk)?' NOT NULL':''));
+    const pk=t.columns.filter(c=>c.pk).map(c=>odbIdent(c.name));
+    if(pk.length) cols.push('PRIMARY KEY('+pk.join(',')+')');
+    lines.push('CREATE MEMORY TABLE '+odbIdent(t.name)+'('+cols.join(',')+')');
+  }
+  lines.push('CREATE USER SA PASSWORD ""','GRANT DBA TO SA','SET WRITE_DELAY 10','SET SCHEMA PUBLIC');
+  for(const t of db.tables) for(const r of t.rows)
+    lines.push('INSERT INTO '+odbIdent(t.name)+' VALUES('+
+      t.columns.map(c=>odbLiteral(r[c.name],c.type)).join(',')+')');
+  return lines.join('\n')+'\n';
+}
+function odbContentXml(db){
+  const tables=db.tables.map(t=>'<db:table-representation db:name="'+odbXmlEsc(t.name)+'"/>').join('');
+  const queries=(db.queries||[]).map(q=>'<db:query db:name="'+odbXmlEsc(q.name)+'" db:command="'+odbXmlEsc(q.sql)+'"/>').join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'+
+  '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '+
+  'xmlns:db="urn:oasis:names:tc:opendocument:xmlns:database:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" '+
+  'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:version="1.2">'+
+  '<office:scripts/><office:font-face-decls/><office:automatic-styles/><office:body><office:database>'+
+  '<db:data-source><db:connection-data><db:connection-resource xlink:href="sdbc:embedded:hsqldb"/>'+
+  '<db:login db:is-password-required="false"/></db:connection-data>'+
+  '<db:application-connection-settings db:is-table-name-length-limited="true"/>'+
+  '<db:data-source-settings><db:data-source-setting db:data-source-setting-name="AppendTableAliasName" '+
+  'db:data-source-setting-type="boolean"><config:config-item config:type="boolean">false</config:config-item>'+
+  '</db:data-source-setting></db:data-source-settings></db:data-source>'+
+  '<db:table-representations>'+tables+'</db:table-representations>'+
+  '<db:queries>'+queries+'</db:queries>'+
+  '</office:database></office:body></office:document-content>';
+}
+const _crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function odbCrc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=_crcTable[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function odbZipStored(entries){ // [[name, Uint8Array],...] mimetype first, stored
+  const enc=new TextEncoder(); const chunks=[]; const central=[]; let offset=0;
+  const u16=v=>[v&255,(v>>8)&255], u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
+  for(const [name,data] of entries){
+    const nb=enc.encode(name), crc=odbCrc32(data);
+    const local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),
+      u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0)));
+    chunks.push(local,nb,data);
+    central.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),
+      u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset))),nb);
+    offset+=local.length+nb.length+data.length;
+  }
+  const cenLen=central.reduce((a,c)=>a+c.length,0);
+  const end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),
+    u32(cenLen),u32(offset),u16(0)));
+  const out=new Uint8Array(offset+cenLen+end.length); let p=0;
+  for(const c of chunks.concat(central,[end])){out.set(c,p);p+=c.length;}
+  return out;
+}
+function buildODB(db){
+  const enc=new TextEncoder();
+  const manifest='<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest '+
+    'xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">'+
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="'+ODB_MIMETYPE+'"/>'+
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'+
+    '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'+
+    '<manifest:file-entry manifest:full-path="database/" manifest:media-type="application/binary"/>'+
+    '<manifest:file-entry manifest:full-path="database/properties" manifest:media-type="application/binary"/>'+
+    '<manifest:file-entry manifest:full-path="database/script" manifest:media-type="application/binary"/>'+
+    '<manifest:file-entry manifest:full-path="database/data" manifest:media-type="application/binary"/>'+
+    '</manifest:manifest>';
+  const settings='<?xml version="1.0" encoding="UTF-8"?><office:document-settings '+
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:settings/></office:document-settings>';
+  return odbZipStored([
+    ['mimetype',enc.encode(ODB_MIMETYPE)],
+    ['content.xml',enc.encode(odbContentXml(db))],
+    ['settings.xml',enc.encode(settings)],
+    ['META-INF/manifest.xml',enc.encode(manifest)],
+    ['database/properties',enc.encode('#HSQL Database Engine 1.8.0.10\nversion=1.8.0\nmodified=no\nhsqldb.nio_data_file=false\n')],
+    ['database/script',enc.encode(odbScript(db))],
+    ['database/data',new Uint8Array(0)],
+  ]);
+}
+function odbSplitTop(s){const out=[];let cur='',q=false,depth=0;
+  for(let i=0;i<s.length;i++){const ch=s[i];
+    if(q){cur+=ch;if(ch==="'"){if(s[i+1]==="'"){cur+="'";i++;}else q=false;}}
+    else if(ch==="'"){q=true;cur+=ch;}
+    else if(ch==='('){depth++;cur+=ch;} else if(ch===')'){depth--;cur+=ch;}
+    else if(ch===','&&depth===0){out.push(cur.trim());cur='';} else cur+=ch;}
+  if(cur.trim())out.push(cur.trim()); return out;}
+function odbParseLiteral(tok){
+  tok=tok.trim();
+  if(/^NULL$/i.test(tok))return null;
+  if(/^TRUE$/i.test(tok))return true;
+  if(/^FALSE$/i.test(tok))return false;
+  if(tok.startsWith("'")&&tok.endsWith("'"))return tok.slice(1,-1).replace(/''/g,"'");
+  const n=Number(tok); return Number.isNaN(n)?tok:n;
+}
+function parseODBScript(script, contentXml, name){
+  const db=emptyDB(name||'Database');
+  const typeBack=t=>/INT/.test(t)?'integer':/DOUBLE|REAL|FLOAT|DECIMAL|NUMERIC/.test(t)?'real':
+    /BOOL/.test(t)?'boolean':/DATE/.test(t)?'date':'text';
+  const createRe=/CREATE\s+(?:MEMORY\s+|CACHED\s+|TEXT\s+)?TABLE\s+(?:"([^"]+)"|(\w+))\s*\(([\s\S]*?)\)\s*(?:\n|$)/gi;
+  let m;
+  while((m=createRe.exec(script))){
+    const tname=m[1]||m[2]; if(/^SYSTEM_/i.test(tname))continue;
+    const table={name:tname,columns:[],rows:[]}; const pkCols=[];
+    for(const part of odbSplitTop(m[3])){
+      const pk=part.match(/^PRIMARY\s+KEY\s*\(([^)]*)\)/i);
+      if(pk){pk[1].split(',').forEach(c=>pkCols.push(c.trim().replace(/^"|"$/g,'')));continue;}
+      if(/^(CONSTRAINT|FOREIGN|UNIQUE|CHECK)\b/i.test(part))continue;
+      const cm=part.match(/^(?:"([^"]+)"|(\w+))\s+([A-Za-z]+(?:\s*\([^)]*\))?)([\s\S]*)$/);
+      if(!cm)continue;
+      table.columns.push({name:cm[1]||cm[2],type:typeBack(cm[3].toUpperCase()),
+        pk:/PRIMARY\s+KEY/i.test(cm[4]),required:/NOT\s+NULL/i.test(cm[4])});
+    }
+    table.columns.forEach(c=>{if(pkCols.includes(c.name)){c.pk=true;c.required=true;}});
+    if(table.columns.length)db.tables.push(table);
+  }
+  const insRe=/INSERT\s+INTO\s+(?:"([^"]+)"|(\w+))\s*(?:\([^)]*\)\s*)?VALUES\s*\(([\s\S]*?)\)\s*(?:\n|;|$)/gi;
+  while((m=insRe.exec(script))){
+    const t=db.tables.find(x=>x.name===(m[1]||m[2])); if(!t)continue;
+    const vals=odbSplitTop(m[3]).map(odbParseLiteral); const raw={};
+    t.columns.forEach((c,i)=>raw[c.name]=vals[i]===undefined?null:vals[i]);
+    try{t.rows.push(validateRow(t,raw,-1));}catch(e){/* skip row that fails local rules */}
+  }
+  if(contentXml){
+    const qRe=/<db:query[^>]*db:name="([^"]*)"[^>]*db:command="([^"]*)"/g; let q;
+    const unesc=v=>v.replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+    while((q=qRe.exec(contentXml)))db.queries.push({name:unesc(q[1]),sql:unesc(q[2])});
+  }
+  if(!db.tables.length)throw new Error('No tables found in .odb (Firebird .odb files are not readable here; HSQLDB .odb is)');
+  return db;
+}
+async function parseODBBytes(bytes, name){
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const dec=new TextDecoder(); const files={}; let p=0;
+  while(p+30<=bytes.length&&dv.getUint32(p,true)===0x04034b50){
+    const method=dv.getUint16(p+8,true), csize=dv.getUint32(p+18,true);
+    const nlen=dv.getUint16(p+26,true), elen=dv.getUint16(p+28,true);
+    const fname=dec.decode(bytes.subarray(p+30,p+30+nlen));
+    const data=bytes.subarray(p+30+nlen+elen,p+30+nlen+elen+csize);
+    if(fname==='database/script'||fname==='content.xml'){
+      if(method===0)files[fname]=dec.decode(data);
+      else if(method===8&&typeof DecompressionStream!=='undefined'){
+        const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        files[fname]=await new Response(stream).text();
+      } else throw new Error('Cannot inflate .odb entry '+fname);
+    }
+    p+=30+nlen+elen+csize;
+  }
+  if(!files['database/script'])throw new Error('Not an HSQLDB .odb (no database/script; Firebird .odb not readable here)');
+  return parseODBScript(files['database/script'],files['content.xml']||'',name);
+}
+
 /*CORE-END*/
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {JBASE_TYPES, coerceValue, emptyDB, sampleDB, findTable, addTable, renameTable, deleteTable,
     addColumn, renameColumn, deleteColumn, retypeColumn, setColumnFlags, validateRow, validateTable,
     addRow, updateRow, deleteRow, compareValues, filterRows, serializeDB, deserializeDB,
     parseCSV, rowsToCSV, tableToCSV, inferType, csvToTable, csvAppend, tableToJSON, executeDDL,
-    tokenizeSQL, parseSQL, runQuery, executeStatement, SqlError, clone};
+    tokenizeSQL, parseSQL, runQuery, executeStatement, SqlError, clone, buildODB, parseODBScript, parseODBBytes, ODB_MIMETYPE};
 }
 </script>
 <script>
@@ -1734,9 +1899,9 @@ function autosave(){
   const text = snapshot();
   try {
     localStorage.setItem(AUTOSAVE_KEY, text);
-    $('status-autosave').textContent = 'Autosaved to localStorage ('+Math.max(1,Math.round(text.length/102.4)/10)+' KB; browser cap is typically ~5 MB — Save a .jbase file for a durable copy)';
+    $('status-autosave').textContent = 'Autosaved to localStorage ('+Math.max(1,Math.round(text.length/102.4)/10)+' KB; browser cap is typically ~5 MB — Save an .odb file for a durable copy)';
   } catch(e){
-    $('status-autosave').textContent = 'Autosave FAILED ('+e.message+') — database too large for localStorage? Save a .jbase file now.';
+    $('status-autosave').textContent = 'Autosave FAILED ('+e.message+') — database too large for localStorage? Save an .odb file now.';
   }
 }
 function download(filename, text, type){
@@ -2082,16 +2247,18 @@ $('btn-new').onclick = ()=>{
   autosave(); renderAll(); showMsg('New empty database.','ok');
 };
 $('btn-save').onclick = ()=>{
-  download((db.name||'database').replace(/[^\w-]+/g,'_')+'.jbase', serializeDB(db), 'application/json');
-  showMsg('Saved .jbase file.','ok');
+  download((db.name||'database').replace(/[^\w-]+/g,'_')+'.odb', buildODB(db), ODB_MIMETYPE);
+  showMsg('Saved .odb file (OpenDocument Base).','ok');
 };
 $('btn-open').onclick = ()=>$('file-open').click();
 $('file-open').onchange = e=>{
   const f = e.target.files[0]; e.target.value='';
   if(!f) return;
-  f.text().then(text=>{
+  (async()=>{
     try {
-      const loaded = deserializeDB(text);
+      const loaded = /\.odb$/i.test(f.name)
+        ? await parseODBBytes(new Uint8Array(await f.arrayBuffer()), f.name.replace(/\.odb$/i,''))
+        : deserializeDB(await f.text());
       pushUndo();
       db = loaded;
       currentTable = db.tables.length?db.tables[0].name:null;
@@ -2099,7 +2266,7 @@ $('file-open').onchange = e=>{
       autosave(); renderAll();
       showMsg('Opened "'+f.name+'" ('+db.tables.length+' table(s)).','ok');
     } catch(err){ showMsg('Could not open "'+f.name+'": '+err.message,'error'); }
-  });
+  })();
 };
 $('btn-csv-new').onclick = ()=>$('file-csv-new').click();
 $('file-csv-new').onchange = e=>{

@@ -78,13 +78,13 @@
         }
         .col-resize:hover { background: #3498db; }
         .spreadsheet td {
-            border: 1px solid #bdc3c7; padding: 0; height: 30px;
+            border: 1px solid #bdc3c7; padding: 0; height: 40px;
             position: relative; overflow: hidden;
         }
         .spreadsheet td.selected { outline: 2px solid #3498db; outline-offset: -2px; }
         .spreadsheet td.in-range { background: #d6eaf8; }
         .cell-display {
-            width: 100%; min-height: 100%; padding: 5px 8px; cursor: cell;
+            width: 100%; min-height: 100%; padding: 9px 10px; cursor: cell; font-size: 16px;
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .cell-input {
@@ -346,8 +346,8 @@ else init();
 </script>
 
     <div class="toolbar">
-        <button onclick="saveSpreadsheet()" title="Save .ods OpenDocument (type .jsheet for native) (Ctrl+S)">💾 Save</button>
-        <button onclick="loadSpreadsheet()" title="Load .jsheet, old .json, CSV, or ODS">📂 Load</button>
+        <button onclick="saveSpreadsheet()" title="Save .ods OpenDocument (Ctrl+S)">💾 Save</button>
+        <button onclick="loadSpreadsheet()" title="Load .ods, CSV, or legacy files">📂 Load</button>
         <button onclick="exportCSV()" title="Export displayed values as CSV">⬇ CSV</button>
         <button onclick="importCSV()" title="Import a CSV file">⬆ CSV</button>
         <button onclick="exportODS()" title="Export as ODS (LibreOffice/OpenOffice spreadsheet, with formulas)">⬇ ODS</button>
@@ -524,7 +524,7 @@ else init();
    ============================================================ */
 const ROWS = 50;
 const COLS = 26;
-const DEFAULT_COL_WIDTH = 100;
+const DEFAULT_COL_WIDTH = 132;
 const AUTOSAVE_KEY = 'sheet-autosave-v2';
 const ERROR_CODES = ['#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#CIRC!', '#N/A'];
 const FORMAT_PROPS = ['fontFamily','fontSize','fontWeight','fontStyle','textDecoration',
@@ -3181,6 +3181,8 @@ function updateCellValue(row, col, value) {
     if (bar && selectedCell && selectedCell.row === row && selectedCell.col === col &&
         document.activeElement !== bar) bar.value = value;
 }
+let activeEditor = null; // {row,col,commit} — single tap/click elsewhere commits first
+function commitActiveEditor() { if (activeEditor) activeEditor.commit(0, 0, false); }
 function editCell(row, col, initialValue) {
     const td = cellTd(row, col);
     if (!td || td.querySelector('.cell-input')) return;
@@ -3196,14 +3198,16 @@ function editCell(row, col, initialValue) {
     if (initialValue === undefined) input.select();
     else input.setSelectionRange(input.value.length, input.value.length);
     let handled = false;
-    const commit = (moveRow, moveCol) => {
+    const commit = (moveRow, moveCol, reselect = true) => {
         if (handled) return;
         handled = true;
+        if (activeEditor && activeEditor.input === input) activeEditor = null;
         const value = input.value;
         renderCell(row, col); // restore display div before recalc renders
         updateCellValue(row, col, value);
-        selectCell(row + moveRow, col + moveCol, false);
+        if (reselect) selectCell(row + moveRow, col + moveCol, false);
     };
+    activeEditor = { row, col, input, commit };
     input.addEventListener('blur', () => commit(0, 0));
     input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -3212,6 +3216,7 @@ function editCell(row, col, initialValue) {
         else if (e.key === 'Escape') {
             e.preventDefault();
             handled = true;
+            if (activeEditor && activeEditor.input === input) activeEditor = null;
             renderCell(row, col);
             selectCell(row, col, false);
         }
@@ -3404,7 +3409,7 @@ function fillDown() {
     if (!b) return;
     let srcRow = b.startRow, fromRow = b.startRow + 1;
     if (b.startRow === b.endRow) { // single row: fill from the row above
-        if (b.startRow === 0) return;
+        if (b.startRow === 0) { setStatus('Select a range, or a cell below the value to fill down'); return; }
         srcRow = b.startRow - 1; fromRow = b.startRow;
     }
     pushUndo();
@@ -3414,14 +3419,14 @@ function fillDown() {
             cells[getCellRef(r, c)].format = Object.assign({}, src.format);
             setCellRaw(r, c, adjustFormula(src.value, r - srcRow, 0));
         }
-    recalculateAll(); markDirty();
+    recalculateAll(); markDirty(); setStatus('Filled down');
 }
 function fillRight() {
     const b = selectionBounds();
     if (!b) return;
     let srcCol = b.startCol, fromCol = b.startCol + 1;
     if (b.startCol === b.endCol) {
-        if (b.startCol === 0) return;
+        if (b.startCol === 0) { setStatus('Select a range, or a cell right of the value to fill right'); return; }
         srcCol = b.startCol - 1; fromCol = b.startCol;
     }
     pushUndo();
@@ -3431,14 +3436,23 @@ function fillRight() {
             cells[getCellRef(r, c)].format = Object.assign({}, src.format);
             setCellRaw(r, c, adjustFormula(src.value, 0, c - srcCol));
         }
-    recalculateAll(); markDirty();
+    recalculateAll(); markDirty(); setStatus('Filled right');
 }
 
 function sortSelection(direction) {
-    const b = selectionBounds();
-    if (!b || b.endRow - b.startRow < 1) {
-        setStatus('Select at least two rows to sort');
-        return;
+    let b = selectionBounds();
+    if (!b) return;
+    if (b.endRow - b.startRow < 1) {
+        // Single cell/row tapped: sort the contiguous data block in that
+        // column (tablet users may not have dragged a range yet).
+        const col = b.startCol; let top = b.startRow, bottom = b.startRow;
+        const has = r => cells[getCellRef(r, col)] && cells[getCellRef(r, col)].value !== '';
+        while (top > 0 && has(top - 1)) top--;
+        while (bottom < ROWS - 1 && has(bottom + 1)) bottom++;
+        if (bottom - top < 1) { setStatus('Select at least two rows to sort'); return; }
+        selectionStart = { row: top, col };
+        selectCell(bottom, col, true);
+        b = selectionBounds();
     }
     // Sort by the column where the selection was anchored (usually the
     // first selected column), not the active end cell.
@@ -3759,7 +3773,7 @@ function importCSV() {
         const reader = new FileReader();
         reader.onload = () => {
             importCSVText(String(reader.result));
-            currentFileName = nativeFileName(file.name);
+            currentFileName = file.name.replace(/\.[^.]+$/, '') + '.ods';
             setStatus('Imported ' + file.name);
         };
         reader.readAsText(file);
@@ -5438,16 +5452,11 @@ function importODS() {
    Save / load (.jsheet = JSON content; old .json loads too)
    ============================================================ */
 async function saveSpreadsheet() {
-    const filename = prompt('Enter filename to save (.ods OpenDocument default, .jsheet native):',
+    const filename = prompt('Enter filename to save (.ods OpenDocument):',
         currentFileName.replace(/\.(jsheet|json)$/i, '.ods'));
     if (!filename) return;
-    if (/\.(jsheet|json)$/i.test(filename)) {
-        currentFileName = nativeFileName(filename);
-        downloadFile(currentFileName, JSON.stringify(serializeState(), null, 2), 'application/json');
-    } else {
-        currentFileName = filename.replace(/\.[^.]+$/, '') + '.ods';
-        downloadFile(currentFileName, await buildODSCompressed(), ODS_MIMETYPE);
-    }
+    currentFileName = filename.replace(/\.[^.]+$/, '') + '.ods';
+    downloadFile(currentFileName, await buildODSCompressed(), ODS_MIMETYPE);
     autosave(); // remember filename + latest state
     setStatus('Saved ' + currentFileName);
 }
@@ -5578,8 +5587,21 @@ function getChartData(range, categoriesRange, ownerSheetIndex) {
     if (!data.labels.length) throw new Error('No numeric data found in selected range');
     return data;
 }
+function chartAutoRange() {
+    const b = selectionBounds(); if (!b) return null;
+    if (b.startRow !== b.endRow || b.startCol !== b.endCol) return b;
+    // Single cell: expand to contiguous data block around it.
+    let top=b.startRow,bottom=b.startRow,left=b.startCol,right=b.startCol;
+    const has=(r,c)=>cells[getCellRef(r,c)]&&cells[getCellRef(r,c)].value!=='';
+    if(!has(top,left)) return b;
+    while(top>0&&has(top-1,left))top--;
+    while(bottom<ROWS-1&&has(bottom+1,left))bottom++;
+    while(left>0&&has(b.startRow,left-1))left--;
+    while(right<COLS-1&&has(b.startRow,right+1))right++;
+    return {startRow:top,endRow:bottom,startCol:left,endCol:right};
+}
 function showChartModal() {
-    const b = selectionBounds();
+    const b = chartAutoRange();
     document.getElementById('chartRange').value = b
         ? getCellRef(b.startRow, b.startCol) +
           (b.startRow !== b.endRow || b.startCol !== b.endCol
@@ -5587,7 +5609,7 @@ function showChartModal() {
         : '';
     document.getElementById('chartTitle').value = '';
     document.getElementById('chartModal').style.display = 'flex';
-    setTimeout(() => document.getElementById('chartTitle').focus(), 50);
+    setTimeout(() => document.getElementById('chartRange').focus(), 50);
 }
 function closeChartModal() {
     document.getElementById('chartModal').style.display = 'none';
@@ -5596,11 +5618,11 @@ function insertChart() {
     const type = document.getElementById('chartType').value;
     const range = normalizeRangeString(document.getElementById('chartRange').value);
     const title = document.getElementById('chartTitle').value.trim();
-    if (!range) { alert('Please specify a data range'); return; }
+    if (!range) { setStatus('Chart: specify a data range, e.g. A1:B5'); return; }
     try {
         getChartData(range); // validate before adding
     } catch (e) {
-        alert('Error creating chart: ' + e.message);
+        setStatus('Chart: ' + e.message + ' — select numeric data first');
         return;
     }
     pushUndo();
@@ -5608,6 +5630,9 @@ function insertChart() {
     renderCharts();
     markDirty();
     closeChartModal();
+    setStatus('Chart inserted from ' + range);
+    const area=document.getElementById('chartsArea');
+    if(area&&area.lastElementChild)area.lastElementChild.scrollIntoView({block:'nearest'});
 }
 /* Legacy entry point: creates a snapshot chart from explicit data. */
 function createChart(type, data, title) {
@@ -5957,53 +5982,63 @@ function init() {
     }
     table.appendChild(tbody);
 
-    /* --- delegated mouse handling --- */
-    table.addEventListener('mousedown', (e) => {
+    /* --- delegated pointer handling (mouse + touch) --- */
+    let dragAnchor = null, dragMoved = false, downAt = 0, downCell = null;
+    table.style.touchAction = 'pan-x pan-y';
+    table.addEventListener('pointerdown', (e) => {
         const handle = e.target.closest('.col-resize');
         if (handle) { startColResize(e, parseInt(handle.dataset.col, 10)); return; }
-        if (e.button !== 0) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         const th = e.target.closest('th[data-col]');
-        if (th) { selectWholeColumn(parseInt(th.dataset.col, 10)); e.preventDefault(); return; }
+        if (th) { commitActiveEditor(); selectWholeColumn(parseInt(th.dataset.col, 10)); e.preventDefault(); return; }
         if (e.target.closest('th.corner')) {
+            commitActiveEditor();
             selectionStart = { row: 0, col: 0 };
             selectCell(ROWS - 1, COLS - 1, true);
             selectedCell = { row: 0, col: 0 };
-            e.preventDefault();
-            return;
+            e.preventDefault(); return;
         }
         const rowHeader = e.target.closest('td[data-row-header]');
-        if (rowHeader) { selectWholeRow(parseInt(rowHeader.dataset.rowHeader, 10)); e.preventDefault(); return; }
+        if (rowHeader) { commitActiveEditor(); selectWholeRow(parseInt(rowHeader.dataset.rowHeader, 10)); e.preventDefault(); return; }
         const td = e.target.closest('td[data-row]');
         if (td) {
             const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
-            isMouseDown = true;
+            if (activeEditor && (activeEditor.row !== row || activeEditor.col !== col))
+                commitActiveEditor(); // single click/tap moves insertion point
+            isMouseDown = true; dragMoved = false; downAt = Date.now();
+            downCell = { row, col };
+            dragAnchor = (e.shiftKey && selectionStart) ? selectionStart : { row, col };
             if (e.shiftKey && selectionStart) selectCell(row, col, true);
             else selectCell(row, col, false);
+            try { table.setPointerCapture(e.pointerId); } catch (err) {}
+            if (e.pointerType === 'touch') table.style.touchAction = 'none';
             e.preventDefault();
         }
     });
-    table.addEventListener('mouseover', (e) => {
-        if (!isMouseDown) return;
-        const td = e.target.closest('td[data-row]');
-        if (td) selectCell(parseInt(td.dataset.row, 10), parseInt(td.dataset.col, 10), true);
+    table.addEventListener('pointermove', (e) => {
+        if (!isMouseDown || !dragAnchor) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const td = el && el.closest ? el.closest('td[data-row]') : null;
+        if (td) {
+            const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
+            if (row !== downCell.row || col !== downCell.col) dragMoved = true;
+            selectionStart = dragAnchor;
+            selectCell(row, col, true);
+            e.preventDefault();
+        }
     });
-    table.addEventListener('dblclick', (e) => {
-        const th = e.target.closest('th[data-col]');
-        if (th) { autofitColumn(parseInt(th.dataset.col, 10)); return; }
-        const td = e.target.closest('td[data-row]');
-        if (td) editCell(parseInt(td.dataset.row, 10), parseInt(td.dataset.col, 10));
-    });
-    table.addEventListener('contextmenu', (e) => {
-        const td = e.target.closest('td[data-row]');
-        if (!td) return;
-        e.preventDefault();
-        const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
-        const b = selectionBounds();
-        const inside = b && row >= b.startRow && row <= b.endRow &&
-                       col >= b.startCol && col <= b.endCol;
-        if (!inside) selectCell(row, col, false); // keep range if right-clicking inside it
-        showContextMenu(e.clientX, e.clientY);
-    });
+    const endPointer = (e) => {
+        const wasDown = isMouseDown;
+        isMouseDown = false;
+        table.style.touchAction = 'pan-x pan-y';
+        // Touch tap (no drag): open editor so typing goes to tapped cell.
+        if (wasDown && e.pointerType === 'touch' && !dragMoved && downCell &&
+            Date.now() - downAt < 600 && !activeEditor)
+            editCell(downCell.row, downCell.col);
+        dragAnchor = null; downCell = null;
+    };
+    table.addEventListener('pointerup', endPointer);
+    table.addEventListener('pointercancel', endPointer);
     document.addEventListener('mouseup', () => { isMouseDown = false; });
     document.addEventListener('click', (e) => {
         if (!e.target.closest('.context-menu')) {

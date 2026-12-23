@@ -1,0 +1,3172 @@
+<!-- LENAOS-LINK: c7f946ee-161f-5eb1-83d9-05edaa633745 component=draw area=office-draw -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Vector drawing editor with ODG and SVG import/export">
+<meta name="theme-color" content="#2c3e50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Draw">
+<link rel="manifest" href="./draw.manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232c3e50'/%3E%3Crect x='12' y='18' width='46' height='34' fill='%233498db'/%3E%3Cellipse cx='66' cy='64' rx='24' ry='18' fill='%2327ae60'/%3E%3Cline x1='14' y1='86' x2='86' y2='86' stroke='white' stroke-width='5'/%3E%3C/svg%3E">
+<title>Draw</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:#dfe3e6; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+.toolbar { background:#2c3e50; color:#fff; padding:6px 8px; display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+.toolbar button, .tools button { background:#3498db; color:#fff; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:13px; }
+.toolbar button:hover, .tools button:hover { background:#2980b9; }
+.toolbar button.active, .tools button.active { background:#1a5276; outline:2px solid #aed6f1; }
+.toolbar button:disabled { background:#7f8c8d; cursor:default; }
+.toolbar label { font-size:12px; display:flex; align-items:center; gap:3px; }
+.toolbar input[type=color] { width:34px; height:26px; border:none; padding:0; background:none; cursor:pointer; }
+.toolbar input[type=number] { width:52px; padding:4px; border:none; border-radius:3px; }
+.toolbar input[type=range] { width:70px; }
+.toolbar .sep { width:1px; align-self:stretch; background:#5d6d7e; margin:2px; }
+.toolbar .title { font-weight:700; margin-right:4px; }
+.main { flex:1; display:flex; min-height:0; }
+.tools { background:#34495e; padding:8px 6px; display:flex; flex-direction:column; gap:5px; width:104px; }
+.tools button { text-align:left; }
+.canvas-wrap { flex:1; overflow:auto; padding:18px; }
+.page { background:#fff; box-shadow:0 2px 14px rgba(0,0,0,.35); margin:0 auto; position:relative; }
+.page svg { display:block; width:100%; height:100%; touch-action:none; }
+.side { width:210px; background:#ecf0f1; border-left:1px solid #bdc3c7; display:flex; flex-direction:column; min-height:0; }
+.side h3 { font-size:13px; padding:8px 10px 4px; color:#2c3e50; }
+.side .hint { font-size:11px; color:#666; padding:0 10px 6px; }
+#layers { flex:1; overflow:auto; padding:0 6px 8px; }
+.layer { padding:5px 7px; font-size:12px; border-radius:3px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:#fff; margin-bottom:3px; border:1px solid #d5dbdb; }
+.layer.sel { background:#aed6f1; border-color:#3498db; }
+#propText { margin:0 8px 8px; padding:6px; font:inherit; font-size:13px; min-height:56px; resize:vertical; }
+.pagetabs { background:#d5dbdb; border-top:1px solid #bdc3c7; padding:4px 8px; display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+.pagetabs button { background:#fff; border:1px solid #aab7b8; padding:4px 10px; border-radius:3px; cursor:pointer; font-size:12px; }
+.pagetabs button.active { background:#2c3e50; color:#fff; }
+.pagetabs .sep { width:1px; align-self:stretch; background:#aab7b8; margin:2px; }
+.side select, .side textarea.chartdata { margin:0 8px 6px; padding:5px; font:inherit; font-size:12px; }
+.side textarea.chartdata { min-height:74px; resize:vertical; }
+.side button { margin:0 8px 8px; padding:5px 8px; cursor:pointer; }
+.glue { fill:#fff; stroke:#e91e63; stroke-width:1.5; pointer-events:none; }
+.glue.hot { fill:#e91e63; stroke:#880e4f; }
+.status { background:#ecf0f1; border-top:1px solid #bdc3c7; padding:5px 10px; font-size:12px; color:#333; min-height:26px; }
+.handle { fill:#fff; stroke:#2471a3; stroke-width:1.5; }
+.selbox { fill:none; stroke:#2471a3; stroke-width:1.5; stroke-dasharray:5 3; pointer-events:none; }
+#textEdit { position:absolute; display:none; font:inherit; z-index:5; padding:2px; }
+@media print {
+  .toolbar, .tools, .side, .status, .pagetabs { display:none !important; }
+  body { background:#fff; height:auto; overflow:visible; }
+  .main, .canvas-wrap { display:block; overflow:visible; padding:0; }
+  .page { box-shadow:none; margin:0; width:100% !important; height:auto !important; }
+  @page { size:A4 landscape; margin:8mm; }
+}
+</style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>
+(function(){
+'use strict';
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"Apples, 12 Pears, 7 Plums, 9":["Manzanas, 12 Peras, 7 Ciruelas, 9","Äpfel, 12 Birnen, 7 Pflaumen, 9","Pommes, 12 Poires, 7 Prunes, 9","Maçãs, 12 Peras, 7 Ameixas, 9","Mele, 12 Pere, 7 Prugne, 9","Appels, 12 Peren, 7 Pruimen, 9","Jabłka, 12 Gruszki, 7 Śliwki, 9","Яблоки, 12 Груши, 7 Сливы, 9","苹果，12 梨，7 李子，9","リンゴ、12 ナシ、7 プラム、9"],"Apply chart data":["Aplicar datos del gráfico","Diagrammdaten übernehmen","Appliquer les données du graphique","Aplicar dados do gráfico","Applica dati del grafico","Grafiekgegevens toepassen","Zastosuj dane wykresu","Применить данные диаграммы","应用图表数据","グラフデータを適用"],"Bar":["Barras","Balken","Barres","Barras","Barre","Staaf","Słupkowy","Столбчатая","条形","棒"],"Bring forward":["Traer al frente","Nach vorne bringen","Avancer","Trazer para a frente","Porta avanti","Naar voren brengen","Przenieś do przodu","На передний план","前移一层","前面へ移動"],"Bring to front":["Traer al frente","In den Vordergrund","Mettre au premier plan","Trazer para a frente","Porta in primo piano","Naar voren brengen","Przenieś na wierzch","На передний план","置于顶层","前面へ移動"],"Chart":["Gráfico","Diagramm","Graphique","Gráfico","Grafico","Grafiek","Wykres","Диаграмма","图表","グラフ"],"Chevron":["Chevrón","Chevron","Chevron","Chevron","Chevron","Chevron","Szewron","Шеврон","V形符号","シェブロン"],"Click to select, Shift-click to add.":["Haz clic para seleccionar, Mayús+clic para añadir.","Klicken zum Auswählen, Umschalt+Klick zum Hinzufügen.","Cliquez pour sélectionner, Maj+clic pour ajouter.","Clique para selecionar, Shift+clique para adicionar.","Fai clic per selezionare, Maiusc+clic per aggiungere.","Klik om te selecteren, Shift+klik om toe te voegen.","Kliknij, aby zaznaczyć, Shift+kliknij, aby dodać.","Щёлкните, чтобы выбрать, Shift+щелчок — чтобы добавить.","单击选择，Shift+单击添加。","クリックして選択、Shift+クリックで追加。"],"Delete":["Eliminar","Löschen","Supprimer","Eliminar","Elimina","Verwijderen","Usuń","Удалить","删除","削除"],"Double-click a shape to edit its text. Shift-click = multi-select.":["Haz doble clic en una forma para editar su texto. Mayús+clic = selección múltiple.","Doppelklicken Sie auf eine Form, um ihren Text zu bearbeiten. Umschalt+Klick = Mehrfachauswahl.","Double-cliquez sur une forme pour modifier son texte. Maj+clic = sélection multiple.","Clique duas vezes em uma forma para editar seu texto. Shift+clique = seleção múltipla.","Fai doppio clic su una forma per modificarne il testo. Maiusc+clic = selezione multipla.","Dubbelklik op een vorm om de tekst te bewerken. Shift+klik = meervoudige selectie.","Kliknij dwukrotnie kształt, aby edytować jego tekst. Shift+kliknięcie = zaznaczenie wielokrotne.","Дважды щёлкните фигуру, чтобы изменить её текст. Shift+клик = множественный выбор.","双击形状可编辑其文本。Shift+单击 = 多选。","図形をダブルクリックするとテキストを編集できます。Shift+クリック = 複数選択。"],"Draw":["Dibujar","Zeichnen","Dessiner","Desenhar","Disegna","Tekenen","Rysuj","Рисовать","绘制","描画"],"Drawing canvas":["Lienzo de dibujo","Zeichenfläche","Zone de dessin","Tela de desenho","Area di disegno","Tekencanvas","Obszar rysowania","Холст для рисования","绘图画布","描画キャンバス"],"Duplicate":["Duplicar","Duplizieren","Dupliquer","Duplicar","Duplica","Dupliceren","Duplikuj","Дублировать","复制","複製"],"Export .odg":["Exportar .odg",".odg exportieren","Exporter .odg","Exportar .odg","Esporta .odg",".odg exporteren","Eksportuj .odg","Экспорт .odg","导出 .odg",".odgをエクスポート"],"Export .svg":["Exportar .svg",".svg exportieren","Exporter .svg","Exportar .svg","Esporta .svg",".svg exporteren","Eksportuj .svg","Экспорт .svg","导出 .svg",".svgをエクスポート"],"Fill":["Relleno","Füllung","Remplissage","Preenchimento","Riempimento","Vulling","Wypełnienie","Заливка","填充","塗りつぶし"],"Flow: connector":["Flujo: conector","Fluss: Verbinder","Flux : connecteur","Fluxo: conector","Flusso: connettore","Stroom: connector","Przepływ: łącznik","Поток: соединитель","流程：连接器","フロー：コネクタ"],"Flow: data":["Flujo: datos","Fluss: Daten","Flux : données","Fluxo: dados","Flusso: dati","Stroom: gegevens","Przepływ: dane","Поток: данные","流：数据","フロー：データ"],"Flow: decision":["Flujo: decisión","Ablauf: Entscheidung","Flux : décision","Fluxo: decisão","Flusso: decisione","Stroom: beslissing","Przepływ: decyzja","Поток: решение","流程：决策","フロー：判断"],"Flow: delay":["Flujo: retraso","Fluss: Verzögerung","Flux : délai","Fluxo: atraso","Flusso: ritardo","Stroom: vertraging","Przepływ: opóźnienie","Поток: задержка","流程：延迟","フロー：遅延"],"Flow: document":["Flujo: documento","Fluss: Dokument","Flux : document","Fluxo: documento","Flusso: documento","Stroom: document","Przepływ: dokument","Поток: документ","流：文档","フロー：ドキュメント"],"Flow: preparation":["Flujo: preparación","Ablauf: Vorbereitung","Flux : préparation","Fluxo: preparação","Flusso: preparazione","Stroom: voorbereiding","Przepływ: przygotowanie","Поток: подготовка","流程：准备","フロー：準備"],"Flow: process":["Flujo: proceso","Ablauf: Prozess","Flux : processus","Fluxo: processo","Flusso: processo","Stroom: proces","Przepływ: proces","Поток: процесс","流程：过程","フロー：プロセス"],"Flow: terminator":["Flujo: terminador","Fluss: Terminator","Flux : terminateur","Fluxo: terminador","Flusso: terminatore","Stroom: terminator","Przepływ: terminator","Поток: терминатор","流程：终止符","フロー：ターミネーター"],"Font":["Fuente","Schriftart","Police","Fonte","Carattere","Lettertype","Czcionka","Шрифт","字体","フォント"],"Grid":["Cuadrícula","Raster","Grille","Grelha","Griglia","Raster","Siatka","Сетка","网格","グリッド"],"Group":["Grupo","Gruppe","Groupe","Grupo","Gruppo","Groep","Grupa","Группа","组","グループ"],"Insert chart":["Insertar gráfico","Diagramm einfügen","Insérer un graphique","Inserir gráfico","Inserisci grafico","Grafiek invoegen","Wstaw wykres","Вставить диаграмму","插入图表","グラフを挿入"],"Insert image…":["Insertar imagen…","Bild einfügen…","Insérer une image…","Inserir imagem…","Inserisci immagine…","Afbeelding invoegen…","Wstaw obraz…","Вставить изображение…","插入图片…","画像を挿入…"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Layers (top first)":["Capas (la superior primero)","Ebenen (oberste zuerst)","Calques (le supérieur d'abord)","Camadas (a superior primeiro)","Livelli (il superiore per primo)","Lagen (bovenste eerst)","Warstwy (najwyższa pierwsza)","Слои (верхний первым)","图层（最上层在前）","レイヤー（最前面が先）"],"Line":["Línea","Linie","Ligne","Linha","Linea","Lijn","Linia","Линия","线","線"],"New":["Nuevo","Neu","Nouveau","Novo","Nuovo","Nieuw","Nowy","Новый","新建","新規"],"Octagon":["Octágono","Achteck","Octogone","Octógono","Ottagono","Achthoek","Ośmiokąt","Восьмиугольник","八边形","八角形"],"Opacity":["Opacidad","Deckkraft","Opacité","Opacidade","Opacità","Dekking","Krycie","Непрозрачность","不透明度","不透明度"],"Open…":["Abrir…","Öffnen…","Ouvrir…","Abrir…","Apri…","Openen…","Otwórz…","Открыть…","打开…","開く…"],"Pie":["Circular","Kreis","Circulaire","Circular","Torta","Taart","Kołowy","Круговая","饼图","円"],"Preset shape":["Forma predefinida","Voreingestellte Form","Forme prédéfinie","Forma predefinida","Forma predefinita","Vooraf ingestelde vorm","Kształt predefiniowany","Предустановленная фигура","预设形状","プリセット図形"],"Print":["Imprimir","Drucken","Imprimer","Imprimir","Stampa","Afdrukken","Drukuj","Печать","打印","印刷"],"Ready.":["Listo.","Bereit.","Prêt.","Pronto.","Pronto.","Klaar.","Gotowe.","Готово.","就绪。","準備完了。"],"Redo":["Rehacer","Wiederholen","Rétablir","Refazer","Ripeti","Opnieuw","Ponów","Повторить","重做","やり直し"],"Rotate°":["Girar°","Drehen°","Pivoter°","Rodar°","Ruota°","Draaien°","Obróć°","Повернуть°","旋转°","回転°"],"Save .jdraw":["Guardar .jdraw",".jdraw speichern","Enregistrer .jdraw","Guardar .jdraw","Salva .jdraw",".jdraw opslaan","Zapisz .jdraw","Сохранить .jdraw","保存 .jdraw",".jdrawを保存"],"Select a chart, edit one \"Label, value\" per line, then Apply.":["Selecciona un gráfico, edita \"Etiqueta, valor\" en cada línea y luego pulsa Aplicar.","Wählen Sie ein Diagramm aus, bearbeiten Sie pro Zeile ein \"Beschriftung, Wert\" und klicken Sie dann auf Anwenden.","Sélectionnez un graphique, modifiez un \"Libellé, valeur\" par ligne, puis cliquez sur Appliquer.","Selecione um gráfico, edite um \"Rótulo, valor\" por linha e depois clique em Aplicar.","Seleziona un grafico, modifica un \"Etichetta, valore\" per riga, quindi fai clic su Applica.","Selecteer een grafiek, bewerk één \"Label, waarde\" per regel en klik vervolgens op Toepassen.","Wybierz wykres, edytuj jeden wpis \"Etykieta, wartość\" w wierszu, a następnie kliknij Zastosuj.","Выберите диаграмму, отредактируйте по одной записи «Метка, значение» в строке, затем нажмите «Применить».","选择一个图表，每行编辑一个“标签, 值”，然后单击“应用”。","グラフを選択し、1行に1つ「ラベル, 値」を編集してから「適用」をクリックしてください。"],"Selected text / chart title":["Texto seleccionado / título del gráfico","Ausgewählter Text / Diagrammtitel","Texte sélectionné / titre du graphique","Texto selecionado / título do gráfico","Testo selezionato / titolo del grafico","Geselecteerde tekst / grafiektitel","Zaznaczony tekst / tytuł wykresu","Выбранный текст / заголовок диаграммы","所选文本/图表标题","選択したテキスト/グラフタイトル"],"Send backward":["Enviar atrás","Nach hinten senden","Envoyer en arrière","Enviar para trás","Porta indietro","Naar achteren","Przenieś do tyłu","Отправить назад","后移一层","背面へ送る"],"Send to back":["Enviar al fondo","In den Hintergrund senden","Envoyer à l’arrière-plan","Enviar para trás","Porta in fondo","Naar achtergrond sturen","Przenieś na spód","На задний план","置于底层","背面へ送る"],"Snap":["Encajar","Einrasten","Accrocher","Encaixar","Aggancia","Vastklikken","Przyciągaj","Привязка","吸附","スナップ"],"Snap grid size (px)":["Tamaño de cuadrícula de ajuste (px)","Rasterfanggröße (px)","Taille de la grille d'accrochage (px)","Tamanho da grelha de encaixe (px)","Dimensione griglia di aggancio (px)","Grootte van uitlijnraster (px)","Rozmiar siatki przyciągania (px)","Размер сетки привязки (px)","对齐网格大小 (px)","スナップグリッドサイズ (px)"],"Snap to grid and to other shapes' edges/centres while drawing, moving and resizing":["Ajustar a la cuadrícula y a los bordes/centros de otras formas al dibujar, mover y redimensionar","Beim Zeichnen, Verschieben und Skalieren am Raster und an Kanten/Mittelpunkten anderer Formen einrasten","Aligner sur la grille et sur les bords/centres des autres formes lors du dessin, du déplacement et du redimensionnement","Ajustar à grelha e às arestas/centros de outras formas ao desenhar, mover e redimensionar","Aggancia alla griglia e ai bordi/centri di altre forme durante disegno, spostamento e ridimensionamento","Vastklikken aan raster en aan randen/middelpunten van andere vormen bij tekenen, verplaatsen en formaat wijzigen","Przyciągaj do siatki i krawędzi/środków innych kształtów podczas rysowania, przesuwania i zmiany rozmiaru","Привязка к сетке и к краям/центрам других фигур при рисовании, перемещении и изменении размера","绘图、移动和调整大小时对齐到网格及其他形状的边缘/中心","描画、移動、サイズ変更時にグリッドや他の図形の辺／中心にスナップ"],"Stroke":["Trazo","Strich","Trait","Traço","Tratto","Lijn","Obrys","Обводка","描边","線"],"T Text":["T Texto","T Text","T Texte","T Texto","T Testo","T Tekst","T Tekst","T Текст","T 文本","T テキスト"],"Text of selected shape":["Texto de la forma seleccionada","Text der ausgewählten Form","Texte de la forme sélectionnée","Texto da forma selecionada","Testo della forma selezionata","Tekst van geselecteerde vorm","Tekst zaznaczonego kształtu","Текст выбранной фигуры","所选形状的文本","選択した図形のテキスト"],"Trapezoid":["Trapecio","Trapez","Trapèze","Trapézio","Trapezio","Trapezium","Trapez","Трапеция","梯形","台形"],"Undo":["Deshacer","Rückgängig","Annuler","Desfazer","Annulla","Ongedaan maken","Cofnij","Отменить","撤销","元に戻す"],"Ungroup":["Desagrupar","Gruppierung aufheben","Dissocier","Desagrupar","Separa gruppo","Groepering opheffen","Rozgrupuj","Разгруппировать","取消组合","グループ解除"],"Width":["Ancho","Breite","Largeur","Largura","Larghezza","Breedte","Szerokość","Ширина","宽度","幅"],"none":["ninguno","keine","aucun","nenhum","nessuno","geen","brak","нет","无","なし"],"↖ Select":["↖ Seleccionar","↖ Auswählen","↖ Sélectionner","↖ Selecionar","↖ Seleziona","↖ Selecteren","↖ Wybierz","↖ Выбрать","↖ 选择","↖ 選択"],"⌁ Connector":["⌁ Conector","⌁ Verbinder","⌁ Connecteur","⌁ Conector","⌁ Connettore","⌁ Verbindingsstuk","⌁ Łącznik","⌁ Соединитель","⌁ 连接器","⌁ コネクタ"],"╱ Line":["╱ Línea","╱ Linie","╱ Ligne","╱ Linha","╱ Linea","╱ Lijn","╱ Linia","╱ Линия","╱ 线","╱ 線"],"▢ Rounded":["▢ Redondeado","▢ Abgerundet","▢ Arrondi","▢ Arredondado","▢ Arrotondato","▢ Afgerond","▢ Zaokrąglony","▢ Скруглённый","▢ 圆角","▢ 角丸"],"▭ Rectangle":["▭ Rectángulo","▭ Rechteck","▭ Rectangle","▭ Retângulo","▭ Rettangolo","▭ Rechthoek","▭ Prostokąt","▭ Прямоугольник","▭ 矩形","▭ 長方形"],"▱ Parallelogram":["▱ Paralelogramo","▱ Parallelogramm","▱ Parallélogramme","▱ Paralelogramo","▱ Parallelogramma","▱ Parallelogram","▱ Równoległobok","▱ Параллелограмм","▱ 平行四边形","▱ 平行四辺形"],"▲ Triangle":["▲ Triángulo","▲ Dreieck","▲ Triangle","▲ Triângulo","▲ Triangolo","▲ Driehoek","▲ Trójkąt","▲ Треугольник","▲ 三角形","▲ 三角形"],"◆ Diamond":["◆ Diamante","◆ Raute","◆ Losange","◆ Losango","◆ Rombo","◆ Ruit","◆ Romb","◆ Ромб","◆ 菱形","◆ ダイヤモンド"],"★ Star":["★ Estrella","★ Stern","★ Étoile","★ Estrela","★ Stella","★ Ster","★ Gwiazdka","★ Звезда","★ 星标","★ スター"],"♥ Heart":["♥ Corazón","♥ Herz","♥ Cœur","♥ Coração","♥ Cuore","♥ Hart","♥ Serce","♥ Сердце","♥ 红心","♥ ハート"],"✎ Freehand":["✎ Mano alzada","✎ Freihand","✎ Main levée","✎ Mão livre","✎ Mano libera","✎ Vrije hand","✎ Odręcznie","✎ От руки","✎ 自由绘制","✎ フリーハンド"],"✚ Cross":["✚ Cruz","✚ Kreuz","✚ Croix","✚ Cruz","✚ Croce","✚ Kruis","✚ Krzyż","✚ Крест","✚ 十字","✚ 十字"],"➜ Arrow":["➜ Flecha","➜ Pfeil","➜ Flèche","➜ Seta","➜ Freccia","➜ Pijl","➜ Strzałka","➜ Стрелка","➜ 箭头","➜ 矢印"],"➜ Block arrow":["➜ Flecha en bloque","➜ Blockpfeil","➜ Flèche bloc","➜ Seta em bloco","➜ Freccia a blocco","➜ Blokpijl","➜ Strzałka blokowa","➜ Блочная стрелка","➜ 块箭头","➜ ブロック矢印"],"⤒ Front":["⤒ Frente","⤒ Nach vorne","⤒ Avant","⤒ Frente","⤒ Davanti","⤒ Voor","⤒ Na wierzch","⤒ На передний план","⤒ 置于顶层","⤒ 最前面"],"⤓ Back":["⤓ Atrás","⤓ Zurück","⤓ Retour","⤓ Voltar","⤓ Indietro","⤓ Terug","⤓ Wstecz","⤓ Назад","⤓ 返回","⤓ 戻る"],"⬟ Pentagon":["⬟ Pentágono","⬟ Fünfeck","⬟ Pentagone","⬟ Pentágono","⬟ Pentagono","⬟ Vijfhoek","⬟ Pięciokąt","⬟ Пятиугольник","⬟ 五边形","⬟ 五角形"],"⬟ Preset":["⬟ Preajuste","⬟ Voreinstellung","⬟ Préréglage","⬟ Predefinição","⬟ Preimpostazione","⬟ Voorinstelling","⬟ Ustawienie wstępne","⬟ Предустановка","⬟ 预设","⬟ プリセット"],"⬢ Hexagon":["⬢ Hexágono","⬢ Sechseck","⬢ Hexagone","⬢ Hexágono","⬢ Esagono","⬢ Zeshoek","⬢ Sześciokąt","⬢ Шестиугольник","⬢ 六边形","⬢ 六角形"],"⬭ Ellipse":["⬭ Elipse","⬭ Ellipse","⬭ Ellipse","⬭ Elipse","⬭ Ellisse","⬭ Ellips","⬭ Elipsa","⬭ Эллипс","⬭ 椭圆","⬭ 楕円"]};
+var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){
+  try{
+    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
+    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
+  }catch(e){}
+  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
+  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
+  return 'en';
+}
+var override=stored();
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=override||urlLang||desktop();
+var CACHE={};
+function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
+var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
+function phraseFallback(orig){
+  var out=orig,subs=[];
+  KEYS.forEach(function(key,ki){
+    var re=REGEXES[ki];re.lastIndex=0;
+    out=out.replace(re,function(m,pre,hit){
+      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
+      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
+      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
+  });
+  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
+}
+function translate(orig){
+  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
+  var ck=lang+'\u0000'+orig;
+  if(CACHE[ck]!==undefined)return CACHE[ck];
+  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
+  var core=orig.trim().replace(/\s+/g,' ');
+  var idx=LANGS.indexOf(lang)-1, out=null;
+  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
+  if(out===null){
+    // numeric template: "Score: 12" / "3 lives left" via {n} keys
+    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
+    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
+      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
+    }
+  }
+  if(out===null)out=phraseFallback(orig);
+  CACHE[ck]=out;return out;
+}
+// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
+try{
+  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
+  if(proto&&!proto.__lenaosI18n){
+    proto.__lenaosI18n=true;
+    ['fillText','strokeText','measureText'].forEach(function(name){
+      var origFn=proto[name];
+      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
+    });
+  }
+}catch(e){}
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var applying=false, sel=null, titleOrig=null;
+function trText(node){
+  var cur=node.nodeValue;
+  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
+  var next=translate(node._lenaosOrig);
+  node._lenaosApplied=next;
+  if(next!==cur)node.nodeValue=next;
+}
+function trAttrs(el){
+  ['title','placeholder','aria-label','alt'].forEach(function(a){
+    if(!el.getAttribute)return;
+    var cur=el.getAttribute(a);if(cur===null)return;
+    el._lenaosAttrs=el._lenaosAttrs||{};
+    var rec=el._lenaosAttrs[a];
+    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
+    var next=translate(rec.orig);
+    if(next!==cur)el.setAttribute(a,next);
+    rec.applied=next;
+  });
+}
+function tr(node){
+  if(!node)return;
+  if(node.nodeType===3){trText(node);return;}
+  if(node.nodeType!==1)return;
+  if(node.id==='lenaosLang'||SKIP[node.tagName]||node.isContentEditable)return;
+  trAttrs(node);
+  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+}
+function apply(){
+  applying=true;
+  document.documentElement.lang=lang;
+  if(titleOrig===null)titleOrig=document.title;
+  document.title=translate(titleOrig);
+  if(document.body)tr(document.body);
+  applying=false;
+  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
+}
+function setLang(next,manual){
+  lang=norm(next)||'en';CACHE={};
+  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+  if(sel)sel.value=override?lang:'';
+  apply();
+}
+function buildSelector(){
+  if(sel||!document.body)return;
+  sel=document.createElement('select');
+  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
+  var auto=document.createElement('option');auto.value='';auto.textContent='🌐 Auto';sel.appendChild(auto);
+  LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+  sel.value=override?lang:'';
+  sel.onchange=function(){
+    if(sel.value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};apply();}
+    else setLang(sel.value,true);
+  };
+  document.body.appendChild(sel);
+}
+window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
+window.addEventListener('message',function(ev){
+  var d=ev&&ev.data;
+  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
+});
+window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
+function init(){buildSelector();apply();
+  if(window.MutationObserver&&document.body){
+    new MutationObserver(function(m){
+      if(applying)return;applying=true;
+      m.forEach(function(x){
+        if(x.type==='characterData')trText(x.target);
+        else x.addedNodes.forEach(tr);
+      });
+      applying=false;
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+else init();
+})();
+
+</script>
+
+<div class="toolbar" id="fileBar">
+  <span class="title">Draw</span>
+  <button id="btnNew">New</button>
+  <button id="btnOpen">Open…</button>
+  <input type="file" id="fileInput" accept=".jdraw,.odg,.svg,application/json,image/svg+xml" hidden>
+  <button id="btnSave">Save .odg</button>
+  <button id="btnExportSvg">Export .svg</button>
+  <span class="sep"></span>
+  <button id="btnUndo">Undo</button><button id="btnRedo">Redo</button>
+  <button id="btnDup">Duplicate</button><button id="btnDelete">Delete</button>
+  <button id="btnGroup">Group</button><button id="btnUngroup">Ungroup</button>
+  <span class="sep"></span>
+  <button id="btnFront" title="Bring to front">⤒ Front</button>
+  <button id="btnForward" title="Bring forward">↑</button>
+  <button id="btnBackward" title="Send backward">↓</button>
+  <button id="btnBack" title="Send to back">⤓ Back</button>
+  <span class="sep"></span>
+  <button id="btnZoomOut">−</button><span id="zoomLabel">80%</span><button id="btnZoomIn">+</button>
+  <button id="btnPrint">Print</button>
+  <span class="sep"></span>
+  <button id="btnInsertImage">Insert image…</button>
+  <input type="file" id="imageInput" accept="image/*" hidden>
+  <button id="btnInsertChart">Insert chart</button>
+  <span class="sep"></span>
+  <button id="btnSnap" class="active" title="Snap to grid and to other shapes' edges/centres while drawing, moving and resizing">Snap</button>
+  <label>Grid <select id="snapGrid" title="Snap grid size (px)">
+    <option value="10">10</option><option value="20" selected>20</option>
+    <option value="25">25</option><option value="50">50</option></select></label>
+</div>
+<div class="toolbar" id="propBar">
+  <label>Fill <input type="color" id="propFill" value="#aed6f1"></label>
+  <label><input type="checkbox" id="propFillNone"> none</label>
+  <label>Stroke <input type="color" id="propStroke" value="#1a5276"></label>
+  <label><input type="checkbox" id="propStrokeNone"> none</label>
+  <label>Width <input type="number" id="propStrokeWidth" value="2" min="0" max="40" step="0.5"></label>
+  <label>Opacity <input type="range" id="propOpacity" min="5" max="100" value="100"></label>
+  <label>Font <input type="number" id="propFontSize" value="20" min="6" max="200" step="1"></label>
+  <label>Rotate° <input type="number" id="propRotation" value="0" step="5"></label>
+  <span style="font-size:12px">Double-click a shape to edit its text. Shift-click = multi-select.</span>
+</div>
+<div class="main">
+  <div class="tools" id="tools">
+    <button data-tool="select" class="active">↖ Select</button>
+    <button data-tool="rect">▭ Rectangle</button>
+    <button data-tool="rrect">▢ Rounded</button>
+    <button data-tool="ellipse">⬭ Ellipse</button>
+    <button data-tool="line">╱ Line</button>
+    <button data-tool="arrow">➜ Arrow</button>
+    <button data-tool="text">T Text</button>
+    <button data-tool="connector">⌁ Connector</button>
+    <button data-tool="freehand">✎ Freehand</button>
+    <label style="color:#fff;font-size:12px">Preset shape
+      <select id="presetSelect" style="width:100%">
+        <option value="star">★ Star</option><option value="triangle">▲ Triangle</option>
+        <option value="diamond">◆ Diamond</option><option value="pentagon">⬟ Pentagon</option>
+        <option value="hexagon">⬢ Hexagon</option><option value="octagon">Octagon</option>
+        <option value="parallelogram">▱ Parallelogram</option><option value="trapezoid">Trapezoid</option>
+        <option value="arrow-right">➜ Block arrow</option><option value="chevron">Chevron</option>
+        <option value="cross">✚ Cross</option><option value="heart">♥ Heart</option>
+        <option value="flow-process">Flow: process</option>
+        <option value="flow-decision">Flow: decision</option>
+        <option value="flow-terminator">Flow: terminator</option>
+        <option value="flow-document">Flow: document</option>
+        <option value="flow-data">Flow: data</option>
+        <option value="flow-preparation">Flow: preparation</option>
+        <option value="flow-connector">Flow: connector</option>
+        <option value="flow-delay">Flow: delay</option>
+      </select></label>
+    <button data-tool="preset">⬟ Preset</button>
+  </div>
+  <div class="canvas-wrap" id="canvasWrap">
+    <div class="page" id="page">
+      <svg id="canvas" viewBox="0 0 1123 794" xmlns="http://www.w3.org/2000/svg" aria-label="Drawing canvas"></svg>
+      <textarea id="textEdit"></textarea>
+    </div>
+  </div>
+  <div class="side">
+    <h3>Layers (top first)</h3>
+    <div class="hint">Click to select, Shift-click to add.</div>
+    <div id="layers"></div>
+    <h3>Selected text / chart title</h3>
+    <textarea id="propText" placeholder="Text of selected shape"></textarea>
+    <h3>Chart</h3>
+    <div class="hint">Select a chart, edit one "Label, value" per line, then Apply.</div>
+    <select id="chartType"><option value="bar">Bar</option>
+      <option value="line">Line</option><option value="pie">Pie</option></select>
+    <textarea id="chartData" class="chartdata">Apples, 12
+Pears, 7
+Plums, 9</textarea>
+    <button id="btnChartApply">Apply chart data</button>
+  </div>
+</div>
+<div class="pagetabs" id="pageTabs"></div>
+<div class="status" id="status">Ready.</div>
+<script>
+'use strict';
+/* ============================================================
+   Draw — single-file vector editor. No libraries.
+   Native format .jdraw (JSON). ODG and SVG import/export are
+   hand-rolled (zip writer/reader + XML strings / DOMParser),
+   following the pattern in sheet.html. No eval; all user text
+   is escaped on serialisation and set via textContent in DOM.
+   Page: A4 landscape at 96 dpi = 1123 x 794 px (29.7 x 21 cm).
+   ============================================================ */
+const PAGE_W = 1123, PAGE_H = 794;
+const AUTOSAVE_KEY = 'draw-autosave-v1';
+const TEST_MODE = /[?&]test\b/.test(location.search || '');
+const SVGNS = 'http://www.w3.org/2000/svg';
+let nextId = 1;
+function uid() { return 's' + (nextId++); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function num(v, d) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
+function round2(v) { return Math.round(v * 100) / 100; }
+
+const state = {
+  pages: [{ id: 'p1', name: 'Page 1', shapes: [] }],
+  pageIndex: 0,
+  glueHighlight: null,   // {shapeId, glue, x, y} while connecting
+  selection: [],         // array of shape ids
+  tool: 'select',
+  zoom: 0.8,
+  fileName: 'drawing',
+  defaults: { fill:'#aed6f1', stroke:'#1a5276', strokeWidth:2, opacity:1, fontSize:20 },
+  snap: { enabled:true, grid:20, threshold:8 },
+  guides: []
+};
+/* state.shapes always means the current page's shapes (z-order:
+   first = back, last = front), so all pre-pages code keeps
+   working unchanged. */
+Object.defineProperty(state, 'shapes', {
+  get: function () { return state.pages[state.pageIndex].shapes; },
+  set: function (v) { state.pages[state.pageIndex].shapes = v; }
+});
+function currentPage() { return state.pages[state.pageIndex]; }
+const SHAPE_TYPES = ['rect','rrect','ellipse','line','arrow','text','connector','path','polygon','preset','image','chart'];
+const GLUE_NAMES = ['n','e','s','w','c'];
+const PRESET_NAMES = ['star','triangle','diamond','pentagon','hexagon','octagon',
+  'parallelogram','trapezoid','arrow-right','chevron','cross','heart',
+  'flow-process','flow-decision','flow-terminator','flow-document','flow-data',
+  'flow-preparation','flow-connector','flow-delay'];
+const CHART_TYPES = ['bar','line','pie'];
+const CHART_COLORS = ['#3498db','#e74c3c','#27ae60','#f39c12','#8e44ad','#16a085','#d35400','#2c3e50'];
+
+function makeShape(type, props) {
+  const s = Object.assign({
+    id: uid(), type: type, x: 100, y: 100, w: 160, h: 100, rotation: 0,
+    fill: state.defaults.fill, stroke: state.defaults.stroke,
+    strokeWidth: state.defaults.strokeWidth, opacity: state.defaults.opacity,
+    text: '', fontSize: state.defaults.fontSize, fontColor: '#000000',
+    rx: 18, flipX: false, flipY: false, groupId: null,
+    fromId: null, toId: null, fromPoint: null, toPoint: null,
+    fromGlue: null, toGlue: null,
+    preset: 'star', src: '', chartType: 'bar', chartTitle: 'Chart',
+    chartData: [{ label: 'Apples', value: 12 }, { label: 'Pears', value: 7 },
+                { label: 'Plums', value: 9 }],
+    d: '', points: ''
+  }, props || {});
+  if (type === 'line' || type === 'arrow' || type === 'connector') {
+    if (!props || props.fill === undefined) s.fill = 'none';
+  }
+  if (type === 'text' && (!props || props.fill === undefined)) s.fill = 'none';
+  if ((type === 'image' || type === 'chart') && (!props || props.fill === undefined)) s.fill = 'none';
+  return s;
+}
+function shapeById(id, shapes) {
+  // NB: also called via .map(shapeById), where arg 2 is the index
+  const list = Array.isArray(shapes) ? shapes : state.shapes;
+  for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+function selectedShapes() { return state.selection.map(shapeById).filter(Boolean); }
+
+/* ---------- geometry ---------- */
+function centre(s) { return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; }
+function lineEndpoints(s, shapes) {
+  if (s.type === 'connector') return connectorEndpoints(s, shapes);
+  return {
+    p1: { x: s.flipX ? s.x + s.w : s.x,     y: s.flipY ? s.y + s.h : s.y },
+    p2: { x: s.flipX ? s.x     : s.x + s.w, y: s.flipY ? s.y     : s.y + s.h }
+  };
+}
+/* Point on a shape's bbox edge towards `towards` (centre if the
+   other centre is inside). Good enough for rect/ellipse alike. */
+function edgePoint(s, towards) {
+  const c = centre(s);
+  const dx = towards.x - c.x, dy = towards.y - c.y;
+  if (dx === 0 && dy === 0) return c;
+  const hw = Math.max(Math.abs(s.w) / 2, 0.001), hh = Math.max(Math.abs(s.h) / 2, 0.001);
+  let t;
+  if (s.type === 'ellipse') {
+    t = 1 / Math.sqrt((dx * dx) / (hw * hw) + (dy * dy) / (hh * hh));
+  } else {
+    t = Math.min(dx !== 0 ? hw / Math.abs(dx) : Infinity,
+                 dy !== 0 ? hh / Math.abs(dy) : Infinity);
+  }
+  if (!isFinite(t) || t > 1) t = 1;
+  return { x: c.x + dx * t, y: c.y + dy * t };
+}
+/* Glue points: N/E/S/W edge midpoints + centre, rotated with
+   the shape. A connector end stored with a glue name sticks to
+   exactly that point as the shape moves/resizes/rotates; ends
+   without glue keep the old edge-towards-other-shape behaviour. */
+function gluePoints(s) {
+  const c = centre(s);
+  const raw = [
+    { glue: 'n', x: c.x, y: s.y }, { glue: 'e', x: s.x + s.w, y: c.y },
+    { glue: 's', x: c.x, y: s.y + s.h }, { glue: 'w', x: s.x, y: c.y },
+    { glue: 'c', x: c.x, y: c.y }
+  ];
+  if (!s.rotation) return raw;
+  return raw.map(function (pt) {
+    const r = rotatePoint(pt, c, s.rotation);
+    return { glue: pt.glue, x: r.x, y: r.y };
+  });
+}
+function gluePoint(s, glue) {
+  const pts = gluePoints(s);
+  for (let i = 0; i < pts.length; i++) if (pts[i].glue === glue) return pts[i];
+  return null;
+}
+/* Nearest glue point to p within threshold px (topmost shape
+   first), or null. excludeId skips the connector being drawn. */
+function findGlueSnap(p, excludeId, threshold) {
+  const th = threshold === undefined ? 16 : threshold;
+  let best = null, bestDist = th;
+  for (let i = state.shapes.length - 1; i >= 0; i--) {
+    const s = state.shapes[i];
+    if (s.id === excludeId || s.type === 'connector' ||
+        s.type === 'line' || s.type === 'arrow') continue;
+    const pts = gluePoints(s);
+    for (let j = 0; j < pts.length; j++) {
+      const d = Math.hypot(p.x - pts[j].x, p.y - pts[j].y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = { shapeId: s.id, glue: pts[j].glue, x: pts[j].x, y: pts[j].y };
+      }
+    }
+  }
+  return best;
+}
+function connectorEndpoints(s, shapes) {
+  const a = s.fromId ? shapeById(s.fromId, shapes) : null;
+  const b = s.toId ? shapeById(s.toId, shapes) : null;
+  const aC = a ? centre(a) : (s.fromPoint || { x: s.x, y: s.y });
+  const bC = b ? centre(b) : (s.toPoint || { x: s.x + s.w, y: s.y + s.h });
+  const ga = (a && s.fromGlue) ? gluePoint(a, s.fromGlue) : null;
+  const gb = (b && s.toGlue) ? gluePoint(b, s.toGlue) : null;
+  return {
+    p1: ga ? { x: ga.x, y: ga.y } : (a ? edgePoint(a, bC) : aC),
+    p2: gb ? { x: gb.x, y: gb.y } : (b ? edgePoint(b, aC) : bC)
+  };
+}
+function syncConnector(s, shapes) {
+  if (s.type !== 'connector') return;
+  const e = connectorEndpoints(s, shapes);
+  s.x = Math.min(e.p1.x, e.p2.x); s.y = Math.min(e.p1.y, e.p2.y);
+  s.w = Math.abs(e.p2.x - e.p1.x); s.h = Math.abs(e.p2.y - e.p1.y);
+  s.flipX = e.p2.x < e.p1.x; s.flipY = e.p2.y < e.p1.y;
+}
+function syncAllConnectors() {
+  state.pages.forEach(function (pg) {
+    pg.shapes.forEach(function (s) { syncConnector(s, pg.shapes); });
+  });
+}
+function bboxOf(shapes) {
+  if (!shapes.length) return null;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (const s of shapes) {
+    x1 = Math.min(x1, s.x); y1 = Math.min(y1, s.y);
+    x2 = Math.max(x2, s.x + s.w); y2 = Math.max(y2, s.y + s.h);
+  }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/* ---------- preset shapes, images, charts ---------- */
+/* Preset outline as polygon points inside the shape bbox, so
+   resizing/rotation/text/glue all work like any other shape. */
+function presetPoints(s) {
+  const x = s.x, y = s.y, w = s.w, h = s.h, cx = x + w / 2, cy = y + h / 2;
+  function P(fx, fy) { return [round2(x + fx * w), round2(y + fy * h)]; }
+  function poly(list) {
+    return list.map(function (q) { return P(q[0], q[1]).join(','); }).join(' ');
+  }
+  function regular(n, rot) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (rot === undefined ? -Math.PI / 2 : rot) + i * 2 * Math.PI / n;
+      out.push([0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
+    }
+    return poly(out);
+  }
+  switch (s.preset) {
+    case 'triangle': return poly([[0.5,0],[1,1],[0,1]]);
+    case 'diamond': case 'flow-decision': return poly([[0.5,0],[1,0.5],[0.5,1],[0,0.5]]);
+    case 'pentagon': return regular(5);
+    case 'hexagon': return regular(6, 0);
+    case 'octagon': return regular(8, Math.PI / 8);
+    case 'parallelogram': case 'flow-data':
+      return poly([[0.25,0],[1,0],[0.75,1],[0,1]]);
+    case 'trapezoid': return poly([[0.2,0],[0.8,0],[1,1],[0,1]]);
+    case 'arrow-right':
+      return poly([[0,0.3],[0.6,0.3],[0.6,0],[1,0.5],[0.6,1],[0.6,0.7],[0,0.7]]);
+    case 'chevron':
+      return poly([[0,0],[0.7,0],[1,0.5],[0.7,1],[0,1],[0.3,0.5]]);
+    case 'cross':
+      return poly([[0.35,0],[0.65,0],[0.65,0.35],[1,0.35],[1,0.65],[0.65,0.65],
+                   [0.65,1],[0.35,1],[0.35,0.65],[0,0.65],[0,0.35],[0.35,0.35]]);
+    case 'flow-preparation':
+      return poly([[0.2,0],[0.8,0],[1,0.5],[0.8,1],[0.2,1],[0,0.5]]);
+    case 'flow-document': {
+      const pts = [[0,0],[1,0],[1,0.85]];
+      for (let i = 1; i <= 8; i++) {
+        const fx = 1 - i / 8;
+        pts.push([fx, 0.85 + 0.15 * Math.sin(fx * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.075]);
+      }
+      pts.push([0,0.85]);
+      return poly(pts);
+    }
+    case 'flow-delay': {
+      const pts = [[0,0],[0.55,0]];
+      for (let i = 1; i < 8; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 8;
+        pts.push([0.55 + 0.45 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
+      }
+      pts.push([0.55,1],[0,1]);
+      return poly(pts);
+    }
+    case 'heart': {
+      const pts = [];
+      for (let i = 0; i < 24; i++) {
+        const t = i * 2 * Math.PI / 24;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) -
+                   2 * Math.cos(3 * t) - Math.cos(4 * t);
+        pts.push([0.5 + hx / 34, 0.52 - hy / 34]);
+      }
+      return poly(pts);
+    }
+    case 'star': default: {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        const r = i % 2 === 0 ? 0.5 : 0.21;
+        pts.push([0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]);
+      }
+      return poly(pts);
+    }
+  }
+}
+/* flow-process / flow-terminator / flow-connector render as
+   rect / rounded rect / ellipse rather than polygons. */
+function presetKind(s) {
+  if (s.preset === 'flow-process') return 'rect';
+  if (s.preset === 'flow-terminator') return 'rrect';
+  if (s.preset === 'flow-connector') return 'ellipse';
+  return 'polygon';
+}
+function insertPreset(name, props) {
+  const preset = PRESET_NAMES.indexOf(name) !== -1 ? name : 'star';
+  const s = addShape('preset', Object.assign(
+    { preset: preset, x: 420, y: 300, w: 200, h: 160 }, props || {}));
+  state.selection = [s.id];
+  return s;
+}
+function insertImage(src, w, h, props) {
+  const s = addShape('image', Object.assign({
+    src: String(src || ''), x: 360, y: 220,
+    w: Math.max(10, num(w, 320)), h: Math.max(10, num(h, 240)),
+    stroke: 'none'
+  }, props || {}));
+  state.selection = [s.id];
+  return s;
+}
+function cleanChartData(data) {
+  const out = [];
+  if (Array.isArray(data)) {
+    data.forEach(function (d, i) {
+      if (d && typeof d === 'object')
+        out.push({ label: String(d.label === undefined ? 'Item ' + (i + 1) : d.label),
+                   value: num(d.value) });
+      else if (d !== null && d !== undefined)
+        out.push({ label: 'Item ' + (i + 1), value: num(d) });
+    });
+  }
+  return out.length ? out : [{ label: 'Item 1', value: 1 }];
+}
+function parseChartData(text) {
+  const out = [];
+  String(text || '').split('\n').forEach(function (line) {
+    const t = line.trim();
+    if (!t) return;
+    const m = /^(.*?)[,:\t]\s*(-?[\d.]+)\s*$/.exec(t) ||
+              /^(.*?)\s+(-?[\d.]+)\s*$/.exec(t);
+    if (m) out.push({ label: m[1].trim() || 'Item ' + (out.length + 1),
+                      value: parseFloat(m[2]) });
+    else if (isFinite(parseFloat(t)))
+      out.push({ label: 'Item ' + (out.length + 1), value: parseFloat(t) });
+  });
+  return cleanChartData(out);
+}
+function formatChartData(data) {
+  return cleanChartData(data).map(function (d) {
+    return d.label + ', ' + d.value;
+  }).join('\n');
+}
+function insertChart(chartType, data, props) {
+  const s = addShape('chart', Object.assign({
+    chartType: CHART_TYPES.indexOf(chartType) !== -1 ? chartType : 'bar',
+    chartData: cleanChartData(data), chartTitle: 'Chart',
+    x: 300, y: 180, w: 460, h: 320, stroke: '#bdc3c7', fill: '#ffffff'
+  }, props || {}));
+  state.selection = [s.id];
+  return s;
+}
+/* A chart as plain drawing primitives (rect/line/ellipse/path/
+   polygon/text, absolute coords). SVG rendering and ODG export
+   both consume this, so a chart exports as real shapes. */
+function chartPrimitives(s) {
+  const data = cleanChartData(s.chartData);
+  const prims = [];
+  const x = s.x, y = s.y, w = s.w, h = s.h;
+  prims.push({ kind: 'rect', x: x, y: y, w: w, h: h,
+    fill: (s.fill && s.fill !== 'none') ? s.fill : '#ffffff',
+    stroke: (s.stroke && s.stroke !== 'none') ? s.stroke : '#bdc3c7',
+    strokeWidth: 1 });
+  if (s.chartTitle)
+    prims.push({ kind: 'text', x: x + w / 2, y: y + 22,
+      text: String(s.chartTitle), fontSize: 17, fill: '#2c3e50' });
+  const top = y + 36, bottom = y + h - 30, left = x + 44, right = x + w - 16;
+  let maxV = 0, minV = 0, total = 0;
+  data.forEach(function (d) {
+    maxV = Math.max(maxV, d.value); minV = Math.min(minV, d.value);
+    total += Math.max(0, d.value);
+  });
+  if (s.chartType === 'pie') {
+    const cx = x + w * 0.36, cy = (top + bottom) / 2;
+    const r = Math.max(10, Math.min(w * 0.3, (bottom - top) / 2));
+    let ang = -Math.PI / 2;
+    data.forEach(function (d, i) {
+      const frac = total > 0 ? Math.max(0, d.value) / total : 1 / data.length;
+      const a2 = ang + frac * 2 * Math.PI;
+      const col = CHART_COLORS[i % CHART_COLORS.length];
+      if (frac >= 0.999) {
+        prims.push({ kind: 'ellipse', x: cx - r, y: cy - r, w: 2 * r, h: 2 * r,
+          fill: col, stroke: '#ffffff', strokeWidth: 1.5 });
+      } else if (frac > 0) {
+        const p1x = cx + r * Math.cos(ang), p1y = cy + r * Math.sin(ang);
+        const p2x = cx + r * Math.cos(a2), p2y = cy + r * Math.sin(a2);
+        prims.push({ kind: 'path', fill: col, stroke: '#ffffff', strokeWidth: 1.5,
+          d: 'M ' + round2(cx) + ' ' + round2(cy) + ' L ' + round2(p1x) + ' ' +
+             round2(p1y) + ' A ' + round2(r) + ' ' + round2(r) + ' 0 ' +
+             (frac > 0.5 ? 1 : 0) + ' 1 ' + round2(p2x) + ' ' + round2(p2y) + ' Z' });
+      }
+      const ly = top + 14 + i * 22;
+      prims.push({ kind: 'rect', x: x + w * 0.72, y: ly - 10, w: 12, h: 12,
+        fill: col, stroke: 'none', strokeWidth: 0 });
+      prims.push({ kind: 'text', x: x + w * 0.72 + 18, y: ly, anchor: 'start',
+        text: d.label + ' (' + d.value + ')', fontSize: 13, fill: '#2c3e50' });
+      ang = a2;
+    });
+    return prims;
+  }
+  if (maxV === minV) maxV = minV + 1;
+  function Y(v) { return bottom - (v - minV) / (maxV - minV) * (bottom - top); }
+  const zeroY = Y(0);
+  // gridlines + axis labels (min / 0 / max)
+  [minV, 0, maxV].forEach(function (v) {
+    if (v !== minV && v !== maxV && (minV === 0 || maxV === 0)) return;
+    prims.push({ kind: 'line', x1: left, y1: Y(v), x2: right, y2: Y(v),
+      stroke: '#d5dbdb', strokeWidth: 1 });
+    prims.push({ kind: 'text', x: left - 6, y: Y(v) + 4, anchor: 'end',
+      text: String(round2(v)), fontSize: 12, fill: '#666666' });
+  });
+  prims.push({ kind: 'line', x1: left, y1: top, x2: left, y2: bottom,
+    stroke: '#7f8c8d', strokeWidth: 1.5 });
+  prims.push({ kind: 'line', x1: left, y1: zeroY, x2: right, y2: zeroY,
+    stroke: '#7f8c8d', strokeWidth: 1.5 });
+  const slot = (right - left) / data.length;
+  if (s.chartType === 'line') {
+    const pts = data.map(function (d, i) {
+      return { x: left + slot * (i + 0.5), y: Y(d.value) };
+    });
+    prims.push({ kind: 'path', fill: 'none', stroke: CHART_COLORS[0],
+      strokeWidth: 2.5,
+      d: pts.map(function (pt, i) {
+        return (i === 0 ? 'M ' : 'L ') + round2(pt.x) + ' ' + round2(pt.y);
+      }).join(' ') });
+    pts.forEach(function (pt, i) {
+      prims.push({ kind: 'ellipse', x: pt.x - 4, y: pt.y - 4, w: 8, h: 8,
+        fill: CHART_COLORS[1], stroke: '#ffffff', strokeWidth: 1 });
+      prims.push({ kind: 'text', x: pt.x, y: pt.y - 10,
+        text: String(data[i].value), fontSize: 12, fill: '#2c3e50' });
+    });
+  } else { // bar
+    data.forEach(function (d, i) {
+      const bw = Math.min(64, slot * 0.62);
+      const bx = left + slot * (i + 0.5) - bw / 2;
+      const by = Math.min(Y(d.value), zeroY);
+      prims.push({ kind: 'rect', x: bx, y: by, w: bw,
+        h: Math.max(1, Math.abs(Y(d.value) - zeroY)),
+        fill: CHART_COLORS[i % CHART_COLORS.length],
+        stroke: 'none', strokeWidth: 0 });
+      prims.push({ kind: 'text', x: bx + bw / 2,
+        y: (d.value >= 0 ? Y(d.value) - 5 : Y(d.value) + 15),
+        text: String(d.value), fontSize: 12, fill: '#2c3e50' });
+    });
+  }
+  data.forEach(function (d, i) {
+    prims.push({ kind: 'text', x: left + slot * (i + 0.5), y: bottom + 18,
+      text: d.label, fontSize: 12, fill: '#2c3e50' });
+  });
+  return prims;
+}
+
+/* ---------- snapping + freehand ---------- */
+/* Snap targets on one axis: grid lines, page edges/centre, and
+   other shapes' edges/centres. Shape/page targets win over grid
+   when both are within threshold (LibreOffice Draw behaviour). */
+function snapTargets(axis, excludeIds) {
+  const excl = new Set(expandGroup(excludeIds || []));
+  const targets = axis === 'x' ? [0, PAGE_W / 2, PAGE_W] : [0, PAGE_H / 2, PAGE_H];
+  for (const s of state.shapes) {
+    if (excl.has(s.id)) continue;
+    if (axis === 'x') targets.push(s.x, s.x + s.w / 2, s.x + s.w);
+    else targets.push(s.y, s.y + s.h / 2, s.y + s.h);
+  }
+  return targets;
+}
+function snapAxis(value, axis, excludeIds) {
+  if (!state.snap.enabled) return value;
+  const th = state.snap.threshold;
+  let best = null, bestDist = th + 1;
+  for (const t of snapTargets(axis, excludeIds)) {
+    const d = Math.abs(t - value);
+    if (d <= th && d < bestDist) { best = t; bestDist = d; }
+  }
+  if (best !== null) return best;
+  const g = state.snap.grid;
+  if (g > 0) {
+    const snapped = Math.round(value / g) * g;
+    if (Math.abs(snapped - value) <= th) return snapped;
+  }
+  return value;
+}
+function snapPoint(p, excludeIds) {
+  return { x: snapAxis(p.x, 'x', excludeIds), y: snapAxis(p.y, 'y', excludeIds) };
+}
+/* Snap with guide lines: which target each axis snapped to
+   (shape/page targets only — grid snaps get no guide, matching
+   LibreOffice Draw). Guides render as magenta lines while
+   dragging (state.guides, drawn in render()). */
+function snapAxisGuide(value, axis, excludeIds) {
+  if (!state.snap.enabled) return { value, guide: null };
+  const th = state.snap.threshold;
+  let best = null, bestDist = th + 1;
+  for (const t of snapTargets(axis, excludeIds)) {
+    const d = Math.abs(t - value);
+    if (d <= th && d < bestDist) { best = t; bestDist = d; }
+  }
+  if (best !== null) return { value: best, guide: best };
+  return { value: snapAxis(value, axis, excludeIds), guide: null };
+}
+function snapPointWithGuides(p, excludeIds) {
+  const gx = snapAxisGuide(p.x, 'x', excludeIds);
+  const gy = snapAxisGuide(p.y, 'y', excludeIds);
+  const guides = [];
+  if (gx.guide !== null) guides.push({ axis: 'x', at: gx.guide });
+  if (gy.guide !== null) guides.push({ axis: 'y', at: gy.guide });
+  return { x: gx.value, y: gy.value, guides };
+}
+/* Adjust a move delta so the moving bbox's left/centre/right (and
+   top/centre/bottom) snap; smallest adjustment within threshold. */
+function snapMoveDelta(ids, dx, dy) {
+  if (!state.snap.enabled) return { dx, dy };
+  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+  const bb = bboxOf(shapes);
+  if (!bb) return { dx, dy };
+  const adjust = (edges, delta, axis) => {
+    let best = 0, bestDist = state.snap.threshold + 1;
+    for (const e of edges) {
+      const snapped = snapAxis(e + delta, axis, ids);
+      const adj = snapped - (e + delta);
+      if (adj !== 0 && Math.abs(adj) < bestDist) { best = adj; bestDist = Math.abs(adj); }
+    }
+    return delta + best;
+  };
+  return {
+    dx: adjust([bb.x, bb.x + bb.w / 2, bb.x + bb.w], dx, 'x'),
+    dy: adjust([bb.y, bb.y + bb.h / 2, bb.y + bb.h], dy, 'y')
+  };
+}
+/* Freehand points -> smooth path (Catmull-Rom spline as cubic
+   beziers, the usual Draw/Illustrator pencil smoothing). */
+function freehandPathData(points) {
+  if (!points.length) return '';
+  const pt = p => round2(p.x) + ' ' + round2(p.y);
+  if (points.length === 1) return 'M ' + pt(points[0]) + ' L ' + pt(points[0]);
+  if (points.length === 2) return 'M ' + pt(points[0]) + ' L ' + pt(points[1]);
+  let d = 'M ' + pt(points[0]);
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)], p1 = points[i],
+          p2 = points[i + 1], p3 = points[Math.min(points.length - 1, i + 2)];
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    d += ' C ' + pt(c1) + ', ' + pt(c2) + ', ' + pt(p2);
+  }
+  return d;
+}
+function freehandProps(points) {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(1, Math.max(...xs) - x),
+           h: Math.max(1, Math.max(...ys) - y), d: freehandPathData(points) };
+}
+/* Douglas-Peucker simplification: drop points within
+   `tolerance` px of the line between their neighbours, so a
+   shaky hand-drawn stroke becomes a clean path. */
+function simplifyPoints(points, tolerance) {
+  if (points.length < 3) return points.slice();
+  const tol = tolerance === undefined ? 1.5 : tolerance;
+  const keep = new Array(points.length).fill(false);
+  keep[0] = keep[points.length - 1] = true;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let maxDist = 0, maxIndex = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = distToSegment(points[i], points[a], points[b]);
+      if (d > maxDist) { maxDist = d; maxIndex = i; }
+    }
+    if (maxDist > tol && maxIndex > 0) {
+      keep[maxIndex] = true;
+      stack.push([a, maxIndex], [maxIndex, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+function makeFreehandShape(points, options) {
+  options = options || {};
+  const simplified = options.simplify === false
+    ? points : simplifyPoints(points, options.tolerance);
+  const props = freehandProps(simplified);
+  if (options.close && simplified.length > 2) {
+    props.d += ' Z';
+    props.closed = true;
+  }
+  return addShape('path', Object.assign(props, {
+    fill: options.close ? state.defaults.fill : 'none',
+    strokeWidth: Math.max(2, state.defaults.strokeWidth)
+  }));
+}
+function rotatePoint(p, c, deg) {
+  const r = deg * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+  const dx = p.x - c.x, dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+}
+function hitTest(p) {
+  for (let i = state.shapes.length - 1; i >= 0; i--) {
+    const s = state.shapes[i];
+    let q = p;
+    if (s.rotation) q = rotatePoint(p, centre(s), -s.rotation);
+    const pad = Math.max(6, s.strokeWidth || 0);
+    if (s.type === 'line' || s.type === 'arrow' || s.type === 'connector') {
+      const e = lineEndpoints(s);
+      if (distToSegment(p, e.p1, e.p2) <= pad + 4) return s;
+    } else if (s.type === 'ellipse') {
+      const c = centre(s), hw = s.w / 2 + pad, hh = s.h / 2 + pad;
+      if (hw > 0 && hh > 0 &&
+          ((q.x - c.x) ** 2) / (hw * hw) + ((q.y - c.y) ** 2) / (hh * hh) <= 1) return s;
+    } else {
+      if (q.x >= s.x - pad && q.x <= s.x + s.w + pad &&
+          q.y >= s.y - pad && q.y <= s.y + s.h + pad) return s;
+    }
+  }
+  return null;
+}
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
+  t = clamp(t, 0, 1);
+  const x = a.x + t * dx, y = a.y + t * dy;
+  return Math.hypot(p.x - x, p.y - y);
+}
+
+/* ---------- mutations (core logic, UI-independent) ---------- */
+function addShape(type, props) {
+  const s = makeShape(type, props);
+  state.shapes.push(s);
+  syncConnector(s);
+  return s;
+}
+function expandGroup(ids) {
+  const out = new Set(ids);
+  for (const id of ids) {
+    const s = shapeById(id);
+    if (s && s.groupId)
+      state.shapes.forEach(o => { if (o.groupId === s.groupId) out.add(o.id); });
+  }
+  return Array.from(out);
+}
+function select(ids, additive) {
+  let list = expandGroup(ids);
+  if (additive) {
+    const cur = new Set(state.selection);
+    // shift-click toggles the clicked shape's whole group
+    const allIn = list.every(id => cur.has(id));
+    list.forEach(id => allIn ? cur.delete(id) : cur.add(id));
+    state.selection = Array.from(cur);
+  } else {
+    state.selection = list;
+  }
+  render();
+}
+function moveShapes(ids, dx, dy) {
+  for (const id of expandGroup(ids)) {
+    const s = shapeById(id); if (!s) continue;
+    if (s.type === 'connector') {
+      if (!s.fromId && s.fromPoint) { s.fromPoint.x += dx; s.fromPoint.y += dy; }
+      if (!s.toId && s.toPoint) { s.toPoint.x += dx; s.toPoint.y += dy; }
+    }
+    s.x += dx; s.y += dy;
+  }
+  syncAllConnectors();
+}
+function resizeShape(s, newBox) {
+  // Scale a single shape into newBox (w/h kept >= 1).
+  const old = { x: s.x, y: s.y, w: s.w || 1, h: s.h || 1 };
+  s.x = newBox.x; s.y = newBox.y;
+  s.w = Math.max(1, newBox.w); s.h = Math.max(1, newBox.h);
+  if (s.type === 'path' && s.d) s.d = scalePathData(s.d, old, s);
+  if (s.type === 'polygon' && s.points) s.points = scalePoints(s.points, old, s);
+  syncAllConnectors();
+}
+function scaleShapesToBox(ids, oldBox, newBox) {
+  const sx = oldBox.w ? newBox.w / oldBox.w : 1;
+  const sy = oldBox.h ? newBox.h / oldBox.h : 1;
+  for (const id of expandGroup(ids)) {
+    const s = shapeById(id); if (!s) continue;
+    const nb = {
+      x: newBox.x + (s.x - oldBox.x) * sx,
+      y: newBox.y + (s.y - oldBox.y) * sy,
+      w: Math.max(1, s.w * sx), h: Math.max(1, s.h * sy)
+    };
+    if (s.type === 'connector') {
+      if (!s.fromId && s.fromPoint) {
+        s.fromPoint = { x: newBox.x + (s.fromPoint.x - oldBox.x) * sx,
+                        y: newBox.y + (s.fromPoint.y - oldBox.y) * sy };
+      }
+      if (!s.toId && s.toPoint) {
+        s.toPoint = { x: newBox.x + (s.toPoint.x - oldBox.x) * sx,
+                      y: newBox.y + (s.toPoint.y - oldBox.y) * sy };
+      }
+    }
+    resizeShape(s, nb);
+  }
+  syncAllConnectors();
+}
+function rotateShapes(ids, deltaDeg) {
+  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+  if (!shapes.length) return;
+  const bb = bboxOf(shapes);
+  const c = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+  for (const s of shapes) {
+    if (shapes.length > 1) {
+      const sc = rotatePoint(centre(s), c, deltaDeg);
+      s.x = sc.x - s.w / 2; s.y = sc.y - s.h / 2;
+      if (s.type === 'connector') {
+        if (!s.fromId && s.fromPoint) s.fromPoint = rotatePoint(s.fromPoint, c, deltaDeg);
+        if (!s.toId && s.toPoint) s.toPoint = rotatePoint(s.toPoint, c, deltaDeg);
+      }
+    }
+    s.rotation = ((num(s.rotation) + deltaDeg) % 360 + 360) % 360;
+  }
+  syncAllConnectors();
+}
+function setRotation(ids, deg) {
+  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+  if (shapes.length === 1) { shapes[0].rotation = ((deg % 360) + 360) % 360; syncAllConnectors(); }
+  else if (shapes.length) rotateShapes(ids, deg - num(shapes[0].rotation));
+}
+function deleteShapes(ids) {
+  const kill = new Set(expandGroup(ids));
+  state.shapes = state.shapes.filter(s => !kill.has(s.id));
+  // Detach connectors that pointed at deleted shapes: keep the
+  // last endpoint as a free point so the line stays put.
+  for (const s of state.shapes) {
+    if (s.type !== 'connector') continue;
+    const e = connectorEndpoints(s);
+    if (s.fromId && kill.has(s.fromId)) { s.fromId = null; s.fromGlue = null; s.fromPoint = e.p1; }
+    if (s.toId && kill.has(s.toId)) { s.toId = null; s.toGlue = null; s.toPoint = e.p2; }
+  }
+  state.selection = state.selection.filter(id => !kill.has(id));
+  syncAllConnectors();
+}
+/* Deep-copy a list of shapes with fresh ids; connector ends and
+   groups that pointed inside the list are remapped (glue names
+   ride along), ends pointing outside keep their target. */
+function cloneShapes(src, dx, dy) {
+  const idMap = new Map(), groupMap = new Map(), copies = [];
+  for (const sh of src) {
+    const c = JSON.parse(JSON.stringify(sh));
+    c.id = uid(); idMap.set(sh.id, c.id);
+    if (c.groupId) {
+      if (!groupMap.has(c.groupId)) groupMap.set(c.groupId, 'g' + uid());
+      c.groupId = groupMap.get(c.groupId);
+    }
+    c.x += dx; c.y += dy;
+    if (c.fromPoint) c.fromPoint = { x: c.fromPoint.x + dx, y: c.fromPoint.y + dy };
+    if (c.toPoint) c.toPoint = { x: c.toPoint.x + dx, y: c.toPoint.y + dy };
+    if ((dx || dy) && c.type === 'path' && c.d)
+      c.d = shiftPathData(c.d, dx, dy);
+    if ((dx || dy) && c.type === 'polygon' && c.points)
+      c.points = scalePoints(c.points,
+        { x: sh.x, y: sh.y, w: sh.w || 1, h: sh.h || 1 },
+        { x: c.x, y: c.y, w: c.w || 1, h: c.h || 1 });
+    copies.push(c);
+  }
+  for (const c of copies) {
+    if (c.fromId && idMap.has(c.fromId)) c.fromId = idMap.get(c.fromId);
+    if (c.toId && idMap.has(c.toId)) c.toId = idMap.get(c.toId);
+  }
+  return copies;
+}
+function duplicateShapes(ids) {
+  const src = expandGroup(ids).map(shapeById).filter(Boolean);
+  const copies = cloneShapes(src, 24, 24);
+  copies.forEach(function (c) { state.shapes.push(c); });
+  syncAllConnectors();
+  state.selection = copies.map(c => c.id);
+  return copies;
+}
+/* ---------- pages ---------- */
+let nextPageId = 2;
+function addPage(name) {
+  const pg = { id: 'p' + (nextPageId++),
+    name: String(name || 'Page ' + (state.pages.length + 1)), shapes: [] };
+  state.pages.splice(state.pageIndex + 1, 0, pg);
+  state.pageIndex++;
+  state.selection = [];
+  return pg;
+}
+function duplicatePage(index) {
+  const src = state.pages[index === undefined ? state.pageIndex : index];
+  if (!src) return null;
+  const pg = { id: 'p' + (nextPageId++), name: src.name + ' copy',
+    shapes: cloneShapes(src.shapes, 0, 0) };
+  state.pages.splice(state.pages.indexOf(src) + 1, 0, pg);
+  state.pageIndex = state.pages.indexOf(pg);
+  state.selection = [];
+  syncAllConnectors();
+  return pg;
+}
+function deletePage(index) {
+  if (state.pages.length <= 1) return false;
+  const i = index === undefined ? state.pageIndex : index;
+  if (i < 0 || i >= state.pages.length) return false;
+  state.pages.splice(i, 1);
+  state.pageIndex = clamp(state.pageIndex, 0, state.pages.length - 1);
+  state.selection = [];
+  return true;
+}
+function renamePage(index, name) {
+  const pg = state.pages[index === undefined ? state.pageIndex : index];
+  if (!pg || !String(name || '').trim()) return false;
+  pg.name = String(name).trim();
+  return true;
+}
+function switchPage(index) {
+  if (index < 0 || index >= state.pages.length) return false;
+  state.pageIndex = index;
+  state.selection = [];
+  state.glueHighlight = null;
+  render();
+  return true;
+}
+/* mode: 'front' | 'back' | 'forward' | 'backward' */
+function zOrder(ids, mode) {
+  const sel = new Set(expandGroup(ids));
+  const arr = state.shapes;
+  if (mode === 'front' || mode === 'back') {
+    const picked = arr.filter(s => sel.has(s.id));
+    const rest = arr.filter(s => !sel.has(s.id));
+    state.shapes = mode === 'front' ? rest.concat(picked) : picked.concat(rest);
+  } else if (mode === 'forward') {
+    for (let i = arr.length - 2; i >= 0; i--)
+      if (sel.has(arr[i].id) && !sel.has(arr[i + 1].id))
+        [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
+  } else if (mode === 'backward') {
+    for (let i = 1; i < arr.length; i++)
+      if (sel.has(arr[i].id) && !sel.has(arr[i - 1].id))
+        [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]];
+  }
+  syncAllConnectors();
+}
+function groupShapes(ids) {
+  const list = expandGroup(ids);
+  if (list.length < 2) return null;
+  const gid = 'g' + uid();
+  list.forEach(id => { const s = shapeById(id); if (s) s.groupId = gid; });
+  state.selection = list;
+  return gid;
+}
+function ungroupShapes(ids) {
+  expandGroup(ids).forEach(id => { const s = shapeById(id); if (s) s.groupId = null; });
+}
+function scalePathData(d, oldBox, newBox) {
+  const sx = oldBox.w ? newBox.w / oldBox.w : 1;
+  const sy = oldBox.h ? newBox.h / oldBox.h : 1;
+  // Scale absolute coordinate pairs; relative commands are left
+  // scaled by sx/sy alternately (approximation, noted in docs).
+  let idx = 0;
+  return String(d).replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (m) => {
+    const v = parseFloat(m), isX = (idx++ % 2 === 0);
+    return String(round2(isX ? newBox.x + (v - oldBox.x) * sx
+                             : newBox.y + (v - oldBox.y) * sy));
+  });
+}
+function scalePoints(points, oldBox, newBox) {
+  const sx = oldBox.w ? newBox.w / oldBox.w : 1;
+  const sy = oldBox.h ? newBox.h / oldBox.h : 1;
+  const nums = String(points).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+  const out = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    out.push(round2(newBox.x + (parseFloat(nums[i]) - oldBox.x) * sx) + ',' +
+             round2(newBox.y + (parseFloat(nums[i + 1]) - oldBox.y) * sy));
+  }
+  return out.join(' ');
+}
+
+/* ---------- serialisation (.jdraw) ---------- */
+function serialize() {
+  return {
+    format: 'jdraw', version: 2, pageWidth: PAGE_W, pageHeight: PAGE_H,
+    snap: Object.assign({}, state.snap),
+    pageIndex: state.pageIndex,
+    pages: state.pages.map(function (pg) {
+      return { id: pg.id, name: pg.name,
+               shapes: JSON.parse(JSON.stringify(pg.shapes)) };
+    }),
+    // current page repeated at top level so v1 readers still open it
+    shapes: JSON.parse(JSON.stringify(state.shapes))
+  };
+}
+function parseShapes(rawShapes) {
+  const shapes = [];
+  for (const raw of rawShapes || []) {
+    if (!raw || SHAPE_TYPES.indexOf(raw.type) === -1) continue;
+    const s = makeShape(raw.type, {});
+    for (const k of Object.keys(s)) if (raw[k] !== undefined) s[k] = raw[k];
+    s.id = String(raw.id || uid());
+    s.x = num(s.x); s.y = num(s.y); s.w = Math.max(0, num(s.w)); s.h = Math.max(0, num(s.h));
+    s.rotation = num(s.rotation); s.opacity = clamp(num(s.opacity, 1), 0, 1);
+    s.strokeWidth = Math.max(0, num(s.strokeWidth, 2));
+    s.fontSize = clamp(num(s.fontSize, 20), 4, 400);
+    s.text = String(s.text || '');
+    if (GLUE_NAMES.indexOf(s.fromGlue) === -1) s.fromGlue = null;
+    if (GLUE_NAMES.indexOf(s.toGlue) === -1) s.toGlue = null;
+    if (PRESET_NAMES.indexOf(s.preset) === -1) s.preset = 'star';
+    s.src = typeof s.src === 'string' ? s.src : '';
+    if (CHART_TYPES.indexOf(s.chartType) === -1) s.chartType = 'bar';
+    s.chartTitle = String(s.chartTitle || '');
+    s.chartData = cleanChartData(s.chartData);
+    shapes.push(s);
+    const m = /^s(\d+)$/.exec(s.id);
+    if (m) nextId = Math.max(nextId, parseInt(m[1], 10) + 1);
+  }
+  return shapes;
+}
+function deserialize(data) {
+  if (!data || data.format !== 'jdraw' ||
+      (!Array.isArray(data.shapes) && !Array.isArray(data.pages)))
+    throw new Error('Not a .jdraw file');
+  let total = 0;
+  if (Array.isArray(data.pages) && data.pages.length) { // v2
+    state.pages = data.pages.map(function (pg, i) {
+      const shapes = parseShapes(pg && pg.shapes);
+      total += shapes.length;
+      const id = String((pg && pg.id) || 'p' + (i + 1));
+      const m = /^p(\d+)$/.exec(id);
+      if (m) nextPageId = Math.max(nextPageId, parseInt(m[1], 10) + 1);
+      return { id: id, name: String((pg && pg.name) || 'Page ' + (i + 1)),
+               shapes: shapes };
+    });
+    state.pageIndex = clamp(Math.floor(num(data.pageIndex)), 0,
+                             state.pages.length - 1);
+  } else { // v1: one page
+    const shapes = parseShapes(data.shapes);
+    total = shapes.length;
+    state.pages = [{ id: 'p1', name: 'Page 1', shapes: shapes }];
+    state.pageIndex = 0;
+  }
+  state.selection = [];
+  state.glueHighlight = null;
+  if (data.snap && typeof data.snap === 'object') {
+    state.snap = { enabled: data.snap.enabled !== false,
+      grid: clamp(num(data.snap.grid, 20), 1, 200),
+      threshold: clamp(num(data.snap.threshold, 8), 0, 50) };
+  }
+  syncSnapUI();
+  syncAllConnectors();
+  return total;
+}
+
+/* ---------- undo / redo + autosave ---------- */
+let undoStack = [], undoIndex = -1;
+function snapshot() { return JSON.stringify(serialize()); }
+function recordHistory() {
+  const snap = snapshot();
+  if (undoStack[undoIndex] === snap) { autosave(); return; }
+  undoStack = undoStack.slice(0, undoIndex + 1);
+  undoStack.push(snap);
+  if (undoStack.length > 100) undoStack.shift();
+  undoIndex = undoStack.length - 1;
+  autosave(); updateUndoButtons();
+}
+function restoreSnapshot(snap) {
+  const sel = state.selection.slice();
+  deserialize(JSON.parse(snap));
+  state.selection = sel.filter(id => shapeById(id));
+  render(); autosave(); updateUndoButtons();
+}
+function undo() { if (undoIndex > 0) { undoIndex--; restoreSnapshot(undoStack[undoIndex]); } }
+function redo() { if (undoIndex < undoStack.length - 1) { undoIndex++; restoreSnapshot(undoStack[undoIndex]); } }
+let autosaveTimer = null;
+function autosave() {
+  if (TEST_MODE) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    try { localStorage.setItem(AUTOSAVE_KEY, snapshot()); } catch (e) { /* full/blocked */ }
+  }, 250);
+}
+function restoreAutosave() {
+  try {
+    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return false;
+    return deserialize(JSON.parse(raw)) > 0;
+  } catch (e) { return false; }
+}
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+const svgEl = $('canvas');
+function el(name, attrs, parent) {
+  const n = document.createElementNS(SVGNS, name);
+  for (const k in (attrs || {})) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function shapeLabel(s) {
+  const names = { rect:'Rectangle', rrect:'Rounded rect', ellipse:'Ellipse',
+    line:'Line', arrow:'Arrow', text:'Text', connector:'Connector',
+    path:'Path', polygon:'Polygon', preset:'Preset', image:'Image', chart:'Chart' };
+  const extra = s.type === 'preset' ? ' (' + s.preset + ')'
+    : s.type === 'chart' ? ' (' + s.chartType + ')' : '';
+  return (names[s.type] || s.type) + extra +
+         (s.text ? ': ' + s.text.split('\n')[0] : '') +
+         (s.groupId ? ' (group)' : '');
+}
+function applyStyle(node, s) {
+  node.setAttribute('fill', s.fill || 'none');
+  node.setAttribute('stroke', s.stroke || 'none');
+  node.setAttribute('stroke-width', s.strokeWidth);
+  if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+}
+function renderPrimitive(parent, pr) {
+  let node = null;
+  if (pr.kind === 'rect') {
+    node = el('rect', { x: round2(pr.x), y: round2(pr.y),
+      width: round2(pr.w), height: round2(pr.h) }, parent);
+  } else if (pr.kind === 'ellipse') {
+    node = el('ellipse', { cx: round2(pr.x + pr.w / 2),
+      cy: round2(pr.y + pr.h / 2), rx: round2(pr.w / 2),
+      ry: round2(pr.h / 2) }, parent);
+  } else if (pr.kind === 'line') {
+    node = el('line', { x1: round2(pr.x1), y1: round2(pr.y1),
+      x2: round2(pr.x2), y2: round2(pr.y2) }, parent);
+  } else if (pr.kind === 'path') {
+    node = el('path', { d: pr.d }, parent);
+  } else if (pr.kind === 'polygon') {
+    node = el('polygon', { points: pr.points }, parent);
+  } else if (pr.kind === 'text') {
+    node = el('text', { x: round2(pr.x), y: round2(pr.y),
+      'text-anchor': pr.anchor || 'middle',
+      'font-size': pr.fontSize || 13, 'font-family': 'sans-serif',
+      fill: pr.fill || '#000000' }, parent);
+    node.textContent = pr.text || '';
+    return node;
+  }
+  if (node) {
+    node.setAttribute('fill', pr.fill || 'none');
+    node.setAttribute('stroke', pr.stroke || 'none');
+    node.setAttribute('stroke-width', pr.strokeWidth === undefined ? 1 : pr.strokeWidth);
+  }
+  return node;
+}
+function renderShape(parent, s, forExport) {
+  const g = el('g', {}, parent);
+  if (s.rotation) {
+    const c = centre(s);
+    g.setAttribute('transform', 'rotate(' + round2(s.rotation) + ' ' +
+                   round2(c.x) + ' ' + round2(c.y) + ')');
+  }
+  let node = null;
+  if (s.type === 'rect' || s.type === 'rrect' || s.type === 'text') {
+    node = el('rect', { x: round2(s.x), y: round2(s.y), width: round2(s.w),
+      height: round2(s.h), rx: s.type === 'rrect' ? round2(Math.min(s.rx || 18, s.w/2, s.h/2)) : 0 }, g);
+    applyStyle(node, s);
+    if (s.type === 'text' && !forExport) { node.setAttribute('fill', 'none'); node.setAttribute('stroke', 'none'); }
+  } else if (s.type === 'ellipse') {
+    const c = centre(s);
+    node = el('ellipse', { cx: round2(c.x), cy: round2(c.y),
+      rx: round2(s.w / 2), ry: round2(s.h / 2) }, g);
+    applyStyle(node, s);
+  } else if (s.type === 'line' || s.type === 'arrow' || s.type === 'connector') {
+    const e = lineEndpoints(s);
+    node = el('line', { x1: round2(e.p1.x), y1: round2(e.p1.y),
+      x2: round2(e.p2.x), y2: round2(e.p2.y), 'stroke-linecap': 'round' }, g);
+    node.setAttribute('stroke', s.stroke || 'none');
+    node.setAttribute('stroke-width', s.strokeWidth);
+    if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+    if (s.type === 'arrow') node.setAttribute('marker-end', 'url(#arrowHead)');
+    if (s.type === 'connector') node.setAttribute('marker-end', 'url(#arrowHead)');
+  } else if (s.type === 'path') {
+    node = el('path', { d: s.d || '' }, g);
+    applyStyle(node, s);
+  } else if (s.type === 'polygon') {
+    node = el('polygon', { points: s.points || '' }, g);
+    applyStyle(node, s);
+  } else if (s.type === 'preset') {
+    const kind = presetKind(s);
+    if (kind === 'ellipse') {
+      const c = centre(s);
+      node = el('ellipse', { cx: round2(c.x), cy: round2(c.y),
+        rx: round2(s.w / 2), ry: round2(s.h / 2) }, g);
+    } else if (kind === 'rect' || kind === 'rrect') {
+      node = el('rect', { x: round2(s.x), y: round2(s.y), width: round2(s.w),
+        height: round2(s.h),
+        rx: kind === 'rrect' ? round2(Math.min(s.w, s.h) / 2) : 0 }, g);
+    } else {
+      node = el('polygon', { points: presetPoints(s) }, g);
+    }
+    applyStyle(node, s);
+  } else if (s.type === 'image') {
+    node = el('image', { x: round2(s.x), y: round2(s.y),
+      width: round2(s.w), height: round2(s.h),
+      preserveAspectRatio: 'none' }, g);
+    node.setAttribute('href', s.src || '');
+    try {
+      node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', s.src || '');
+    } catch (e) { /* plain href suffices */ }
+    if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+    if (!forExport && s.stroke && s.stroke !== 'none') {
+      const frame = el('rect', { x: round2(s.x), y: round2(s.y),
+        width: round2(s.w), height: round2(s.h), fill: 'none',
+        stroke: s.stroke, 'stroke-width': s.strokeWidth }, g);
+      frame.dataset.id = s.id;
+    }
+  } else if (s.type === 'chart') {
+    node = el('rect', { x: round2(s.x), y: round2(s.y),
+      width: round2(s.w), height: round2(s.h), fill: 'none', stroke: 'none' }, g);
+    chartPrimitives(s).forEach(function (pr) { renderPrimitive(g, pr); });
+    if (s.opacity !== 1) g.setAttribute('opacity', s.opacity);
+  }
+  if (node && !forExport) node.dataset.id = s.id;
+  if (s.text && s.type !== 'line' && s.type !== 'arrow' && s.type !== 'connector' &&
+      s.type !== 'image' && s.type !== 'chart') {
+    const lines = String(s.text).split('\n');
+    const lh = s.fontSize * 1.25;
+    const startY = s.y + s.h / 2 - (lines.length - 1) * lh / 2 + s.fontSize * 0.35;
+    const t = el('text', { x: round2(s.x + s.w / 2), y: round2(startY),
+      'text-anchor': 'middle', 'font-size': s.fontSize,
+      'font-family': 'sans-serif', fill: s.fontColor || '#000000' }, g);
+    if (s.opacity !== 1) t.setAttribute('opacity', s.opacity);
+    lines.forEach((line, i) => {
+      const ts = el('tspan', { x: round2(s.x + s.w / 2),
+        dy: i === 0 ? 0 : round2(lh) }, t);
+      ts.textContent = line;
+    });
+    if (!forExport) t.dataset.id = s.id;
+  }
+  return g;
+}
+function arrowDefs(parent) {
+  const defs = el('defs', {}, parent);
+  const marker = el('marker', { id: 'arrowHead', viewBox: '0 0 10 10',
+    refX: 9, refY: 5, markerWidth: 7, markerHeight: 7,
+    orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'context-stroke' }, marker);
+  return defs;
+}
+function render() {
+  while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+  arrowDefs(svgEl);
+  // page background (not a shape)
+  el('rect', { x: 0, y: 0, width: PAGE_W, height: PAGE_H, fill: '#ffffff' }, svgEl);
+  if (state.snap.enabled && state.snap.grid > 0) {
+    let d = '';
+    for (let x = state.snap.grid; x < PAGE_W; x += state.snap.grid)
+      d += 'M' + x + ' 0V' + PAGE_H;
+    for (let y = state.snap.grid; y < PAGE_H; y += state.snap.grid)
+      d += 'M0 ' + y + 'H' + PAGE_W;
+    el('path', { d, stroke: '#d6eaf8', 'stroke-width': 1, fill: 'none' }, svgEl);
+  }
+  for (const s of state.shapes) renderShape(svgEl, s, false);
+  for (const guide of state.guides || []) {
+    if (guide.axis === 'x')
+      el('line', { x1: guide.at, y1: 0, x2: guide.at, y2: PAGE_H,
+        stroke: '#e91e63', 'stroke-width': 1,
+        'stroke-dasharray': '6 4' }, svgEl);
+    else
+      el('line', { x1: 0, y1: guide.at, x2: PAGE_W, y2: guide.at,
+        stroke: '#e91e63', 'stroke-width': 1,
+        'stroke-dasharray': '6 4' }, svgEl);
+  }
+  if (state.glueHighlight) {
+    const host = shapeById(state.glueHighlight.shapeId);
+    if (host) {
+      gluePoints(host).forEach(function (pt) {
+        const hot = pt.glue === state.glueHighlight.glue;
+        el('circle', { cx: round2(pt.x), cy: round2(pt.y),
+          r: hot ? 8 / state.zoom : 5 / state.zoom,
+          'class': hot ? 'glue hot' : 'glue' }, svgEl);
+      });
+    }
+  }
+  renderSelection();
+  renderLayers();
+  renderPageTabs();
+  syncProps();
+  updateUndoButtons();
+}
+function renderSelection() {
+  const shapes = selectedShapes();
+  if (!shapes.length) return;
+  const bb = bboxOf(shapes);
+  const single = shapes.length === 1 ? shapes[0] : null;
+  const g = el('g', {}, svgEl);
+  if (single && single.rotation) {
+    const c = centre(single);
+    g.setAttribute('transform', 'rotate(' + round2(single.rotation) + ' ' +
+                   round2(c.x) + ' ' + round2(c.y) + ')');
+  }
+  el('rect', { x: bb.x, y: bb.y, width: bb.w, height: bb.h, 'class': 'selbox' }, g);
+  const hs = 9 / state.zoom;
+  const pts = {
+    nw:[bb.x,bb.y], n:[bb.x+bb.w/2,bb.y], ne:[bb.x+bb.w,bb.y],
+    e:[bb.x+bb.w,bb.y+bb.h/2], se:[bb.x+bb.w,bb.y+bb.h],
+    s:[bb.x+bb.w/2,bb.y+bb.h], sw:[bb.x,bb.y+bb.h], w:[bb.x,bb.y+bb.h/2]
+  };
+  for (const k in pts) {
+    const h = el('rect', { x: pts[k][0]-hs/2, y: pts[k][1]-hs/2,
+      width: hs, height: hs, 'class': 'handle' }, g);
+    h.dataset.handle = k;
+    h.style.cursor = k + '-resize';
+  }
+  // rotate handle above top-centre
+  const rc = { x: bb.x + bb.w/2, y: bb.y - 28/state.zoom };
+  el('line', { x1: bb.x+bb.w/2, y1: bb.y, x2: rc.x, y2: rc.y,
+    stroke: '#2471a3', 'stroke-width': 1.2 }, g);
+  const rh = el('circle', { cx: rc.x, cy: rc.y, r: hs*0.7, 'class': 'handle' }, g);
+  rh.dataset.handle = 'rotate';
+  rh.style.cursor = 'grab';
+}
+function renderLayers() {
+  const box = $('layers');
+  if (!box) return;
+  while (box.firstChild) box.removeChild(box.firstChild);
+  for (let i = state.shapes.length - 1; i >= 0; i--) {
+    const s = state.shapes[i];
+    const d = document.createElement('div');
+    d.className = 'layer' + (state.selection.indexOf(s.id) !== -1 ? ' sel' : '');
+    d.textContent = shapeLabel(s);
+    d.title = s.id;
+    d.addEventListener('click', (ev) => select([s.id], ev.shiftKey));
+    box.appendChild(d);
+  }
+  if (!state.shapes.length) {
+    const d = document.createElement('div');
+    d.className = 'hint'; d.textContent = 'No objects yet.';
+    box.appendChild(d);
+  }
+}
+function renderPageTabs() {
+  const box = $('pageTabs');
+  if (!box) return;
+  while (box.firstChild) box.removeChild(box.firstChild);
+  state.pages.forEach(function (pg, i) {
+    const b = document.createElement('button');
+    b.textContent = pg.name;
+    b.title = 'Page ' + (i + 1) + ' of ' + state.pages.length +
+      ' — double-click to rename';
+    if (i === state.pageIndex) b.className = 'active';
+    b.addEventListener('click', function () { switchPage(i); });
+    b.addEventListener('dblclick', function () { renamePageUI(i); });
+    box.appendChild(b);
+  });
+  const sep = document.createElement('span'); sep.className = 'sep';
+  box.appendChild(sep);
+  [['+ Page', function () { addPage(); recordHistory(); render(); }],
+   ['Duplicate page', function () { duplicatePage(); recordHistory(); render(); }],
+   ['Rename page', function () { renamePageUI(state.pageIndex); }],
+   ['Delete page', function () {
+      if (state.pages.length <= 1) { setStatus('A drawing needs at least one page.'); return; }
+      if (window.confirm('Delete page "' + currentPage().name + '"?')) {
+        deletePage(); recordHistory(); render();
+      }
+    }]].forEach(function (pair) {
+    const b = document.createElement('button');
+    b.textContent = pair[0];
+    b.addEventListener('click', pair[1]);
+    box.appendChild(b);
+  });
+}
+function renamePageUI(i) {
+  const pg = state.pages[i];
+  if (!pg) return;
+  const name = window.prompt ? window.prompt('Page name:', pg.name) : null;
+  if (name && renamePage(i, name)) { recordHistory(); render(); }
+}
+function setStatus(msg) { const n = $('status'); if (n) n.textContent = msg; }
+function updateUndoButtons() {
+  const u = $('btnUndo'), r = $('btnRedo');
+  if (u) u.disabled = undoIndex <= 0;
+  if (r) r.disabled = undoIndex >= undoStack.length - 1;
+}
+function applyZoom() {
+  const page = $('page');
+  page.style.width = Math.round(PAGE_W * state.zoom) + 'px';
+  page.style.height = Math.round(PAGE_H * state.zoom) + 'px';
+  $('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+}
+/* ---------- pointer interaction ---------- */
+function svgPoint(ev) {
+  const r = svgEl.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * PAGE_W / r.width,
+           y: (ev.clientY - r.top) * PAGE_H / r.height };
+}
+let drag = null; // {kind, start, origBox, origShapes, shape, handle, moved}
+function setTool(tool) {
+  state.tool = tool;
+  document.querySelectorAll('#tools button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === tool));
+  svgEl.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+}
+svgEl.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  hideTextEdit(true);
+  const p = svgPoint(ev);
+  svgEl.setPointerCapture && ev.pointerId !== undefined &&
+    svgEl.setPointerCapture(ev.pointerId);
+  const handle = ev.target && ev.target.dataset ? ev.target.dataset.handle : null;
+  if (handle && state.selection.length) {
+    const shapes = selectedShapes();
+    drag = { kind: handle === 'rotate' ? 'rotate' : 'resize', handle,
+      start: p, origBox: bboxOf(shapes),
+      orig: JSON.parse(JSON.stringify(state.shapes)),
+      centre: (() => { const b = bboxOf(shapes);
+        return { x: b.x + b.w/2, y: b.y + b.h/2 }; })(),
+      startAngle: Math.atan2(p.y - (bboxOf(shapes).y + bboxOf(shapes).h/2),
+                             p.x - (bboxOf(shapes).x + bboxOf(shapes).w/2)),
+      moved: false };
+    return;
+  }
+  if (state.tool === 'select') {
+    // grabbing a connector endpoint re-glues that end
+    for (let i = state.shapes.length - 1; i >= 0; i--) {
+      const c = state.shapes[i];
+      if (c.type !== 'connector' || state.selection.indexOf(c.id) === -1) continue;
+      const e = connectorEndpoints(c);
+      const ends = [['from', e.p1], ['to', e.p2]];
+      for (let j = 0; j < 2; j++) {
+        if (Math.hypot(p.x - ends[j][1].x, p.y - ends[j][1].y) <= 12) {
+          state.selection = [c.id];
+          drag = { kind: 'endpoint', shape: c, which: ends[j][0], moved: false };
+          render();
+          return;
+        }
+      }
+    }
+    const hit = hitTest(p);
+    if (hit) {
+      if (ev.shiftKey) { select([hit.id], true); drag = null; return; }
+      if (state.selection.indexOf(hit.id) === -1) select([hit.id], false);
+      drag = { kind: 'move', start: p, last: p, moved: false,
+               orig: JSON.parse(JSON.stringify(state.shapes)) };
+    } else {
+      if (!ev.shiftKey) select([], false);
+      drag = null;
+    }
+    return;
+  }
+  if (state.tool === 'text') {
+    const s = addShape('text', { x: p.x - 90, y: p.y - 22, w: 180, h: 44,
+      text: 'Text', stroke: 'none' });
+    state.selection = [s.id];
+    recordHistory(); render(); setTool('select');
+    showTextEdit(s);
+    return;
+  }
+  if (state.tool === 'freehand') {
+    const s = makeFreehandShape([p]);
+    state.selection = [s.id];
+    drag = { kind: 'freehand', shape: s, points: [p], moved: false };
+    render();
+    return;
+  }
+  if (state.tool === 'connector') {
+    const glue = findGlueSnap(p, null);
+    const hit = glue ? shapeById(glue.shapeId) : hitTest(p);
+    const s = addShape('connector', {
+      fromId: hit ? hit.id : null,
+      fromGlue: glue ? glue.glue : null,
+      fromPoint: hit ? null : { x: p.x, y: p.y },
+      toId: null, toGlue: null, toPoint: { x: p.x, y: p.y },
+      x: p.x, y: p.y, w: 1, h: 1, strokeWidth: Math.max(2, state.defaults.strokeWidth)
+    });
+    state.selection = [s.id];
+    state.glueHighlight = glue;
+    drag = { kind: 'connector', shape: s, start: p, moved: false };
+    render();
+    return;
+  }
+  // shape-drawing tools (start point snapped)
+  const sp = snapPoint(p, []);
+  const drawProps = { x: sp.x, y: sp.y, w: 1, h: 1 };
+  if (state.tool === 'preset') drawProps.preset = $('presetSelect').value;
+  const s = addShape(state.tool, drawProps);
+  state.selection = [s.id];
+  drag = { kind: 'draw', shape: s, start: sp, moved: false };
+  render();
+});
+svgEl.addEventListener('pointermove', (ev) => {
+  const p = svgPoint(ev);
+  if (!drag) {
+    if (state.tool === 'connector') {
+      const glue = findGlueSnap(p, null);
+      const cur = state.glueHighlight;
+      const changed = (!glue && cur) || (glue && !cur) ||
+        (glue && cur && (glue.shapeId !== cur.shapeId || glue.glue !== cur.glue));
+      if (changed) { state.glueHighlight = glue; render(); }
+    } else if (state.glueHighlight) {
+      state.glueHighlight = null; render();
+    }
+    return;
+  }
+  drag.moved = true;
+  if (drag.kind === 'move') {
+    const sel = state.selection.slice();
+    state.shapes = JSON.parse(JSON.stringify(drag.orig));
+    state.selection = sel;
+    const d = snapMoveDelta(sel, p.x - drag.start.x, p.y - drag.start.y);
+    moveShapes(sel, d.dx, d.dy);
+    const bb = bboxOf(selectedShapes());
+    state.guides = bb ? snapPointWithGuides(
+      { x: bb.x, y: bb.y }, sel).guides : [];
+    drag.last = p; render();
+  } else if (drag.kind === 'freehand') {
+    const last = drag.points[drag.points.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) >= 2) {
+      drag.points.push(p);
+      Object.assign(drag.shape, freehandProps(drag.points));
+      render();
+    }
+  } else if (drag.kind === 'draw') {
+    const s = drag.shape, a = drag.start;
+    const q = snapPoint(p, [s.id]);
+    s.x = Math.min(a.x, q.x); s.y = Math.min(a.y, q.y);
+    s.w = Math.max(1, Math.abs(q.x - a.x)); s.h = Math.max(1, Math.abs(q.y - a.y));
+    s.flipX = q.x < a.x; s.flipY = q.y < a.y;
+    render();
+  } else if (drag.kind === 'connector' || drag.kind === 'endpoint') {
+    const s = drag.shape;
+    const which = drag.kind === 'endpoint' ? drag.which : 'to';
+    const glue = findGlueSnap(p, s.id);
+    const hit = glue ? shapeById(glue.shapeId) : hitTest(p);
+    state.glueHighlight = glue;
+    if (hit && hit.id !== s.id &&
+        (drag.kind === 'endpoint' || hit.id !== s.fromId || glue)) {
+      s[which + 'Id'] = hit.id;
+      s[which + 'Glue'] = glue ? glue.glue : null;
+      s[which + 'Point'] = null;
+    } else {
+      s[which + 'Id'] = null;
+      s[which + 'Glue'] = null;
+      s[which + 'Point'] = { x: p.x, y: p.y };
+    }
+    syncConnector(s); render();
+  } else if (drag.kind === 'resize') {
+    // restore originals, then scale selection bbox to the new box
+    const sel = state.selection.slice();
+    state.shapes = JSON.parse(JSON.stringify(drag.orig));
+    state.selection = sel;
+    const o = drag.origBox;
+    let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+    const single = sel.length === 1 ? shapeById(sel[0]) : null;
+    let q = p;
+    if (single && single.rotation) q = rotatePoint(p, centre(single), -single.rotation);
+    else q = snapPoint(p, sel);
+    if (drag.handle.indexOf('w') !== -1) x1 = Math.min(q.x, x2 - 4);
+    if (drag.handle.indexOf('e') !== -1) x2 = Math.max(q.x, x1 + 4);
+    if (drag.handle.indexOf('n') !== -1) y1 = Math.min(q.y, y2 - 4);
+    if (drag.handle.indexOf('s') !== -1) y2 = Math.max(q.y, y1 + 4);
+    if (drag.handle === 'n' || drag.handle === 's') { x1 = o.x; x2 = o.x + o.w; }
+    if (drag.handle === 'e' || drag.handle === 'w') { y1 = o.y; y2 = o.y + o.h; }
+    scaleShapesToBox(sel, o, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+    render();
+  } else if (drag.kind === 'rotate') {
+    const sel = state.selection.slice();
+    state.shapes = JSON.parse(JSON.stringify(drag.orig));
+    state.selection = sel;
+    const ang = Math.atan2(p.y - drag.centre.y, p.x - drag.centre.x);
+    let deg = (ang - drag.startAngle) * 180 / Math.PI;
+    if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+    rotateShapes(sel, deg);
+    render();
+  }
+});
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  state.guides = [];
+  state.glueHighlight = null;
+  if (d.kind === 'draw') {
+    const s = d.shape;
+    if (s.w < 4 && s.h < 4) { // click: give it a sensible default size
+      s.w = 160; s.h = (s.type === 'line' || s.type === 'arrow') ? 0 : 100;
+      if (s.type === 'line' || s.type === 'arrow') { s.h = 60; }
+      s.flipX = false; s.flipY = false;
+    }
+    setTool('select');
+  }
+  if (d.kind === 'freehand') {
+    if (d.points.length < 2) {
+      state.shapes = state.shapes.filter(s => s.id !== d.shape.id);
+      state.selection = [];
+      setStatus('Freehand: drag to draw a line.');
+    } else {
+      const first = d.points[0], last = d.points[d.points.length - 1];
+      const close = d.points.length > 8 &&
+        Math.hypot(last.x - first.x, last.y - first.y) <= 12;
+      const simplified = simplifyPoints(d.points);
+      Object.assign(d.shape, freehandProps(simplified));
+      if (close) {
+        d.shape.d += ' Z';
+        d.shape.closed = true;
+        d.shape.fill = state.defaults.fill;
+      }
+      setStatus('Freehand path with ' + simplified.length +
+        ' points' + (close ? ' (closed)' : '') + '.');
+    }
+    setTool('select');
+  }
+  if (d.kind === 'connector') {
+    const s = d.shape;
+    if (!d.moved || (s.w < 4 && s.h < 4)) {
+      setStatus('Connector: drag from one shape to another.');
+    } else if (s.fromId && s.toId) {
+      setStatus('Connector glued' +
+        (s.fromGlue ? ' (' + s.fromGlue.toUpperCase() + ')' : '') + ' to ' +
+        (s.toGlue ? s.toGlue.toUpperCase() : 'edge') +
+        ' — endpoints follow both shapes. Drag an endpoint to re-glue.');
+    }
+    setTool('select');
+  }
+  recordHistory(); render();
+}
+svgEl.addEventListener('pointerup', endDrag);
+svgEl.addEventListener('pointercancel', endDrag);
+svgEl.addEventListener('dblclick', (ev) => {
+  const hit = hitTest(svgPoint(ev));
+  if (hit && hit.type === 'chart') {
+    state.selection = [hit.id]; render();
+    const cd = $('chartData'); if (cd) { cd.focus(); cd.select(); }
+  } else if (hit && hit.type !== 'line' && hit.type !== 'arrow' &&
+             hit.type !== 'connector' && hit.type !== 'image') {
+    state.selection = expandGroup([hit.id]);
+    render(); showTextEdit(hit);
+  }
+});
+/* inline text editor overlay */
+let editingId = null;
+function showTextEdit(s) {
+  const ta = $('textEdit');
+  editingId = s.id;
+  ta.value = s.text || '';
+  ta.style.display = 'block';
+  ta.style.left = (s.x * state.zoom) + 'px';
+  ta.style.top = (s.y * state.zoom) + 'px';
+  ta.style.width = Math.max(90, s.w * state.zoom) + 'px';
+  ta.style.height = Math.max(34, s.h * state.zoom) + 'px';
+  ta.style.fontSize = Math.max(11, s.fontSize * state.zoom) + 'px';
+  ta.style.textAlign = 'center';
+  ta.focus(); ta.select();
+}
+function hideTextEdit(commit) {
+  const ta = $('textEdit');
+  if (ta.style.display !== 'block') return;
+  ta.style.display = 'none';
+  if (commit && editingId) {
+    const s = shapeById(editingId);
+    if (s && s.text !== ta.value) { s.text = ta.value; recordHistory(); }
+  }
+  editingId = null;
+  render();
+}
+$('textEdit').addEventListener('blur', () => hideTextEdit(true));
+$('textEdit').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { ev.preventDefault(); hideTextEdit(false); }
+  ev.stopPropagation();
+});
+/* ---------- properties bar ---------- */
+function syncProps() {
+  const shapes = selectedShapes();
+  const s = shapes[0];
+  const set = (id, v) => { const n = $(id); if (n && document.activeElement !== n) n.value = v; };
+  if (s) {
+    if (/^#[0-9a-f]{6}$/i.test(s.fill || '')) set('propFill', s.fill);
+    if (/^#[0-9a-f]{6}$/i.test(s.stroke || '')) set('propStroke', s.stroke);
+    $('propFillNone').checked = s.fill === 'none';
+    $('propStrokeNone').checked = s.stroke === 'none';
+    set('propStrokeWidth', s.strokeWidth);
+    set('propOpacity', Math.round(s.opacity * 100));
+    set('propFontSize', s.fontSize);
+    set('propRotation', Math.round(s.rotation || 0));
+    set('propText', s.type === 'chart' ? (s.chartTitle || '') : (s.text || ''));
+    if (s.type === 'chart') {
+      set('chartType', s.chartType);
+      set('chartData', formatChartData(s.chartData));
+    }
+  }
+}
+function applyProp(fn) {
+  const shapes = selectedShapes();
+  if (shapes.length) { shapes.forEach(fn); recordHistory(); render(); }
+  else fn(state.defaults); // no selection: change defaults for new shapes
+}
+$('propFill').addEventListener('input', e => {
+  $('propFillNone').checked = false;
+  applyProp(s => { s.fill = e.target.value; });
+});
+$('propFillNone').addEventListener('change', e =>
+  applyProp(s => { s.fill = e.target.checked ? 'none' : $('propFill').value; }));
+$('propStroke').addEventListener('input', e => {
+  $('propStrokeNone').checked = false;
+  applyProp(s => { s.stroke = e.target.value; });
+});
+$('propStrokeNone').addEventListener('change', e =>
+  applyProp(s => { s.stroke = e.target.checked ? 'none' : $('propStroke').value; }));
+$('propStrokeWidth').addEventListener('change', e =>
+  applyProp(s => { s.strokeWidth = clamp(num(e.target.value, 2), 0, 40); }));
+$('propOpacity').addEventListener('input', e =>
+  applyProp(s => { s.opacity = clamp(num(e.target.value, 100) / 100, 0.05, 1); }));
+$('propFontSize').addEventListener('change', e =>
+  applyProp(s => { s.fontSize = clamp(num(e.target.value, 20), 6, 200); }));
+$('propRotation').addEventListener('change', e => {
+  if (state.selection.length) { setRotation(state.selection, num(e.target.value)); recordHistory(); render(); }
+});
+$('propText').addEventListener('change', e => {
+  const s = selectedShapes()[0];
+  if (s) {
+    if (s.type === 'chart') s.chartTitle = e.target.value;
+    else s.text = e.target.value;
+    recordHistory(); render();
+  }
+});
+$('btnChartApply').addEventListener('click', () => {
+  const s = selectedShapes()[0];
+  if (!s || s.type !== 'chart') {
+    setStatus('Insert or select a chart first, then Apply chart data.');
+    return;
+  }
+  s.chartType = $('chartType').value;
+  s.chartData = parseChartData($('chartData').value);
+  recordHistory(); render();
+  setStatus('Chart updated (' + s.chartType + ', ' + s.chartData.length + ' values).');
+});
+$('chartType').addEventListener('change', e => {
+  const s = selectedShapes()[0];
+  if (s && s.type === 'chart') {
+    s.chartType = e.target.value; recordHistory(); render();
+  }
+});
+$('btnInsertChart').addEventListener('click', () => {
+  insertChart($('chartType').value, parseChartData($('chartData').value));
+  recordHistory(); render();
+  setStatus('Chart inserted — edit its data in the Chart panel, double-click to jump there.');
+});
+$('btnInsertImage').addEventListener('click', () => $('imageInput').click());
+$('imageInput').addEventListener('change', (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const src = String(reader.result || '');
+    const place = (w, h) => {
+      const scale = Math.min(1, 520 / Math.max(1, w), 400 / Math.max(1, h));
+      const iw = Math.max(20, Math.round(w * scale));
+      const ih = Math.max(20, Math.round(h * scale));
+      insertImage(src, iw, ih,
+        { x: Math.round((PAGE_W - iw) / 2), y: Math.round((PAGE_H - ih) / 2) });
+      recordHistory(); render();
+      setStatus('Inserted image ' + file.name + ' (' + iw + 'x' + ih + ').');
+    };
+    if (typeof Image !== 'undefined') {
+      const img = new Image();
+      img.onload = () => place(img.naturalWidth || img.width || 320,
+                               img.naturalHeight || img.height || 240);
+      img.onerror = () => place(320, 240);
+      img.src = src;
+    } else place(320, 240);
+  };
+  reader.onerror = () => setStatus('Could not read ' + file.name + '.');
+  reader.readAsDataURL(file);
+});
+/* ---------- toolbar / keyboard ---------- */
+document.querySelectorAll('#tools button').forEach(b =>
+  b.addEventListener('click', () => setTool(b.dataset.tool)));
+function act(fn) { return () => { fn(); recordHistory(); render(); }; }
+$('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+$('btnDelete').addEventListener('click', act(() => deleteShapes(state.selection)));
+$('btnDup').addEventListener('click', act(() => duplicateShapes(state.selection)));
+$('btnGroup').addEventListener('click', act(() => {
+  if (!groupShapes(state.selection)) setStatus('Select at least two shapes to group (Shift-click).');
+}));
+$('btnUngroup').addEventListener('click', act(() => ungroupShapes(state.selection)));
+$('btnFront').addEventListener('click', act(() => zOrder(state.selection, 'front')));
+$('btnBack').addEventListener('click', act(() => zOrder(state.selection, 'back')));
+$('btnForward').addEventListener('click', act(() => zOrder(state.selection, 'forward')));
+$('btnBackward').addEventListener('click', act(() => zOrder(state.selection, 'backward')));
+$('btnZoomIn').addEventListener('click', () => { state.zoom = clamp(state.zoom * 1.2, 0.2, 4); applyZoom(); render(); });
+$('btnZoomOut').addEventListener('click', () => { state.zoom = clamp(state.zoom / 1.2, 0.2, 4); applyZoom(); render(); });
+$('btnPrint').addEventListener('click', () => window.print());
+function syncSnapUI() {
+  const b = $('btnSnap'), g = $('snapGrid');
+  if (b) b.classList.toggle('active', state.snap.enabled);
+  if (g) g.value = String(state.snap.grid);
+}
+$('btnSnap').addEventListener('click', () => {
+  state.snap.enabled = !state.snap.enabled;
+  syncSnapUI(); render();
+  setStatus('Snap ' + (state.snap.enabled ? 'on (grid ' + state.snap.grid + 'px + shape edges)' : 'off') + '.');
+});
+$('snapGrid').addEventListener('change', (ev) => {
+  state.snap.grid = clamp(num(ev.target.value, 20), 1, 200);
+  render();
+});
+$('btnNew').addEventListener('click', () => {
+  if (state.shapes.length && !window.confirm('Start a new drawing? Unsaved work will be lost (autosave is replaced).')) return;
+  state.pages = [{ id: 'p1', name: 'Page 1', shapes: [] }];
+  state.pageIndex = 0;
+  state.shapes = []; state.selection = []; state.fileName = 'drawing';
+  recordHistory(); render(); setStatus('New drawing.');
+});
+document.addEventListener('keydown', (ev) => {
+  const tag = (ev.target && ev.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const mod = ev.ctrlKey || ev.metaKey;
+  if (mod && ev.key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
+  else if (mod && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
+  else if (mod && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicateShapes(state.selection); recordHistory(); render(); }
+  else if (mod && ev.key.toLowerCase() === 'g') { ev.preventDefault(); ev.shiftKey ? ungroupShapes(state.selection) : groupShapes(state.selection); recordHistory(); render(); }
+  else if (mod && ev.key.toLowerCase() === 'a') { ev.preventDefault(); state.selection = state.shapes.map(s => s.id); render(); }
+  else if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveNative(); }
+  else if (ev.key === 'Delete' || ev.key === 'Backspace') { deleteShapes(state.selection); recordHistory(); render(); }
+  else if (ev.key.indexOf('Arrow') === 0 && state.selection.length) {
+    ev.preventDefault();
+    const step = ev.shiftKey ? 10 : 1;
+    const d = { ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step] }[ev.key];
+    moveShapes(state.selection, d[0], d[1]); recordHistory(); render();
+  }
+  else if (ev.key === 'Escape') { select([], false); setTool('select'); }
+});
+/* ============================================================
+   Zip writer/reader (same hand-rolled pattern as sheet.html):
+   CRC32, stored mimetype first, deflate via CompressionStream
+   with stored fallback; reader via central directory +
+   DecompressionStream inflate.
+   ============================================================ */
+function xmlEscape(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function xmlAttr(s) { return xmlEscape(s).replace(/"/g, '&quot;'); }
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipEntries(entries) {
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  const dosDate = ((Math.max(0, now.getFullYear() - 1980)) << 9) |
+      ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const entry of entries) {
+    const name = enc.encode(entry.name);
+    const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
+    const method = entry.method || 0;
+    const compData = method === 8 ? entry.compData : data;
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
+    local.setUint16(8, method, true);
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, compData.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, name.length, true);
+    chunks.push(new Uint8Array(local.buffer), name, compData);
+    central.push({ name, crc, method, compSize: compData.length,
+                   size: data.length, offset });
+    offset += 30 + name.length + compData.length;
+  }
+  const centralStart = offset;
+  for (const c of central) {
+    const head = new DataView(new ArrayBuffer(46));
+    head.setUint32(0, 0x02014b50, true);
+    head.setUint16(4, 20, true);
+    head.setUint16(6, 20, true);
+    head.setUint16(8, 0x0800, true);
+    head.setUint16(10, c.method, true);
+    head.setUint16(12, dosTime, true);
+    head.setUint16(14, dosDate, true);
+    head.setUint32(16, c.crc, true);
+    head.setUint32(20, c.compSize, true);
+    head.setUint32(24, c.size, true);
+    head.setUint16(28, c.name.length, true);
+    head.setUint32(42, c.offset, true);
+    chunks.push(new Uint8Array(head.buffer), c.name);
+    offset += 46 + c.name.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, central.length, true);
+  end.setUint16(10, central.length, true);
+  end.setUint32(12, offset - centralStart, true);
+  end.setUint32(16, centralStart, true);
+  chunks.push(new Uint8Array(end.buffer));
+  const out = new Uint8Array(offset + 22);
+  let pos = 0;
+  for (const chunk of chunks) { out.set(chunk, pos); pos += chunk.length; }
+  return out;
+}
+async function deflateRaw(bytes) {
+  if (typeof CompressionStream === 'undefined')
+    throw new Error('CompressionStream is not available');
+  const stream = new Blob([bytes]).stream()
+      .pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function zipDeflate(entries) {
+  const enc = new TextEncoder();
+  const prepared = [];
+  for (const entry of entries) {
+    const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
+    if (entry.name === 'mimetype') {
+      prepared.push({ name: entry.name, data, method: 0 });
+      continue;
+    }
+    try {
+      const compData = await deflateRaw(data);
+      prepared.push({ name: entry.name, data, method: 8, compData });
+    } catch (e) {
+      prepared.push({ name: entry.name, data, method: 0 });
+    }
+  }
+  return zipEntries(prepared);
+}
+function readZipDirectory(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  const min = Math.max(0, bytes.length - 22 - 65536);
+  for (let i = bytes.length - 22; i >= min; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      if (i + 22 + view.getUint16(i + 20, true) === bytes.length) { eocd = i; break; }
+      if (eocd === -1) eocd = i;
+    }
+  }
+  if (eocd < 0) throw new Error('Not a zip/ODG file (no end-of-central-directory record)');
+  const count = view.getUint16(eocd + 10, true);
+  let off = view.getUint32(eocd + 16, true);
+  if (count === 0xFFFF || off === 0xFFFFFFFF)
+    throw new Error('ZIP64 files are not supported');
+  const dec = new TextDecoder();
+  const entries = new Map();
+  for (let n = 0; n < count; n++) {
+    if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
+      throw new Error('Corrupt zip central directory');
+    const entry = {
+      flags: view.getUint16(off + 8, true),
+      method: view.getUint16(off + 10, true),
+      crc: view.getUint32(off + 16, true),
+      compSize: view.getUint32(off + 20, true),
+      uncompSize: view.getUint32(off + 24, true),
+      localOffset: view.getUint32(off + 42, true)
+    };
+    const nameLen = view.getUint16(off + 28, true);
+    const extraLen = view.getUint16(off + 30, true);
+    const commentLen = view.getUint16(off + 32, true);
+    if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
+        entry.localOffset === 0xFFFFFFFF)
+      throw new Error('ZIP64 files are not supported');
+    entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+    entries.set(entry.name, entry);
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+async function extractZipEntry(bytes, entry) {
+  if (entry.flags & 1) throw new Error('Encrypted zip entries are not supported');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const off = entry.localOffset;
+  if (off + 30 > bytes.length || view.getUint32(off, true) !== 0x04034b50)
+    throw new Error('Corrupt zip local header for ' + entry.name);
+  const nameLen = view.getUint16(off + 26, true);
+  const extraLen = view.getUint16(off + 28, true);
+  const start = off + 30 + nameLen + extraLen;
+  const comp = bytes.subarray(start, start + entry.compSize);
+  if (comp.length !== entry.compSize)
+    throw new Error('Truncated zip entry ' + entry.name);
+  let data;
+  if (entry.method === 0) {
+    data = new Uint8Array(comp);
+  } else if (entry.method === 8) {
+    if (typeof DecompressionStream === 'undefined')
+      throw new Error('This browser cannot inflate compressed ODG entries (no DecompressionStream)');
+    const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'));
+    data = new Uint8Array(await new Response(stream).arrayBuffer());
+  } else {
+    throw new Error('Unsupported zip compression method ' + entry.method);
+  }
+  if (data.length !== entry.uncompSize)
+    throw new Error('Zip entry ' + entry.name + ' has the wrong uncompressed size');
+  if (crc32(data) !== entry.crc)
+    throw new Error('Zip entry ' + entry.name + ' failed its CRC check');
+  return data;
+}
+
+/* ============================================================
+   ODG export. Units: cm (px * 2.54/96). One draw:page,
+   A4 landscape. Rotation uses LibreOffice's canonical
+   rotate(-θ) translate(R(θ)·(x,y)) form (see buildOdgContent).
+   ============================================================ */
+const ODG_MIMETYPE = 'application/vnd.oasis.opendocument.graphics';
+function pxToCm(v) { return (v * 2.54 / 96).toFixed(3) + 'cm'; }
+function odgTextParas(s, styleName) {
+  if (!s.text) return '<text:p/>';
+  return String(s.text).split('\n').map(line =>
+    '<text:p><text:span text:style-name="' + styleName + '">' +
+    xmlEscape(line) + '</text:span></text:p>').join('');
+}
+/* Images embedded in ODG as Pictures/imageN.ext (deduped by
+   dataURL). Non-dataURL sources (e.g. from SVG import) keep
+   their href and are not embedded. */
+function dataUrlParts(src) {
+  const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(src || ''));
+  if (!m) return null;
+  const mime = m[1] || 'application/octet-stream';
+  let bytes;
+  if (m[2]) {
+    const bin = atob(m[3].replace(/\s/g, ''));
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } else {
+    bytes = new TextEncoder().encode(decodeURIComponent(m[3]));
+  }
+  return { mime: mime, bytes: bytes };
+}
+function bytesToDataUrl(bytes, mime) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return 'data:' + mime + ';base64,' + btoa(bin);
+}
+function collectOdgImages() {
+  const bySrc = new Map(), list = [];
+  const exts = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
+    'image/svg+xml': 'svg', 'image/webp': 'webp', 'image/bmp': 'bmp' };
+  state.pages.forEach(function (pg) {
+    pg.shapes.forEach(function (sh) {
+      if (sh.type !== 'image' || !sh.src || bySrc.has(sh.src)) return;
+      const parts = dataUrlParts(sh.src);
+      if (!parts) return;
+      const name = 'Pictures/image' + (list.length + 1) + '.' +
+        (exts[parts.mime] || 'bin');
+      const entry = { name: name, src: sh.src, mime: parts.mime,
+                      bytes: parts.bytes };
+      bySrc.set(sh.src, entry);
+      list.push(entry);
+    });
+  });
+  return { list: list, bySrc: bySrc };
+}
+function buildOdgContent() {
+  const styles = [], pagesXml = [];
+  let n = 0;
+  const images = collectOdgImages();
+  styles.push('<style:style style:name="dp1" style:family="drawing-page">' +
+    '<style:drawing-page-properties draw:background-size="border"/></style:style>');
+  function styleFor(fill, stroke, strokeWidth, opacity, fontSize, fontColor, marker) {
+    n++;
+    const gName = 'gr' + n, tName = 'tx' + n;
+    const fillXml = fill && fill !== 'none'
+      ? 'draw:fill="solid" draw:fill-color="' + xmlAttr(fill) + '"'
+      : 'draw:fill="none"';
+    const strokeXml = stroke && stroke !== 'none'
+      ? 'draw:stroke="solid" svg:stroke-color="' + xmlAttr(stroke) +
+        '" svg:stroke-width="' + pxToCm(Math.max(0.1, strokeWidth || 1)) + '"'
+      : 'draw:stroke="none"';
+    const opXml = opacity !== undefined && opacity !== 1
+      ? ' draw:opacity="' + Math.round(opacity * 100) + '%"' +
+        ' svg:stroke-opacity="' + Math.round(opacity * 100) + '%"'
+      : '';
+    styles.push('<style:style style:name="' + gName + '" style:family="graphic">' +
+      '<style:graphic-properties ' + fillXml + ' ' + strokeXml + opXml +
+      (marker ? ' draw:marker-end="Arrow"' : '') +
+      ' draw:textarea-horizontal-align="center" draw:textarea-vertical-align="middle"/>' +
+      '<style:paragraph-properties fo:text-align="center"/>' +
+      '<style:text-properties fo:font-size="' + (fontSize || 20) + 'pt" fo:color="' +
+        xmlAttr(fontColor || '#000000') + '"/></style:style>');
+    styles.push('<style:style style:name="' + tName + '" style:family="text">' +
+      '<style:text-properties fo:font-size="' + (fontSize || 20) + 'pt" fo:color="' +
+      xmlAttr(fontColor || '#000000') + '"/></style:style>');
+    return { g: gName, t: tName };
+  }
+  function boxXml(sh) {
+    /* LibreOffice's canonical rotated form (see git history):
+       rotate(-theta) translate(T), T = visual top-left. */
+    if (sh.rotation) {
+      const t = rotatePoint({ x: sh.x, y: sh.y }, centre(sh), sh.rotation);
+      return ' draw:transform="rotate(' +
+        (-sh.rotation * Math.PI / 180).toFixed(6) + ') translate(' +
+        pxToCm(t.x) + ' ' + pxToCm(t.y) + ')" svg:width="' +
+        pxToCm(Math.max(1, sh.w)) + '" svg:height="' +
+        pxToCm(Math.max(1, sh.h)) + '"';
+    }
+    return ' svg:x="' + pxToCm(sh.x) + '" svg:y="' + pxToCm(sh.y) +
+      '" svg:width="' + pxToCm(Math.max(1, sh.w)) +
+      '" svg:height="' + pxToCm(Math.max(1, sh.h)) + '"';
+  }
+  function primXml(pr, opacity) {
+    const st = styleFor(pr.kind === 'text' ? 'none' : pr.fill,
+                        pr.kind === 'text' ? 'none' : pr.stroke,
+                        pr.strokeWidth, opacity, pr.fontSize, pr.fill, false);
+    const common = 'draw:style-name="' + st.g + '" draw:layer="layout"';
+    if (pr.kind === 'rect')
+      return '<draw:rect ' + common + ' svg:x="' + pxToCm(pr.x) + '" svg:y="' +
+        pxToCm(pr.y) + '" svg:width="' + pxToCm(Math.max(1, pr.w)) +
+        '" svg:height="' + pxToCm(Math.max(1, pr.h)) + '"><text:p/></draw:rect>';
+    if (pr.kind === 'ellipse')
+      return '<draw:ellipse ' + common + ' svg:x="' + pxToCm(pr.x) + '" svg:y="' +
+        pxToCm(pr.y) + '" svg:width="' + pxToCm(Math.max(1, pr.w)) +
+        '" svg:height="' + pxToCm(Math.max(1, pr.h)) + '"><text:p/></draw:ellipse>';
+    if (pr.kind === 'line')
+      return '<draw:line ' + common + ' svg:x1="' + pxToCm(pr.x1) + '" svg:y1="' +
+        pxToCm(pr.y1) + '" svg:x2="' + pxToCm(pr.x2) + '" svg:y2="' +
+        pxToCm(pr.y2) + '"/>';
+    if (pr.kind === 'path') {
+      // bbox from M/L endpoints only (arc flags/radii would skew it)
+      const xs = [], ys = [];
+      const re = /[ML]\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/g;
+      let mm;
+      while ((mm = re.exec(String(pr.d)))) {
+        xs.push(parseFloat(mm[1])); ys.push(parseFloat(mm[2]));
+      }
+      if (xs.length) { // arc bulge can exceed endpoints by up to r
+        const pad = /A\s*([\d.]+)/.test(String(pr.d)) ? 4 : 0;
+        xs.push(Math.min.apply(null, xs) - pad, Math.max.apply(null, xs) + pad);
+        ys.push(Math.min.apply(null, ys) - pad, Math.max.apply(null, ys) + pad);
+      }
+      const bx = xs.length ? Math.min.apply(null, xs) : 0;
+      const by = ys.length ? Math.min.apply(null, ys) : 0;
+      const bw = xs.length ? Math.max(1, Math.max.apply(null, xs) - bx) : 1;
+      const bh = ys.length ? Math.max(1, Math.max.apply(null, ys) - by) : 1;
+      return '<draw:path ' + common + ' svg:x="' + pxToCm(bx) + '" svg:y="' +
+        pxToCm(by) + '" svg:width="' + pxToCm(bw) + '" svg:height="' +
+        pxToCm(bh) + '" svg:viewBox="' + round2(bx) + ' ' + round2(by) + ' ' +
+        round2(bw) + ' ' + round2(bh) + '" svg:d="' + xmlAttr(pr.d) +
+        '"><text:p/></draw:path>';
+    }
+    if (pr.kind === 'text') {
+      const wEst = Math.max(30, String(pr.text).length * (pr.fontSize || 13) * 0.62);
+      const tx = pr.anchor === 'start' ? pr.x
+        : pr.anchor === 'end' ? pr.x - wEst : pr.x - wEst / 2;
+      const fake = { text: pr.text };
+      return '<draw:frame ' + common + ' svg:x="' + pxToCm(tx) + '" svg:y="' +
+        pxToCm(pr.y - (pr.fontSize || 13)) + '" svg:width="' + pxToCm(wEst) +
+        '" svg:height="' + pxToCm((pr.fontSize || 13) * 1.5) +
+        '"><draw:text-box>' + odgTextParas(fake, st.t) +
+        '</draw:text-box></draw:frame>';
+    }
+    return '';
+  }
+  state.pages.forEach(function (pg) {
+    const body = [];
+    for (const sh of pg.shapes) {
+      const st = styleFor(sh.fill, sh.stroke, sh.strokeWidth, sh.opacity,
+        sh.fontSize, sh.fontColor,
+        sh.type === 'arrow' || sh.type === 'connector');
+      const common = 'draw:style-name="' + st.g + '" draw:layer="layout"';
+      const box = boxXml(sh);
+      if (sh.type === 'rect' || sh.type === 'rrect' ||
+          (sh.type === 'preset' && presetKind(sh) !== 'polygon' &&
+           presetKind(sh) !== 'ellipse')) {
+        const corner = sh.type === 'rrect' ? (sh.rx || 18)
+          : (sh.type === 'preset' && presetKind(sh) === 'rrect')
+            ? Math.min(sh.w, sh.h) / 2 : 0;
+        body.push('<draw:rect ' + common + box +
+          (corner ? ' draw:corner-radius="' + pxToCm(corner) + '"' : '') +
+          '>' + odgTextParas(sh, st.t) + '</draw:rect>');
+      } else if (sh.type === 'ellipse' ||
+                 (sh.type === 'preset' && presetKind(sh) === 'ellipse')) {
+        body.push('<draw:ellipse ' + common + box + '>' +
+          odgTextParas(sh, st.t) + '</draw:ellipse>');
+      } else if (sh.type === 'preset' || sh.type === 'polygon') {
+        const ptsStr = sh.type === 'preset' ? presetPoints(sh) : (sh.points || '');
+        const nums = String(ptsStr).match(/-?\d*\.?\d+/g) || [];
+        const pts = [];
+        for (let i = 0; i + 1 < nums.length; i += 2)
+          pts.push(pxToCm(parseFloat(nums[i])) + ' ' + pxToCm(parseFloat(nums[i + 1])));
+        body.push('<draw:polygon ' + common + box +
+          ' draw:points="' + pts.join(',') + '">' +
+          odgTextParas(sh, st.t) + '</draw:polygon>');
+      } else if (sh.type === 'line' || sh.type === 'arrow' || sh.type === 'connector') {
+        let e = lineEndpoints(sh, pg.shapes);
+        if (sh.rotation) {
+          const c = centre(sh);
+          e = { p1: rotatePoint(e.p1, c, sh.rotation),
+                p2: rotatePoint(e.p2, c, sh.rotation) };
+        }
+        const tag = sh.type === 'connector' ? 'draw:connector' : 'draw:line';
+        body.push('<' + tag + ' ' + common +
+          ' svg:x1="' + pxToCm(e.p1.x) + '" svg:y1="' + pxToCm(e.p1.y) +
+          '" svg:x2="' + pxToCm(e.p2.x) + '" svg:y2="' + pxToCm(e.p2.y) + '"/>');
+      } else if (sh.type === 'text') {
+        body.push('<draw:frame ' + common + box + '>' +
+          '<draw:text-box>' + odgTextParas(sh, st.t) + '</draw:text-box></draw:frame>');
+      } else if (sh.type === 'image') {
+        const embedded = images.bySrc.get(sh.src);
+        const href = embedded ? embedded.name : (sh.src || '');
+        body.push('<draw:frame ' + common + box + '>' +
+          '<draw:image xlink:href="' + xmlAttr(href) +
+          '" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>' +
+          '</draw:frame>');
+      } else if (sh.type === 'chart') {
+        // chart as a group of plain shapes; rotation baked by
+        // rotating primitive coords is out of scope, group carries it
+        const prims = chartPrimitives(sh).map(function (pr) {
+          return primXml(pr, sh.opacity);
+        }).join('');
+        body.push('<draw:g>' + prims + '</draw:g>');
+      } else if (sh.type === 'path') {
+        body.push('<draw:path ' + common + box +
+          ' svg:viewBox="0 0 ' + Math.max(1, Math.round(sh.w)) + ' ' +
+          Math.max(1, Math.round(sh.h)) + '" svg:d="' +
+          xmlAttr(shiftPathData(sh.d, -sh.x, -sh.y)) +
+          '">' + odgTextParas(sh, st.t) + '</draw:path>');
+      }
+    }
+    pagesXml.push('<draw:page draw:name="' + xmlAttr(pg.name) +
+      '" draw:style-name="dp1" draw:master-page-name="Default">' +
+      body.join('') + '</draw:page>');
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<office:document-content ' +
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+    'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+    'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'office:version="1.2">' +
+    '<office:automatic-styles>' + styles.join('') + '</office:automatic-styles>' +
+    '<office:body><office:drawing>' + pagesXml.join('') +
+    '</office:drawing></office:body></office:document-content>';
+}
+function shiftPathData(d, dx, dy) {
+  let idx = 0;
+  return String(d || '').replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (m) => {
+    const v = parseFloat(m);
+    return String(round2(v + ((idx++ % 2 === 0) ? dx : dy)));
+  });
+}
+function buildOdgStyles() {
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<office:document-styles ' +
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+    'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'office:version="1.2">' +
+    '<office:styles>' +
+    '<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" ' +
+    'svg:ref-x="0" svg:ref-y="15" draw:marker-start-width="0.35cm" ' +
+    'draw:marker-end-width="0.35cm" draw:marker-start-center="false" ' +
+    'draw:marker-end-center="false" ' +
+    'svg:d="M20 15 L0 0 L6 15 L0 30 Z"/>' +
+    '<style:default-style style:family="graphic">' +
+    '<style:graphic-properties draw:stroke="solid" svg:stroke-width="0.05cm" ' +
+    'draw:fill="solid" draw:fill-color="#aed6f1"/></style:default-style>' +
+    '</office:styles>' +
+    '<office:automatic-styles>' +
+    '<style:page-layout style:name="PM0">' +
+    '<style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" ' +
+    'style:print-orientation="landscape" fo:margin-top="0cm" fo:margin-bottom="0cm" ' +
+    'fo:margin-left="0cm" fo:margin-right="0cm"/>' +
+    '</style:page-layout></office:automatic-styles>' +
+    '<office:master-styles>' +
+    '<style:master-page style:name="Default" style:page-layout-name="PM0"/>' +
+    '</office:master-styles></office:document-styles>';
+}
+async function exportOdgBytes() {
+  syncAllConnectors();
+  const images = collectOdgImages();
+  const manifest = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">' +
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="' + ODG_MIMETYPE + '"/>' +
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+    '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>' +
+    '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>' +
+    images.list.map(function (im) {
+      return '<manifest:file-entry manifest:full-path="' + im.name +
+        '" manifest:media-type="' + im.mime + '"/>';
+    }).join('') +
+    '</manifest:manifest>';
+  const meta = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.2">' +
+    '<office:meta><meta:generator>Draw (single-file HTML app)</meta:generator></office:meta>' +
+    '</office:document-meta>';
+  const entries = [
+    { name: 'mimetype', data: ODG_MIMETYPE },
+    { name: 'content.xml', data: buildOdgContent() },
+    { name: 'styles.xml', data: buildOdgStyles() },
+    { name: 'meta.xml', data: meta },
+    { name: 'META-INF/manifest.xml', data: manifest }
+  ];
+  images.list.forEach(function (im) {
+    entries.push({ name: im.name, data: im.bytes });
+  });
+  return zipDeflate(entries);
+}
+/* ============================================================
+   ODG import. Parses content.xml (+ styles.xml for named
+   styles), resolves graphic/text style chains, walks the
+   first draw:page. Groups become groupId groups; unknown
+   elements are counted and reported as skipped.
+   ============================================================ */
+function localName(el) { return el.localName || String(el.tagName || '').split(':').pop(); }
+function attr(el, name) {
+  if (!el || !el.attributes) return null;
+  for (let i = 0; i < el.attributes.length; i++) {
+    const a = el.attributes[i];
+    if (a.localName === name || a.name === name ||
+        a.name.slice(-(name.length + 1)) === ':' + name) return a.value;
+  }
+  return null;
+}
+function childEls(el, name) {
+  return Array.from(el.childNodes).filter(n =>
+    n.nodeType === 1 && (name === undefined || localName(n) === name));
+}
+function elsByLocal(root, name) {
+  if (root.getElementsByTagNameNS)
+    return Array.from(root.getElementsByTagNameNS('*', name));
+  return Array.from(root.getElementsByTagName(name));
+}
+function lengthToPx(s) {
+  if (s === null || s === undefined) return null;
+  const m = String(s).trim().match(/^([+-]?[\d.]+)\s*(cm|mm|in|pt|pc|px)?$/);
+  if (!m) return null;
+  const factor = { cm: 96/2.54, mm: 96/25.4, in: 96, pt: 96/72, pc: 16, px: 1 }[m[2] || 'px'];
+  return parseFloat(m[1]) * factor;
+}
+function collectStyles(doc, map) {
+  for (const st of elsByLocal(doc, 'style')) {
+    const name = attr(st, 'name');
+    if (!name) continue;
+    const entry = { parent: attr(st, 'parent-style-name'), graphic: {}, text: {}, para: {} };
+    for (const child of childEls(st)) {
+      const ln = localName(child);
+      const bag = ln === 'graphic-properties' ? entry.graphic
+                : ln === 'text-properties' ? entry.text
+                : ln === 'paragraph-properties' ? entry.para : null;
+      if (!bag) continue;
+      for (let i = 0; i < child.attributes.length; i++) {
+        const a = child.attributes[i];
+        bag[a.localName || a.name.split(':').pop()] = a.value;
+      }
+    }
+    map.set(name, entry);
+  }
+  return map;
+}
+function resolveStyle(map, name) {
+  const out = { graphic: {}, text: {}, para: {} };
+  const chain = [];
+  let cur = name, guard = 0;
+  while (cur && map.has(cur) && guard++ < 20) {
+    chain.unshift(map.get(cur));
+    cur = map.get(cur).parent;
+  }
+  for (const e of chain)
+    for (const bag of ['graphic', 'text', 'para']) Object.assign(out[bag], e[bag]);
+  return out;
+}
+function odgTextOf(el) {
+  const paras = elsByLocal(el, 'p');
+  if (!paras.length) return '';
+  return paras.map(p => {
+    let t = '';
+    (function walk(node) {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) t += n.nodeValue;
+        else if (n.nodeType === 1) {
+          const ln = localName(n);
+          if (ln === 's') t += ' '.repeat(parseInt(attr(n, 'c') || '1', 10) || 1);
+          else if (ln === 'tab') t += '\t';
+          else if (ln === 'line-break') t += '\n';
+          else walk(n);
+        }
+      }
+    })(p);
+    return t;
+  }).join('\n').replace(/\n+$/, '');
+}
+function parseTransform(s) {
+  // Returns {rotateDeg, tx, ty, sx, sy} — translate in px.
+  const out = { rotateDeg: 0, tx: 0, ty: 0, sx: 1, sy: 1 };
+  if (!s) return out;
+  const re = /(rotate|translate|scale|matrix)\s*\(([^)]*)\)/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const args = m[2].trim().split(/[\s,]+/).filter(Boolean);
+    if (m[1] === 'rotate') {
+      // ODF rotate angle is radians, counter-clockwise in page
+      // coords as LibreOffice writes it; ours is clockwise deg.
+      out.rotateDeg += -parseFloat(args[0]) * 180 / Math.PI;
+    } else if (m[1] === 'translate') {
+      out.tx += lengthToPx(args[0]) || 0;
+      out.ty += lengthToPx(args[1]) || 0;
+    } else if (m[1] === 'scale') {
+      out.sx *= parseFloat(args[0]) || 1;
+      out.sy *= parseFloat(args[1] !== undefined ? args[1] : args[0]) || 1;
+    }
+  }
+  return out;
+}
+async function importOdgBytes(bytes) {
+  const dir = readZipDirectory(bytes);
+  const contentEntry = dir.get('content.xml');
+  if (!contentEntry) throw new Error('No content.xml in ODG file');
+  const dec = new TextDecoder();
+  const contentXml = dec.decode(await extractZipEntry(bytes, contentEntry));
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(contentXml, 'text/xml');
+  if (elsByLocal(doc, 'parsererror').length) throw new Error('content.xml is not valid XML');
+  const styleMap = collectStyles(doc, new Map());
+  const stylesEntry = dir.get('styles.xml');
+  if (stylesEntry) {
+    try {
+      const sdoc = parser.parseFromString(
+        dec.decode(await extractZipEntry(bytes, stylesEntry)), 'text/xml');
+      // content.xml styles win: only add names not already present
+      const extra = collectStyles(sdoc, new Map());
+      extra.forEach((v, k) => { if (!styleMap.has(k)) styleMap.set(k, v); });
+    } catch (e) { /* styles.xml optional */ }
+  }
+  const pages = elsByLocal(doc, 'page');
+  if (!pages.length) throw new Error('No draw:page in ODG file');
+  const skipped = [];
+  let shapes = [];
+  // embedded pictures -> dataURLs, keyed by zip path
+  const pictureData = new Map();
+  const mimeByExt = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', bmp: 'image/bmp' };
+  for (const entry of dir.values()) {
+    if (!/^(Pictures|media)\//i.test(entry.name)) continue;
+    try {
+      const picBytes = await extractZipEntry(bytes, entry);
+      const ext = entry.name.split('.').pop().toLowerCase();
+      pictureData.set(entry.name,
+        bytesToDataUrl(picBytes, mimeByExt[ext] || 'application/octet-stream'));
+    } catch (e) { skipped.push('picture ' + entry.name + ' (' + e.message + ')'); }
+  }
+  let groupCounter = 0;
+  function styleProps(el) {
+    const st = resolveStyle(styleMap, attr(el, 'style-name'));
+    const g = st.graphic, t = st.text;
+    const props = {};
+    if (g['fill'] === 'none') props.fill = 'none';
+    else if (g['fill-color']) props.fill = g['fill-color'];
+    if (g['stroke'] === 'none') props.stroke = 'none';
+    else if (g['stroke-color']) props.stroke = g['stroke-color'];
+    const sw = lengthToPx(g['stroke-width']);
+    if (sw !== null) props.strokeWidth = round2(sw);
+    const op = g['opacity'] || g['stroke-opacity'];
+    if (op) props.opacity = clamp(parseFloat(op) / (String(op).indexOf('%') !== -1 ? 100 : 1), 0, 1);
+    const fs = lengthToPx(t['font-size']);
+    if (fs) props.fontSize = round2(fs);
+    if (t['color']) props.fontColor = t['color'];
+    props._markerEnd = g['marker-end'] || null;
+    return props;
+  }
+  function boxOf(el, tr) {
+    let x = lengthToPx(attr(el, 'x')), y = lengthToPx(attr(el, 'y'));
+    let w = lengthToPx(attr(el, 'width')) || 0;
+    let h = lengthToPx(attr(el, 'height')) || 0;
+    if (x === null) x = 0;
+    if (y === null) y = 0;
+    // LibreOffice writes rotated shapes as rotate(-θ) translate(T)
+    // with no svg:x/y: T is the visual top-left after rotating
+    // clockwise θ about the centre. Recover the unrotated
+    // top-left: TL = T - (w/2,h/2) - R(θ)·(-w/2,-h/2).
+    if (tr && (tr.tx || tr.ty) && Math.abs(x) < 0.01 && Math.abs(y) < 0.01) {
+      if (tr.rotateDeg) {
+        const off = rotatePoint({ x: -w / 2, y: -h / 2 }, { x: 0, y: 0 }, tr.rotateDeg);
+        x = tr.tx - w / 2 - off.x;
+        y = tr.ty - h / 2 - off.y;
+      } else {
+        x = tr.tx; y = tr.ty;
+      }
+    }
+    return { x: round2(x), y: round2(y), w: round2(Math.abs(w)), h: round2(Math.abs(h)) };
+  }
+  function addFrom(el, type, extra, groupId) {
+    const tr = parseTransform(attr(el, 'transform'));
+    const props = styleProps(el);
+    const markerEnd = props._markerEnd; delete props._markerEnd;
+    const s = makeShape(type, Object.assign({}, props, extra || {}));
+    if (markerEnd && type === 'line') s.type = 'arrow';
+    if (tr.rotateDeg) s.rotation = ((round2(tr.rotateDeg) % 360) + 360) % 360;
+    s.groupId = groupId || null;
+    shapes.push(s);
+    return s;
+  }
+  function walk(el, groupId) {
+    for (const child of childEls(el)) {
+      const ln = localName(child);
+      const tr = parseTransform(attr(child, 'transform'));
+      if (ln === 'g') {
+        walk(child, 'g' + uid() + (++groupCounter));
+      } else if (ln === 'rect') {
+        const corner = lengthToPx(attr(child, 'corner-radius'));
+        const s = addFrom(child, corner ? 'rrect' : 'rect',
+          Object.assign(boxOf(child, tr), { text: odgTextOf(child) }), groupId);
+        if (corner) s.rx = round2(corner);
+      } else if (ln === 'ellipse' || ln === 'circle') {
+        addFrom(child, 'ellipse',
+          Object.assign(boxOf(child, tr), { text: odgTextOf(child) }), groupId);
+      } else if (ln === 'line' || ln === 'connector' || ln === 'measure') {
+        const x1 = lengthToPx(attr(child, 'x1')) || 0, y1 = lengthToPx(attr(child, 'y1')) || 0;
+        const x2 = lengthToPx(attr(child, 'x2')) || 0, y2 = lengthToPx(attr(child, 'y2')) || 0;
+        if (ln === 'connector') {
+          addFrom(child, 'connector', {
+            x: Math.min(x1, x2), y: Math.min(y1, y2),
+            w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+            flipX: x2 < x1, flipY: y2 < y1,
+            fromPoint: { x: x1, y: y1 }, toPoint: { x: x2, y: y2 }
+          }, groupId);
+        } else {
+          addFrom(child, 'line', {
+            x: Math.min(x1, x2), y: Math.min(y1, y2),
+            w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+            flipX: x2 < x1, flipY: y2 < y1
+          }, groupId);
+        }
+      } else if (ln === 'frame' || ln === 'image') {
+        const textBox = ln === 'frame' ? childEls(child, 'text-box')[0] : null;
+        const imageEl = ln === 'image' ? child : childEls(child, 'image')[0];
+        if (imageEl) {
+          const href = attr(imageEl, 'href') || '';
+          const src = pictureData.get(href) || pictureData.get(
+            href.replace(/^\.\//, '')) ||
+            (/^data:/.test(href) ? href : '');
+          if (src) {
+            addFrom(child, 'image',
+              Object.assign(boxOf(child, tr), { src: src, fill: 'none' }), groupId);
+          } else skipped.push('image (' + (href || 'no href') + ')');
+        } else if (textBox) {
+          const s = addFrom(child, 'text',
+            Object.assign(boxOf(child, tr), { text: odgTextOf(textBox) }), groupId);
+          // text style may live on the frame or the spans
+          const spanStyle = elsByLocal(textBox, 'span')
+            .map(sp => resolveStyle(styleMap, attr(sp, 'style-name')).text)
+            .find(t => t['font-size'] || t['color']);
+          if (spanStyle) {
+            const fs = lengthToPx(spanStyle['font-size']);
+            if (fs) s.fontSize = round2(fs);
+            if (spanStyle['color']) s.fontColor = spanStyle['color'];
+          }
+        } else {
+          skipped.push('frame (image/object)');
+        }
+      } else if (ln === 'custom-shape') {
+        const geo = childEls(child, 'enhanced-geometry')[0];
+        const gtype = geo ? (attr(geo, 'type') || '') : '';
+        const box = boxOf(child, tr);
+        const text = odgTextOf(child);
+        if (/ellipse|circle/i.test(gtype)) {
+          addFrom(child, 'ellipse', Object.assign(box, { text }), groupId);
+        } else if (/round-rectangle/i.test(gtype)) {
+          addFrom(child, 'rrect', Object.assign(box, { text }), groupId);
+        } else if (/rectangle|quadrat/i.test(gtype) || gtype === '') {
+          addFrom(child, 'rect', Object.assign(box, { text }), groupId);
+        } else if (/line/i.test(gtype)) {
+          addFrom(child, 'line', Object.assign(box, {}), groupId);
+        } else {
+          const presetMap = [
+            [/star/i, 'star'], [/diamond/i, 'diamond'],
+            [/pentagon/i, 'pentagon'], [/hexagon/i, 'hexagon'],
+            [/octagon/i, 'octagon'], [/triangle/i, 'triangle'],
+            [/parallelogram/i, 'parallelogram'], [/trapezoid/i, 'trapezoid'],
+            [/chevron/i, 'chevron'], [/cross|plus/i, 'cross'],
+            [/heart/i, 'heart'], [/right-arrow|block-arc/i, 'arrow-right'],
+            [/flowchart.*decision|decision/i, 'flow-decision'],
+            [/flowchart.*document|document/i, 'flow-document'],
+            [/flowchart.*data|data/i, 'flow-data'],
+            [/flowchart.*preparation|preparation/i, 'flow-preparation'],
+            [/flowchart.*terminator|terminator/i, 'flow-terminator'],
+            [/flowchart.*connector/i, 'flow-connector'],
+            [/flowchart.*delay|delay/i, 'flow-delay'],
+            [/flowchart/i, 'flow-process']
+          ];
+          let preset = null;
+          for (let i = 0; i < presetMap.length; i++)
+            if (presetMap[i][0].test(gtype)) { preset = presetMap[i][1]; break; }
+          if (preset) {
+            addFrom(child, 'preset',
+              Object.assign(box, { text: text, preset: preset }), groupId);
+          } else {
+            addFrom(child, 'rect', Object.assign(box, { text }), groupId);
+            skipped.push('custom-shape "' + gtype + '" as rectangle');
+          }
+        }
+      } else if (ln === 'polygon' || ln === 'polyline') {
+        const raw = attr(child, 'points') || '';
+        const pts = [];
+        raw.split(/[\s,]+/).filter(Boolean).forEach(tok => {
+          const v = lengthToPx(tok);
+          if (v !== null) pts.push(round2(v));
+        });
+        const pairs = [];
+        for (let i = 0; i + 1 < pts.length; i += 2) pairs.push(pts[i] + ',' + pts[i + 1]);
+        const box = boxOf(child, tr);
+        if (!box.w && pts.length) {
+          box.x = Math.min.apply(null, pts.filter((_, i) => i % 2 === 0));
+          box.y = Math.min.apply(null, pts.filter((_, i) => i % 2 === 1));
+          box.w = Math.max.apply(null, pts.filter((_, i) => i % 2 === 0)) - box.x;
+          box.h = Math.max.apply(null, pts.filter((_, i) => i % 2 === 1)) - box.y;
+        }
+        addFrom(child, 'polygon',
+          Object.assign(box, { points: pairs.join(' '), text: odgTextOf(child) }), groupId);
+      } else if (ln === 'path') {
+        const box = boxOf(child, tr);
+        const d = attr(child, 'd') || '';
+        addFrom(child, 'path',
+          Object.assign(box, { d: shiftPathData(d, box.x, box.y), text: odgTextOf(child) }), groupId);
+      } else if (ln === 'text-box') {
+        addFrom(child, 'text',
+          Object.assign(boxOf(child, tr), { text: odgTextOf(child) }), groupId);
+      } else {
+        skipped.push(ln);
+      }
+    }
+  }
+  let total = 0;
+  state.pages = pages.map(function (pageEl, i) {
+    shapes = [];
+    walk(pageEl, null);
+    total += shapes.length;
+    return { id: 'p' + (nextPageId++),
+             name: attr(pageEl, 'name') || 'Page ' + (i + 1),
+             shapes: shapes };
+  });
+  state.pageIndex = 0;
+  state.selection = [];
+  syncAllConnectors();
+  return { count: total, skipped: skipped, pages: state.pages.length };
+}
+/* ============================================================
+   SVG export (standalone) / import (basic shapes).
+   ============================================================ */
+function exportSvgString() {
+  syncAllConnectors();
+  // build a detached tree with the same renderer and serialise it
+  const holder = document.createElementNS(SVGNS, 'svg');
+  // (XMLSerializer adds xmlns for the SVG namespace itself)
+  holder.setAttribute('width', PAGE_W);
+  holder.setAttribute('height', PAGE_H);
+  holder.setAttribute('viewBox', '0 0 ' + PAGE_W + ' ' + PAGE_H);
+  arrowDefs(holder);
+  // marker fill context-stroke is not portable; use a plain fill
+  const mp = holder.querySelector('marker path');
+  if (mp) mp.setAttribute('fill', '#000000');
+  for (const s of state.shapes) renderShape(holder, s, true);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    new XMLSerializer().serializeToString(holder) + '\n';
+}
+function parseStyleAttr(s) {
+  const out = {};
+  String(s || '').split(';').forEach(part => {
+    const i = part.indexOf(':');
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  });
+  return out;
+}
+function svgPaint(el, style, name) {
+  const v = style[name] !== undefined ? style[name] : el.getAttribute(name);
+  return v === null || v === undefined ? undefined : v;
+}
+function importSvgString(text) {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  if (elsByLocal(doc, 'parsererror').length) throw new Error('Not valid SVG/XML');
+  const root = doc.documentElement;
+  if (!root || localName(root) !== 'svg') throw new Error('No <svg> root element');
+  const skipped = [];
+  const shapes = [];
+  // viewBox scaling into page coords
+  let scaleX = 1, scaleY = 1, offX = 0, offY = 0;
+  const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(parseFloat);
+  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+    const wAttr = lengthToPx(root.getAttribute('width'));
+    const targetW = wAttr && wAttr > 0 ? Math.min(wAttr, PAGE_W) : PAGE_W;
+    scaleX = targetW / vb[2];
+    scaleY = scaleX;
+    if (vb[3] * scaleY > PAGE_H) { scaleY = PAGE_H / vb[3]; scaleX = scaleY; }
+    offX = -vb[0] * scaleX; offY = -vb[1] * scaleY;
+    // if the viewBox already matches the page, keep 1:1 exactly
+    if (Math.abs(vb[2] - PAGE_W) < 1 && Math.abs(vb[3] - PAGE_H) < 1) {
+      scaleX = scaleY = 1; offX = -vb[0]; offY = -vb[1];
+    }
+  }
+  function X(v) { return round2(num(v) * scaleX + offX); }
+  function Y(v) { return round2(num(v) * scaleY + offY); }
+  function W(v) { return round2(Math.abs(num(v)) * scaleX); }
+  function H(v) { return round2(Math.abs(num(v)) * scaleY); }
+  function commonProps(el, inherited) {
+    const style = parseStyleAttr(el.getAttribute('style'));
+    const p = Object.assign({}, inherited);
+    const fill = svgPaint(el, style, 'fill');
+    const stroke = svgPaint(el, style, 'stroke');
+    const sw = svgPaint(el, style, 'stroke-width');
+    const op = svgPaint(el, style, 'opacity');
+    const fs = svgPaint(el, style, 'font-size');
+    if (fill !== undefined) p.fill = fill;
+    if (stroke !== undefined) p.stroke = stroke;
+    if (sw !== undefined) p.strokeWidth = round2(num(sw) * scaleX);
+    if (op !== undefined) p.opacity = clamp(num(op, 1), 0, 1);
+    if (fs !== undefined) p.fontSize = round2(num(fs) * scaleY);
+    // transform: rotate(a [cx cy]) / translate(x y) / scale(s)
+    const tr = el.getAttribute('transform') || '';
+    const rot = /rotate\(\s*([-\d.]+)/.exec(tr);
+    if (rot) p.rotation = ((parseFloat(rot[1]) % 360) + 360) % 360;
+    const tra = /translate\(\s*([-\d.]+)[\s,]+([-\d.]+)/.exec(tr);
+    if (tra) { p._tx = num(tra[1]) * scaleX; p._ty = num(tra[2]) * scaleY; }
+    return p;
+  }
+  function push(type, el, props, groupId) {
+    const tx = props._tx || 0, ty = props._ty || 0;
+    delete props._tx; delete props._ty;
+    props.x = round2((props.x || 0) + tx);
+    props.y = round2((props.y || 0) + ty);
+    const s = makeShape(type, props);
+    s.groupId = groupId || null;
+    shapes.push(s);
+    return s;
+  }
+  function walk(el, inherited, groupId) {
+    for (const child of childEls(el)) {
+      const ln = localName(child);
+      const p = commonProps(child, inherited);
+      if (ln === 'g' || ln === 'a') {
+        walk(child, p, 'g' + uid());
+      } else if (ln === 'defs' || ln === 'title' || ln === 'desc' ||
+                 ln === 'metadata' || ln === 'style') {
+        // ignored silently (not drawing content)
+      } else if (ln === 'rect') {
+        const rx = num(child.getAttribute('rx'));
+        push(rx > 0 ? 'rrect' : 'rect', child, Object.assign(p, {
+          x: X(child.getAttribute('x')), y: Y(child.getAttribute('y')),
+          w: W(child.getAttribute('width')), h: H(child.getAttribute('height')),
+          rx: round2(rx * scaleX)
+        }), groupId);
+      } else if (ln === 'circle' || ln === 'ellipse') {
+        const rx = ln === 'circle' ? num(child.getAttribute('r')) : num(child.getAttribute('rx'));
+        const ry = ln === 'circle' ? num(child.getAttribute('r')) : num(child.getAttribute('ry'));
+        push('ellipse', child, Object.assign(p, {
+          x: X(num(child.getAttribute('cx')) - rx),
+          y: Y(num(child.getAttribute('cy')) - ry),
+          w: W(rx * 2), h: H(ry * 2)
+        }), groupId);
+      } else if (ln === 'line') {
+        const x1 = X(child.getAttribute('x1')), y1 = Y(child.getAttribute('y1'));
+        const x2 = X(child.getAttribute('x2')), y2 = Y(child.getAttribute('y2'));
+        const marker = child.getAttribute('marker-end') || '';
+        push(marker ? 'arrow' : 'line', child, Object.assign(p, {
+          x: Math.min(x1, x2), y: Math.min(y1, y2),
+          w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+          flipX: x2 < x1, flipY: y2 < y1, fill: 'none'
+        }), groupId);
+      } else if (ln === 'polyline' || ln === 'polygon') {
+        const nums = (child.getAttribute('points') || '')
+          .match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+        const pairs = [], xs = [], ys = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+          const px = X(nums[i]), py = Y(nums[i + 1]);
+          pairs.push(px + ',' + py); xs.push(px); ys.push(py);
+        }
+        if (!pairs.length) { skipped.push(ln + ' (no points)'); continue; }
+        push('polygon', child, Object.assign(p, {
+          x: Math.min.apply(null, xs), y: Math.min.apply(null, ys),
+          w: Math.max.apply(null, xs) - Math.min.apply(null, xs),
+          h: Math.max.apply(null, ys) - Math.min.apply(null, ys),
+          points: pairs.join(' ')
+        }), groupId);
+      } else if (ln === 'path') {
+        const d = child.getAttribute('d') || '';
+        const nums = (d.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(parseFloat);
+        const xs = nums.filter((_, i) => i % 2 === 0).map(v => v * scaleX + offX);
+        const ys = nums.filter((_, i) => i % 2 === 1).map(v => v * scaleY + offY);
+        if (!xs.length) { skipped.push('path (empty)'); continue; }
+        // scale path coordinates into page space (absolute approx.)
+        let idx = 0;
+        const scaledD = d.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (m) => {
+          const v = parseFloat(m), isX = (idx++ % 2 === 0);
+          return String(round2(isX ? v * scaleX + offX : v * scaleY + offY));
+        });
+        push('path', child, Object.assign(p, {
+          x: round2(Math.min.apply(null, xs)), y: round2(Math.min.apply(null, ys)),
+          w: round2(Math.max.apply(null, xs) - Math.min.apply(null, xs)),
+          h: round2(Math.max.apply(null, ys) - Math.min.apply(null, ys)),
+          d: scaledD
+        }), groupId);
+      } else if (ln === 'image') {
+        const href = child.getAttribute('href') ||
+          child.getAttribute('xlink:href') || '';
+        if (!href) { skipped.push('image (no href)'); continue; }
+        push('image', child, Object.assign(p, {
+          x: X(child.getAttribute('x')), y: Y(child.getAttribute('y')),
+          w: W(child.getAttribute('width')), h: H(child.getAttribute('height')),
+          src: href, fill: 'none'
+        }), groupId);
+      } else if (ln === 'text') {
+        const tspans = childEls(child, 'tspan');
+        let txt;
+        if (tspans.length) txt = tspans.map(t => t.textContent).join('\n');
+        else txt = child.textContent || '';
+        const fs = p.fontSize || 20;
+        const anchor = child.getAttribute('text-anchor') ||
+          parseStyleAttr(child.getAttribute('style'))['text-anchor'] || '';
+        const wEst = Math.max(60, txt.split('\n').reduce((m, l) => Math.max(m, l.length), 0) * fs * 0.62);
+        const hEst = fs * 1.4 * Math.max(1, txt.split('\n').length);
+        let tx = X(child.getAttribute('x'));
+        if (anchor === 'middle') tx -= wEst / 2;
+        else if (anchor === 'end') tx -= wEst;
+        const ty = Y(child.getAttribute('y')) - hEst / 2 - fs * 0.35 + fs * 0.7;
+        // Text centred inside the previous shape belongs to it
+        // (that is how this app exports shape text).
+        const cxT = X(child.getAttribute('x')), cyT = Y(child.getAttribute('y'));
+        let host = null;
+        for (let hi = shapes.length - 1; hi >= 0; hi--) {
+          const cand = shapes[hi];
+          if (cand.type !== 'text' && cand.type !== 'line' &&
+              cand.type !== 'arrow' && cand.type !== 'connector' && !cand.text &&
+              cxT >= cand.x && cxT <= cand.x + cand.w &&
+              cyT >= cand.y - fs && cyT <= cand.y + cand.h + fs) { host = cand; break; }
+        }
+        if (host) {
+          host.text = txt;
+          host.fontSize = fs;
+          if (p.fill && p.fill !== 'none') host.fontColor = p.fill;
+          continue;
+        }
+        push('text', child, Object.assign(p, {
+          x: round2(tx), y: round2(ty - hEst / 2 + fs * 0.35),
+          w: round2(wEst), h: round2(hEst),
+          text: txt, fill: 'none', stroke: 'none',
+          fontColor: (p.fill && p.fill !== 'none') ? p.fill : '#000000'
+        }), groupId);
+      } else {
+        skipped.push(ln);
+      }
+    }
+  }
+  walk(root, {}, null);
+  state.pages = [{ id: 'p' + (nextPageId++), name: 'Page 1', shapes: shapes }];
+  state.pageIndex = 0;
+  state.selection = [];
+  syncAllConnectors();
+  return { count: shapes.length, skipped };
+}
+/* ---------- file save / open ---------- */
+function download(name, blob) {
+  if (window.LenaOfficeDownload && LenaOfficeDownload(name, blob)) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function saveNative() {
+  download(state.fileName + '.jdraw',
+    new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' }));
+  setStatus('Saved ' + state.fileName + '.jdraw (' + state.pages.length +
+    ' page(s), ' + state.pages.reduce((n, pg) => n + pg.shapes.length, 0) +
+    ' shapes).');
+}
+$('btnSave').addEventListener('click', async () => { try { const bytes = await exportOdgBytes(); download(state.fileName + '.odg', new Blob([bytes], { type: ODG_MIMETYPE })); setStatus('Saved ' + state.fileName + '.odg'); } catch (e) { setStatus('ODG save failed: ' + e.message); } });
+$('btnExportSvg').addEventListener('click', () => {
+  download(state.fileName + '.svg',
+    new Blob([exportSvgString()], { type: 'image/svg+xml' }));
+  setStatus('Exported ' + state.fileName + '.svg');
+});
+var _eo=$('btnExportOdg'); if(_eo)_eo.addEventListener('click', saveNative);
+$('btnOpen').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try {
+    const lower = file.name.toLowerCase();
+    state.fileName = file.name.replace(/\.[^.]+$/, '') || 'drawing';
+    let report;
+    if (lower.endsWith('.odg')) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      report = await importOdgBytes(bytes);
+    } else if (lower.endsWith('.svg')) {
+      report = importSvgString(await file.text());
+    } else {
+      const n = deserialize(JSON.parse(await file.text()));
+      report = { count: n, skipped: [] };
+    }
+    recordHistory(); render();
+    setStatus('Opened ' + file.name + ': ' + report.count + ' shape(s)' +
+      (state.pages.length > 1 ? ' on ' + state.pages.length + ' pages' : '') +
+      (report.skipped.length
+        ? '; skipped/degraded: ' + report.skipped.join(', ') : '') + '.');
+  } catch (e) {
+    setStatus('Could not open ' + file.name + ': ' + e.message);
+  }
+});
+/* ---------- init ---------- */
+function init() {
+  applyZoom();
+  if (!TEST_MODE && restoreAutosave()) {
+    setStatus('Restored autosaved drawing (' + state.shapes.length + ' shapes).');
+  } else if (!state.shapes.length && !TEST_MODE) {
+    // small starter drawing so the tools are discoverable
+    const a = addShape('rrect', { x: 120, y: 140, w: 240, h: 120, text: 'Start' });
+    const b = addShape('ellipse', { x: 560, y: 140, w: 240, h: 120,
+      fill: '#abebc6', stroke: '#1e8449', text: 'Finish' });
+    addShape('connector', { fromId: a.id, toId: b.id, stroke: '#1a5276' });
+    addShape('text', { x: 120, y: 60, w: 420, h: 44, text: 'Draw — pick a tool on the left',
+      stroke: 'none', fontSize: 24 });
+    setStatus('Starter drawing. Autosaves as you work; Save keeps a .jdraw file.');
+  }
+  syncAllConnectors();
+  recordHistory();
+  render();
+}
+init();
+if ('serviceWorker' in navigator && !TEST_MODE &&
+    (location.protocol === 'http:' || location.protocol === 'https:')) {
+  navigator.serviceWorker.register('./draw-sw.js').catch(() => {});
+}
+/* Exposed for tests (and tinkering in the console). */
+window.DrawApp = {
+  state, addShape, shapeById, selectedShapes, select, moveShapes,
+  resizeShape, scaleShapesToBox, rotateShapes, setRotation,
+  deleteShapes, duplicateShapes, zOrder, groupShapes, ungroupShapes,
+  serialize, deserialize, undo, redo, recordHistory,
+  exportSvgString, importSvgString, exportOdgBytes, importOdgBytes,
+  buildOdgContent, connectorEndpoints, syncAllConnectors, hitTest,
+  render, PAGE_W, PAGE_H, ODG_MIMETYPE,
+  snapPoint, snapAxis, snapMoveDelta, snapPointWithGuides,
+  freehandPathData, makeFreehandShape, simplifyPoints,
+  gluePoints, gluePoint, findGlueSnap, currentPage,
+  addPage, duplicatePage, deletePage, renamePage, switchPage,
+  presetPoints, presetKind, insertPreset, insertImage, insertChart,
+  parseChartData, formatChartData, chartPrimitives, collectOdgImages,
+  PRESET_NAMES, CHART_TYPES
+};
+</script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">
+(function(){
+ try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
+ function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
+   if(!/image/.test(i.accept||''))i.accept='*/*';});
+   var lang=document.getElementById('lenaosLang');
+   var bar=document.querySelector('.toolbar,#toolbar');
+   if(lang&&bar&&lang.parentNode!==bar)bar.appendChild(lang);
+   else if(lang&&!bar){lang.style.top='auto';lang.style.bottom='6px';}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
+ window.LenaOfficeDownload=function(filename,blob){
+   if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;
+   var r=new FileReader();
+   r.onload=function(){try{LenaAndroid.saveFile(filename,blob.type||'application/octet-stream',
+     String(r.result).split(',')[1]||'');}catch(e){}};
+   r.readAsDataURL(blob);return true;};
+})();
+</script>
+</body>
+</html>

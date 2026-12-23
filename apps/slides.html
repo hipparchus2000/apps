@@ -290,9 +290,8 @@ else init();
   <input type="text" id="deckTitle" title="Deck title" aria-label="Deck title">
   <span id="dirtyDot" title="Unsaved changes (autosaved locally)">●</span>
   <button id="btnNew" title="New deck">New</button>
-  <button id="btnOpen" title="Open .jslides or .odp">Open…</button>
+  <button id="btnOpen" title="Open .odp (legacy files also open)">Open…</button>
   <button id="btnSave" title="Save OpenDocument .odp">Save .odp</button>
-  <button id="btnExportOdp" title="Export native .jslides">Export .jslides</button>
   <button id="btnPrint" title="Print / PDF, one slide per page">Print/PDF</button>
   <div class="sep"></div>
   <button id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
@@ -2872,7 +2871,7 @@ function init() {
       dirty = false; setStatus('Saved ' + fileBase() + '.odp'); updateChrome();
     } catch (e) { setStatus('ODP save failed: ' + e.message); }
   });
-  on('btnExportOdp', 'click', () => {
+  document.getElementById('btnExportOdp') && on('btnExportOdp', 'click', () => {
     download(fileBase() + '.jslides', new Blob([serializeDeck(deck)], { type:'application/json' }));
     setStatus('Exported ' + fileBase() + '.jslides');
   });

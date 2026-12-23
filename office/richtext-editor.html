@@ -428,11 +428,10 @@ else init();
             <div class="toolbar-group file-actions">
                 <button type="button" onclick="newDocument()" title="New document">New</button>
                 <button type="button" onclick="triggerLoad()" title="Load / import document (.jdoc, legacy .json, TXT, Markdown, HTML, ODT; a .bib file merges BibTeX entries into the bibliography)">Load</button>
-                <button type="button" onclick="saveDocument()" title="Save document (.odt OpenDocument; type .jdoc for native) (Ctrl/Cmd+S)">Save</button>
+                <button type="button" onclick="saveDocument()" title="Save document (.odt OpenDocument) (Ctrl/Cmd+S)">Save</button>
                 <select id="exportSelect" aria-label="Export document" title="Export document" onchange="exportDocument(this.value); this.value=''">
                     <option value="">Export…</option>
                     <option value="odt">OpenDocument (.odt)</option>
-                    <option value="jdoc">LenaWord native (.jdoc)</option>
                     <option value="html">HTML (.html)</option>
                     <option value="md">Markdown (.md)</option>
                     <option value="txt">Plain text (.txt)</option>
@@ -560,7 +559,7 @@ else init();
 
         <div id="footerPreview" class="hf-preview empty" title="Footer (printed on every page)"></div>
         <div class="status-bar">
-            <span id="docMeta">untitled.jdoc</span>
+            <span id="docMeta">untitled.odt</span>
             <span id="statusText" aria-live="polite">Ready</span>
             <span id="countText">0 words</span>
         </div>
@@ -6555,7 +6554,7 @@ else init();
         function confirmSave() {
             var filename = document.getElementById('filenameInput').value.trim();
             if (!filename) { setStatus('Please enter a filename'); return; }
-            if (!/\.(jdoc|odt)$/i.test(filename)) filename = baseName(filename) + '.odt';
+            filename = baseName(filename) + '.odt'; // native format is OpenDocument
             currentFileName = filename;
             if (/\.odt$/i.test(filename)) { closeModal(); exportDocument('odt'); return; }
             var content = cleanedContent();
@@ -6619,7 +6618,7 @@ else init();
                     alert('PDF export failed: ' + err.message);
                 }
             } else if (format === 'jdoc') {
-                document.getElementById('filenameInput').value = base + '.jdoc';
+                document.getElementById('filenameInput').value = base + '.odt';
                 confirmSave();
             } else if (format === 'bib') {
                 exportBibTeX();

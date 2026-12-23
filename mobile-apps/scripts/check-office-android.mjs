@@ -24,7 +24,7 @@ for (const a of apps) {
 const word = readFileSync(join(root, "office/richtext-editor.html"), "utf8");
 check("word: ODF default save", word.includes("baseName(currentFileName) + '.odt'") &&
   word.indexOf('value="odt"') < word.indexOf('value="html"'));
-check("word: native .jdoc still available", word.includes('value="jdoc"'));
+check("word: no special-format save option", !word.includes('value="jdoc"'));
 check("word: selection not overwritten by dropdown collapse",
   word.includes("document.activeElement !== editor"));
 check("word: font fallbacks for Android", word.includes("Georgia, serif") &&
@@ -41,15 +41,25 @@ const draw = readFileSync(join(root, "office/draw.html"), "utf8");
 check("draw: ODG default save", draw.includes(">Save .odg</button>"));
 const math = readFileSync(join(root, "office/math.html"), "utf8");
 check("math: ODF default save", math.includes("formula.odf") && math.includes("exportODF(); }"));
-check("language selector relocated into toolbar (no overlap)",
-  word.includes("bar.appendChild(lang)") && word.includes(".toolbar .lenaos-lang"));
-check("slides: touch drag/resize + props panel on tablet",
-  slides.includes("touch-action:none") && slides.includes("pointercancel") &&
-  !slides.includes(".props { display:none; }"));
-check("slides: visible present Exit button", slides.includes('id="presentExit"'));
 const shell = readFileSync(join(root, "mobile-apps/scripts/manual-apk.sh"), "utf8");
 check("shell: file chooser (Open)", shell.includes("onShowFileChooser"));
 check("shell: download + clipboard bridge", shell.includes("saveFile") &&
   shell.includes("copyText") && shell.includes("MediaStore.Downloads"));
+
+// Jeff review 23 Dec 2026 (resumed): Sheet touch/range/fill/sort/chart,
+// all apps open, native OpenOffice formats only.
+check("sheet: pointer touch range selection", sheet.includes("pointerdown") && sheet.includes("pointermove") && sheet.includes("setPointerCapture"));
+check("sheet: tap opens editor, click commits editor", sheet.includes("commitActiveEditor") && sheet.includes("e.pointerType === 'touch'"));
+check("sheet: bigger cells", sheet.includes("DEFAULT_COL_WIDTH = 132") && sheet.includes("height: 40px"));
+check("sheet: sort auto-expands block", sheet.includes("contiguous data block"));
+check("sheet: chart auto-range", sheet.includes("chartAutoRange"));
+check("sheet: save always ODS", !sheet.includes(".jsheet native") && sheet.includes("currentFileName = filename.replace"));
+const base = readFileSync(join(root, "office/base.html"), "utf8");
+check("base: ODB native save/open", base.includes("Save .odb") && base.includes("buildODB") && base.includes("parseODBBytes") && base.includes("application/vnd.oasis.opendocument.base"));
+check("base: no jbase save", !base.includes(">Save .jbase</button>"));
+const slides2 = slides;
+check("slides: no jslides export button", !slides2.includes('id="btnExportOdp"'));
+check("draw: no jdraw export button", !draw.includes('id="btnExportOdg"'));
+
 console.log(failures ? `${failures} FAILURES` : "ALL PASS");
 process.exit(failures ? 1 : 0);

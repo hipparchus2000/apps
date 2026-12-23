@@ -1,0 +1,1345 @@
+<!-- LENAOS-LINK: f29edc65-85ad-5695-b35a-6bfda5ab7fec component=calc area=office-calc -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A full-featured scientific and programmer calculator">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Calculator">
+    <link rel="manifest" href="./calc.manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232a2a2a'/%3E%3Crect x='10' y='10' width='80' height='30' rx='3' fill='%230a0a0a'/%3E%3Ctext x='85' y='32' font-size='14' fill='%23ff3333' text-anchor='end'%3E123%3C/text%3E%3C/svg%3E">
+    <title>Scientific Calculator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 8px;
+            line-height: 1.35;
+        }
+
+        .calculator {
+            background: linear-gradient(145deg, #2a2a2a, #1a1a1a);
+            border-radius: 16px;
+            padding: 12px 14px;
+            max-height: calc(100vh - 16px);
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            width: 420px;
+            max-width: 96vw;
+            transition: background 0.3s ease;
+        }
+
+        .calculator.metallic {
+            background: linear-gradient(145deg, #c0c5ce, #a8adb8, #8f95a0, #c0c5ce);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .brand {
+            color: #ff6b6b;
+            font-size: 19px;
+            line-height: 1.35;
+            font-weight: bold;
+            margin-bottom: 2px;
+            text-align: left;
+            font-style: italic;
+            transition: color 0.3s ease;
+        }
+
+        .calculator.metallic .brand {
+            color: #000;
+        }
+
+        .model {
+            color: #888;
+            font-size: 12px;
+            line-height: 1.4;
+            margin-bottom: 8px;
+            text-align: left;
+        }
+
+        .display-container {
+            background: #1a1a1a;
+            border: 3px solid #333;
+            border-radius: 10px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+        }
+
+        .mode-indicators {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .mode-indicator {
+            color: #444;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .mode-indicator.active {
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+
+        .display {
+            background: #0a0a0a;
+            color: #ff3333;
+            font-size: 26px;
+            line-height: 1.35;
+            padding: 6px 10px;
+            text-align: right;
+            border-radius: 5px;
+            min-height: 40px;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255, 51, 51, 0.5);
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .display.lcd {
+            background: #a8b5a0;
+            color: #1a1a1a;
+            text-shadow: none;
+        }
+
+        .secondary-display {
+            color: #ff6666;
+            font-size: 14px;
+            text-align: right;
+            margin-top: 3px;
+            min-height: 16px;
+            line-height: 1.35;
+        }
+
+        .secondary-display.lcd {
+            color: #333;
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+        }
+
+        button {
+            background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 13px;
+            line-height: 1.35;
+            padding: 6px 4px;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            position: relative;
+            min-height: 34px;
+        }
+
+        button:hover {
+            background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-number {
+            background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .btn-operator {
+            background: linear-gradient(145deg, #ff6b6b, #ee5a52);
+        }
+
+        .btn-function {
+            background: linear-gradient(145deg, #5f72bd, #4f5f9f);
+            font-size: 12px;
+        }
+
+        .btn-memory {
+            background: linear-gradient(145deg, #48a999, #3d8a7a);
+            font-size: 12px;
+        }
+
+        .btn-clear {
+            background: linear-gradient(145deg, #f39c12, #e67e22);
+            font-weight: bold;
+        }
+
+        .btn-equals {
+            background: linear-gradient(145deg, #2ecc71, #27ae60);
+            grid-column: span 2;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .btn-secondary {
+            font-size: 10px;
+            color: #ffd700;
+            position: absolute;
+            top: 3px;
+            left: 5px;
+        }
+
+        .mode-switch {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+            color: #888;
+            border: none;
+            padding: 5px 4px;
+            min-height: 30px;
+            line-height: 1.35;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: linear-gradient(145deg, #ff6b6b, #ee5a52);
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .btn-span-2 {
+            grid-column: span 2;
+        }
+    </style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>
+(function(){
+'use strict';
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"2nd":["2.º","2.","2e","2.º","2°","2e","2.","2-й","第2","2番目"],"BIN":["BIN","BIN","BIN","BIN","BIN","BIN","BIN","BIN","BIN","BIN"],"DEG":["DEG","DEG","DEG","DEG","DEG","DEG","DEG","DEG","DEG","DEG"],"DEG/RAD/GRAD":["DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD","DEG/RAD/GRAD"],"GRAD":["GRAD","GRAD","GRAD","GRAD","GRAD","GRAD","GRAD","GRAD","GRAD","GRAD"],"HEX":["HEX","HEX","HEX","HEX","HEX","HEX","HEX","HEX","HEX","HEX"],"Instruments":["Instrumentos","Instrumente","Instruments","Instrumentos","Strumenti","Instrumenten","Instrumenty","Инструменты","乐器","楽器"],"LED/LCD":["LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD","LED/LCD"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"PROGRAMMER":["PROGRAMADOR","PROGRAMMIERER","PROGRAMMEUR","PROGRAMADOR","PROGRAMMATORE","PROGRAMMEUR","PROGRAMISTA","ПРОГРАММИСТ","程序员","プログラマー"],"RAD":["RAD","RAD","RAD","RAD","RAD","RAD","RAD","RAD","RAD","RAD"],"SCIENTIFIC":["CIENTÍFICA","WISSENSCHAFTLICH","SCIENTIFIQUE","CIENTÍFICA","SCIENTIFICA","WETENSCHAPPELIJK","NAUKOWY","НАУЧНЫЙ","科学","科学"],"Scientific Calculator":["Calculadora científica","Wissenschaftlicher Taschenrechner","Calculatrice scientifique","Calculadora científica","Calcolatrice scientifica","Wetenschappelijke rekenmachine","Kalkulator naukowy","Научный калькулятор","科学计算器","関数電卓"]};
+var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){
+  try{
+    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
+    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
+  }catch(e){}
+  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
+  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
+  return 'en';
+}
+var override=stored();
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=override||urlLang||desktop();
+var CACHE={};
+function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
+var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
+function phraseFallback(orig){
+  var out=orig,subs=[];
+  KEYS.forEach(function(key,ki){
+    var re=REGEXES[ki];re.lastIndex=0;
+    out=out.replace(re,function(m,pre,hit){
+      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
+      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
+      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
+  });
+  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
+}
+function translate(orig){
+  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
+  var ck=lang+'\u0000'+orig;
+  if(CACHE[ck]!==undefined)return CACHE[ck];
+  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
+  var core=orig.trim().replace(/\s+/g,' ');
+  var idx=LANGS.indexOf(lang)-1, out=null;
+  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
+  if(out===null){
+    // numeric template: "Score: 12" / "3 lives left" via {n} keys
+    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
+    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
+      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
+    }
+  }
+  if(out===null)out=phraseFallback(orig);
+  CACHE[ck]=out;return out;
+}
+// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
+try{
+  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
+  if(proto&&!proto.__lenaosI18n){
+    proto.__lenaosI18n=true;
+    ['fillText','strokeText','measureText'].forEach(function(name){
+      var origFn=proto[name];
+      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
+    });
+  }
+}catch(e){}
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var applying=false, sel=null, titleOrig=null;
+function trText(node){
+  var cur=node.nodeValue;
+  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
+  var next=translate(node._lenaosOrig);
+  node._lenaosApplied=next;
+  if(next!==cur)node.nodeValue=next;
+}
+function trAttrs(el){
+  ['title','placeholder','aria-label','alt'].forEach(function(a){
+    if(!el.getAttribute)return;
+    var cur=el.getAttribute(a);if(cur===null)return;
+    el._lenaosAttrs=el._lenaosAttrs||{};
+    var rec=el._lenaosAttrs[a];
+    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
+    var next=translate(rec.orig);
+    if(next!==cur)el.setAttribute(a,next);
+    rec.applied=next;
+  });
+}
+function tr(node){
+  if(!node)return;
+  if(node.nodeType===3){trText(node);return;}
+  if(node.nodeType!==1)return;
+  if(node.id==='lenaosLang'||SKIP[node.tagName]||node.isContentEditable)return;
+  trAttrs(node);
+  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
+}
+function apply(){
+  applying=true;
+  document.documentElement.lang=lang;
+  if(titleOrig===null)titleOrig=document.title;
+  document.title=translate(titleOrig);
+  if(document.body)tr(document.body);
+  applying=false;
+  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
+}
+function setLang(next,manual){
+  lang=norm(next)||'en';CACHE={};
+  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+  if(sel)sel.value=override?lang:'';
+  apply();
+}
+function buildSelector(){
+  if(sel||!document.body)return;
+  sel=document.createElement('select');
+  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
+  var auto=document.createElement('option');auto.value='';auto.textContent='🌐 Auto';sel.appendChild(auto);
+  LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
+  sel.value=override?lang:'';
+  sel.onchange=function(){
+    if(sel.value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};apply();}
+    else setLang(sel.value,true);
+  };
+  document.body.appendChild(sel);
+}
+window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
+window.addEventListener('message',function(ev){
+  var d=ev&&ev.data;
+  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
+});
+window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
+function init(){buildSelector();apply();
+  if(window.MutationObserver&&document.body){
+    new MutationObserver(function(m){
+      if(applying)return;applying=true;
+      m.forEach(function(x){
+        if(x.type==='characterData')trText(x.target);
+        else x.addedNodes.forEach(tr);
+      });
+      applying=false;
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+else init();
+})();
+
+</script>
+
+    <div class="calculator">
+        <div class="brand">Instruments</div>
+        <div class="model">Scientific Calculator</div>
+
+        <div class="display-container">
+            <div class="mode-indicators">
+                <span class="mode-indicator" id="ind-deg">DEG</span>
+                <span class="mode-indicator" id="ind-rad">RAD</span>
+                <span class="mode-indicator" id="ind-grad">GRAD</span>
+                <span class="mode-indicator" id="ind-hex">HEX</span>
+                <span class="mode-indicator" id="ind-bin">BIN</span>
+                <span class="mode-indicator" id="ind-2nd">2nd</span>
+            </div>
+            <div class="secondary-display" id="secondary-display"></div>
+            <div class="display" id="display">0</div>
+        </div>
+
+        <div class="mode-switch">
+            <button class="mode-btn active" onclick="setMode('scientific')">SCIENTIFIC</button>
+            <button class="mode-btn" onclick="setMode('programmer')">PROGRAMMER</button>
+            <button class="mode-btn" onclick="setAngleMode()">DEG/RAD/GRAD</button>
+            <button class="mode-btn" onclick="toggleDisplay()">LED/LCD</button>
+        </div>
+
+        <div class="button-grid" id="button-grid">
+            <!-- Buttons will be generated by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        let display = '0';
+        let memory = Array(8).fill(0);
+        let currentMemoryIndex = 0;
+        let angleMode = 'deg'; // deg, rad, grad
+        let secondFunction = false;
+        let currentMode = 'scientific'; // scientific, programmer
+        let numberBase = 10; // 10, 16, 2
+        let pendingOperation = null;
+        let pendingValue = null;
+        let waitingForOperand = false;
+        let statisticalData = [];
+        let parenthesesLevel = 0;
+        let operationStack = [];
+        let valueStack = [];
+        let lastResult = null;
+        let isLCD = false;
+        let displayMode = 'normal'; // normal, sci, eng
+        let fixedDecimals = null; // null = auto, or number of decimals
+        let enteringExponent = false; // true when entering exponent after EE
+
+        const scientificButtons = [
+            {text: '2nd', class: 'btn-function', action: 'toggle2nd', secondary: ''},
+            {text: 'Ans', class: 'btn-function', action: 'ans', secondary: ''},
+            {text: 'lnx', class: 'btn-function', action: 'ln', secondary: 'eˣ'},
+            {text: 'CE', class: 'btn-clear', action: 'ce', secondary: ''},
+            {text: 'CLR', class: 'btn-clear', action: 'clr', secondary: ''},
+
+            {text: 'STO', class: 'btn-memory', action: 'sto', secondary: 'EXC'},
+            {text: 'RCL', class: 'btn-memory', action: 'rcl', secondary: 'PRD'},
+            {text: 'SUM', class: 'btn-memory', action: 'sum', secondary: 'Σ+'},
+            {text: 'y^x', class: 'btn-function', action: 'power', secondary: 'ˣ√y'},
+            {text: '1/x', class: 'btn-function', action: 'reciprocal', secondary: 'x²'},
+
+            {text: 'mean', class: 'btn-function', action: 'mean', secondary: 's'},
+            {text: '(', class: 'btn-function', action: 'lparen', secondary: ')'},
+            {text: 'sin', class: 'btn-function', action: 'sin', secondary: 'sin⁻¹'},
+            {text: 'cos', class: 'btn-function', action: 'cos', secondary: 'cos⁻¹'},
+            {text: 'tan', class: 'btn-function', action: 'tan', secondary: 'tan⁻¹'},
+
+            {text: 'FIX', class: 'btn-function', action: 'fix', secondary: 'SCI'},
+            {text: 'EE', class: 'btn-function', action: 'ee', secondary: 'ENG'},
+            {text: 'log', class: 'btn-function', action: 'log', secondary: '10ˣ'},
+            {text: 'sqrt', class: 'btn-function', action: 'sqrt', secondary: 'x!'},
+            {text: '/', class: 'btn-operator', action: 'divide', secondary: ''},
+
+            {text: 'pi', class: 'btn-function', action: 'pi', secondary: 'R↔P'},
+            {text: '7', class: 'btn-number', action: '7', secondary: ''},
+            {text: '8', class: 'btn-number', action: '8', secondary: ''},
+            {text: '9', class: 'btn-number', action: '9', secondary: ''},
+            {text: 'x', class: 'btn-operator', action: 'multiply', secondary: ''},
+
+            {text: '+/-', class: 'btn-function', action: 'negate', secondary: 'ABS'},
+            {text: '4', class: 'btn-number', action: '4', secondary: ''},
+            {text: '5', class: 'btn-number', action: '5', secondary: ''},
+            {text: '6', class: 'btn-number', action: '6', secondary: ''},
+            {text: '-', class: 'btn-operator', action: 'subtract', secondary: ''},
+
+            {text: 'R0', class: 'btn-memory', action: 'r0', secondary: 'R4'},
+            {text: '1', class: 'btn-number', action: '1', secondary: ''},
+            {text: '2', class: 'btn-number', action: '2', secondary: ''},
+            {text: '3', class: 'btn-number', action: '3', secondary: ''},
+            {text: '+', class: 'btn-operator', action: 'add', secondary: ''},
+
+            {text: 'R1', class: 'btn-memory', action: 'r1', secondary: 'R5'},
+            {text: '0', class: 'btn-number', action: '0', secondary: ''},
+            {text: '.', class: 'btn-number', action: 'decimal', secondary: ''},
+            {text: '=', class: 'btn-equals', action: 'equals', secondary: '', span: 2}
+        ];
+
+        const programmerButtons = [
+            {text: 'HEX', class: 'btn-function', action: 'hexMode', secondary: ''},
+            {text: 'DEC', class: 'btn-function', action: 'decMode', secondary: ''},
+            {text: 'BIN', class: 'btn-function', action: 'binMode', secondary: ''},
+            {text: 'CE', class: 'btn-clear', action: 'ce', secondary: ''},
+            {text: 'CLR', class: 'btn-clear', action: 'clr', secondary: ''},
+
+            {text: 'AND', class: 'btn-function', action: 'and', secondary: ''},
+            {text: 'OR', class: 'btn-function', action: 'or', secondary: ''},
+            {text: 'XOR', class: 'btn-function', action: 'xor', secondary: ''},
+            {text: 'NOT', class: 'btn-function', action: 'not', secondary: ''},
+            {text: '<<', class: 'btn-function', action: 'lshift', secondary: '>>'},
+
+            {text: 'A', class: 'btn-number', action: 'A', secondary: ''},
+            {text: 'B', class: 'btn-number', action: 'B', secondary: ''},
+            {text: 'C', class: 'btn-number', action: 'C', secondary: ''},
+            {text: 'D', class: 'btn-number', action: 'D', secondary: ''},
+            {text: 'E', class: 'btn-number', action: 'E', secondary: ''},
+
+            {text: 'F', class: 'btn-number', action: 'F', secondary: ''},
+            {text: '7', class: 'btn-number', action: '7', secondary: ''},
+            {text: '8', class: 'btn-number', action: '8', secondary: ''},
+            {text: '9', class: 'btn-number', action: '9', secondary: ''},
+            {text: '/', class: 'btn-operator', action: 'divide', secondary: ''},
+
+            {text: '(', class: 'btn-function', action: 'lparen', secondary: ')'},
+            {text: '4', class: 'btn-number', action: '4', secondary: ''},
+            {text: '5', class: 'btn-number', action: '5', secondary: ''},
+            {text: '6', class: 'btn-number', action: '6', secondary: ''},
+            {text: 'x', class: 'btn-operator', action: 'multiply', secondary: ''},
+
+            {text: 'MOD', class: 'btn-function', action: 'mod', secondary: ''},
+            {text: '1', class: 'btn-number', action: '1', secondary: ''},
+            {text: '2', class: 'btn-number', action: '2', secondary: ''},
+            {text: '3', class: 'btn-number', action: '3', secondary: ''},
+            {text: '-', class: 'btn-operator', action: 'subtract', secondary: ''},
+
+            {text: '+/-', class: 'btn-function', action: 'negate', secondary: ''},
+            {text: '0', class: 'btn-number', action: '0', secondary: ''},
+            {text: '.', class: 'btn-number', action: 'decimal', secondary: ''},
+            {text: '=', class: 'btn-equals', action: 'equals', secondary: '', span: 2},
+            {text: '+', class: 'btn-operator', action: 'add', secondary: ''}
+        ];
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                if (btn.textContent.includes(mode.toUpperCase())) {
+                    btn.classList.add('active');
+                } else if (btn.textContent === 'SCIENTIFIC' || btn.textContent === 'PROGRAMMER') {
+                    btn.classList.remove('active');
+                }
+            });
+            renderButtons();
+            updateModeIndicators();
+        }
+
+        function setAngleMode() {
+            const modes = ['deg', 'rad', 'grad'];
+            const currentIndex = modes.indexOf(angleMode);
+            angleMode = modes[(currentIndex + 1) % modes.length];
+            updateModeIndicators();
+        }
+
+        function toggleDisplay() {
+            isLCD = !isLCD;
+            const displayEl = document.getElementById('display');
+            const secondaryEl = document.getElementById('secondary-display');
+            const calculatorEl = document.querySelector('.calculator');
+            if (isLCD) {
+                displayEl.classList.add('lcd');
+                secondaryEl.classList.add('lcd');
+                calculatorEl.classList.add('metallic');
+            } else {
+                displayEl.classList.remove('lcd');
+                secondaryEl.classList.remove('lcd');
+                calculatorEl.classList.remove('metallic');
+            }
+        }
+
+        function updateModeIndicators() {
+            document.getElementById('ind-deg').classList.toggle('active', angleMode === 'deg');
+            document.getElementById('ind-rad').classList.toggle('active', angleMode === 'rad');
+            document.getElementById('ind-grad').classList.toggle('active', angleMode === 'grad');
+            document.getElementById('ind-hex').classList.toggle('active', numberBase === 16);
+            document.getElementById('ind-bin').classList.toggle('active', numberBase === 2);
+            document.getElementById('ind-2nd').classList.toggle('active', secondFunction);
+        }
+
+        function renderButtons() {
+            const buttons = currentMode === 'scientific' ? scientificButtons : programmerButtons;
+            const grid = document.getElementById('button-grid');
+            grid.innerHTML = '';
+
+            buttons.forEach(btn => {
+                const button = document.createElement('button');
+                button.className = btn.class;
+                if (btn.span === 2) button.classList.add('btn-span-2');
+
+                if (btn.secondary) {
+                    const secondary = document.createElement('span');
+                    secondary.className = 'btn-secondary';
+                    secondary.textContent = btn.secondary;
+                    button.appendChild(secondary);
+                }
+
+                const textNode = document.createTextNode(btn.text);
+                button.appendChild(textNode);
+                button.onclick = () => handleButton(btn.action);
+
+                // Disable hex letters in non-hex mode
+                if (currentMode === 'programmer' && 'ABCDEF'.includes(btn.action) && numberBase !== 16) {
+                    button.disabled = true;
+                    button.style.opacity = '0.3';
+                }
+
+                // Disable digits >= base in programmer mode
+                if (currentMode === 'programmer' && !isNaN(btn.action)) {
+                    const digit = parseInt(btn.action);
+                    if (digit >= numberBase) {
+                        button.disabled = true;
+                        button.style.opacity = '0.3';
+                    }
+                }
+
+                grid.appendChild(button);
+            });
+        }
+
+        function updateDisplay() {
+            const displayEl = document.getElementById('display');
+            const secondaryEl = document.getElementById('secondary-display');
+
+            if (currentMode === 'programmer' && numberBase !== 10) {
+                const num = parseFloat(display);
+                if (!isNaN(num) && Number.isInteger(num)) {
+                    if (numberBase === 16) {
+                        displayEl.textContent = '0x' + num.toString(16).toUpperCase();
+                    } else if (numberBase === 2) {
+                        displayEl.textContent = '0b' + num.toString(2);
+                    }
+                } else {
+                    displayEl.textContent = display;
+                }
+            } else {
+                displayEl.textContent = display;
+            }
+
+            // Show pending operation in secondary display
+            if (pendingOperation && pendingValue !== null) {
+                secondaryEl.textContent = `${pendingValue} ${pendingOperation}`;
+            } else {
+                secondaryEl.textContent = '';
+            }
+        }
+
+        function handleButton(action) {
+            if (action === 'toggle2nd') {
+                secondFunction = !secondFunction;
+                updateModeIndicators();
+                return;
+            }
+
+            // Handle number and hex digit input
+            if (!isNaN(action) || 'ABCDEF'.includes(action)) {
+                inputDigit(action);
+                secondFunction = false;
+                updateModeIndicators();
+                updateDisplay();
+                return;
+            }
+
+            switch(action) {
+                case 'decimal':
+                    inputDecimal();
+                    break;
+                case 'ans':
+                    if (lastResult !== null) {
+                        display = lastResult.toString();
+                        waitingForOperand = false;
+                    }
+                    break;
+                case 'ce':
+                    clearEntry();
+                    break;
+                case 'clr':
+                    clearAll();
+                    break;
+                case 'add':
+                case 'subtract':
+                case 'multiply':
+                case 'divide':
+                    handleOperator(action);
+                    break;
+                case 'equals':
+                    calculateResult();
+                    break;
+                case 'sin':
+                    handleTrig(secondFunction ? 'asin' : 'sin');
+                    break;
+                case 'cos':
+                    handleTrig(secondFunction ? 'acos' : 'cos');
+                    break;
+                case 'tan':
+                    handleTrig(secondFunction ? 'atan' : 'tan');
+                    break;
+                case 'ln':
+                    handleFunction(secondFunction ? 'exp' : 'ln');
+                    break;
+                case 'log':
+                    handleFunction(secondFunction ? 'pow10' : 'log');
+                    break;
+                case 'sqrt':
+                    handleFunction(secondFunction ? 'factorial' : 'sqrt');
+                    break;
+                case 'reciprocal':
+                    handleFunction(secondFunction ? 'square' : 'reciprocal');
+                    break;
+                case 'power':
+                    handleBinaryFunction(secondFunction ? 'root' : 'power');
+                    break;
+                case 'negate':
+                    handleFunction(secondFunction ? 'abs' : 'negate');
+                    break;
+                case 'pi':
+                    display = Math.PI.toString();
+                    waitingForOperand = true;
+                    break;
+                case 'sto':
+                    storeMemory();
+                    break;
+                case 'rcl':
+                    recallMemory();
+                    break;
+                case 'r0':
+                case 'r1':
+                    selectMemoryRegister(action);
+                    break;
+                case 'sum':
+                    if (secondFunction) {
+                        statisticalData.push(parseFloat(display));
+                        waitingForOperand = true;
+                    }
+                    break;
+                case 'mean':
+                    if (secondFunction) {
+                        calculateStdDev();
+                    } else {
+                        calculateMean();
+                    }
+                    break;
+                case 'lparen':
+                    if (secondFunction) {
+                        handleParenthesis(')');
+                    } else {
+                        handleParenthesis('(');
+                    }
+                    break;
+                case 'hexMode':
+                    numberBase = 16;
+                    convertDisplayBase();
+                    renderButtons();
+                    updateModeIndicators();
+                    break;
+                case 'decMode':
+                    numberBase = 10;
+                    convertDisplayBase();
+                    renderButtons();
+                    updateModeIndicators();
+                    break;
+                case 'binMode':
+                    numberBase = 2;
+                    convertDisplayBase();
+                    renderButtons();
+                    updateModeIndicators();
+                    break;
+                case 'and':
+                    handleBitwiseOperator('and');
+                    break;
+                case 'or':
+                    handleBitwiseOperator('or');
+                    break;
+                case 'xor':
+                    handleBitwiseOperator('xor');
+                    break;
+                case 'not':
+                    handleBitwiseOperator('not');
+                    break;
+                case 'lshift':
+                    handleBitwiseOperator(secondFunction ? 'rshift' : 'lshift');
+                    break;
+                case 'mod':
+                    handleBinaryFunction('mod');
+                    break;
+                case 'ee':
+                    if (secondFunction) {
+                        // ENG mode
+                        displayMode = 'eng';
+                    } else {
+                        handleEE();
+                    }
+                    break;
+                case 'fix':
+                    if (secondFunction) {
+                        // SCI mode
+                        displayMode = 'sci';
+                    } else {
+                        // FIX mode - prompt for decimal places
+                        handleFIX();
+                    }
+                    break;
+            }
+
+            secondFunction = false;
+            updateModeIndicators();
+            updateDisplay();
+        }
+
+        // String(digit), not digit.toString(): digit is already a string,
+        // and LenaOS's browser gives strings a non-callable toString.
+        function inputDigit(digit) {
+            if (display === 'Error') { display = '0'; waitingForOperand = false; }
+            if (waitingForOperand && !enteringExponent) {
+                display = String(digit);
+                waitingForOperand = false;
+            } else {
+                display = display === '0' && !enteringExponent ? String(digit) : display + digit;
+            }
+        }
+
+        function inputDecimal() {
+            if (display === 'Error') { display = '0'; waitingForOperand = false; }
+            if (currentMode === 'programmer' && numberBase !== 10) return;
+            if (waitingForOperand) {
+                display = '0.';
+                waitingForOperand = false;
+            } else if (display.indexOf('.') === -1) {
+                display += '.';
+            }
+        }
+
+        function clearEntry() {
+            if (display === 'Error') { display = '0'; enteringExponent = false; waitingForOperand = false; return; }
+            // Remove last digit instead of clearing entire entry
+            if (display.length > 1) {
+                display = display.slice(0, -1);
+                // Check if we removed the 'e' for exponent
+                if (display.indexOf('e') === -1 && display.indexOf('E') === -1) {
+                    enteringExponent = false;
+                }
+            } else {
+                display = '0';
+                enteringExponent = false;
+            }
+            waitingForOperand = false;
+        }
+
+        function clearAll() {
+            display = '0';
+            pendingOperation = null;
+            pendingValue = null;
+            waitingForOperand = false;
+            operationStack = [];
+            valueStack = [];
+            parenthesesLevel = 0;
+            statisticalData = [];
+            displayMode = 'normal';
+            fixedDecimals = null;
+            enteringExponent = false;
+        }
+
+        function parseDisplayValue() {
+            if (currentMode === 'programmer' && numberBase !== 10) {
+                return parseInt(display, numberBase) || 0;
+            }
+            // parseFloat handles scientific notation (e.g., "1.5e3")
+            const value = parseFloat(display);
+            if (!isNaN(value)) {
+                enteringExponent = false; // Reset exponent entry mode
+            }
+            return value;
+        }
+
+        function handleOperator(op) {
+            parseDisplayValue(); // resets exponent-entry mode
+
+            if (pendingOperation && !waitingForOperand) {
+                calculateResult();
+            }
+
+            pendingValue = parseDisplayValue();
+            pendingOperation = op;
+            waitingForOperand = true;
+        }
+
+        function calculateResult() {
+            const inputValue = parseDisplayValue();
+
+            if (pendingOperation && pendingValue !== null) {
+                let result;
+                switch(pendingOperation) {
+                    case 'add':
+                        result = pendingValue + inputValue;
+                        break;
+                    case 'subtract':
+                        result = pendingValue - inputValue;
+                        break;
+                    case 'multiply':
+                        result = pendingValue * inputValue;
+                        break;
+                    case 'divide':
+                        result = pendingValue / inputValue;
+                        break;
+                    case 'and':
+                        result = pendingValue & inputValue;
+                        break;
+                    case 'or':
+                        result = pendingValue | inputValue;
+                        break;
+                    case 'xor':
+                        result = pendingValue ^ inputValue;
+                        break;
+                    case 'lshift':
+                        result = pendingValue << inputValue;
+                        break;
+                    case 'rshift':
+                        result = pendingValue >> inputValue;
+                        break;
+                    case 'mod':
+                        result = pendingValue % inputValue;
+                        break;
+                    case 'power':
+                        result = Math.pow(pendingValue, inputValue);
+                        break;
+                    case 'root':
+                        result = Math.pow(pendingValue, 1 / inputValue);
+                        break;
+                }
+
+                display = formatResult(result);
+                lastResult = result;
+                pendingOperation = null;
+                pendingValue = null;
+                waitingForOperand = true;
+            }
+        }
+
+        function handleTrig(func) {
+            let value = parseFloat(display);
+
+            // Convert angle to radians if needed
+            if (!func.startsWith('a')) {
+                if (angleMode === 'deg') {
+                    value = value * Math.PI / 180;
+                } else if (angleMode === 'grad') {
+                    value = value * Math.PI / 200;
+                }
+            }
+
+            let result;
+            switch(func) {
+                case 'sin':
+                    result = Math.sin(value);
+                    break;
+                case 'cos':
+                    result = Math.cos(value);
+                    break;
+                case 'tan':
+                    result = Math.tan(value);
+                    break;
+                case 'asin':
+                    result = Math.asin(value);
+                    break;
+                case 'acos':
+                    result = Math.acos(value);
+                    break;
+                case 'atan':
+                    result = Math.atan(value);
+                    break;
+            }
+
+            // Convert result from radians if needed
+            if (func.startsWith('a')) {
+                if (angleMode === 'deg') {
+                    result = result * 180 / Math.PI;
+                } else if (angleMode === 'grad') {
+                    result = result * 200 / Math.PI;
+                }
+            }
+
+            display = formatResult(result);
+            waitingForOperand = true;
+        }
+
+        function handleFunction(func) {
+            const value = parseDisplayValue();
+            let result;
+
+            switch(func) {
+                case 'ln':
+                    result = Math.log(value);
+                    break;
+                case 'log':
+                    result = Math.log10(value);
+                    break;
+                case 'exp':
+                    result = Math.exp(value);
+                    break;
+                case 'pow10':
+                    result = Math.pow(10, value);
+                    break;
+                case 'sqrt':
+                    result = Math.sqrt(value);
+                    break;
+                case 'square':
+                    result = value * value;
+                    break;
+                case 'reciprocal':
+                    result = 1 / value;
+                    break;
+                case 'negate':
+                    result = -value;
+                    break;
+                case 'abs':
+                    result = Math.abs(value);
+                    break;
+                case 'factorial':
+                    result = factorial(Math.floor(value));
+                    break;
+            }
+
+            display = formatResult(result);
+            waitingForOperand = true;
+        }
+
+        function handleBinaryFunction(func) {
+            parseDisplayValue(); // resets exponent-entry mode
+
+            if (pendingOperation && !waitingForOperand) {
+                calculateResult();
+            }
+
+            pendingValue = parseDisplayValue();
+            pendingOperation = func;
+            waitingForOperand = true;
+        }
+
+        function handleBitwiseOperator(op) {
+            const value = parseDisplayValue();
+
+            if (op === 'not') {
+                const result = ~value;
+                display = formatResult(result);
+                waitingForOperand = true;
+                return;
+            }
+
+            if (pendingOperation && !waitingForOperand) {
+                const inputValue = parseDisplayValue();
+                let result;
+
+                switch(pendingOperation) {
+                    case 'and':
+                        result = pendingValue & inputValue;
+                        break;
+                    case 'or':
+                        result = pendingValue | inputValue;
+                        break;
+                    case 'xor':
+                        result = pendingValue ^ inputValue;
+                        break;
+                    case 'lshift':
+                        result = pendingValue << inputValue;
+                        break;
+                    case 'rshift':
+                        result = pendingValue >> inputValue;
+                        break;
+                }
+
+                display = formatResult(result);
+                pendingOperation = null;
+                pendingValue = null;
+                waitingForOperand = true;
+            } else {
+                pendingValue = value;
+                pendingOperation = op;
+                waitingForOperand = true;
+            }
+        }
+
+        function handleParenthesis(paren) {
+            // Simplified parenthesis handling
+            if (paren === '(') {
+                parenthesesLevel++;
+            } else if (paren === ')' && parenthesesLevel > 0) {
+                parenthesesLevel--;
+            }
+        }
+
+        function storeMemory() {
+            memory[currentMemoryIndex] = parseFloat(display);
+            waitingForOperand = true;
+        }
+
+        function recallMemory() {
+            display = memory[currentMemoryIndex].toString();
+            waitingForOperand = true;
+        }
+
+        function selectMemoryRegister(register) {
+            const index = parseInt(register.charAt(1));
+            if (secondFunction) {
+                currentMemoryIndex = index + 4;
+            } else {
+                currentMemoryIndex = index;
+            }
+        }
+
+        function calculateMean() {
+            if (statisticalData.length === 0) {
+                display = 'Error';
+                return;
+            }
+            const sum = statisticalData.reduce((a, b) => a + b, 0);
+            display = formatResult(sum / statisticalData.length);
+            waitingForOperand = true;
+        }
+
+        function calculateStdDev() {
+            if (statisticalData.length === 0) {
+                display = 'Error';
+                return;
+            }
+            const mean = statisticalData.reduce((a, b) => a + b, 0) / statisticalData.length;
+            const variance = statisticalData.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / statisticalData.length;
+            display = formatResult(Math.sqrt(variance));
+            waitingForOperand = true;
+        }
+
+        function factorial(n) {
+            if (n < 0) return NaN;
+            if (n === 0 || n === 1) return 1;
+            let result = 1;
+            for (let i = 2; i <= n; i++) {
+                result *= i;
+            }
+            return result;
+        }
+
+        function convertDisplayBase() {
+            const num = parseFloat(display);
+            if (!isNaN(num) && Number.isInteger(num)) {
+                display = num.toString();
+            }
+        }
+
+        function handleEE() {
+            if (enteringExponent) return; // Already entering exponent
+
+            // Add 'e' or 'E' to display to indicate exponent entry
+            if (display.indexOf('e') === -1 && display.indexOf('E') === -1) {
+                display += 'e';
+                enteringExponent = true;
+            }
+        }
+
+        function handleFIX() {
+            // Get current display value as decimal places
+            const decimals = parseInt(display);
+            if (!isNaN(decimals) && decimals >= 0 && decimals <= 9) {
+                fixedDecimals = decimals;
+                displayMode = 'fixed';
+                waitingForOperand = true;
+            }
+        }
+
+        function formatResult(value) {
+            if (isNaN(value) || !isFinite(value)) {
+                return 'Error';
+            }
+
+            // Round to 11 digits of precision (TI-57 spec)
+            const rounded = parseFloat(value.toPrecision(11));
+
+            // Apply display mode
+            if (displayMode === 'sci') {
+                return rounded.toExponential(fixedDecimals !== null ? fixedDecimals : 7);
+            } else if (displayMode === 'eng') {
+                return formatEngineering(rounded);
+            } else if (displayMode === 'fixed' && fixedDecimals !== null) {
+                return rounded.toFixed(fixedDecimals);
+            }
+
+            // Normal mode - Format based on magnitude
+            if (Math.abs(rounded) >= 1e8 || (Math.abs(rounded) < 1e-8 && rounded !== 0)) {
+                return rounded.toExponential(7);
+            }
+
+            return rounded.toString();
+        }
+
+        function formatEngineering(value) {
+            if (value === 0) return '0';
+
+            const exponent = Math.floor(Math.log10(Math.abs(value)));
+            const engExponent = Math.floor(exponent / 3) * 3;
+            const mantissa = value / Math.pow(10, engExponent);
+
+            const decimals = fixedDecimals !== null ? fixedDecimals : 6;
+            return mantissa.toFixed(decimals) + 'E' + (engExponent >= 0 ? '+' : '') + engExponent;
+        }
+
+        // Keyboard event handler
+        document.addEventListener('keydown', function(event) {
+            // Prevent default behavior for keys we handle
+            const key = event.key;
+
+            // Number keys 0-9
+            if (key >= '0' && key <= '9') {
+                event.preventDefault();
+                handleButton(key);
+                return;
+            }
+
+            // Hex digits A-F
+            if (currentMode === 'programmer' && numberBase === 16) {
+                const upperKey = key.toUpperCase();
+                if ('ABCDEF'.includes(upperKey)) {
+                    event.preventDefault();
+                    handleButton(upperKey);
+                    return;
+                }
+            }
+
+            // Operators
+            switch(key) {
+                case '+':
+                    event.preventDefault();
+                    handleButton('add');
+                    break;
+                case '-':
+                    event.preventDefault();
+                    handleButton('subtract');
+                    break;
+                case '*':
+                    event.preventDefault();
+                    handleButton('multiply');
+                    break;
+                case '/':
+                    event.preventDefault();
+                    handleButton('divide');
+                    break;
+                case 'Enter':
+                case '=':
+                    event.preventDefault();
+                    handleButton('equals');
+                    break;
+                case 'c':
+                case 'C':
+                    event.preventDefault();
+                    handleButton('clr');
+                    break;
+                case 'Escape':
+                case 'Backspace':
+                    event.preventDefault();
+                    handleButton('ce');
+                    break;
+                case '.':
+                    event.preventDefault();
+                    handleButton('decimal');
+                    break;
+                case '(':
+                    event.preventDefault();
+                    handleButton('lparen');
+                    break;
+                case ')':
+                    event.preventDefault();
+                    secondFunction = true;
+                    handleButton('lparen');
+                    break;
+            }
+        });
+
+        // Initialize calculator in a clean state (never Error)
+        clearAll();
+        renderButtons();
+        updateDisplay();
+        updateModeIndicators();
+
+        // Register service worker for PWA functionality
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./calc-sw.js')
+                    .then((registration) => {
+                        console.log('ServiceWorker registration successful:', registration.scope);
+                    })
+                    .catch((error) => {
+                        console.log('ServiceWorker registration failed:', error);
+                    });
+            });
+        }
+    </script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">
+(function(){
+ try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
+ function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
+   if(!/image/.test(i.accept||''))i.accept='*/*';});
+   var lang=document.getElementById('lenaosLang');
+   var bar=document.querySelector('.toolbar,#toolbar');
+   if(lang&&bar&&lang.parentNode!==bar)bar.appendChild(lang);
+   else if(lang&&!bar){lang.style.top='auto';lang.style.bottom='6px';}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
+ window.LenaOfficeDownload=function(filename,blob){
+   if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;
+   var r=new FileReader();
+   r.onload=function(){try{LenaAndroid.saveFile(filename,blob.type||'application/octet-stream',
+     String(r.result).split(',')[1]||'');}catch(e){}};
+   r.readAsDataURL(blob);return true;};
+})();
+</script>
+</body>
+</html>
