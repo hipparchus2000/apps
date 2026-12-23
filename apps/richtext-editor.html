@@ -7234,6 +7234,7 @@ else init();
 <style id="lenaoffice-shared-fix">
 select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
 .lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
 html.lena-embedded .header{display:none!important}
 #editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 </style>
@@ -7241,7 +7242,11 @@ html.lena-embedded .header{display:none!important}
 (function(){
  try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
  function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
-   if(!/image/.test(i.accept||''))i.accept='*/*';});}
+   if(!/image/.test(i.accept||''))i.accept='*/*';});
+   var lang=document.getElementById('lenaosLang');
+   var bar=document.querySelector('.toolbar,#toolbar');
+   if(lang&&bar&&lang.parentNode!==bar)bar.appendChild(lang);
+   else if(lang&&!bar){lang.style.top='auto';lang.style.bottom='6px';}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
  window.LenaOfficeDownload=function(filename,blob){
    if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;

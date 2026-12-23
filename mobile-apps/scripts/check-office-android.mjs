@@ -41,6 +41,8 @@ const draw = readFileSync(join(root, "office/draw.html"), "utf8");
 check("draw: ODG default save", draw.includes(">Save .odg</button>"));
 const math = readFileSync(join(root, "office/math.html"), "utf8");
 check("math: ODF default save", math.includes("formula.odf") && math.includes("exportODF(); }"));
+check("language selector relocated into toolbar (no overlap)",
+  word.includes("bar.appendChild(lang)") && word.includes(".toolbar .lenaos-lang"));
 const shell = readFileSync(join(root, "mobile-apps/scripts/manual-apk.sh"), "utf8");
 check("shell: file chooser (Open)", shell.includes("onShowFileChooser"));
 check("shell: download + clipboard bridge", shell.includes("saveFile") &&
