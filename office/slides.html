@@ -87,10 +87,19 @@
   #presentOverlay { display:none; position:fixed; inset:0; background:#000; z-index:1000; align-items:center; justify-content:center; cursor:pointer; }
   #presentOverlay.open { display:flex; }
   #presentOverlay .slide-surface { width:min(100vw, calc(100vh * 16 / 9)); }
+  #presentExit,#presentPrev,#presentNext { position:absolute; z-index:10; min-width:52px; min-height:52px;
+    border:none; border-radius:12px; background:rgba(0,0,0,.65); color:#fff; font-size:20px; cursor:pointer; }
+  #presentExit { top:14px; right:14px; padding:10px 16px; font-size:17px; }
+  #presentPrev { left:14px; bottom:44px; } #presentNext { right:14px; bottom:44px; }
   #presentCounter { position:absolute; right:16px; bottom:12px; color:#fff; background:rgba(0,0,0,.55); padding:3px 10px; border-radius:10px; font-size:13px; }
   #presentNotes { display:none; position:absolute; left:16px; bottom:12px; max-width:55vw; max-height:35vh; overflow:auto; color:#fff; background:rgba(0,0,0,.7); padding:10px 14px; border-radius:6px; font-size:14px; white-space:pre-wrap; }
   #printArea { display:none; }
-  @media (max-width:900px) { .props { display:none; } .slide-list { width:130px; } .thumb .slide-surface { width:104px; height:58px; } }
+  @media (max-width:900px) { .main { flex-wrap:wrap; } .slide-list { width:110px; } .thumb .slide-surface { width:88px; height:50px; }
+    .props { order:3; width:100%; max-height:40vh; border-left:none; border-top:1px solid #c9c9d4; } }
+  .stage-holder .slide-surface, .stage-holder .el, .resize-handle { touch-action:none; }
+  .el-chart svg, .el-shape svg { pointer-events:none; }
+  @media (pointer:coarse) { .resize-handle { width:30px; height:30px; right:-15px; bottom:-15px; }
+    .toolbar button, .props button { min-height:40px; padding:8px 12px; } }
   @page { size:landscape; margin:0; }
   @media print {
     body > *:not(#printArea) { display:none !important; }
@@ -331,6 +340,9 @@ else init();
 <div class="status-bar"><span id="slideCounter"></span><span id="statusMsg"></span></div>
 
 <div id="presentOverlay">
+  <button id="presentExit" type="button" title="Exit presentation (Esc / Back)">✕ Exit</button>
+  <button id="presentPrev" type="button" title="Previous slide" aria-label="Previous slide">‹</button>
+  <button id="presentNext" type="button" title="Next slide" aria-label="Next slide">›</button>
   <div id="presentHolder"></div>
   <div id="presentNotes"></div>
   <div id="presentCounter"></div>
@@ -2419,8 +2431,8 @@ function renderProps() {
     : 'Nothing selected'));
   if (!node) {
     panel.appendChild(el('div', 'hint',
-      'Click an element to select it. Drag to move, drag the blue corner to resize. ' +
-      'Double-click text to edit it in place. Delete key removes the selection; ' +
+      'Tap or click an element to select it. Drag to move, drag the blue corner to resize. ' +
+      'Double-tap or double-click text to edit it. Chart data is edited below when a chart is selected. ' +
       'arrow keys nudge it.'));
     const slide = current();
     if (slide) {
@@ -2671,12 +2683,29 @@ function attachStageHandlers(surface) {
     function onUp() {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
       if (moved) markDirty();
-      if (moved || !wasSelected) renderAll();
+      renderAll();
+      if (!moved && node.type === 'text') {
+        const now = Date.now();
+        if (surface._lastTapId === node.id && now - (surface._lastTapAt || 0) < 450) {
+          surface._lastTapAt = 0;
+          const fresh = surface.querySelector('.el-text[data-id="' + node.id + '"]') ||
+            document.querySelector('#stageSurface .el-text[data-id="' + node.id + '"]');
+          if (fresh) fresh.dispatchEvent(new MouseEvent('dblclick', { bubbles:true }));
+        } else { surface._lastTapId = node.id; surface._lastTapAt = now; }
+      }
     }
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
-    if (!wasSelected) renderAll();
+    document.addEventListener('pointercancel', onUp);
+    try { surface.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (!wasSelected) {
+      // Do not renderAll() here: it would replace the element being dragged.
+      surface.querySelectorAll('.el.selected').forEach(n => n.classList.remove('selected'));
+      target.classList.add('selected');
+      renderProps();
+    }
     ev.preventDefault();
   });
   surface.addEventListener('dblclick', ev => {
@@ -2738,6 +2767,7 @@ function startPresent() {
   presentAnimStep = initialAnimStep(deck.slides[presentIndex]);
   const overlay = document.getElementById('presentOverlay');
   overlay.classList.add('open');
+  try { history.pushState({ presenting:true }, ''); } catch (e) {}
   renderPresent();
   if (overlay.requestFullscreen) overlay.requestFullscreen().catch(() => {});
 }
@@ -2893,6 +2923,12 @@ function init() {
     markDirty();
   });
   document.getElementById('presentOverlay').addEventListener('click', () => presentStep(1));
+  for (const [id, fn] of [['presentExit', () => stopPresent()],
+      ['presentPrev', () => presentStep(-1)], ['presentNext', () => presentStep(1)]]) {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', ev => { ev.stopPropagation(); fn(); });
+  }
+  window.addEventListener('popstate', () => { if (presenting) stopPresent(); });
   document.addEventListener('fullscreenchange', () => {
     if (presenting && !document.fullscreenElement) stopPresent();
   });
