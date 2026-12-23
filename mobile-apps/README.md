@@ -1,4 +1,4 @@
-# Lena Games + Lena Office — mobile productisation
+# LenaGames + LenaOffice — mobile productisation
 
 Built 22 Dec 2026 from Jeff's instruction: productise the HTML5 programs as
 Android and iOS store items; build now. Apple Developer/TestFlight/iOS
@@ -14,8 +14,8 @@ no subscription), per `~/workspace/your_files/mobile-steam-plan/PLAN.md`:
 
 | App | ID | Content | Model |
 |---|---|---|---|
-| Lena Games | `uk.co.lenaosteam.games` | 28 games in one navigator (search, categories, favourites, recent) | 8 free, one-off full unlock (`lena_games_full_unlock`) |
-| Lena Office | `uk.co.lenaosteam.office` | LenaWord/Sheet/Slides/Calc free; Draw/Math/Base Pro | one-off Pro unlock (`lena_office_pro_unlock`) |
+| LenaGames | `uk.co.lenaosteam.games` | 28 games in one grouped list (search only, no filters) | one bundle, every game just works — no unlock, no free/locked labels (Jeff, 23 Dec 2026) |
+| LenaOffice | `uk.co.lenaosteam.office` | LenaWord/Sheet/Slides/Calc free; Draw/Math/Base Pro | one-off Pro unlock (`lena_office_pro_unlock`) |
 
 - Store-safe renames applied in catalogue: Scrabble → **Word Board**.
   Swans (deleted) and Judge (removed from user lists) excluded.
@@ -61,7 +61,7 @@ the subscription until Jeff unfreezes it (gate above).
 2. Google Play developer account ($25 once); closed test **12 testers,
    14 continuous days** before production — recruit first, it is the long pole.
 3. IAP wiring + restore; privacy labels / data-safety: collects nothing.
-4. Lena Office: OOXML (.docx/.xlsx/.pptx) in/out is the gate before charging;
+4. LenaOffice: OOXML (.docx/.xlsx/.pptx) in/out is the gate before charging;
    ODF default already the pitch. Native file open/save via share sheet owed.
 5. FROZEN: Apple account, TestFlight on iPhone 12/iPads, submit both —
    only when a few products are ready, pipeline full of ideas, and Jeff
@@ -103,7 +103,7 @@ c683d00081df98332fda4f88818c5efdea12e95b19cadda56545fca2db29857a.
 Uploaded Drive LenaOSteam as *-2026-12-22b.apk, superseding email sent to Jeff.
 Jeff tablet retest remains release gate.
 
-## Lena Games launcher fix 22 Dec 2026 (late)
+## LenaGames launcher fix 22 Dec 2026 (late)
 Jeff tablet feedback: search found nothing; wanted a list with similar
 games in rounded-border boxes. Root cause: launcher fetched
 catalogue.json, and fetch() of a file:///android_asset/ URL is rejected
@@ -120,8 +120,8 @@ Drive LenaOSteam as lena-games-test-2026-12-22c.apk, emailed to Jeff.
 NOTE: lena-office/www/index.html has the same fetch() pattern and will
 need the same embedding fix before its next manual-shell APK.
 
-## Lena Office launcher fix 22 Dec 2026 (late)
-Same feedback/fix as Lena Games: search found nothing (same fetch()
+## LenaOffice launcher fix 22 Dec 2026 (late)
+Same feedback/fix as LenaGames: search found nothing (same fetch()
 file:///android_asset/ root cause). Catalogue embedded in
 lena-office/www/index.html (kept in step with catalogue.json by
 scripts/check-office-launcher.mjs, 25 checks), apps render as grouped

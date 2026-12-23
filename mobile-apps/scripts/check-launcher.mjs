@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lena Games launcher regression check (Jeff, 22 Dec 2026: "search doesn't
+// LenaGames launcher regression check (Jeff, 22 Dec 2026: "search doesn't
 // find anything"). Root cause was fetch("catalogue.json") from a file://
 // android_asset page, which Android WebView rejects; the catalogue is now
 // embedded in index.html. This check fails if the embedded copy drifts from
@@ -48,8 +48,7 @@ const ctx = vm.createContext({
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 vm.runInContext(script + `
 ;globalThis.__t = { items, visible, grouped, shelf, matches,
-  setQ: v => { document.getElementById("q").value = v; },
-  setCat: c => { cat = c; } };`, ctx);
+  setQ: v => { document.getElementById("q").value = v; } };`, ctx);
 const t = ctx.__t;
 
 check("embedded catalogue matches catalogue.json",
@@ -71,7 +70,8 @@ const cases = [
   ["golf", ["Crazy Golf", "Golf"]],
   ["bsd", ["Arithmetic", "Hangman", "Morse", "Robots", "Trek", "Wumpus"]],
   ["cards", ["Backgammon", "Chess", "Mahjong", "Solitaire"]], // Board & Cards shelf
-  ["free", catalogue.items.filter(i => i.free).map(i => i.title)],
+  ["free", []], // no free/locked labels any more (Jeff, 23 Dec 2026)
+  ["unlock", []],
   ["zzzz", []],
   ["", catalogue.items.map(i => i.title)],
 ];
@@ -84,7 +84,7 @@ for (const [q, want] of cases) {
 }
 
 // Grouping: every game in exactly one rounded box, shelves in order.
-t.setQ(""); t.setCat("All");
+t.setQ("");
 const groups = t.grouped(t.visible());
 const groupedTitles = groups.flatMap(([, g]) => g.map(i => i.title));
 check("grouping covers every game exactly once",
@@ -100,11 +100,11 @@ check("rendered markup: 6 group boxes, 28 game rows",
   (els.groups.innerHTML.match(/class="row"/g) || []).length === 28,
   els.count.textContent);
 
-// Category chip + search together.
-t.setCat("BSD Classics"); t.setQ("trek");
-check("category + search combine",
-  JSON.stringify(t.visible().map(i => i.title)) === '["Trek"]');
-t.setCat("All");
+// No store chrome: no unlock/free labels, no category filter chips.
+check("no one-off unlock / Play Free / filter chips in markup",
+  !/One-off unlock|class="free"|class="chips"|class="chip/.test(html));
+check("every row is just Play",
+  (els.groups.innerHTML.match(/>Play</g) || []).length === catalogue.items.length);
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nAll launcher checks passed");
 process.exit(failures ? 1 : 0);
