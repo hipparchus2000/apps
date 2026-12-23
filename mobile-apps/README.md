@@ -132,3 +132,22 @@ Lena ochre / Office white header. Rebuilt lena-office-test.apk
 versionCode 3 / 0.1.2-test, 580,409 bytes, sha256
 72d54fdd9708640d8440aab33f2a03acd88034cf265ad912ca2446bae269aad8,
 Drive LenaOSteam as lena-office-test-2026-12-22c.apk, emailed to Jeff.
+
+## OOXML gate slice 23 Dec 2026 (LenaWord .docx, LenaSheet .xlsx)
+Native save stays OpenDocument (.odt/.ods); OOXML is Export/Load.
+LenaWord: Export Word (.docx) + Load .docx — headings, paragraphs,
+bold/italic/underline/strike, bullet lists, tables, blockquote.
+LenaSheet: ⬇/⬆ XLSX buttons + Load .xlsx — all sheets, values,
+formulas with cached results, shared/inline strings on import.
+Charts/styles/conditional formats do not cross to .xlsx yet;
+LenaSlides .pptx not yet done — gate not fully closed.
+Verified headless: scripts/check-office-ooxml.mjs 24/24 (round-trips
++ importing LibreOffice-written .docx/.xlsx); LibreOffice 24.2 in VM
+converted our sample.docx→txt and sample.xlsx→csv correctly
+(formula =SUM evaluated 7), and sample.ods→csv (=B1*2 → 84).
+LenaBase .odb: own-parser round-trip Authors5/Books6/2 queries;
+LibreOffice desktop opening still NOT verified — VM LibreOffice has
+no Java bridge (no javaldx; embedded HSQLDB needs Java), so this
+needs a desktop LibreOffice+Java test.
+APK 0.1.8-test (versionCode 9) built locally, not emailed; Jeff's
+0.1.7 tablet test remains the release gate.

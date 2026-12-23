@@ -352,6 +352,8 @@ else init();
         <button onclick="importCSV()" title="Import a CSV file">⬆ CSV</button>
         <button onclick="exportODS()" title="Export as ODS (LibreOffice/OpenOffice spreadsheet, with formulas)">⬇ ODS</button>
         <button onclick="importODS()" title="Import an ODS spreadsheet (all sheets)">⬆ ODS</button>
+        <button onclick="exportXLSX()" title="Export as XLSX (Excel spreadsheet, with formulas)">⬇ XLSX</button>
+        <button onclick="importXLSX()" title="Import an XLSX spreadsheet (all sheets)">⬆ XLSX</button>
         <button onclick="printSheet()" title="Print">🖨 Print</button>
         <span class="sep"></span>
         <button id="btnUndo" onclick="undo()" title="Undo (Ctrl+Z)">↩ Undo</button>
@@ -5436,6 +5438,222 @@ async function importODSBuffer(buffer, fileName) {
         (notes.length ? ' (' + notes.join('; ') + ')' : ''));
     return parsed;
 }
+
+/* ============================================================
+   OOXML (.xlsx) export / import: gate before charging.
+   Hand-rolled, no library. Export: all sheets, values,
+   formulas with cached results, inline strings. Import:
+   shared/inline strings, numbers, booleans, formulas
+   (shared formulas degraded to cached value). Native save
+   stays .ods; .xlsx is Export/Import only. Charts, styles
+   and conditional formats do not cross yet (ODS keeps them).
+   ============================================================ */
+const XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xlsxSheetName(name, used) {
+    let n = String(name || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').trim() || 'Sheet';
+    n = n.slice(0, 31);
+    let base = n, k = 2;
+    while (used.has(n.toLowerCase())) { n = (base.slice(0, 28) + ' ' + k++); }
+    used.add(n.toLowerCase());
+    return n;
+}
+function buildXLSXEntries() {
+    syncActiveSheet();
+    recalculateAll();
+    const used = new Set();
+    const sheetXmls = sheets.map((sheet, si) => {
+        let rowsXml = '';
+        const usedR = usedRange(sheet.cells);
+        for (let r = 0; r <= Math.max(usedR.maxRow, 0); r++) {
+            let rowXml = '';
+            for (let c = 0; c <= Math.max(usedR.maxCol, 0); c++) {
+                const ref = getCellRef(r, c);
+                const cell = sheet.cells[ref] || blankCell();
+                const value = cell.value;
+                if (value === '' || value === null || value === undefined) continue;
+                const isFormula = typeof value === 'string' && value.charAt(0) === '=';
+                let typed;
+                try { typed = cellTypedValue(ref, si); }
+                catch (e) { typed = (e instanceof SheetError) ? e.code : '#VALUE!'; }
+                let inner = '';
+                if (isFormula) {
+                    const f = value.slice(1).replace(/!=/g, '<>');
+                    inner += '<f>' + xmlEscape(f) + '</f>';
+                    if (typeof typed === 'number' && isFinite(typed))
+                        inner += '<v>' + typed + '</v>';
+                    else if (typeof typed === 'boolean')
+                        inner += '<v>' + (typed ? 1 : 0) + '</v>';
+                    else if (typed !== null && typed !== undefined && typed !== '')
+                        inner = '<f>' + xmlEscape(f) + '</f><v>' +
+                            xmlEscape(String(typed)) + '</v>';
+                    const t = typeof typed === 'boolean' ? ' t="b"'
+                        : (typeof typed === 'string' && !isErrorValue(typed) ? ' t="str"'
+                        : (isErrorValue(typed) ? ' t="e"' : ''));
+                    rowXml += '<c r="' + ref + '"' + t + '>' + inner + '</c>';
+                } else if (typeof typed === 'number' && isFinite(typed)) {
+                    rowXml += '<c r="' + ref + '"><v>' + typed + '</v></c>';
+                } else if (typeof typed === 'boolean') {
+                    rowXml += '<c r="' + ref + '" t="b"><v>' + (typed ? 1 : 0) + '</v></c>';
+                } else if (isErrorValue(typed)) {
+                    rowXml += '<c r="' + ref + '" t="e"><v>' + xmlEscape(typed) + '</v></c>';
+                } else {
+                    rowXml += '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' +
+                        xmlEscape(String(typed === null || typed === undefined ? '' : typed)) +
+                        '</t></is></c>';
+                }
+            }
+            if (rowXml) rowsXml += '<row r="' + (r + 1) + '">' + rowXml + '</row>';
+        }
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+            '<sheetData>' + rowsXml + '</sheetData></worksheet>';
+    });
+    const names = sheets.map(s => xlsxSheetName(s.name, used));
+    const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+        names.map((n, i) => '<sheet name="' + xmlAttr(n) + '" sheetId="' + (i + 1) +
+            '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>';
+    const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        names.map((n, i) => '<Relationship Id="rId' + (i + 1) +
+            '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
+            'Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>';
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        names.map((n, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) +
+            '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
+        '</Types>';
+    const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>';
+    const entries = [
+        { name: '[Content_Types].xml', data: contentTypes },
+        { name: '_rels/.rels', data: rels },
+        { name: 'xl/workbook.xml', data: workbook },
+        { name: 'xl/_rels/workbook.xml.rels', data: wbRels }
+    ];
+    sheetXmls.forEach((xml, i) =>
+        entries.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: xml }));
+    return entries;
+}
+function buildXLSX() { return zipStore(buildXLSXEntries()); }
+function exportXLSX() {
+    const name = currentFileName.replace(/\.[^.]+$/, '') + '.xlsx';
+    downloadFile(name, buildXLSX(), XLSX_MIMETYPE);
+    setStatus('Exported ' + name);
+}
+function xlsxUnescape(s) {
+    return String(s).replace(/&#x([0-9a-fA-F]+);/g, (m, h) =>
+        String.fromCodePoint(parseInt(h, 16)))
+        .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(parseInt(d, 10)))
+        .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+function xlsxAttr(tag, name) {
+    const m = tag.match(new RegExp('\\b' + name.replace(':', '\\:') + '="([^"]*)"'));
+    return m ? xlsxUnescape(m[1]) : null;
+}
+async function parseXLSX(buffer) {
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    const entries = readZipDirectory(bytes);
+    const dec = new TextDecoder('utf-8');
+    const read = async (name) => entries.has(name)
+        ? dec.decode(await extractZipEntry(bytes, entries.get(name))) : null;
+    const workbookXml = await read('xl/workbook.xml');
+    if (!workbookXml) throw new Error('Not an .xlsx file (no xl/workbook.xml)');
+    const relsXml = await read('xl/_rels/workbook.xml.rels') || '';
+    const relTargets = {};
+    for (const m of relsXml.matchAll(/<Relationship\b[^>]*>/g)) {
+        const id = xlsxAttr(m[0], 'Id'), target = xlsxAttr(m[0], 'Target');
+        if (id && target) relTargets[id] = target.replace(/^\//, '')
+            .replace(/^xl\//, '');
+    }
+    let shared = [];
+    const sharedXml = await read('xl/sharedStrings.xml');
+    if (sharedXml) {
+        shared = [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m =>
+            [...m[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
+                .map(t => xlsxUnescape(t[1])).join(''));
+    }
+    const sheetTags = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)];
+    if (!sheetTags.length) throw new Error('XLSX workbook contains no sheets');
+    let truncated = false, untranslated = 0;
+    const sheetsOut = [];
+    for (let si = 0; si < sheetTags.length; si++) {
+        const name = xlsxAttr(sheetTags[si][0], 'name') || ('Sheet' + (si + 1));
+        const rid = xlsxAttr(sheetTags[si][0], 'r:id');
+        const target = (rid && relTargets[rid]) || ('worksheets/sheet' + (si + 1) + '.xml');
+        const xml = await read('xl/' + target) || await read(target);
+        if (!xml) throw new Error('XLSX sheet ' + name + ' is missing (' + target + ')');
+        const outCells = {};
+        for (const cm of xml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
+            const attrs = cm[1] !== undefined ? cm[1] : cm[3];
+            const inner = cm[2] || '';
+            const ref = xlsxAttr('<c' + attrs + '>', 'r');
+            const pos = ref ? parseCellRef(ref) : null;
+            if (!pos) continue;
+            if (pos.row >= ROWS || pos.col >= COLS) { truncated = true; continue; }
+            const t = xlsxAttr('<c' + attrs + '>', 't');
+            const fM = inner.match(/<f\b([^>]*)>([\s\S]*?)<\/f>/);
+            const vM = inner.match(/<v>([\s\S]*?)<\/v>/);
+            const v = vM ? xlsxUnescape(vM[1]) : null;
+            let value = '';
+            if (fM && xlsxUnescape(fM[2]).trim()) {
+                value = '=' + xlsxUnescape(fM[2]).trim();
+            } else if (t === 's') {
+                value = shared[parseInt(v, 10)] || '';
+            } else if (t === 'inlineStr') {
+                value = [...inner.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
+                    .map(x => xlsxUnescape(x[1])).join('');
+            } else if (t === 'b') {
+                value = (v === '1' || /^true$/i.test(v || '')) ? 'TRUE' : 'FALSE';
+            } else if (v !== null) {
+                value = v;
+            }
+            if (fM && !xlsxUnescape(fM[2]).trim()) untranslated++;
+            if (value !== '') outCells[getCellRef(pos.row, pos.col)] =
+                { value, format: {} };
+        }
+        sheetsOut.push({ name, cells: outCells, charts: [],
+            colWidths: new Array(COLS).fill(DEFAULT_COL_WIDTH),
+            merges: [], condFormats: [] });
+    }
+    return { sheets: sheetsOut, sheetCount: sheetsOut.length,
+             chartCount: 0, truncated, untranslated, namedRanges: {} };
+}
+async function importXLSXBuffer(buffer, fileName) {
+    const parsed = await parseXLSX(buffer);
+    pushUndo();
+    loadStateData({ sheets: parsed.sheets, namedRanges: {}, activeSheet: 0,
+                    fileName: fileName ? nativeFileName(fileName) : null });
+    markDirty();
+    selectCell(0, 0, false);
+    const notes = [];
+    if (parsed.sheetCount > 1) notes.push(parsed.sheetCount + ' sheets');
+    if (parsed.truncated) notes.push('truncated to ' + COLS + '×' + ROWS + ' grid');
+    if (parsed.untranslated)
+        notes.push(parsed.untranslated + ' shared formula(s) kept as cached values');
+    setStatus('Imported ' + (fileName || 'XLSX file') +
+        (notes.length ? ' (' + notes.join('; ') + ')' : ''));
+    return parsed;
+}
+function importXLSX() {
+    pickFile('.xlsx,' + XLSX_MIMETYPE, (file) => {
+        if (!confirmOverwrite('Importing this XLSX file')) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            importXLSXBuffer(reader.result, file.name)
+                .catch(err => alert('Error importing XLSX file: ' + err.message));
+        };
+        reader.readAsArrayBuffer(file);
+    });
+}
+
 function importODS() {
     pickFile('.ods,application/vnd.oasis.opendocument.spreadsheet', (file) => {
         if (!confirmOverwrite('Importing this ODS file')) return;
@@ -5461,9 +5679,18 @@ async function saveSpreadsheet() {
     setStatus('Saved ' + currentFileName);
 }
 function loadSpreadsheet() {
-    pickFile('.jsheet,.json,.csv,.ods,application/json,text/csv,' +
+    pickFile('.jsheet,.json,.csv,.ods,.xlsx,application/json,text/csv,' +
              'application/vnd.oasis.opendocument.spreadsheet', (file) => {
         if (!confirmOverwrite('Loading this file')) return;
+        if (/\.xlsx$/i.test(file.name)) {
+            const xlsxReader = new FileReader();
+            xlsxReader.onload = () => {
+                importXLSXBuffer(xlsxReader.result, file.name)
+                    .catch(err => alert('Error loading file: ' + err.message));
+            };
+            xlsxReader.readAsArrayBuffer(file);
+            return;
+        }
         if (/\.ods$/i.test(file.name)) {
             const odsReader = new FileReader();
             odsReader.onload = () => {
@@ -6341,6 +6568,7 @@ window.SheetApp = {
     serializeState, nativeFileName, getChartData, formatNumber, trimNumber, ROWS, COLS,
     buildODS, buildODSEntries, buildODSCompressed, exportODS,
     parseODS, parseODSContent, parseODSChart, importODSBuffer,
+    buildXLSX, buildXLSXEntries, exportXLSX, parseXLSX, importXLSXBuffer,
     formulaToODF, formulaFromODF, parseRangeString, normalizeRangeString,
     dateToSerial, serialToParts, parseDateLiteral, formatDateSerial,
     loadStateData, sheetIsEmpty, workbookIsEmpty,
