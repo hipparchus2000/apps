@@ -151,3 +151,21 @@ no Java bridge (no javaldx; embedded HSQLDB needs Java), so this
 needs a desktop LibreOffice+Java test.
 APK 0.1.8-test (versionCode 9) built locally, not emailed; Jeff's
 0.1.7 tablet test remains the release gate.
+
+## OOXML gate closed 23 Dec 2026 (Jeff: do apps outstanding)
+Native save stays OpenDocument (.odt/.ods/.odp/.odb); OOXML is Export/Load.
+LenaSlides: Export/Load .pptx — text/bullets/shapes/images/tables/native
+charts/notes/transitions, bounded import, external rels never fetched.
+LenaSheet .xlsx now carries styles, conditional formats and native
+bar/line/pie charts both ways. LenaWord .docx now carries hyperlinks
+(http/https/mailto only) and png/jpeg/gif images both ways; SVG is
+placeholder/skipped honestly. LenaBase .odb: HSQLDB script now ASCII
+\u-escaped (raw UTF-8 corrupted in HSQLDB 1.8), LO-form content.xml/
+manifest/properties, identity PKs; verified with real HSQLDB 1.8.0.10
+on Java 21. Desktop LibreOffice+Base+Java opening still NOT verified:
+VM LibreOffice is nogui without Base/javaldx/hsqldb jar.
+Headless checks: slides pptx 81, sheet xlsx2 58 (with LO rewrite),
+word docx2 48, base odb 47, office ooxml 21 — all pass; LibreOffice
+24.2 round-trips verified for pptx/xlsx/docx. Mobile content resynced
+from office/. Jeff tablet test remains the release gate; no charging
+decision taken here.

@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Single-file presentation slides with themes, speaker notes, present mode and OpenDocument (.odp) import/export">
+<meta name="description" content="Single-file presentation slides with themes, speaker notes, present mode, OpenDocument (.odp) native format and PowerPoint (.pptx) import/export">
 <meta name="theme-color" content="#7d3c98">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Slides">
@@ -290,8 +290,9 @@ else init();
   <input type="text" id="deckTitle" title="Deck title" aria-label="Deck title">
   <span id="dirtyDot" title="Unsaved changes (autosaved locally)">●</span>
   <button id="btnNew" title="New deck">New</button>
-  <button id="btnOpen" title="Open .odp (legacy files also open)">Open…</button>
-  <button id="btnSave" title="Save OpenDocument .odp">Save .odp</button>
+  <button id="btnOpen" title="Open .odp or .pptx (legacy files also open)">Open…</button>
+  <button id="btnSave" title="Save OpenDocument .odp (native format)">Save .odp</button>
+  <button id="btnExportPptx" title="Export PowerPoint .pptx">Export .pptx</button>
   <button id="btnPrint" title="Print / PDF, one slide per page">Print/PDF</button>
   <div class="sep"></div>
   <button id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
@@ -320,7 +321,7 @@ else init();
   <button id="btnClearBg" title="Use theme background for this slide">Theme bg</button>
   <div class="sep"></div>
   <button id="btnPresent" title="Present (fullscreen)">▶ Present</button>
-  <input type="file" id="fileInput" accept=".jslides,.json,.odp,application/json,application/vnd.oasis.opendocument.presentation" hidden>
+  <input type="file" id="fileInput" accept=".jslides,.json,.odp,.pptx,application/json,application/vnd.oasis.opendocument.presentation,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
   <input type="file" id="imageInput" accept="image/*" hidden>
 </div>
 
@@ -330,7 +331,7 @@ else init();
     <div class="stage-holder" id="stageHolder"></div>
     <div class="notes-box">
       <label for="notesText">Speaker notes</label>
-      <textarea id="notesText" placeholder="Notes for this slide (exported to .odp, press N while presenting)"></textarea>
+      <textarea id="notesText" placeholder="Notes for this slide (exported to .odp/.pptx, press N while presenting)"></textarea>
     </div>
   </div>
   <div class="props" id="propsPanel"></div>
@@ -355,7 +356,8 @@ else init();
    No libraries, no eval. Text/shape/image/table/chart elements
    (bar/line/pie, TSV-edited, SVG-rendered). Native .jslides
    JSON; hand-rolled
-   OpenDocument (.odp) zip+XML import/export (mimetype stored
+   OpenDocument (.odp, native) and PowerPoint (.pptx, export/
+   import only) zip+XML import/export (mimetype stored
    first, other entries deflated via CompressionStream with a
    stored fallback; reader via central directory +
    DecompressionStream), following the pattern in sheet.html.
@@ -2084,6 +2086,1189 @@ async function parseODP(bytes) {
 }
 
 /* ============================================================
+   PPTX (OOXML PresentationML) export/import. Native format
+   stays .odp; .pptx is Export/Import only, like .docx/.xlsx
+   in the other LenaOffice apps. Hand-rolled zip+XML on the
+   same helpers as ODP: text (title/body placeholders, bullets),
+   shapes (rect/ellipse/line/arrow, fill+line, flips), images
+   (data-URI media parts), tables (a:tbl) and charts as native
+   DrawingML chart parts (c:chartSpace with cached categories/
+   values, so no embedded workbook is needed to render).
+   Backgrounds (solid/gradient), speaker notes and fade/push/
+   wipe transitions are carried too. Entrance animations are
+   not exported. Import is bounded (PPTX_LIMITS), rejects
+   non-presentation packages, never fetches external
+   relationships, and validates every relationship target
+   stays inside the package.
+   Geometry: 960x540 logical units = 10in x 5.625in, so
+   1 unit = 9525 EMU and font pt = px * 72/96.
+   ============================================================ */
+const PPTX_MIMETYPE =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const PPTX_LIMITS = {
+  slides: 500, elementsPerSlide: 1000, textChars: 20000,
+  totalTextChars: 5000000, zipEntries: 2000,
+  zipEntryBytes: 32 * 1024 * 1024, zipTotalBytes: 128 * 1024 * 1024,
+  xmlBytes: 16 * 1024 * 1024, imageBytes: 16 * 1024 * 1024,
+  groupDepth: 10
+};
+const PPTX_EMU = 9525;               // EMU per logical unit
+const PPTX_NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+const PPTX_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+
+function pptxHex(color) {
+  return validColor(color, '#000000').slice(1).toUpperCase();
+}
+function pptxSolidFill(color) {
+  return '<a:solidFill><a:srgbClr val="' + pptxHex(color) + '"/></a:solidFill>';
+}
+function pptxLineXML(stroke, strokeWidth, arrow) {
+  if (!strokeWidth || strokeWidth <= 0) return '<a:ln><a:noFill/></a:ln>';
+  return '<a:ln w="' + Math.max(1, Math.round(strokeWidth * PPTX_EMU)) + '">' +
+    pptxSolidFill(stroke) +
+    (arrow ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '') + '</a:ln>';
+}
+function pptxXfrm(el, flip) {
+  return '<a:xfrm' + (flip && el.flipX ? ' flipH="1"' : '') +
+    (flip && el.flipY ? ' flipV="1"' : '') + '>' +
+    '<a:off x="' + Math.round(el.x * PPTX_EMU) + '" y="' +
+    Math.round(el.y * PPTX_EMU) + '"/>' +
+    '<a:ext cx="' + Math.max(1, Math.round(el.w * PPTX_EMU)) + '" cy="' +
+    Math.max(1, Math.round(el.h * PPTX_EMU)) + '"/></a:xfrm>';
+}
+function pptxRunProps(el) {
+  return ' lang="en-GB" sz="' + Math.round(el.fontSize * 75) + '"' +
+    (el.bold ? ' b="1"' : '') + (el.italic ? ' i="1"' : '') + ' dirty="0"';
+}
+function pptxTextBody(el) {
+  const algn = { left:'l', center:'ctr', right:'r', justify:'just' }[el.align] || 'l';
+  const paras = String(el.text).split('\n').map(line => {
+    const bullet = line.match(/^(\s*)•\s?(.*)$/);
+    const lvl = bullet ? Math.min(4, Math.floor(bullet[1].length / 2)) : 0;
+    const text = bullet ? bullet[2] : line;
+    const pPr = '<a:pPr lvl="' + lvl + '" algn="' + algn + '">' +
+      (bullet ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>'
+              : '<a:buNone/>') + '</a:pPr>';
+    if (!text)
+      return '<a:p>' + pPr + '<a:endParaRPr' + pptxRunProps(el) + '>' +
+        pptxSolidFill(el.color) + '</a:endParaRPr></a:p>';
+    return '<a:p>' + pPr + '<a:r><a:rPr' + pptxRunProps(el) + '>' +
+      pptxSolidFill(el.color) +
+      '<a:latin typeface="Calibri"/></a:rPr><a:t>' + xmlEscape(text) +
+      '</a:t></a:r></a:p>';
+  }).join('');
+  return '<a:txBody><a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr>' +
+    '<a:lstStyle/>' + paras + '</a:txBody>';
+}
+function pptxChartXML(el) {
+  const cats = el.categories;
+  const series = el.chartType === 'pie' ? el.series.slice(0, 1) : el.series;
+  const strCache = values => '<c:strCache><c:ptCount val="' + values.length +
+    '"/>' + values.map((v, i) => '<c:pt idx="' + i + '"><c:v>' +
+      xmlEscape(v) + '</c:v></c:pt>').join('') + '</c:strCache>';
+  const serXML = series.map((s, si) => {
+    const col = String.fromCharCode(66 + si);   // B, C, ... (A = categories)
+    let xml = '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' +
+      '<c:tx><c:strRef><c:f>Sheet1!$' + col + '$1</c:f>' +
+      strCache([s.name]) + '</c:strRef></c:tx>';
+    if (el.chartType === 'pie') {
+      xml += cats.map((cat, ci) => '<c:dPt><c:idx val="' + ci + '"/><c:spPr>' +
+        pptxSolidFill(CHART_COLORS[ci % CHART_COLORS.length]) +
+        '<a:ln w="19050">' + pptxSolidFill('#ffffff') + '</a:ln></c:spPr></c:dPt>').join('');
+    } else if (el.chartType === 'line') {
+      xml += '<c:spPr><a:ln w="28575">' + pptxSolidFill(s.color) +
+        '</a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="7"/>' +
+        '<c:spPr>' + pptxSolidFill(s.color) + '<a:ln>' +
+        pptxSolidFill(s.color) + '</a:ln></c:spPr></c:marker>';
+    } else {
+      xml += '<c:spPr>' + pptxSolidFill(s.color) + '<a:ln>' +
+        pptxSolidFill(s.color) + '</a:ln></c:spPr>';
+    }
+    xml += '<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$' + (cats.length + 1) +
+      '</c:f>' + strCache(cats) + '</c:strRef></c:cat>' +
+      '<c:val><c:numRef><c:f>Sheet1!$' + col + '$2:$' + col + '$' +
+      (cats.length + 1) + '</c:f><c:numCache><c:formatCode>General</c:formatCode>' +
+      '<c:ptCount val="' + cats.length + '"/>' +
+      s.values.map((v, i) => '<c:pt idx="' + i + '"><c:v>' +
+        String(isFinite(v) ? v : 0) + '</c:v></c:pt>').join('') +
+      '</c:numCache></c:numRef></c:val>';
+    if (el.chartType === 'line') xml += '<c:smooth val="0"/>';
+    return xml + '</c:ser>';
+  }).join('');
+  let plot = '';
+  if (el.chartType === 'pie') {
+    plot = '<c:pieChart><c:varyColors val="1"/>' + serXML +
+      '<c:firstSliceAng val="0"/></c:pieChart>';
+  } else if (el.chartType === 'line') {
+    plot = '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>' +
+      serXML + '<c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>';
+  } else {
+    plot = '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>' +
+      '<c:varyColors val="0"/>' + serXML +
+      '<c:gapWidth val="100"/><c:overlap val="-10"/>' +
+      '<c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>';
+  }
+  const axes = el.chartType === 'pie' ? '' :
+    '<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/>' +
+    '</c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="222222222"/>' +
+    '<c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>' +
+    '<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/>' +
+    '</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>' +
+    '<c:numFmt formatCode="General" sourceLinked="1"/>' +
+    '<c:crossAx val="111111111"/><c:crosses val="autoZero"/></c:valAx>';
+  const title = el.title
+    ? '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>' +
+      '<a:defRPr/></a:pPr><a:r><a:rPr lang="en-GB"/><a:t>' +
+      xmlEscape(el.title) + '</a:t></a:r></a:p></c:rich></c:tx>' +
+      '<c:layout/><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>'
+    : '<c:autoTitleDeleted val="1"/>';
+  const legend = (el.chartType === 'pie' || series.length > 1)
+    ? '<c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend>'
+    : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<c:date1904 val="0"/><c:lang val="en-GB"/><c:roundedCorners val="0"/>' +
+    '<c:style val="2"/><c:chart>' + title +
+    '<c:plotArea><c:layout/>' + plot + axes + '</c:plotArea>' + legend +
+    '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+}
+function pptxRelsXML(rels) {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    rels.map(r => '<Relationship Id="' + r.id + '" Type="' + r.type +
+      '" Target="' + xmlAttr(r.target) + '"/>').join('') + '</Relationships>';
+}
+const PPTX_EMPTY_SPTREE = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/>' +
+  '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm>' +
+  '<a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/>' +
+  '<a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree>';
+function pptxThemeXML() {
+  const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  const ln = '<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/>' +
+    '</a:solidFill></a:ln>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'name="LenaSlides"><a:themeElements>' +
+    '<a:clrScheme name="LenaSlides">' +
+    '<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>' +
+    '<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>' +
+    '<a:dk2><a:srgbClr val="44546A"/></a:dk2>' +
+    '<a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>' +
+    '<a:accent1><a:srgbClr val="7D3C98"/></a:accent1>' +
+    '<a:accent2><a:srgbClr val="2980B9"/></a:accent2>' +
+    '<a:accent3><a:srgbClr val="27AE60"/></a:accent3>' +
+    '<a:accent4><a:srgbClr val="E67E22"/></a:accent4>' +
+    '<a:accent5><a:srgbClr val="C0392B"/></a:accent5>' +
+    '<a:accent6><a:srgbClr val="16A085"/></a:accent6>' +
+    '<a:hlink><a:srgbClr val="0563C1"/></a:hlink>' +
+    '<a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme>' +
+    '<a:fontScheme name="LenaSlides"><a:majorFont>' +
+    '<a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/>' +
+    '</a:majorFont><a:minorFont><a:latin typeface="Calibri"/>' +
+    '<a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>' +
+    '<a:fmtScheme name="LenaSlides"><a:fillStyleLst>' + fill + fill + fill +
+    '</a:fillStyleLst><a:lnStyleLst>' + ln + ln + ln + '</a:lnStyleLst>' +
+    '<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle>' +
+    '<a:effectStyle><a:effectLst/></a:effectStyle>' +
+    '<a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>' +
+    '<a:bgFillStyleLst>' + fill + fill + fill + '</a:bgFillStyleLst>' +
+    '</a:fmtScheme></a:themeElements></a:theme>';
+}
+function pptxMasterXML() {
+  const style = sz => '<p:lvl1pPr><a:defRPr sz="' + sz + '"/></p:lvl1pPr>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<p:sldMaster ' + PPTX_NS + '><p:cSld><p:bg><p:bgPr>' +
+    pptxSolidFill('#ffffff') + '<a:effectLst/></p:bgPr></p:bg>' +
+    PPTX_EMPTY_SPTREE + '</p:cSld>' +
+    '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" ' +
+    'accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" ' +
+    'accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
+    '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/>' +
+    '</p:sldLayoutIdLst><p:txStyles>' +
+    '<p:titleStyle>' + style(4400) + '</p:titleStyle>' +
+    '<p:bodyStyle>' + style(2400) + '</p:bodyStyle>' +
+    '<p:otherStyle>' + style(1800) + '</p:otherStyle>' +
+    '</p:txStyles></p:sldMaster>';
+}
+function pptxNotesMasterXML() {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<p:notesMaster ' + PPTX_NS + '><p:cSld>' + PPTX_EMPTY_SPTREE +
+    '</p:cSld>' +
+    '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" ' +
+    'accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" ' +
+    'accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
+    '<p:notesStyle><a:lvl1pPr><a:defRPr sz="1200"/></a:lvl1pPr></p:notesStyle>' +
+    '</p:notesMaster>';
+}
+function buildPPTXEntries(d) {
+  d = normalizeDeck(d || deck);
+  const theme = themeById(d.theme);
+  const media = [];        // {path, ext, bytes}
+  const charts = [];       // {path, xml}
+  const notesParts = [];   // {path, xml, slideIndex}
+  const slideParts = [];   // {xml, rels:[{id,type,target}]}
+  const extsUsed = new Set();
+
+  function backgroundXML(slide) {
+    if (slide.background)
+      return '<p:bg><p:bgPr>' + pptxSolidFill(slide.background) +
+        '<a:effectLst/></p:bgPr></p:bg>';
+    if (theme.bg2) {
+      // CSS angle (0=up, clockwise) -> DrawingML lin angle (0=right).
+      const ang = Math.round((((theme.angle - 90) % 360) + 360) % 360 * 60000);
+      return '<p:bg><p:bgPr><a:gradFill rotWithShape="1"><a:gsLst>' +
+        '<a:gs pos="0"><a:srgbClr val="' + pptxHex(theme.bg) + '"/></a:gs>' +
+        '<a:gs pos="100000"><a:srgbClr val="' + pptxHex(theme.bg2) +
+        '"/></a:gs></a:gsLst><a:lin ang="' + ang + '" scaled="1"/></a:gradFill>' +
+        '<a:effectLst/></p:bgPr></p:bg>';
+    }
+    return '<p:bg><p:bgPr>' + pptxSolidFill(theme.bg) +
+      '<a:effectLst/></p:bgPr></p:bg>';
+  }
+  function tableXML(el, id) {
+    const cols = el.rows[0].length;
+    const colW = Math.round(el.w * PPTX_EMU / cols);
+    const rowH = Math.round(el.h * PPTX_EMU / el.rows.length);
+    const cell = (text, r) => {
+      const head = el.header && r === 0;
+      const paras = String(text).split('\n').map(line =>
+        '<a:p><a:pPr algn="l"><a:buNone/></a:pPr>' +
+        (line ? '<a:r><a:rPr lang="en-GB" sz="' +
+          Math.round(el.fontSize * 75) + '"' + (head ? ' b="1"' : '') +
+          ' dirty="0">' + pptxSolidFill(head ? '#ffffff' : el.color) +
+          '<a:latin typeface="Calibri"/></a:rPr><a:t>' + xmlEscape(line) +
+          '</a:t></a:r>' : '') + '</a:p>').join('');
+      return '<a:tc><a:txBody><a:bodyPr wrap="square"><a:normAutofit/>' +
+        '</a:bodyPr><a:lstStyle/>' + paras + '</a:txBody>' +
+        '<a:tcPr marL="91440" marR="91440" marT="45720" marB="45720" anchor="t">' +
+        pptxSolidFill(head ? el.headerFill : el.fill) + '</a:tcPr></a:tc>';
+    };
+    return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id +
+      '" name="Table ' + id + '"/><p:cNvGraphicFramePr>' +
+      '<a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/>' +
+      '</p:nvGraphicFramePr>' + pptxXfrm(el, false).replace('a:xfrm', 'p:xfrm')
+        .replace('/a:xfrm', '/p:xfrm') +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/' +
+      'drawingml/2006/table"><a:tbl><a:tblPr firstRow="' +
+      (el.header ? '1' : '0') + '" bandRow="0"><a:tableStyleId>' +
+      '{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}</a:tableStyleId></a:tblPr>' +
+      '<a:tblGrid>' + ('<a:gridCol w="' + colW + '"/>').repeat(cols) +
+      '</a:tblGrid>' + el.rows.map((row, r) => '<a:tr h="' + rowH + '">' +
+        row.map(c => cell(c, r)).join('') + '</a:tr>').join('') +
+      '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+  }
+
+  d.slides.forEach((slide, si) => {
+    const rels = [{ id:'rId1', type: PPTX_REL + 'slideLayout',
+      target:'../slideLayouts/slideLayout1.xml' }];
+    let relSeq = 1, shapeSeq = 1;
+    let titleSeen = false, bodySeen = false;
+    const shapes = [];
+    for (const el of slide.elements) {
+      const id = ++shapeSeq;
+      if (el.type === 'text') {
+        let ph = '';
+        if (el.role === 'title' && !titleSeen) {
+          ph = '<p:ph type="title"/>'; titleSeen = true;
+        } else if (el.role !== 'title' && !bodySeen) {
+          ph = '<p:ph type="body" idx="1"/>'; bodySeen = true;
+        }
+        shapes.push('<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' +
+          (el.role === 'title' ? 'Title' : 'TextBox') + ' ' + id + '"/>' +
+          '<p:cNvSpPr' + (ph ? '' : ' txBox="1"') + '/><p:nvPr>' + ph +
+          '</p:nvPr></p:nvSpPr><p:spPr>' + pptxXfrm(el, false) +
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>' +
+          '<a:ln><a:noFill/></a:ln></p:spPr>' + pptxTextBody(el) + '</p:sp>');
+      } else if (el.type === 'shape' &&
+                 (el.shape === 'line' || el.shape === 'arrow')) {
+        shapes.push('<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id +
+          '" name="' + (el.shape === 'arrow' ? 'Arrow' : 'Line') + ' ' + id +
+          '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>' +
+          pptxXfrm(el, true) +
+          '<a:prstGeom prst="line"><a:avLst/></a:prstGeom>' +
+          pptxLineXML(el.stroke, Math.max(1, el.strokeWidth),
+            el.shape === 'arrow') + '</p:spPr></p:cxnSp>');
+      } else if (el.type === 'shape') {
+        shapes.push('<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' +
+          (el.shape === 'ellipse' ? 'Oval' : 'Rectangle') + ' ' + id +
+          '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
+          pptxXfrm(el, false) + '<a:prstGeom prst="' +
+          (el.shape === 'ellipse' ? 'ellipse' : 'rect') +
+          '"><a:avLst/></a:prstGeom>' + pptxSolidFill(el.fill) +
+          pptxLineXML(el.stroke, el.strokeWidth, false) +
+          '</p:spPr></p:sp>');
+      } else if (el.type === 'image') {
+        const m = el.src.match(/^data:([^;]+);base64,([\s\S]*)$/);
+        const mime = m ? m[1] : 'image/png';
+        const ext = IMAGE_MIME_EXT[mime] || 'png';
+        const name = 'image' + (media.length + 1) + '.' + ext;
+        media.push({ path:'ppt/media/' + name, ext: ext,
+          bytes: base64ToBytes(m ? m[2] : '') });
+        extsUsed.add(ext);
+        const rid = 'rId' + (++relSeq);
+        rels.push({ id: rid, type: PPTX_REL + 'image',
+          target:'../media/' + name });
+        shapes.push('<p:pic><p:nvPicPr><p:cNvPr id="' + id +
+          '" name="Picture ' + id + '" descr="' + xmlAttr(el.alt || '') +
+          '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>' +
+          '<p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' + rid +
+          '"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>' +
+          pptxXfrm(el, false) +
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>');
+      } else if (el.type === 'table') {
+        shapes.push(tableXML(el, id));
+      } else if (el.type === 'chart') {
+        const name = 'chart' + (charts.length + 1) + '.xml';
+        charts.push({ path:'ppt/charts/' + name, xml: pptxChartXML(el) });
+        const rid = 'rId' + (++relSeq);
+        rels.push({ id: rid, type: PPTX_REL + 'chart',
+          target:'../charts/' + name });
+        shapes.push('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id +
+          '" name="Chart ' + id + '"/><p:cNvGraphicFramePr>' +
+          '<a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/>' +
+          '</p:nvGraphicFramePr>' +
+          pptxXfrm(el, false).replace('a:xfrm', 'p:xfrm')
+            .replace('/a:xfrm', '/p:xfrm') +
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/' +
+          'drawingml/2006/chart"><c:chart xmlns:c="http://schemas.' +
+          'openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.' +
+          'openxmlformats.org/officeDocument/2006/relationships" r:id="' +
+          rid + '"/></a:graphicData></a:graphic></p:graphicFrame>');
+      }
+    }
+    let transition = '';
+    if (slide.transition) {
+      const inner = { fade:'<p:fade thruBlk="1"/>',
+        push:'<p:push dir="l"/>', wipe:'<p:wipe dir="r"/>',
+        dissolve:'<p:fade thruBlk="1"/>' }[slide.transition.effect];
+      if (inner) transition = '<p:transition spd="med" dur="' +
+        Math.round(slide.transition.duration) + '">' + inner +
+        '</p:transition>';
+    }
+    const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<p:sld ' + PPTX_NS + '><p:cSld>' + backgroundXML(slide) +
+      '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/>' +
+      '<p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/>' +
+      '<a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/>' +
+      '</a:xfrm></p:grpSpPr>' + shapes.join('') + '</p:spTree></p:cSld>' +
+      '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' + transition +
+      '</p:sld>';
+    if (slide.notes.trim()) {
+      const nName = 'notesSlide' + (notesParts.length + 1) + '.xml';
+      const rid = 'rId' + (++relSeq);
+      rels.push({ id: rid, type: PPTX_REL + 'notesSlide',
+        target:'../notesSlides/' + nName });
+      const notesEl = { text: slide.notes, fontSize: 16, bold:false,
+        italic:false, color:'#000000', align:'left' };
+      notesParts.push({ path:'ppt/notesSlides/' + nName, slideIndex: si,
+        xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+          '<p:notes ' + PPTX_NS + '><p:cSld><p:spTree>' +
+          '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/>' +
+          '</p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/>' +
+          '<a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/>' +
+          '<a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' +
+          '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/>' +
+          '<p:cNvSpPr/><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr>' +
+          '<p:spPr><a:xfrm><a:off x="685800" y="1143000"/>' +
+          '<a:ext cx="5486400" cy="3086100"/></a:xfrm></p:spPr></p:sp>' +
+          '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/>' +
+          '<p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>' +
+          '<p:spPr><a:xfrm><a:off x="685800" y="4368800"/>' +
+          '<a:ext cx="5486400" cy="3600450"/></a:xfrm></p:spPr>' +
+          pptxTextBody(notesEl) + '</p:sp></p:spTree></p:cSld>' +
+          '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>' });
+    }
+    slideParts.push({ xml: xml, rels: rels });
+  });
+
+  const hasNotes = notesParts.length > 0;
+  const presRels = [
+    { id:'rId1', type: PPTX_REL + 'slideMaster',
+      target:'slideMasters/slideMaster1.xml' },
+    { id:'rId2', type: PPTX_REL + 'theme', target:'theme/theme1.xml' }];
+  if (hasNotes)
+    presRels.push({ id:'rId3', type: PPTX_REL + 'notesMaster',
+      target:'notesMasters/notesMaster1.xml' });
+  const slideIds = slideParts.map((sp, i) => {
+    const rid = 'rId' + (presRels.length + 1);
+    presRels.push({ id: rid, type: PPTX_REL + 'slide',
+      target:'slides/slide' + (i + 1) + '.xml' });
+    return '<p:sldId id="' + (256 + i) + '" r:id="' + rid + '"/>';
+  }).join('');
+  const presentationXML = '<?xml version="1.0" encoding="UTF-8" ' +
+    'standalone="yes"?>\n<p:presentation ' + PPTX_NS + '>' +
+    '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/>' +
+    '</p:sldMasterIdLst>' +
+    (hasNotes ? '<p:notesMasterIdLst><p:notesMasterId r:id="rId3"/>' +
+      '</p:notesMasterIdLst>' : '') +
+    '<p:sldIdLst>' + slideIds + '</p:sldIdLst>' +
+    '<p:sldSz cx="' + (SLIDE_W * PPTX_EMU) + '" cy="' +
+    (SLIDE_H * PPTX_EMU) + '" type="screen16x9"/>' +
+    '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
+  const layoutXML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<p:sldLayout ' + PPTX_NS + ' type="blank" preserve="1"><p:cSld ' +
+    'name="Blank">' + PPTX_EMPTY_SPTREE + '</p:cSld>' +
+    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
+  const coreXML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/' +
+    'package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/' +
+    'elements/1.1/"><dc:title>' + xmlEscape(d.title) + '</dc:title>' +
+    '<dc:creator>LenaSlides</dc:creator></cp:coreProperties>';
+  const appXML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/' +
+    '2006/extended-properties"><Application>LenaSlides</Application>' +
+    '<Slides>' + slideParts.length + '</Slides></Properties>';
+
+  const ctBase = 'application/vnd.openxmlformats-officedocument.';
+  const overrides = [
+    ['/ppt/presentation.xml', ctBase + 'presentationml.presentation.main+xml'],
+    ['/ppt/slideMasters/slideMaster1.xml', ctBase + 'presentationml.slideMaster+xml'],
+    ['/ppt/slideLayouts/slideLayout1.xml', ctBase + 'presentationml.slideLayout+xml'],
+    ['/ppt/theme/theme1.xml', ctBase + 'theme+xml'],
+    ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml'],
+    ['/docProps/app.xml', ctBase + 'extended-properties+xml']];
+  if (hasNotes) overrides.push(['/ppt/notesMasters/notesMaster1.xml',
+    ctBase + 'presentationml.notesMaster+xml']);
+  slideParts.forEach((sp, i) => overrides.push(
+    ['/ppt/slides/slide' + (i + 1) + '.xml',
+     ctBase + 'presentationml.slide+xml']));
+  notesParts.forEach(np => overrides.push(['/' + np.path,
+    ctBase + 'presentationml.notesSlide+xml']));
+  charts.forEach(c => overrides.push(['/' + c.path,
+    ctBase + 'drawingml.chart+xml']));
+  const imgCT = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg',
+    gif:'image/gif', bmp:'image/bmp', webp:'image/webp', svg:'image/svg+xml' };
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-' +
+    'package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    [...extsUsed].map(ext => '<Default Extension="' + ext +
+      '" ContentType="' + (imgCT[ext] || 'application/octet-stream') +
+      '"/>').join('') +
+    overrides.map(o => '<Override PartName="' + o[0] + '" ContentType="' +
+      o[1] + '"/>').join('') + '</Types>';
+
+  const entries = [
+    { name:'[Content_Types].xml', data: contentTypes },
+    { name:'_rels/.rels', data: pptxRelsXML([
+      { id:'rId1', type: PPTX_REL + 'officeDocument',
+        target:'ppt/presentation.xml' },
+      { id:'rId2', type: 'http://schemas.openxmlformats.org/package/2006/' +
+          'relationships/metadata/core-properties',
+        target:'docProps/core.xml' },
+      { id:'rId3', type: PPTX_REL + 'extended-properties',
+        target:'docProps/app.xml' }]) },
+    { name:'docProps/core.xml', data: coreXML },
+    { name:'docProps/app.xml', data: appXML },
+    { name:'ppt/presentation.xml', data: presentationXML },
+    { name:'ppt/_rels/presentation.xml.rels', data: pptxRelsXML(presRels) },
+    { name:'ppt/slideMasters/slideMaster1.xml', data: pptxMasterXML() },
+    { name:'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+      data: pptxRelsXML([
+        { id:'rId1', type: PPTX_REL + 'slideLayout',
+          target:'../slideLayouts/slideLayout1.xml' },
+        { id:'rId2', type: PPTX_REL + 'theme', target:'../theme/theme1.xml' }]) },
+    { name:'ppt/slideLayouts/slideLayout1.xml', data: layoutXML },
+    { name:'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+      data: pptxRelsXML([
+        { id:'rId1', type: PPTX_REL + 'slideMaster',
+          target:'../slideMasters/slideMaster1.xml' }]) },
+    { name:'ppt/theme/theme1.xml', data: pptxThemeXML() }
+  ];
+  if (hasNotes) {
+    entries.push({ name:'ppt/notesMasters/notesMaster1.xml',
+      data: pptxNotesMasterXML() });
+    entries.push({ name:'ppt/notesMasters/_rels/notesMaster1.xml.rels',
+      data: pptxRelsXML([
+        { id:'rId1', type: PPTX_REL + 'theme',
+          target:'../theme/theme1.xml' }]) });
+  }
+  slideParts.forEach((sp, i) => {
+    entries.push({ name:'ppt/slides/slide' + (i + 1) + '.xml', data: sp.xml });
+    entries.push({ name:'ppt/slides/_rels/slide' + (i + 1) + '.xml.rels',
+      data: pptxRelsXML(sp.rels) });
+  });
+  notesParts.forEach(np => {
+    entries.push({ name: np.path, data: np.xml });
+    entries.push({ name: np.path.replace('ppt/notesSlides/',
+        'ppt/notesSlides/_rels/') + '.rels',
+      data: pptxRelsXML([
+        { id:'rId1', type: PPTX_REL + 'slide',
+          target:'../slides/slide' + (np.slideIndex + 1) + '.xml' }]) });
+  });
+  charts.forEach(c => entries.push({ name: c.path, data: c.xml }));
+  media.forEach(m => entries.push({ name: m.path, data: m.bytes }));
+  return entries;
+}
+function buildPPTXStored(d) { return zipStore(buildPPTXEntries(d)); }
+async function buildPPTX(d) { return zipDeflate(buildPPTXEntries(d)); }
+
+/* ---- PPTX import helpers (iterative, so crafted deep XML
+   cannot overflow the stack the way recursive walks could) ---- */
+function pptxAttr(node, name) {
+  if (!node || !node.attrs) return null;
+  if (Object.prototype.hasOwnProperty.call(node.attrs, name))
+    return node.attrs[name];
+  return xmlAttrOf(node, name.split(':').pop());
+}
+function pptxFindAll(node, local) {
+  const out = [], stack = [node];
+  while (stack.length) {
+    const n = stack.pop();
+    if (!n || !n.tag) continue;
+    if (n.local === local) out.push(n);
+    for (let i = n.children.length - 1; i >= 0; i--)
+      if (n.children[i].tag) stack.push(n.children[i]);
+  }
+  return out;
+}
+function pptxChild(node, local) {
+  return xmlChildEls(node, local)[0] || null;
+}
+function pptxTextOf(node) {
+  // Concatenate a:t text under node, iteratively.
+  let out = '';
+  const stack = [node];
+  while (stack.length) {
+    const n = stack.pop();
+    if (!n) continue;
+    if (n.text != null) { out += n.text; continue; }
+    if (n.local === 't' && n !== node) {
+      for (const c of n.children) if (c.text != null) out += c.text;
+      continue;
+    }
+    for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]);
+  }
+  return out;
+}
+/* Resolve a relationship target against its source part.
+   Returns a package-internal path, or null for anything that
+   is external, absolute-escaping, or otherwise unsafe. */
+function pptxResolveTarget(sourcePart, target) {
+  if (typeof target !== 'string' || !target) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;   // scheme: http:, file:, ...
+  if (target.startsWith('//') || target.indexOf('\\') >= 0) return null;
+  let t = target.split('#')[0];
+  try { t = decodeURIComponent(t); } catch (e) { return null; }
+  if (!t) return null;
+  const segs = t.startsWith('/') ? []
+    : sourcePart.split('/').slice(0, -1);
+  for (const seg of t.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (!segs.length) return null;      // escapes the package
+      segs.pop();
+    } else segs.push(seg);
+  }
+  return segs.length ? segs.join('/') : null;
+}
+function pptxRelsPath(part) {
+  const dir = part.split('/').slice(0, -1).join('/');
+  const base = part.split('/').pop();
+  return (dir ? dir + '/' : '') + '_rels/' + base + '.rels';
+}
+function pptxParseRels(xmlText) {
+  const root = parseXML(xmlText);
+  const map = new Map();
+  for (const rel of xmlChildEls(root, 'Relationship').slice(0, 2000)) {
+    const id = pptxAttr(rel, 'Id');
+    if (!id) continue;
+    map.set(id, { type: pptxAttr(rel, 'Type') || '',
+      target: pptxAttr(rel, 'Target') || '',
+      external: pptxAttr(rel, 'TargetMode') === 'External' });
+  }
+  return map;
+}
+
+async function parsePPTX(bytes) {
+  if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+  if (bytes.length > PPTX_LIMITS.zipTotalBytes)
+    throw new Error('PPTX file is too large (' + bytes.length + ' bytes)');
+  let entries;
+  try { entries = readZipDirectory(bytes); }
+  catch (e) { throw new Error('Not a .pptx file (' + e.message + ')'); }
+  if (entries.size > PPTX_LIMITS.zipEntries)
+    throw new Error('PPTX package has too many parts (' + entries.size +
+      ' > ' + PPTX_LIMITS.zipEntries + ')');
+  let totalBytes = 0;
+  for (const [name, entry] of entries) {
+    if (name.startsWith('/') || name.indexOf('\\') >= 0 ||
+        name.split('/').includes('..'))
+      throw new Error('PPTX package has an unsafe part name: ' + name);
+    if (entry.uncompSize > PPTX_LIMITS.zipEntryBytes)
+      throw new Error('PPTX part ' + name + ' is too large (' +
+        entry.uncompSize + ' bytes)');
+    totalBytes += entry.uncompSize;
+    if (totalBytes > PPTX_LIMITS.zipTotalBytes)
+      throw new Error('PPTX package expands too large (> ' +
+        PPTX_LIMITS.zipTotalBytes + ' bytes)');
+  }
+  const skipped = [];
+  const skip = what => { if (!skipped.includes(what)) skipped.push(what); };
+  const dec = new TextDecoder();
+  async function readPart(name, cap) {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    if (entry.uncompSize > cap) {
+      skip('oversized part ' + name);
+      return null;
+    }
+    return extractZipEntry(bytes, entry);
+  }
+  async function readXML(name) {
+    const data = await readPart(name, PPTX_LIMITS.xmlBytes);
+    if (!data) return null;
+    return parseXML(dec.decode(data));
+  }
+  async function relsFor(part) {
+    const data = await readPart(pptxRelsPath(part), PPTX_LIMITS.xmlBytes);
+    if (!data) return new Map();
+    try { return pptxParseRels(dec.decode(data)); }
+    catch (e) { skip('unreadable relationships for ' + part); return new Map(); }
+  }
+  function relTarget(part, rels, rid, what) {
+    const rel = rid ? rels.get(rid) : null;
+    if (!rel) { if (what) skip(what + ' (missing relationship)'); return null; }
+    if (rel.external) {
+      if (what) skip(what + ' (external, not fetched)');
+      return null;
+    }
+    const target = pptxResolveTarget(part, rel.target);
+    if (!target || !entries.has(target)) {
+      if (what) skip(what + ' (target outside package or missing)');
+      return null;
+    }
+    return target;
+  }
+
+  // Reject non-presentations: a .docx/.xlsx renamed .pptx has a
+  // different main-part content type and no presentation part.
+  const ctData = await readPart('[Content_Types].xml', PPTX_LIMITS.xmlBytes);
+  if (!ctData) throw new Error('Not a .pptx file (no [Content_Types].xml)');
+  const ctRoot = parseXML(dec.decode(ctData));
+  const overrides = new Map();
+  for (const o of xmlChildEls(ctRoot, 'Override'))
+    overrides.set((pptxAttr(o, 'PartName') || '').replace(/^\//, ''),
+      pptxAttr(o, 'ContentType') || '');
+  const rootRels = await relsFor('');
+  let mainPart = null;
+  for (const rel of rootRels.values()) {
+    if (rel.type.endsWith('/officeDocument') && !rel.external)
+      mainPart = pptxResolveTarget('', rel.target);
+  }
+  if (!mainPart) mainPart = 'ppt/presentation.xml';
+  const mainCT = overrides.get(mainPart) || '';
+  if (!/presentationml\.(presentation|macroEnabled\.presentation)\.main\+xml$/
+        .test(mainCT) || !entries.has(mainPart))
+    throw new Error('Not a .pptx presentation (main part ' + mainPart +
+      (mainCT ? ', content type ' + mainCT : ' missing') + ')');
+  const pres = await readXML(mainPart);
+  if (!pres) throw new Error('PPTX presentation part is unreadable');
+  const presRels = await relsFor(mainPart);
+  const sldSz = pptxFindAll(pres, 'sldSz')[0];
+  const pageCx = clampNum(sldSz && pptxAttr(sldSz, 'cx'), 1, 1e9, SLIDE_W * PPTX_EMU);
+  const pageCy = clampNum(sldSz && pptxAttr(sldSz, 'cy'), 1, 1e9, SLIDE_H * PPTX_EMU);
+  const sx = v => v / pageCx * SLIDE_W;
+  const sy = v => v / pageCy * SLIDE_H;
+
+  // Theme colours (schemeClr) via the master's colour map.
+  const themeColors = {};
+  const clrMap = {};
+  const masterRel = [...presRels.values()]
+    .find(r => r.type.endsWith('/slideMaster') && !r.external);
+  if (masterRel) {
+    const masterPart = pptxResolveTarget(mainPart, masterRel.target);
+    if (masterPart && entries.has(masterPart)) {
+      try {
+        const master = await readXML(masterPart);
+        const cm = master && pptxFindAll(master, 'clrMap')[0];
+        if (cm) for (const k of Object.keys(cm.attrs)) clrMap[k] = cm.attrs[k];
+        const mRels = await relsFor(masterPart);
+        const themeRel = [...mRels.values()]
+          .find(r => r.type.endsWith('/theme') && !r.external);
+        const themePart = themeRel &&
+          pptxResolveTarget(masterPart, themeRel.target);
+        if (themePart && entries.has(themePart)) {
+          const themeRoot = await readXML(themePart);
+          const scheme = themeRoot && pptxFindAll(themeRoot, 'clrScheme')[0];
+          if (scheme) for (const c of xmlChildEls(scheme)) {
+            const srgb = pptxChild(c, 'srgbClr');
+            const sys = pptxChild(c, 'sysClr');
+            const v = srgb ? pptxAttr(srgb, 'val')
+              : sys ? pptxAttr(sys, 'lastClr') : null;
+            if (v && /^[0-9a-fA-F]{6}$/.test(v))
+              themeColors[c.local] = '#' + v.toLowerCase();
+          }
+        }
+      } catch (e) { skip('unreadable slide master/theme'); }
+    }
+  }
+  const PRST_COLORS = { black:'#000000', white:'#ffffff', red:'#ff0000',
+    green:'#008000', blue:'#0000ff', yellow:'#ffff00', gray:'#808080',
+    grey:'#808080', orange:'#ffa500', purple:'#800080' };
+  function colorOf(fillNode, fallback) {
+    if (!fillNode) return fallback;
+    const srgb = pptxChild(fillNode, 'srgbClr');
+    if (srgb && /^[0-9a-fA-F]{6}$/.test(pptxAttr(srgb, 'val') || ''))
+      return '#' + pptxAttr(srgb, 'val').toLowerCase();
+    const sys = pptxChild(fillNode, 'sysClr');
+    if (sys && /^[0-9a-fA-F]{6}$/.test(pptxAttr(sys, 'lastClr') || ''))
+      return '#' + pptxAttr(sys, 'lastClr').toLowerCase();
+    const scheme = pptxChild(fillNode, 'schemeClr');
+    if (scheme) {
+      const name = pptxAttr(scheme, 'val') || '';
+      const mapped = themeColors[clrMap[name] || name] || themeColors[name];
+      if (mapped) return mapped;
+      skip('theme colours approximated');
+      return fallback;
+    }
+    const prst = pptxChild(fillNode, 'prstClr');
+    if (prst && PRST_COLORS[pptxAttr(prst, 'val')])
+      return PRST_COLORS[pptxAttr(prst, 'val')];
+    return fallback;
+  }
+  function fillColorOf(spPr, fallback) {
+    if (!spPr) return fallback;
+    if (pptxChild(spPr, 'noFill')) return null;
+    const solid = pptxChild(spPr, 'solidFill');
+    if (solid) return colorOf(solid, fallback);
+    const grad = pptxChild(spPr, 'gradFill');
+    if (grad) {
+      skip('gradient fills (flattened to first stop)');
+      const gs = pptxFindAll(grad, 'gs')[0];
+      return gs ? colorOf(gs, fallback) : fallback;
+    }
+    if (pptxChild(spPr, 'blipFill') || pptxChild(spPr, 'pattFill'))
+      skip('picture/pattern fills approximated');
+    return fallback;
+  }
+  function lineOf(spPr, fallbackColor) {
+    const ln = spPr && pptxChild(spPr, 'ln');
+    if (!ln) return { color: fallbackColor, width: 0, arrow: false };
+    if (pptxChild(ln, 'noFill')) return { color: fallbackColor, width: 0, arrow: false };
+    const solid = pptxChild(ln, 'solidFill');
+    const tail = pptxChild(ln, 'tailEnd'), head = pptxChild(ln, 'headEnd');
+    const arrow = [tail, head].some(e => e &&
+      pptxAttr(e, 'type') && pptxAttr(e, 'type') !== 'none');
+    return { color: solid ? colorOf(solid, fallbackColor) : fallbackColor,
+      width: clampNum(sx(clampNum(pptxAttr(ln, 'w'), 0, 1e8, 9525)), 0, 40, 1),
+      arrow: arrow };
+  }
+  function geomOf(spPr) {
+    const xfrm = spPr && pptxChild(spPr, 'xfrm');
+    if (!xfrm) return null;
+    const off = pptxChild(xfrm, 'off'), ext = pptxChild(xfrm, 'ext');
+    if (!off || !ext) return null;
+    if (pptxAttr(xfrm, 'rot') && pptxAttr(xfrm, 'rot') !== '0')
+      skip('rotated shapes (rotation ignored)');
+    return { x: sx(clampNum(pptxAttr(off, 'x'), -1e9, 1e9, 0)),
+      y: sy(clampNum(pptxAttr(off, 'y'), -1e9, 1e9, 0)),
+      w: Math.max(4, sx(clampNum(pptxAttr(ext, 'cx'), 0, 1e9, 0))),
+      h: Math.max(4, sy(clampNum(pptxAttr(ext, 'cy'), 0, 1e9, 0))),
+      flipX: pptxAttr(xfrm, 'flipH') === '1',
+      flipY: pptxAttr(xfrm, 'flipV') === '1' };
+  }
+  let totalText = 0;
+  function capText(text) {
+    if (text.length > PPTX_LIMITS.textChars) {
+      skip('text truncated at ' + PPTX_LIMITS.textChars + ' characters');
+      text = text.slice(0, PPTX_LIMITS.textChars);
+    }
+    totalText += text.length;
+    if (totalText > PPTX_LIMITS.totalTextChars)
+      throw new Error('PPTX contains too much text (> ' +
+        PPTX_LIMITS.totalTextChars + ' characters)');
+    return text;
+  }
+  /* Paragraphs of a txBody -> model lines + first-run style.
+     Bullet paragraphs get the model's "• " prefix (indented by
+     level); body placeholders bullet by default unless buNone. */
+  function textFromTxBody(txBody, phType) {
+    const lines = [];
+    let style = null;
+    for (const p of xmlChildEls(txBody, 'p')) {
+      const pPr = pptxChild(p, 'pPr');
+      const lvl = clampNum(pPr && pptxAttr(pPr, 'lvl'), 0, 8, 0);
+      let bullet = false;
+      if (pPr && (pptxChild(pPr, 'buChar') || pptxChild(pPr, 'buAutoNum') ||
+                  pptxChild(pPr, 'buBlip'))) bullet = true;
+      else if (pPr && pptxChild(pPr, 'buNone')) bullet = false;
+      else if (phType === 'body' || phType === 'subTitle') bullet = true;
+      let text = '';
+      for (const child of xmlChildEls(p)) {
+        if (child.local === 'r' || child.local === 'fld')
+          text += pptxTextOf(child);
+        else if (child.local === 'br') text += '\n';
+        if (!style && child.local === 'r') {
+          const rPr = pptxChild(child, 'rPr');
+          if (rPr) style = rPr;
+        }
+      }
+      if (!style && pPr) style = pptxChild(pPr, 'defRPr');
+      const parts = text.split('\n');
+      parts.forEach((part, i) => {
+        lines.push(bullet && (part.trim() || i === 0)
+          ? '  '.repeat(Math.min(4, lvl)) + '• ' + part : part);
+      });
+    }
+    while (lines.length && lines[lines.length - 1].trim() === '' &&
+           lines.length > 1) lines.pop();
+    const isTitle = phType === 'title' || phType === 'ctrTitle';
+    const sz = style && pptxAttr(style, 'sz');
+    const fill = style && pptxChild(style, 'solidFill');
+    const firstPPr = pptxChild(xmlChildEls(txBody, 'p')[0], 'pPr');
+    const algn = firstPPr && pptxAttr(firstPPr, 'algn');
+    return { text: capText(lines.join('\n')),
+      role: isTitle ? 'title' : 'body',
+      fontSize: sz ? clampNum(parseFloat(sz) / 100 * 96 / 72, 8, 200, 28)
+        : (isTitle ? 48 : 28),
+      bold: !!(style && pptxAttr(style, 'b') === '1') || isTitle,
+      italic: !!(style && pptxAttr(style, 'i') === '1'),
+      color: fill ? colorOf(fill, isTitle ? '#1a1a2e' : '#333333')
+        : (isTitle ? '#1a1a2e' : '#333333'),
+      align: { l:'left', ctr:'center', r:'right', just:'justify' }[algn] ||
+        (isTitle ? 'center' : 'left') };
+  }
+  function chartFromXML(root) {
+    const plotArea = pptxFindAll(root, 'plotArea')[0];
+    if (!plotArea) return null;
+    const typeMap = { barChart:'bar', lineChart:'line', pieChart:'pie',
+      doughnutChart:'pie', areaChart:'line' };
+    let chartEl = null, chartType = null;
+    for (const child of xmlChildEls(plotArea)) {
+      if (typeMap[child.local]) {
+        chartEl = child; chartType = typeMap[child.local];
+        if (child.local === 'doughnutChart' || child.local === 'areaChart')
+          skip(child.local + ' approximated as ' + chartType);
+        break;
+      }
+      if (/Chart$/.test(child.local)) skip('unsupported chart type ' + child.local);
+    }
+    if (!chartEl) return null;
+    if (chartType === 'bar') {
+      const dir = pptxChild(chartEl, 'barDir');
+      if (dir && pptxAttr(dir, 'val') === 'bar')
+        skip('horizontal bar chart shown as vertical bars (same data)');
+    }
+    const cacheValues = cache => {
+      if (!cache) return [];
+      return xmlChildEls(cache, 'pt')
+        .map(pt => ({ idx: clampNum(pptxAttr(pt, 'idx'), 0, 10000, 0),
+          v: pptxTextOf(pptxChild(pt, 'v')) }))
+        .sort((a, b) => a.idx - b.idx).map(p => p.v);
+    };
+    const categories = [];
+    const series = [];
+    for (const ser of xmlChildEls(chartEl, 'ser').slice(0, 8)) {
+      const tx = pptxChild(ser, 'tx');
+      let name = '';
+      if (tx) {
+        const cache = pptxFindAll(tx, 'strCache')[0];
+        name = cache ? (cacheValues(cache)[0] || '')
+          : pptxTextOf(pptxChild(tx, 'v'));
+      }
+      const cat = pptxChild(ser, 'cat');
+      if (cat && !categories.length) {
+        const cache = pptxFindAll(cat, 'strCache')[0] ||
+          pptxFindAll(cat, 'numCache')[0];
+        for (const v of cacheValues(cache).slice(0, 50)) categories.push(v);
+      }
+      const val = pptxChild(ser, 'val');
+      const numCache = val && pptxFindAll(val, 'numCache')[0];
+      const values = cacheValues(numCache)
+        .map(v => { const n = parseFloat(v); return isFinite(n) ? n : 0; });
+      const spPr = pptxChild(ser, 'spPr');
+      let color = fillColorOf(spPr, null);
+      if (!color && spPr) {
+        const ln = pptxChild(spPr, 'ln');
+        const solid = ln && pptxChild(ln, 'solidFill');
+        if (solid) color = colorOf(solid, null);
+      }
+      series.push({ name: name || ('Series ' + (series.length + 1)),
+        values: values,
+        color: color || CHART_COLORS[series.length % CHART_COLORS.length] });
+    }
+    if (!series.length || !series.some(s => s.values.length)) return null;
+    let title = '';
+    const titleEl = pptxFindAll(root, 'title')[0];
+    if (titleEl) title = pptxTextOf(titleEl).trim();
+    const data = normalizeChartData(categories, series);
+    return { chartType: chartType, title: title.slice(0, 300),
+      categories: data.categories, series: data.series };
+  }
+
+  async function convertShape(node, slide, slidePart, slideRels, xform, depth) {
+    if (slide.elements.length >= PPTX_LIMITS.elementsPerSlide) {
+      skip('elements beyond ' + PPTX_LIMITS.elementsPerSlide + ' per slide');
+      return;
+    }
+    const apply = g => {
+      if (!g) return g;
+      if (!xform) return g;
+      return { x: xform.x + (g.x - xform.chX) * xform.sx,
+        y: xform.y + (g.y - xform.chY) * xform.sy,
+        w: Math.max(4, g.w * xform.sx), h: Math.max(4, g.h * xform.sy),
+        flipX: g.flipX, flipY: g.flipY };
+    };
+    const push = raw => {
+      const el = normalizeElement(raw);
+      if (el && slide.elements.length < PPTX_LIMITS.elementsPerSlide)
+        slide.elements.push(el);
+      else if (el) skip('elements beyond ' + PPTX_LIMITS.elementsPerSlide +
+        ' per slide');
+      return el;
+    };
+    if (node.local === 'grpSp') {
+      if (depth >= PPTX_LIMITS.groupDepth) { skip('deeply nested groups'); return; }
+      const grpPr = pptxChild(node, 'grpSpPr');
+      const gx = grpPr && pptxChild(grpPr, 'xfrm');
+      let childXform = xform;
+      if (gx) {
+        const off = pptxChild(gx, 'off'), ext = pptxChild(gx, 'ext');
+        const chOff = pptxChild(gx, 'chOff'), chExt = pptxChild(gx, 'chExt');
+        if (off && ext && chOff && chExt) {
+          const base = { x: sx(clampNum(pptxAttr(off, 'x'), -1e9, 1e9, 0)),
+            y: sy(clampNum(pptxAttr(off, 'y'), -1e9, 1e9, 0)),
+            chX: sx(clampNum(pptxAttr(chOff, 'x'), -1e9, 1e9, 0)),
+            chY: sy(clampNum(pptxAttr(chOff, 'y'), -1e9, 1e9, 0)),
+            sx: clampNum(pptxAttr(ext, 'cx'), 0, 1e9, 1) /
+                Math.max(1, clampNum(pptxAttr(chExt, 'cx'), 0, 1e9, 1)),
+            sy: clampNum(pptxAttr(ext, 'cy'), 0, 1e9, 1) /
+                Math.max(1, clampNum(pptxAttr(chExt, 'cy'), 0, 1e9, 1)) };
+          if (xform) {
+            base.x = xform.x + (base.x - xform.chX) * xform.sx;
+            base.y = xform.y + (base.y - xform.chY) * xform.sy;
+            base.sx *= xform.sx; base.sy *= xform.sy;
+          }
+          childXform = base;
+        }
+      }
+      skip('grouped shapes (flattened)');
+      for (const child of xmlChildEls(node)) {
+        if (child.local === 'nvGrpSpPr' || child.local === 'grpSpPr') continue;
+        await convertShape(child, slide, slidePart, slideRels, childXform, depth + 1);
+      }
+      return;
+    }
+    if (node.local === 'sp' || node.local === 'cxnSp') {
+      const nvPr = pptxFindAll(node, 'nvPr')[0];
+      const ph = nvPr && pptxChild(nvPr, 'ph');
+      const phType = ph ? (pptxAttr(ph, 'type') || 'body') : null;
+      if (phType && ['dt', 'ftr', 'sldNum', 'hdr'].includes(phType)) return;
+      const spPr = pptxChild(node, 'spPr');
+      const g = apply(geomOf(spPr)) ||
+        { x: 80, y: 80, w: 400, h: 120, flipX:false, flipY:false };
+      const geom = spPr && pptxChild(spPr, 'prstGeom');
+      const prst = geom ? (pptxAttr(geom, 'prst') || 'rect') : 'rect';
+      const fill = fillColorOf(spPr, '#7d3c98');
+      const line = lineOf(spPr, fill || '#7d3c98');
+      const txBody = pptxChild(node, 'txBody');
+      const text = txBody ? textFromTxBody(txBody, phType) : null;
+      const hasText = text && text.text.trim();
+      if (node.local === 'cxnSp' || prst === 'line') {
+        push({ type:'shape', shape: line.arrow ? 'arrow' : 'line',
+          x: g.x, y: g.y, w: g.w, h: g.h, flipX: g.flipX, flipY: g.flipY,
+          fill: line.color, stroke: line.color,
+          strokeWidth: Math.max(1, line.width || 3) });
+        if (hasText) push(Object.assign({ type:'text' }, g, text));
+        return;
+      }
+      const shapeKind = (prst === 'ellipse' || prst === 'oval') ? 'ellipse'
+        : 'rect';
+      if (!['rect', 'roundRect', 'ellipse', 'oval'].includes(prst))
+        skip('shape "' + prst + '" approximated as ' + shapeKind);
+      const cNvSpPr = pptxFindAll(node, 'cNvSpPr')[0];
+      const isTextBox = phType || (cNvSpPr && pptxAttr(cNvSpPr, 'txBox') === '1') ||
+        fill === null;
+      if (hasText && isTextBox) {
+        push(Object.assign({ type:'text' }, g, text));
+      } else {
+        push({ type:'shape', shape: shapeKind, x: g.x, y: g.y, w: g.w,
+          h: g.h, fill: fill || '#ffffff', stroke: line.color,
+          strokeWidth: line.width });
+        if (hasText) {
+          push(Object.assign({ type:'text' }, g, text));
+          skip('text inside shapes (kept as separate text box)');
+        }
+      }
+      return;
+    }
+    if (node.local === 'pic') {
+      const blip = pptxFindAll(node, 'blip')[0];
+      const rid = blip && (pptxAttr(blip, 'r:embed') || pptxAttr(blip, 'embed'));
+      const target = relTarget(slidePart, slideRels, rid, 'image');
+      const g = apply(geomOf(pptxChild(node, 'spPr'))) ||
+        { x: 280, y: 120, w: 400, h: 300 };
+      if (!target) return;
+      const ext = target.split('.').pop().toLowerCase();
+      const mime = EXT_IMAGE_MIME[ext];
+      if (!mime || !validImageSrc('data:' + mime + ';base64,AA==')) {
+        skip('unsupported image type .' + ext);
+        return;
+      }
+      const data = await readPart(target, PPTX_LIMITS.imageBytes);
+      if (!data) { skip('oversized image'); return; }
+      const magic = { 'image/png':[0x89,0x50], 'image/jpeg':[0xFF,0xD8],
+        'image/gif':[0x47,0x49], 'image/bmp':[0x42,0x4D] }[mime];
+      if (magic && (data[0] !== magic[0] || data[1] !== magic[1])) {
+        skip('image with mismatched content (.' + ext + ')');
+        return;
+      }
+      const cNvPr = pptxFindAll(node, 'cNvPr')[0];
+      push({ type:'image', src:'data:' + mime + ';base64,' + bytesToBase64(data),
+        alt: (cNvPr && pptxAttr(cNvPr, 'descr')) || '',
+        x: g.x, y: g.y, w: g.w, h: g.h });
+      return;
+    }
+    if (node.local === 'graphicFrame') {
+      const g = apply(geomOf(node)) ||
+        { x: 130, y: 150, w: 700, h: 300, flipX:false, flipY:false };
+      const graphicData = pptxFindAll(node, 'graphicData')[0];
+      const uri = graphicData ? (pptxAttr(graphicData, 'uri') || '') : '';
+      if (uri.endsWith('/table')) {
+        const tbl = pptxFindAll(node, 'tbl')[0];
+        const rows = tbl ? xmlChildEls(tbl, 'tr').slice(0, 20).map(tr =>
+          xmlChildEls(tr, 'tc').slice(0, 10).map(tc => {
+            const tb = pptxChild(tc, 'txBody');
+            return tb ? capText(xmlChildEls(tb, 'p')
+              .map(p => pptxTextOf(p)).join('\n')) : '';
+          })) : [];
+        if (rows.length) {
+          const firstTc = pptxFindAll(tbl, 'tc')[0];
+          const tcPr = firstTc && pptxChild(firstTc, 'tcPr');
+          const headFill = tcPr ? fillColorOf(tcPr, '#7d3c98') : '#7d3c98';
+          push({ type:'table', x: g.x, y: g.y, w: g.w, h: g.h, rows: rows,
+            header: true, headerFill: headFill || '#7d3c98' });
+        }
+        return;
+      }
+      if (uri.endsWith('/chart')) {
+        const chartRef = pptxFindAll(node, 'chart')[0];
+        const rid = chartRef && (pptxAttr(chartRef, 'r:id') ||
+          pptxAttr(chartRef, 'id'));
+        const target = relTarget(slidePart, slideRels, rid, 'chart');
+        let chart = null;
+        if (target) {
+          try {
+            const root = await readXML(target);
+            if (root) chart = chartFromXML(root);
+          } catch (e) { chart = null; }
+        }
+        if (chart) {
+          push(Object.assign({ type:'chart', x: g.x, y: g.y, w: g.w,
+            h: g.h }, chart));
+        } else {
+          // Honest fallback: keep the chart's data as text rather
+          // than dropping it silently.
+          skip('chart kept as text (unsupported or unreadable chart part)');
+          push({ type:'text', role:'body', x: g.x, y: g.y, w: g.w, h: g.h,
+            text:'[Chart: data could not be read from this .pptx]',
+            fontSize: 20, bold:false, italic:true, color:'#333333',
+            align:'left' });
+        }
+        return;
+      }
+      skip('unsupported graphic frame (' + (uri.split('/').pop() || 'unknown') + ')');
+      return;
+    }
+    if (node.local === 'contentPart') { skip('content parts'); return; }
+    skip('unsupported element <' + node.tag + '>');
+  }
+
+  const sldIdLst = pptxFindAll(pres, 'sldIdLst')[0];
+  const sldIds = sldIdLst ? xmlChildEls(sldIdLst, 'sldId') : [];
+  if (!sldIds.length) throw new Error('PPTX presentation contains no slides');
+  if (sldIds.length > PPTX_LIMITS.slides)
+    skip('slides beyond ' + PPTX_LIMITS.slides + ' (only first ' +
+      PPTX_LIMITS.slides + ' imported)');
+  const slides = [];
+  for (const sldId of sldIds.slice(0, PPTX_LIMITS.slides)) {
+    const rid = pptxAttr(sldId, 'r:id') || pptxAttr(sldId, 'id');
+    const slidePart = relTarget(mainPart, presRels, rid, 'slide');
+    if (!slidePart) continue;
+    let root;
+    try { root = await readXML(slidePart); }
+    catch (e) { skip('unreadable slide part ' + slidePart); continue; }
+    if (!root) { skip('oversized slide part ' + slidePart); continue; }
+    const slideRels = await relsFor(slidePart);
+    const slide = { id: uid('slide'), name: '', background: null,
+      notes: '', transition: null, elements: [] };
+    const bg = pptxFindAll(root, 'bg')[0];
+    if (bg) {
+      const bgPr = pptxChild(bg, 'bgPr');
+      const col = bgPr ? fillColorOf(bgPr, null) : null;
+      if (col) slide.background = col;
+    }
+    const transition = pptxChild(root, 'transition');
+    if (transition) {
+      const kind = xmlChildEls(transition)[0];
+      const map = { fade:'fade', push:'push', wipe:'wipe' };
+      if (kind && map[kind.local])
+        slide.transition = { effect: map[kind.local], duration: 500 };
+      else if (kind) skip('unsupported slide transition "' + kind.local + '"');
+    }
+    const spTree = pptxFindAll(root, 'spTree')[0];
+    if (spTree) {
+      for (const child of xmlChildEls(spTree)) {
+        if (child.local === 'nvGrpSpPr' || child.local === 'grpSpPr') continue;
+        await convertShape(child, slide, slidePart, slideRels, null, 0);
+      }
+    }
+    // Speaker notes via the slide's notesSlide relationship.
+    for (const rel of slideRels.values()) {
+      if (!rel.type.endsWith('/notesSlide')) continue;
+      if (rel.external) { skip('notes (external, not fetched)'); break; }
+      const notesPart = pptxResolveTarget(slidePart, rel.target);
+      if (!notesPart || !entries.has(notesPart)) break;
+      try {
+        const notesRoot = await readXML(notesPart);
+        if (notesRoot) {
+          const texts = [];
+          for (const sp of pptxFindAll(notesRoot, 'sp')) {
+            const nvPr = pptxFindAll(sp, 'nvPr')[0];
+            const ph = nvPr && pptxChild(nvPr, 'ph');
+            const phType = ph ? pptxAttr(ph, 'type') : null;
+            if (phType && phType !== 'body') continue;
+            const tb = pptxChild(sp, 'txBody');
+            if (!tb) continue;
+            const t = xmlChildEls(tb, 'p').map(p => pptxTextOf(p)).join('\n');
+            if (t.trim()) texts.push(t);
+          }
+          slide.notes = capText(texts.join('\n'));
+        }
+      } catch (e) { skip('unreadable speaker notes'); }
+      break;
+    }
+    slides.push(slide);
+  }
+  if (!slides.length)
+    throw new Error('PPTX presentation contains no readable slides');
+  let title = 'Imported presentation';
+  const corePart = entries.has('docProps/core.xml') ? 'docProps/core.xml' : null;
+  if (corePart) {
+    try {
+      const core = await readXML(corePart);
+      const t = core && pptxFindAll(core, 'title')[0];
+      if (t && pptxTextOf(t).trim()) title = pptxTextOf(t).trim();
+    } catch (e) { /* title is optional */ }
+  }
+  if (title === 'Imported presentation' && slides[0]) {
+    const firstTitle = slides[0].elements
+      .find(e => e.type === 'text' && e.role === 'title');
+    if (firstTitle && firstTitle.text.trim())
+      title = firstTitle.text.split('\n')[0].trim();
+  }
+  const imported = normalizeDeck({ format:'jslides', version:1,
+    title: title, theme:'light', slides: slides });
+  return { deck: imported, skipped: skipped };
+}
+
+/* ============================================================
    Rendering (browser only; guarded so Node can load the core).
    ============================================================ */
 const hasDOM = typeof document !== 'undefined' && !!document.getElementById;
@@ -2810,9 +3995,12 @@ function fileBase() {
 }
 async function openFile(file) {
   try {
-    if (/\.odp$/i.test(file.name)) {
+    if (/\.(odp|pptx)$/i.test(file.name) ||
+        file.type === PPTX_MIMETYPE || file.type === ODP_MIMETYPE) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const result = await parseODP(bytes);
+      const result = (/\.pptx$/i.test(file.name) ||
+          file.type === PPTX_MIMETYPE)
+        ? await parsePPTX(bytes) : await parseODP(bytes);
       setDeck(result.deck);
       dirty = true;
       setStatus('Imported ' + file.name + ': ' + deck.slides.length + ' slide(s)' +
@@ -2870,6 +4058,13 @@ function init() {
       download(fileBase() + '.odp', new Blob([bytes], { type: ODP_MIMETYPE }));
       dirty = false; setStatus('Saved ' + fileBase() + '.odp'); updateChrome();
     } catch (e) { setStatus('ODP save failed: ' + e.message); }
+  });
+  on('btnExportPptx', 'click', async () => {
+    try {
+      const bytes = await buildPPTX(deck);
+      download(fileBase() + '.pptx', new Blob([bytes], { type: PPTX_MIMETYPE }));
+      setStatus('Exported ' + fileBase() + '.pptx (native format stays .odp)');
+    } catch (e) { setStatus('PPTX export failed: ' + e.message); }
   });
   document.getElementById('btnExportOdp') && on('btnExportOdp', 'click', () => {
     download(fileBase() + '.jslides', new Blob([serializeDeck(deck)], { type:'application/json' }));
@@ -2988,6 +4183,7 @@ globalThis.SlidesApp = {
   addElement, deleteElement, duplicateElement, moveElementZ,
   applyTheme, setSlideBackground, undo, redo,
   buildODPEntries, buildODP, buildODPStored, parseODP,
+  PPTX_MIMETYPE, PPTX_LIMITS, buildPPTXEntries, buildPPTX, buildPPTXStored, parsePPTX,
   parseXML, crc32, zipStore, zipDeflate, readZipDirectory, extractZipEntry,
   validImageSrc, xmlEscape
 };
