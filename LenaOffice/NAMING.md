@@ -1,6 +1,6 @@
-# Lena Office naming plan
+# LenaOffice naming plan
 
-Jeff, 22 Dec 2026: display names always spaced — "Lena Office", "Lena Games" (never the unspaced forms). Office apps are Lena Office — LenaWord, LenaSheet, LenaBase, LenaSlides and so on.
+Jeff, 22 Dec 2026 (reversed same day): display names always unspaced — always remove the space between Lena and the following word: "LenaOffice", "LenaGames", "LenaBase", "LenaWord", "LenaTeam" (never the spaced forms). Office apps are LenaOffice — LenaWord, LenaSheet, LenaBase, LenaSlides and so on.
 
 | Lena name | Current file (canonical for now) | Planned path after tidy session |
 |---|---|---|
