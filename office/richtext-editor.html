@@ -428,20 +428,21 @@ else init();
             <div class="toolbar-group file-actions">
                 <button type="button" onclick="newDocument()" title="New document">New</button>
                 <button type="button" onclick="triggerLoad()" title="Load / import document (.jdoc, legacy .json, TXT, Markdown, HTML, ODT; a .bib file merges BibTeX entries into the bibliography)">Load</button>
-                <button type="button" onclick="saveDocument()" title="Save document (.jdoc) (Ctrl/Cmd+S)">Save</button>
+                <button type="button" onclick="saveDocument()" title="Save document (.odt OpenDocument; type .jdoc for native) (Ctrl/Cmd+S)">Save</button>
                 <select id="exportSelect" aria-label="Export document" title="Export document" onchange="exportDocument(this.value); this.value=''">
                     <option value="">Export…</option>
+                    <option value="odt">OpenDocument (.odt)</option>
+                    <option value="jdoc">LenaWord native (.jdoc)</option>
                     <option value="html">HTML (.html)</option>
                     <option value="md">Markdown (.md)</option>
                     <option value="txt">Plain text (.txt)</option>
-                    <option value="odt">OpenDocument (.odt)</option>
                     <option value="pdf">PDF (.pdf)</option>
                     <option value="bib">Bibliography BibTeX (.bib)</option>
                 </select>
                 <button type="button" onclick="printDocument()" title="Print document (Ctrl/Cmd+P)">Print</button>
                 <button type="button" onclick="openPageSetup()" title="Page size, orientation, margins, header and footer">Page setup</button>
                 <input type="file" id="fileInput" accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt,.bib" onchange="loadDocument(event)">
-                <input type="file" id="imageInput" accept="image/*" onchange="insertImageFile(event)">
+                <input type="file" id="imageInput" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.gif,.webp,.bmp" onchange="insertImageFile(event)">
             </div>
 
             <div class="toolbar-group">
@@ -455,21 +456,21 @@ else init();
                 </select>
                 <select id="fontSelect" aria-label="Font" title="Font" onchange="formatText('fontName', this.value)">
                     <option value="">Font</option>
-                    <option value="Arial">Arial</option>
-                    <option value="Georgia">Georgia</option>
-                    <option value="Times New Roman">Times New Roman</option>
-                    <option value="Courier New">Courier New</option>
-                    <option value="Verdana">Verdana</option>
+                    <option value="Arial, sans-serif">Arial</option>
+                    <option value="Georgia, serif">Georgia</option>
+                    <option value="'Times New Roman', serif">Times New Roman</option>
+                    <option value="'Courier New', monospace">Courier New</option>
+                    <option value="Verdana, sans-serif">Verdana</option>
                 </select>
                 <select id="sizeSelect" aria-label="Font size" title="Font size" onchange="formatText('fontSize', this.value)">
                     <option value="">Size</option>
-                    <option value="1">Small</option>
-                    <option value="2">Small+</option>
-                    <option value="3">Normal</option>
-                    <option value="4">Medium</option>
-                    <option value="5">Large</option>
-                    <option value="6">Large+</option>
-                    <option value="7">Huge</option>
+                    <option value="10px">Small</option>
+                    <option value="13px">Small+</option>
+                    <option value="16px">Normal</option>
+                    <option value="18px">Medium</option>
+                    <option value="24px">Large</option>
+                    <option value="32px">Large+</option>
+                    <option value="48px">Huge</option>
                 </select>
             </div>
 
@@ -480,7 +481,7 @@ else init();
                 <button type="button" data-cmd="strikeThrough" aria-pressed="false" onclick="formatText('strikeThrough')" title="Strikethrough"><s>S</s></button>
                 <button type="button" data-cmd="subscript" aria-pressed="false" onclick="formatText('subscript')" title="Subscript">x<sub>2</sub></button>
                 <button type="button" data-cmd="superscript" aria-pressed="false" onclick="formatText('superscript')" title="Superscript">x<sup>2</sup></button>
-                <button type="button" onclick="formatText('removeFormat')" title="Remove formatting">T&#x2715;</button>
+                <button type="button" onclick="clearFormatting()" title="Clear formatting from selected text (bold, italic, font, size, colour)">Clear format</button>
             </div>
 
             <div class="toolbar-group">
@@ -580,7 +581,7 @@ else init();
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
             <h2 id="saveTitle">Save Document</h2>
             <label>Filename
-                <input type="text" id="filenameInput" placeholder="document.jdoc">
+                <input type="text" id="filenameInput" placeholder="document.odt">
             </label>
             <div class="modal-actions">
                 <button type="button" onclick="closeModal()">Cancel</button>
@@ -5514,7 +5515,7 @@ else init();
         var editor = document.getElementById('editor');
         var DRAFT_KEY = 'richtext-editor-draft-v1';
         var PREFS_KEY = 'richtext-editor-prefs-v1';
-        var currentFileName = 'untitled.jdoc';
+        var currentFileName = 'untitled.odt';
         var pageSetup = defaultPageSetup();
         var dirty = false;
         var clipboardData = '';
@@ -5610,6 +5611,10 @@ else init();
         function saveSelection() {
             var sel = window.getSelection();
             if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+                // Android: opening a toolbar dropdown collapses the editor
+                // selection; do not overwrite a real selection with that.
+                if (sel.isCollapsed && savedRange && !savedRange.collapsed &&
+                    document.activeElement !== editor) return;
                 savedRange = sel.getRangeAt(0).cloneRange();
             }
         }
@@ -5629,6 +5634,10 @@ else init();
         document.querySelector('.toolbar').addEventListener('mousedown', function (e) {
             if (e.target.closest('button')) e.preventDefault();
         });
+        // Capture selection before touch focus moves to a toolbar control.
+        document.querySelector('.toolbar').addEventListener('pointerdown', function () {
+            saveSelection();
+        }, true);
 
         var TOGGLE_COMMANDS = ['bold', 'italic', 'underline', 'strikeThrough',
             'subscript', 'superscript', 'justifyLeft', 'justifyCenter',
@@ -5644,14 +5653,17 @@ else init();
                 btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
             try {
+                if (['fontSelect','sizeSelect','styleSelect'].indexOf(document.activeElement.id) !== -1) return;
                 var font = String(document.queryCommandValue('fontName') || '')
                     .replace(/['"]/g, '').split(',')[0].trim();
                 var fontSelect = document.getElementById('fontSelect');
                 var match = Array.prototype.find.call(fontSelect.options, function (o) {
-                    return o.value && o.value.toLowerCase() === font.toLowerCase();
+                    return o.value && o.value.split(',')[0].replace(/['"]/g,'').trim().toLowerCase() === font.toLowerCase();
                 });
                 fontSelect.value = match ? match.value : '';
                 var size = String(document.queryCommandValue('fontSize') || '');
+                var legacySizes = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'};
+                if (legacySizes[size]) size = legacySizes[size];
                 var sizeSelect = document.getElementById('sizeSelect');
                 sizeSelect.value = Array.prototype.some.call(sizeSelect.options, function (o) {
                     return o.value === size;
@@ -5676,6 +5688,22 @@ else init();
         function formatText(command, value) {
             if ((command === 'fontName' || command === 'fontSize') && !value) return;
             restoreSelection();
+            if (command === 'fontName' || command === 'fontSize') {
+                try { exec('styleWithCSS', true); } catch (err) {}
+                if (command === 'fontSize' && /^[1-7]$/.test(String(value)))
+                    value = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'}[value];
+                var _sel = window.getSelection();
+                if (_sel && _sel.isCollapsed && _sel.anchorNode &&
+                    _sel.anchorNode.nodeType === 3) {
+                    var _t = _sel.anchorNode.textContent, _o = _sel.anchorOffset;
+                    var _a = _o, _b = _o;
+                    while (_a > 0 && /\S/.test(_t[_a - 1])) _a--;
+                    while (_b < _t.length && /\S/.test(_t[_b])) _b++;
+                    if (_b > _a) { var _r = document.createRange();
+                        _r.setStart(_sel.anchorNode, _a); _r.setEnd(_sel.anchorNode, _b);
+                        _sel.removeAllRanges(); _sel.addRange(_r); }
+                }
+            }
             if (command === 'hiliteColor' && !exec('hiliteColor', value)) {
                 exec('backColor', value);
             } else {
@@ -5684,6 +5712,29 @@ else init();
             saveSelection();
             markDirty();
             syncToolbar();
+        }
+        function clearFormatting() {
+            restoreSelection();
+            var sel = window.getSelection();
+            if (!sel || !sel.rangeCount || sel.isCollapsed) {
+                setStatus('Select some text first, then Clear format'); return;
+            }
+            exec('removeFormat');
+            // removeFormat leaves styleWithCSS spans (font/size/colour); unwrap them.
+            sel = window.getSelection();
+            if (sel && sel.rangeCount) {
+                var range = sel.getRangeAt(0);
+                var scope = range.commonAncestorContainer;
+                if (scope.nodeType === 3) scope = scope.parentNode;
+                Array.prototype.slice.call(scope.querySelectorAll('span,font')).forEach(function (el) {
+                    if (range.intersectsNode(el) && el.parentNode) {
+                        while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+                        el.parentNode.removeChild(el);
+                    }
+                });
+            }
+            saveSelection(); markDirty(); syncToolbar();
+            setStatus('Formatting cleared');
         }
         function applyStyle(tag) {
             restoreSelection();
@@ -6242,6 +6293,20 @@ else init();
             container.appendChild(range.cloneContents());
             clipboardData = container.innerHTML;
             var text = sel.toString();
+            if (window.LenaAndroid && LenaAndroid.copyText) {
+                try { LenaAndroid.copyText(text); setStatus('Selection copied to clipboard'); return; }
+                catch (err) { /* fall through */ }
+            }
+            if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+                try {
+                    navigator.clipboard.write([new ClipboardItem({
+                        'text/plain': new Blob([text], { type: 'text/plain' }),
+                        'text/html': new Blob([clipboardData], { type: 'text/html' })
+                    })]).then(function () { setStatus('Selection copied to clipboard'); },
+                    function () { if (!exec('copy')) setStatus('Copy failed — use Ctrl/Cmd+C'); });
+                    return;
+                } catch (err) { /* fall through */ }
+            }
             if (exec('copy')) {
                 setStatus('Selection copied to clipboard');
                 return;
@@ -6258,6 +6323,11 @@ else init();
         }
         function pasteText(plain) {
             restoreSelection();
+            if (window.LenaAndroid && LenaAndroid.getClipboardText) {
+                try { var _ct = LenaAndroid.getClipboardText();
+                    if (_ct) { insertTextAtCaret(_ct); setStatus('Content pasted'); return; } }
+                catch (err) { /* fall through */ }
+            }
             function fallback() {
                 if (clipboardData && !plain) {
                     insertHTMLAtCaret(clipboardData);
@@ -6437,6 +6507,7 @@ else init();
         /* ================= File operations ================= */
         function download(filename, content, type) {
             var blob = new Blob([content], { type: type });
+            if (window.LenaOfficeDownload && LenaOfficeDownload(filename, blob)) return;
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
@@ -6459,7 +6530,7 @@ else init();
         }
         function confirmNewDocument() {
             editor.innerHTML = '';
-            currentFileName = 'untitled.jdoc';
+            currentFileName = 'untitled.odt';
             pageSetup = defaultPageSetup();
             bibliography = defaultBibliography();
             editingBibliographyId = null;
@@ -6471,7 +6542,7 @@ else init();
             editor.focus();
         }
         function saveDocument() {
-            document.getElementById('filenameInput').value = baseName(currentFileName) + '.jdoc';
+            document.getElementById('filenameInput').value = baseName(currentFileName) + '.odt';
             openModal('saveModal');
             setTimeout(function () {
                 var input = document.getElementById('filenameInput');
@@ -6484,8 +6555,9 @@ else init();
         function confirmSave() {
             var filename = document.getElementById('filenameInput').value.trim();
             if (!filename) { setStatus('Please enter a filename'); return; }
-            if (!/\.jdoc$/i.test(filename)) filename = baseName(filename) + '.jdoc';
+            if (!/\.(jdoc|odt)$/i.test(filename)) filename = baseName(filename) + '.odt';
             currentFileName = filename;
+            if (/\.odt$/i.test(filename)) { closeModal(); exportDocument('odt'); return; }
             var content = cleanedContent();
             var data = {
                 format: 'jdoc',
@@ -6546,6 +6618,9 @@ else init();
                     setStatus('PDF export failed: ' + err.message);
                     alert('PDF export failed: ' + err.message);
                 }
+            } else if (format === 'jdoc') {
+                document.getElementById('filenameInput').value = base + '.jdoc';
+                confirmSave();
             } else if (format === 'bib') {
                 exportBibTeX();
             } else if (format === 'odt') {
@@ -6745,10 +6820,12 @@ else init();
                 gifReader.readAsDataURL(blob);
                 return;
             }
-            var objectUrl = URL.createObjectURL(blob);
+            setStatus('Inserting image…');
+            var imgReader = new FileReader();
+            imgReader.onerror = function () { setStatus('Could not read that image'); };
+            imgReader.onload = function () {
             var img = new Image();
             img.onload = function () {
-                URL.revokeObjectURL(objectUrl);
                 var scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
                 if (scale >= 1 && blob.size < 1500000) {
                     var reader = new FileReader();
@@ -6760,14 +6837,15 @@ else init();
                 canvas.width = Math.round(img.naturalWidth * scale);
                 canvas.height = Math.round(img.naturalHeight * scale);
                 canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                var type = blob.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                var type = (blob.type === 'image/png' && blob.size < 800000) ? 'image/png' : 'image/jpeg';
                 insert(canvas.toDataURL(type, 0.85));
             };
             img.onerror = function () {
-                URL.revokeObjectURL(objectUrl);
-                setStatus('Could not read that image');
+                setStatus('Could not read that image (HEIC/HEIF may need converting to JPEG)');
             };
-            img.src = objectUrl;
+            img.src = imgReader.result;
+            };
+            imgReader.readAsDataURL(blob);
         }
 
         /* ================= Find & replace ================= */
@@ -7150,5 +7228,28 @@ else init();
         }
     </script>
 
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">
+(function(){
+ try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
+ function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
+   if(!/image/.test(i.accept||''))i.accept='*/*';});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
+ window.LenaOfficeDownload=function(filename,blob){
+   if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;
+   var r=new FileReader();
+   r.onload=function(){try{LenaAndroid.saveFile(filename,blob.type||'application/octet-stream',
+     String(r.result).split(',')[1]||'');}catch(e){}};
+   r.readAsDataURL(blob);return true;};
+})();
+</script>
 </body>
 </html>

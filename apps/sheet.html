@@ -346,7 +346,7 @@ else init();
 </script>
 
     <div class="toolbar">
-        <button onclick="saveSpreadsheet()" title="Save .jsheet (Ctrl+S)">💾 Save</button>
+        <button onclick="saveSpreadsheet()" title="Save .ods OpenDocument (type .jsheet for native) (Ctrl+S)">💾 Save</button>
         <button onclick="loadSpreadsheet()" title="Load .jsheet, old .json, CSV, or ODS">📂 Load</button>
         <button onclick="exportCSV()" title="Export displayed values as CSV">⬇ CSV</button>
         <button onclick="importCSV()" title="Import a CSV file">⬆ CSV</button>
@@ -363,10 +363,10 @@ else init();
         <span class="sep"></span>
         <label>Font:</label>
         <select id="fontSelect" onchange="formatCell('fontFamily', this.value)">
-            <option value="Arial">Arial</option>
-            <option value="'Courier New'">Courier New</option>
-            <option value="'Times New Roman'">Times New Roman</option>
-            <option value="Verdana">Verdana</option>
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="'Courier New', monospace">Courier New</option>
+            <option value="'Times New Roman', serif">Times New Roman</option>
+            <option value="Verdana, sans-serif">Verdana</option>
         </select>
         <label>Size:</label>
         <select id="fontSizeSelect" onchange="formatCell('fontSize', this.value)">
@@ -551,7 +551,7 @@ let isMouseDown = false;
 let dirty = false;           // changes not yet autosaved
 let autosaveTimer = null;
 let autosaveOK = true;
-let currentFileName = 'spreadsheet.jsheet';
+let currentFileName = 'spreadsheet.ods';
 let undoStack = [];
 let redoStack = [];
 let chartSeq = 0;
@@ -3724,6 +3724,7 @@ function importCSVText(text) {
 }
 function downloadFile(filename, content, type) {
     const blob = new Blob([content], { type });
+    if (window.LenaOfficeDownload && LenaOfficeDownload(filename, blob)) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -5436,11 +5437,17 @@ function importODS() {
 /* ============================================================
    Save / load (.jsheet = JSON content; old .json loads too)
    ============================================================ */
-function saveSpreadsheet() {
-    const filename = prompt('Enter filename to save:', currentFileName);
+async function saveSpreadsheet() {
+    const filename = prompt('Enter filename to save (.ods OpenDocument default, .jsheet native):',
+        currentFileName.replace(/\.(jsheet|json)$/i, '.ods'));
     if (!filename) return;
-    currentFileName = nativeFileName(filename);
-    downloadFile(currentFileName, JSON.stringify(serializeState(), null, 2), 'application/json');
+    if (/\.(jsheet|json)$/i.test(filename)) {
+        currentFileName = nativeFileName(filename);
+        downloadFile(currentFileName, JSON.stringify(serializeState(), null, 2), 'application/json');
+    } else {
+        currentFileName = filename.replace(/\.[^.]+$/, '') + '.ods';
+        downloadFile(currentFileName, await buildODSCompressed(), ODS_MIMETYPE);
+    }
     autosave(); // remember filename + latest state
     setStatus('Saved ' + currentFileName);
 }
@@ -6318,5 +6325,28 @@ if ('serviceWorker' in navigator && !TEST_MODE) {
 }
     </script>
 
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">
+(function(){
+ try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
+ function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
+   if(!/image/.test(i.accept||''))i.accept='*/*';});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
+ window.LenaOfficeDownload=function(filename,blob){
+   if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;
+   var r=new FileReader();
+   r.onload=function(){try{LenaAndroid.saveFile(filename,blob.type||'application/octet-stream',
+     String(r.result).split(',')[1]||'');}catch(e){}};
+   r.readAsDataURL(blob);return true;};
+})();
+</script>
 </body>
 </html>

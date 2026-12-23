@@ -47,10 +47,53 @@ EOF
   local pkgdir="${pkg//.//}"; mkdir -p "$work/src/$pkgdir"
   cat > "$work/src/$pkgdir/MainActivity.java" <<EOF
 package $pkg;
-import android.app.Activity; import android.os.Bundle;
+import android.app.Activity; import android.content.ClipData; import android.content.ClipboardManager;
+import android.content.ContentValues; import android.content.Context; import android.content.Intent;
+import android.net.Uri; import android.os.Build; import android.os.Bundle; import android.os.Environment;
+import android.provider.MediaStore; import android.util.Base64; import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback; import android.webkit.WebChromeClient;
 import android.webkit.WebSettings; import android.webkit.WebView; import android.webkit.WebViewClient;
+import android.widget.Toast; import java.io.File; import java.io.FileOutputStream; import java.io.OutputStream;
 public class MainActivity extends Activity {
     private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    public class Bridge {
+        @JavascriptInterface public void saveFile(String name, String mime, String b64) {
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    OutputStream o = getContentResolver().openOutputStream(uri);
+                    o.write(data); o.close();
+                } else {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    OutputStream o = new FileOutputStream(new File(dir, safe));
+                    o.write(data); o.close();
+                }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Saved to Downloads: " + safe, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }
+        @JavascriptInterface public void copyText(String text) {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("LenaOffice", text));
+        }
+        @JavascriptInterface public String getClipboardText() {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                return t == null ? "" : t.toString();
+            }
+            return "";
+        }
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         web = new WebView(this);
@@ -60,9 +103,33 @@ public class MainActivity extends Activity {
         s.setAllowFileAccessFromFileURLs(true); s.setAllowUniversalAccessFromFileURLs(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new Bridge(), "LenaAndroid");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView w,
+                    ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try { startActivityForResult(i, 42); }
+                catch (Exception e) { fileCallback = null; cb.onReceiveValue(null); }
+                return true;
+            }
+        });
         setContentView(web);
         if (b == null) web.loadUrl("file:///android_asset/index.html");
         else web.restoreState(b);
+    }
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == 42 && fileCallback != null) {
+            Uri[] out = null;
+            if (res == RESULT_OK && data != null && data.getData() != null)
+                out = new Uri[]{ data.getData() };
+            fileCallback.onReceiveValue(out);
+            fileCallback = null;
+        }
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }

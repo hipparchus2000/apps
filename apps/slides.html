@@ -282,8 +282,8 @@ else init();
   <span id="dirtyDot" title="Unsaved changes (autosaved locally)">●</span>
   <button id="btnNew" title="New deck">New</button>
   <button id="btnOpen" title="Open .jslides or .odp">Open…</button>
-  <button id="btnSave" title="Save native .jslides">Save .jslides</button>
-  <button id="btnExportOdp" title="Export OpenDocument presentation">Export .odp</button>
+  <button id="btnSave" title="Save OpenDocument .odp">Save .odp</button>
+  <button id="btnExportOdp" title="Export native .jslides">Export .jslides</button>
   <button id="btnPrint" title="Print / PDF, one slide per page">Print/PDF</button>
   <div class="sep"></div>
   <button id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
@@ -2768,6 +2768,7 @@ function presentStep(d) {
 
 /* ---------------- file IO ---------------- */
 function download(filename, blob) {
+  if (window.LenaOfficeDownload && LenaOfficeDownload(filename, blob)) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -2834,16 +2835,16 @@ function init() {
   });
   on('btnOpen', 'click', () => document.getElementById('fileInput').click());
   on('fileInput', 'change', ev => { if (ev.target.files[0]) openFile(ev.target.files[0]); ev.target.value = ''; });
-  on('btnSave', 'click', () => {
-    download(fileBase() + '.jslides', new Blob([serializeDeck(deck)], { type:'application/json' }));
-    dirty = false; setStatus('Saved ' + fileBase() + '.jslides'); updateChrome();
-  });
-  on('btnExportOdp', 'click', async () => {
+  on('btnSave', 'click', async () => {
     try {
       const bytes = await buildODP(deck);
       download(fileBase() + '.odp', new Blob([bytes], { type: ODP_MIMETYPE }));
-      setStatus('Exported ' + fileBase() + '.odp (' + deck.slides.length + ' slides)');
-    } catch (e) { setStatus('ODP export failed: ' + e.message); }
+      dirty = false; setStatus('Saved ' + fileBase() + '.odp'); updateChrome();
+    } catch (e) { setStatus('ODP save failed: ' + e.message); }
+  });
+  on('btnExportOdp', 'click', () => {
+    download(fileBase() + '.jslides', new Blob([serializeDeck(deck)], { type:'application/json' }));
+    setStatus('Exported ' + fileBase() + '.jslides');
   });
   on('btnPrint', 'click', () => { buildPrintArea(); window.print(); });
   window.addEventListener('beforeprint', buildPrintArea);
@@ -2968,5 +2969,28 @@ if (hasDOM && document.getElementById('slideList')) {
 }
 </script>
 
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">
+(function(){
+ try{if(window.self!==window.top||window.LenaAndroid)document.documentElement.classList.add('lena-embedded');}catch(e){document.documentElement.classList.add('lena-embedded');}
+ function widen(){document.querySelectorAll('input[type="file"]').forEach(function(i){
+   if(!/image/.test(i.accept||''))i.accept='*/*';});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',widen);else widen();
+ window.LenaOfficeDownload=function(filename,blob){
+   if(!window.LenaAndroid||!LenaAndroid.saveFile)return false;
+   var r=new FileReader();
+   r.onload=function(){try{LenaAndroid.saveFile(filename,blob.type||'application/octet-stream',
+     String(r.result).split(',')[1]||'');}catch(e){}};
+   r.readAsDataURL(blob);return true;};
+})();
+</script>
 </body>
 </html>
