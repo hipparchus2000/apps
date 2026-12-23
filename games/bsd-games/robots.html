@@ -172,8 +172,138 @@ else init();
 })();
 
 </script>
-<main><p><a href=index.html>← BSD Games</a></p><h1>Robots</h1><p>Robots chase you; lure them into each other (scrap #). Move with buttons or keys QWE/ASD/ZXC, T teleport.</p><pre id=grid></pre><p id=msg></p><button onclick=newGame()>New game</button><script>let px,py,robots,scrap,level,over;const W=28,H=14;function newGame(){level=1;start()}function start(){px=14;py=7;robots=[];scrap=new Set;over=false;for(let i=0;i<6+level*3;i++)robots.push([Math.random()*W|0,Math.random()*H|0]);draw()}
-function draw(){let s='';for(let y=0;y<H;y++){for(let x=0;x<W;x++){let c='.';if(scrap.has(x+','+y))c='#';if(robots.some(r=>r[0]==x&&r[1]==y))c='R';if(x==px&&y==py)c='@';s+=c}s+='\n'}grid.textContent=s;msg.textContent='Level '+level+' Robots '+robots.length+(over?' — game over':'')}
-function step(dx,dy){if(over)return;px=Math.max(0,Math.min(W-1,px+dx));py=Math.max(0,Math.min(H-1,py+dy));let seen={},next=[];for(let r of robots){r[0]+=Math.sign(px-r[0]);r[1]+=Math.sign(py-r[1]);let k=r.join(',');if(scrap.has(k)||seen[k]){scrap.add(k)}else{seen[k]=1;next.push(r)}}robots=next.filter(r=>!scrap.has(r.join(',')));if(robots.some(r=>r[0]==px&&r[1]==py)||scrap.has(px+','+py))over=true;if(!robots.length){level++;start();return}draw()}
-addEventListener('keydown',e=>{let m={q:[-1,-1],w:[0,-1],e:[1,-1],a:[-1,0],s:[0,0],d:[1,0],z:[-1,1],x:[0,1],c:[1,1]}[e.key.toLowerCase()];if(m)step(...m);if(e.key.toLowerCase()=='t'){px=Math.random()*W|0;py=Math.random()*H|0;step(0,0)}});newGame();</script></main>
+<main>
+<style>
+body{background:radial-gradient(900px 520px at 50% -10%,#3a2a5e,#0b1020 65%)}
+main{max-width:920px}.card{background:#141031e6;border:1px solid #4a3a7e;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 8px 30px #0007}
+h1{font-size:clamp(30px,6vw,48px);margin:.1em 0}.sub{color:#cfc4f5;line-height:1.5}
+.hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.stat{background:#0a0722;border:1px solid #3c2f6e;border-radius:12px;padding:10px}.stat b{display:block;font-size:23px;color:#fff}.stat span{color:#b3a6e8;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+#msg{font-size:20px;line-height:1.45;min-height:58px}#msg.good{color:#8dff9e}#msg.bad{color:#ff9d9d}#msg.warn{color:#ffe08a}
+button{min-height:52px;font-size:16px;touch-action:manipulation}button.sel{background:#5b3ea8;border-color:#c4a6ff}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.controls .grow{flex:1}
+#grid{display:grid;gap:3px;margin:auto}
+.cell{aspect-ratio:1.15;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,3.4vw,22px);background:#0d0a26;border:1px solid #2a2154;border-radius:6px;color:#5f549e}
+.cell.danger{background:#3d1420;border-color:#7e2a3a}.cell.next{background:#5e1a24;box-shadow:inset 0 0 0 2px #ff7b7b}.cell.scrap{background:#2c2c34;color:#cfd2dc}.cell.robot{background:#4a1620;color:#fff}.cell.me{background:#17452b;border-color:#57c47c;color:#fff}.cell.dest{outline:3px solid #ffe08a;outline-offset:-3px}.cell.destbad{outline:3px solid #ff5252;outline-offset:-3px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:10px;color:#cfc4f5}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(74px,110px));gap:7px;justify-content:center}.pad button{font-size:25px;margin:0;min-height:62px}.pad small{display:block;font-size:11px;color:#b3a6e8}
+details{line-height:1.55}summary{cursor:pointer;font-size:19px;color:#c4a6ff}li{margin:.35em 0}.log{color:#cfc4f5;line-height:1.5;padding-left:22px}.kbd{background:#000;border:1px solid #557;border-bottom-width:3px;border-radius:5px;padding:1px 6px}
+@media(max-width:560px){body{padding:10px}.pad{grid-template-columns:repeat(3,1fr)}}
+</style>
+<p><a href=index.html>← BSD Games</a></p>
+<h1>🤖 Robots</h1>
+<p class=sub><b>Objective:</b> you have no weapon. Every step you take, every robot takes one step straight toward you — lure them into crashing into each other or into scrap heaps, and clear the level alive.</p>
+<details class=card open><summary>How to play</summary>
+<ul>
+<li><b>Move</b> one square in any of 8 directions, or <b>wait</b> in the centre. Then <i>all</i> robots move one square toward you, diagonals included. Robots that collide with each other or with scrap ♻️ become scrap themselves (+10 points each).</li>
+<li><b>Reading the board:</b> 🧍 you · 🤖 robot · ♻️ lethal scrap · <b>dark-red squares</b> are where a robot will step next if you stay put, and squares beside a robot are dangerous. Hover, focus or press-and-hold a direction button to preview your landing square (gold = survivable, red outline = death).</li>
+<li><b>Tactics:</b> stand so two robots approach along the same line and they will meet head-on. Scrap heaps are walls that kill robots — circle them. Never end a turn next to a robot unless it will crash into something on its way to you.</li>
+<li><b>🌀 Teleport</b> is the classic BSD escape: a <i>random</i> square, which may be lethal. <b>Safe teleports</b> (limited, shown in the HUD) instead guarantee a landing square no robot can reach next turn. Easy gives 3 per level, Medium 1, Hard none — after that, teleporting is a gamble.</li>
+<li><b>PC keys:</b> <span class=kbd>Q</span><span class=kbd>W</span><span class=kbd>E</span> / <span class=kbd>A</span><span class=kbd>S</span><span class=kbd>D</span> / <span class=kbd>Z</span><span class=kbd>X</span><span class=kbd>C</span> for the 8 directions + wait (S), arrow keys too, <span class=kbd>T</span> teleport, <span class=kbd>N</span> new game. Tablet: use the big direction pad.</li>
+<li><b>You win a level</b> when no robots remain; each level adds more robots. <b>You lose</b> if a robot reaches you or you step onto scrap.</li>
+</ul></details>
+<div class="card controls" role=group aria-label="Difficulty"><b>Difficulty</b>
+<button data-diff=easy onclick="setDiff('easy')">Easy · fewer robots, 3 safe teleports</button>
+<button data-diff=normal onclick="setDiff('normal')">Medium · classic, 1 safe teleport</button>
+<button data-diff=hard onclick="setDiff('hard')">Hard · many robots, no safe teleport</button>
+<button class=grow onclick="newGame()">↻ New game</button></div>
+<div class="card hud">
+<div class=stat><span>⭐ Score</span><b id=hScore>0</b></div>
+<div class=stat><span>🏁 Level</span><b id=hLevel>1</b></div>
+<div class=stat><span>🤖 Robots left</span><b id=hRobots>–</b></div>
+<div class=stat><span>♻️ Scrap heaps</span><b id=hScrap>0</b></div>
+<div class=stat><span>🌀 Safe teleports</span><b id=hTele>–</b></div>
+<div class=stat><span>👣 Moves</span><b id=hMoves>0</b></div>
+</div>
+<div class=card><div id=msg aria-live=polite></div></div>
+<div class=card><div id=grid aria-label="Robot arena"></div>
+<div class=legend><span>🧍 you</span><span>🤖 robot</span><span>♻️ scrap (lethal)</span><span>🟥 robot steps here next</span><span>· safe for now</span></div></div>
+<div class=card>
+<div class=pad id=pad></div>
+<div class=controls style="justify-content:center;margin-top:10px">
+<button id=btnTele onclick="teleport()">🌀 Teleport</button>
+<button id=btnNext onclick="nextLevel()" style="display:none">▶ Next level</button>
+</div>
+<p id=teleInfo style="text-align:center;color:#b3a6e8"></p>
+</div>
+<div class=card><b>Arena log</b><ol class=log id=log></ol></div>
+<script>
+const W=24,H=15;
+const DIFF={easy:{base:5,per:2,safe:3,label:'Easy'},normal:{base:6,per:3,safe:1,label:'Medium'},hard:{base:9,per:4,safe:0,label:'Hard'}};
+let diff='normal',px,py,robots,scrap,level,score,moves,over,cleared,safeTele,logItems=[],preview=null;
+const $=id=>document.getElementById(id),key=(x,y)=>x+','+y;
+const DIRS=[[-1,-1,'↖','Q'],[0,-1,'↑','W'],[1,-1,'↗','E'],[-1,0,'←','A'],[0,0,'⏳','S wait'],[1,0,'→','D'],[-1,1,'↙','Z'],[0,1,'↓','X'],[1,1,'↘','C']];
+function setDiff(d){diff=d;document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('sel',b.dataset.diff===d));newGame()}
+function newGame(){level=1;score=0;logItems=[];startLevel();say('Level 1: '+robots.length+' robots are coming for you. Lure them into each other — dark-red squares show where they step next.','')}
+function startLevel(){px=W>>1;py=H>>1;robots=[];scrap=new Set();over=false;cleared=false;moves=level===1?0:moves;safeTele=DIFF[diff].safe;preview=null;
+ const n=DIFF[diff].base+level*DIFF[diff].per,taken=new Set([key(px,py)]);
+ while(robots.length<n){const x=Math.random()*W|0,y=Math.random()*H|0;
+   if(taken.has(key(x,y))||Math.max(Math.abs(x-px),Math.abs(y-py))<4)continue;
+   taken.add(key(x,y));robots.push([x,y])}
+ addLog('Level '+level+': '+n+' robots, '+safeTele+' safe teleport(s).');draw()}
+function nextLevel(){level++;startLevel();say('🏁 Level '+level+': '+robots.length+' robots this time. Safe teleports refilled to '+safeTele+'.','good')}
+function say(m,cls){$('msg').textContent=m;$('msg').className=cls||''}
+function addLog(m){logItems.unshift(m);logItems=logItems.slice(0,8)}
+function robotNext(tx,ty){return robots.map(r=>[r[0]+Math.sign(tx-r[0]),r[1]+Math.sign(ty-r[1])])}
+function lethalAt(x,y){ // would standing at x,y after robots move kill you?
+ if(scrap.has(key(x,y)))return'scrap';
+ return robotNext(x,y).some(p=>p[0]===x&&p[1]===y)?'robot':null}
+function step(dx,dy){if(over||cleared)return;
+ const nx=Math.max(0,Math.min(W-1,px+dx)),ny=Math.max(0,Math.min(H-1,py+dy));
+ if(nx===px&&ny===py&&(dx||dy)){say('🧱 Edge of the arena — that move does not count as a turn.','warn');return}
+ px=nx;py=ny;moves++;preview=null;resolve(dx===0&&dy===0?'You waited.':'You moved.')}
+function resolve(what){
+ if(scrap.has(key(px,py)))return die(what+' You stepped onto a scrap heap.');
+ const before=robots.length,seen={},next=[];let crashed=0;
+ for(const r of robots){r[0]+=Math.sign(px-r[0]);r[1]+=Math.sign(py-r[1]);const k=key(r[0],r[1]);
+   if(scrap.has(k)||seen[k]){if(!scrap.has(k))crashed++;scrap.add(k)}else{seen[k]=1;next.push(r)}}
+ robots=next.filter(r=>!scrap.has(key(r[0],r[1])));
+ const destroyed=before-robots.length;
+ if(destroyed>0){score+=destroyed*10;addLog(destroyed+' robot(s) destroyed (+'+(destroyed*10)+' pts). '+robots.length+' left.')}
+ if(robots.some(r=>r[0]===px&&r[1]===py)||scrap.has(key(px,py)))return die(what+' A robot reached you.');
+ if(!robots.length){cleared=true;const bonus=100*level;score+=bonus;
+   say('🏆 LEVEL '+level+' CLEAR! Every robot is scrap. Bonus +'+bonus+' pts — press ▶ Next level when ready.','good');
+   addLog('Level '+level+' cleared, bonus +'+bonus+'.');draw();return}
+ const near=robots.filter(r=>Math.max(Math.abs(r[0]-px),Math.abs(r[1]-py))<=2).length;
+ say(what+(destroyed?' 💥 '+destroyed+' robot(s) crashed into scrap! +'+(destroyed*10)+' pts.':'')+' '+robots.length+' robot(s) left.'+(near?' ⚠ '+near+' robot(s) within 2 squares — check the dark-red squares before moving.':''),near?'warn':'good');
+ draw()}
+function die(m){over=true;say('💀 GAME OVER — '+m+' Final score '+score+' on level '+level+'. Press ↻ New game to try again.','bad');addLog(m+' Final score '+score+'.');draw()}
+function teleport(){if(over||cleared)return;
+ if(safeTele>0){const spots=[];
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!scrap.has(key(x,y))&&!robots.some(r=>r[0]===x&&r[1]===y)&&Math.min(...robots.map(r=>Math.max(Math.abs(r[0]-x),Math.abs(r[1]-y))))>=3)spots.push([x,y]);
+   if(spots.length){safeTele--;const s=spots[Math.random()*spots.length|0];px=s[0];py=s[1];moves++;
+     addLog('Safe teleport used, '+safeTele+' left.');resolve('🌀 Safe teleport! You materialised well away from every robot.');return}
+   say('🌀 No completely safe square exists right now — your safe teleport was NOT spent. Move first.','warn');return}
+ px=Math.random()*W|0;py=Math.random()*H|0;moves++;addLog('Random teleport — classic BSD gamble.');
+ resolve('🌀 Random teleport! Fingers crossed…')}
+function showPreview(dx,dy){if(over||cleared)return;
+ preview=[Math.max(0,Math.min(W-1,px+dx)),Math.max(0,Math.min(H-1,py+dy))];draw()}
+function draw(){
+ $('hScore').textContent=score;$('hLevel').textContent=level;$('hRobots').textContent=robots.length;
+ $('hScrap').textContent=scrap.size;$('hTele').textContent=safeTele;$('hMoves').textContent=moves;
+ const nextSet=new Set(robotNext(px,py).map(p=>key(p[0],p[1])));
+ const danger=new Set();robots.forEach(r=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)danger.add(key(r[0]+dx,r[1]+dy))});
+ let s='';$('grid').style.gridTemplateColumns='repeat('+W+',1fr)';
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let c='·',cls='cell';
+   if(danger.has(key(x,y)))cls+=' danger';
+   if(nextSet.has(key(x,y)))cls+=' next';
+   if(scrap.has(key(x,y))){c='♻️';cls+=' scrap'}
+   if(robots.some(r=>r[0]===x&&r[1]===y)){c='🤖';cls+=' robot'}
+   if(x===px&&y===py){c='🧍';cls+=' me'}
+   if(preview&&preview[0]===x&&preview[1]===y)cls+=lethalAt(x,y)?' destbad':' dest';
+   s+='<div class="'+cls+'">'+c+'</div>'}
+ $('grid').innerHTML=s;
+ $('pad').innerHTML=DIRS.map(d=>'<button onclick="step('+d[0]+','+d[1]+')" onpointerenter="showPreview('+d[0]+','+d[1]+')" onfocus="showPreview('+d[0]+','+d[1]+')" aria-label="Move '+d[3]+'">'+d[2]+'<small>'+d[3]+'</small></button>').join('');
+ $('btnNext').style.display=cleared?'':'none';
+ $('btnTele').disabled=over||cleared;
+ $('btnTele').textContent=safeTele>0?'🌀 Safe teleport ('+safeTele+' left)':'🌀 Teleport (random — risky!)';
+ $('teleInfo').textContent=safeTele>0?'Safe teleport guarantees a landing square no robot can reach next turn.':'No safe teleports left: teleporting lands on a random square and can kill you, exactly as in BSD robots.';
+ $('log').innerHTML=logItems.map(x=>'<li>'+x+'</li>').join('')}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ const m={q:[-1,-1],w:[0,-1],e:[1,-1],a:[-1,0],s:[0,0],d:[1,0],z:[-1,1],x:[0,1],c:[1,1],
+ arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[k];
+ if(m){e.preventDefault();step(m[0],m[1])}else if(k==='t')teleport();else if(k==='n')newGame()});
+document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('sel',b.dataset.diff===diff));
+newGame();
+</script>
+</main>
 </body></html>

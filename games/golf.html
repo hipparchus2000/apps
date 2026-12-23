@@ -21,10 +21,25 @@ button.on{background:#f2c14e}
 #status{font-size:17px;font-weight:700;min-height:24px;text-align:center}
 #msg{min-height:22px;text-align:center;opacity:.92}
 #wrap{position:relative;width:min(98vw,980px)}
-canvas{width:100%;display:block;border-radius:10px;background:#87b5d6;touch-action:none;cursor:crosshair}
-#swingwrap{position:absolute;left:12px;right:12px;bottom:12px;height:26px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.65);border-radius:8px;overflow:hidden}
+canvas{width:100%;display:block;border-radius:10px;background:#87b5d6;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas.dragging{cursor:grabbing}
+#clubLabel{font-size:16px;font-weight:800;letter-spacing:.5px}
+#clubs button{line-height:1.15;padding:7px 11px}
+#clubs button small{display:block;font-size:11px;font-weight:600;opacity:.75}
+#clubs button.on{outline:3px solid #fff;outline-offset:1px}
+#hud{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none;max-width:96%}
+#hud span{background:rgba(10,35,20,.78);border:1.5px solid rgba(255,255,255,.7);border-radius:999px;padding:5px 12px;font-size:15px;font-weight:800;white-space:nowrap}
+#banner{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:min(92%,640px);background:rgba(10,35,20,.88);border:2px solid #f2c14e;border-radius:12px;padding:12px 40px 12px 16px;font-size:16px;line-height:1.45;pointer-events:none;text-align:left}
+#banner b{color:#f2c14e}
+#bannerClose{position:absolute;top:6px;right:6px;padding:4px 10px;font-size:16px;pointer-events:auto}
+#swingwrap{position:absolute;left:12px;right:12px;bottom:12px;height:34px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.65);border-radius:8px;overflow:hidden;pointer-events:none}
 #swing{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#f2c14e,#d33)}
-#sweet{position:absolute;top:0;bottom:0;left:46%;width:8%;background:rgba(255,255,255,.35);border-left:2px solid #fff;border-right:2px solid #fff}
+#swingLabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;text-shadow:0 1px 3px #000;letter-spacing:.4px}
+@media (max-width:640px){
+  #hud span{font-size:13px;padding:4px 9px}
+  #banner{top:104px;font-size:15px}
+  #swingLabel{font-size:13px}
+}
 .help{opacity:.85;font-size:13px;max-width:980px;text-align:center;margin-top:8px;line-height:1.5}
 #card{font-size:14px;font-weight:600;text-align:center}
 </style>
@@ -205,20 +220,30 @@ else init();
 </script>
 
 <h1>⛳ Golf 3D</h1>
-<div class="bar" id="clubs"></div>
+<div class="bar"><span id="clubLabel">Club:</span><span id="clubs" class="bar" style="margin:0"></span></div>
 <div class="bar">
-  <button id="swingBtn">Swing (Space)</button>
+  <button id="swingBtn">Hold for power — release to hit (Space)</button>
+  <button id="helpBtn">? How to play</button>
   <button id="viewBtn">Overview</button>
   <button id="newRound">New round</button>
   <span id="card"></span>
 </div>
 <div id="status"></div>
-<div id="msg">Drag or use ◀ ▶ to aim — club and ball are at the bottom centre. Press Swing once for power, again to set it, a third time in the white zone for a straight shot.</div>
+<div id="msg">Drag up on the course to aim — let go to hit.</div>
 <div id="wrap">
-  <canvas id="cv" width="980" height="560"></canvas>
-  <div id="swingwrap"><div id="sweet"></div><div id="swing"></div></div>
+  <canvas id="cv" width="980" height="560" aria-label="Golf course. Drag up to aim and set power, release to hit. Drag back down to cancel."></canvas>
+  <div id="hud" aria-live="polite"></div>
+  <div id="banner">
+    <button id="bannerClose" aria-label="Close instructions">✕</button>
+    <b>How to hit the ball</b><br>
+    1. Press on the course and <b>drag up</b> — the arrow shows where the ball will go, and the longer the drag, the harder the shot (watch the POWER bar).<br>
+    2. Drag <b>sideways</b> while dragging to turn your aim left or right.<br>
+    3. <b>Let go to hit.</b> Changed your mind? Drag back down to a small drag, then let go to cancel — no stroke taken.<br>
+    Pick a club above (a sensible one is chosen for you). Mouse and touch work the same.
+  </div>
+  <div id="swingwrap"><div id="swing"></div><div id="swingLabel">POWER — drag up on the course</div></div>
 </div>
-<div class="help">Nine holes, par 36. Watch the wind (top-left arrow). Sand slows the ball and kills bounce; water costs a penalty stroke and a drop. On the green the putter is chosen for you — read the slope.</div>
+<div class="help">Nine holes, par 36. Watch the wind (top-left arrow). Sand slows the ball and kills bounce; water costs a penalty stroke and a drop. On the green the putter is chosen for you — read the slope. Keyboard: ◀ ▶ aim, hold Space for power, release to hit, Esc cancels.</div>
 <script>
 'use strict';
 /* Golf 3D — original single-file game. Heightfield terrain rendered as
@@ -353,17 +378,27 @@ function suggestClub(dist,onGreen){
 /* ---------------- game state + rendering ---------------- */
 var G=null,cv,ctx,W=980,H=560;
 function newRound(){
-  G={holeIdx:0,scores:[],strokes:0,overview:false,swingPhase:0,
-     power:0,accuracy:0,meter:0,meterDir:1,msg:''};
+  G={holeIdx:0,scores:[],strokes:0,overview:false,
+     power:0,dragging:false,dragPower:0,charging:false,chargePower:0,
+     bannerDismissed:false,msg:''};
   startHole(0);
 }
+function showBanner(show){
+  var el=document.getElementById('banner');
+  if(el)el.style.display=show?'block':'none';
+}
 function startHole(i){
-  G.hole=makeHole(i);G.strokes=0;G.swingPhase=0;G.power=0;
+  G.hole=makeHole(i);G.strokes=0;G.power=0;
+  G.dragging=false;G.dragPower=0;G.charging=false;G.chargePower=0;
+  /* Instructions banner on the first hole (until the first shot or ✕);
+     the "? How to play" button brings it back on any hole. */
+  showBanner(i===0&&!G.bannerDismissed);
   G.ball={x:0,y:0,z:heightAt(G.hole,0,0),vx:0,vy:0,vz:0,rest:true,holed:false,inWater:false};
   G.lastRest={x:0,y:0};
   aimAtPin();pickClub();
   G.msg='Hole '+(i+1)+', par '+G.hole.par+', '+G.hole.len+'m. Wind '+
-    Math.round(Math.hypot(G.hole.wind.x,G.hole.wind.y))+' m/s.';
+    Math.round(Math.hypot(G.hole.wind.x,G.hole.wind.y))+
+    ' m/s. Drag up on the course to aim, let go to hit.';
 }
 function distToPin(){return Math.hypot(G.hole.pin.x-G.ball.x,G.hole.pin.y-G.ball.y);}
 function aimAtPin(){G.aim=Math.atan2(G.hole.pin.y-G.ball.y,G.hole.pin.x-G.ball.x);}
@@ -374,7 +409,14 @@ function pickClub(){
 function syncClubButtons(){
   var box=document.getElementById('clubs');if(!box)return;
   Array.prototype.forEach.call(box.children,function(btn,i){
-    btn.className=i===G.club?'on':'';});
+    btn.className=i===G.club?'on':'';
+    btn.setAttribute('aria-pressed',i===G.club?'true':'false');});
+}
+function activePower(){
+  return G.dragging?G.dragPower:(G.charging?G.chargePower:0);
+}
+function canShoot(){
+  return !G.roundOver&&G.ball.rest&&!G.ball.holed;
 }
 function camera(){
   if(G.overview){
@@ -453,21 +495,63 @@ function draw(){
     ctx.closePath();ctx.fill();
     ctx.beginPath();ctx.ellipse(pq.x,pq.y,0.55*pq.s,0.2*pq.s,0,0,7);
     ctx.fillStyle='#123';ctx.fill();}
-  // aim arrow
+  // aim arrow: always visible while the ball is at rest. Short and
+  // gently pulsing before you drag; while dragging it grows and changes
+  // colour with power, so direction + strength read at a glance.
   var b=G.ball;
-  if(b.rest&&!b.holed&&!G.overview){
-    var ax=b.x+Math.cos(G.aim)*14,ay=b.y+Math.sin(G.aim)*14;
+  if(b.rest&&!b.holed){
+    var pw=activePower(),aiming=G.dragging||G.charging;
+    var pulse=aiming?0:Math.sin(performance.now()/350)*1.5;
+    var alen=(G.overview?34:15)+pw*38+pulse;
+    var ax=b.x+Math.cos(G.aim)*alen,ay=b.y+Math.sin(G.aim)*alen;
     var q0=project(b.x,b.y,b.z+0.3),q1=project(ax,ay,heightAt(h,ax,ay)+0.3);
-    if(q0&&q1){ctx.setLineDash([7,6]);ctx.strokeStyle='rgba(255,255,255,.9)';
-      ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(q0.x,q0.y);
-      ctx.lineTo(q1.x,q1.y);ctx.stroke();ctx.setLineDash([]);}
+    if(q0&&q1){
+      var col=!aiming?'rgba(255,255,255,.95)':
+        pw<0.04?'rgba(180,180,180,.9)':
+        pw<0.45?'#37d67a':pw<0.75?'#f2c14e':'#ff5347';
+      var ang=Math.atan2(q1.y-q0.y,q1.x-q0.x);
+      ctx.lineCap='round';
+      // dark outline first, then the coloured shaft on top
+      [[11,'rgba(10,35,20,.75)'],[6,col]].forEach(function(pass){
+        ctx.strokeStyle=pass[1];ctx.lineWidth=pass[0];
+        ctx.beginPath();ctx.moveTo(q0.x,q0.y);ctx.lineTo(q1.x,q1.y);ctx.stroke();
+        ctx.fillStyle=pass[1];ctx.beginPath();
+        var hs=pass[0]*2.6;
+        ctx.moveTo(q1.x+Math.cos(ang)*hs,q1.y+Math.sin(ang)*hs);
+        ctx.lineTo(q1.x+Math.cos(ang+2.5)*hs,q1.y+Math.sin(ang+2.5)*hs);
+        ctx.lineTo(q1.x+Math.cos(ang-2.5)*hs,q1.y+Math.sin(ang-2.5)*hs);
+        ctx.closePath();ctx.fill();
+      });
+      // dotted continuation past the arrowhead
+      ctx.fillStyle=col;
+      for(var di=1;di<=4;di++){
+        var dx2=b.x+Math.cos(G.aim)*(alen+di*5),
+            dy2=b.y+Math.sin(G.aim)*(alen+di*5);
+        var dq=project(dx2,dy2,heightAt(h,dx2,dy2)+0.3);
+        if(dq){ctx.beginPath();
+          ctx.arc(dq.x,dq.y,Math.max(2,5-di),0,7);ctx.fill();}
+      }
+      if(aiming){
+        ctx.font='bold 20px sans-serif';ctx.textAlign='center';
+        ctx.lineWidth=4;ctx.strokeStyle='rgba(10,35,20,.8)';
+        var label=pw<0.04?'cancel':Math.round(pw*100)+'%';
+        ctx.strokeText(label,q1.x,q1.y-18);
+        ctx.fillStyle='#fff';ctx.fillText(label,q1.x,q1.y-18);
+      }
+    }
   }
   // ball + shadow (drawn big enough to see: real ball is 4cm at 11m)
   var sq=project(b.x,b.y,heightAt(h,b.x,b.y));
   var bq=project(b.x,b.y,b.z+0.22);
   if(sq){ctx.beginPath();ctx.ellipse(sq.x,sq.y,Math.max(3,0.3*sq.s),
     Math.max(1.5,0.12*sq.s),0,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();}
-  if(bq){var r=Math.max(6,0.24*bq.s);
+  if(bq&&b.rest&&!b.holed&&!G.overview){
+    // pulsing ring so the ball is never lost against the grass
+    var rr=16+Math.sin(performance.now()/350)*3;
+    ctx.beginPath();ctx.arc(bq.x,bq.y,rr,0,7);
+    ctx.strokeStyle='rgba(242,193,78,.95)';ctx.lineWidth=3;ctx.stroke();
+  }
+  if(bq){var r=Math.max(9,0.24*bq.s);
     var g=ctx.createRadialGradient(bq.x-r*0.35,bq.y-r*0.4,r*0.2,bq.x,bq.y,r);
     g.addColorStop(0,'#fff');g.addColorStop(1,'#aab3ab');
     ctx.beginPath();ctx.arc(bq.x,bq.y,r,0,7);ctx.fillStyle=g;ctx.fill();
@@ -476,9 +560,10 @@ function draw(){
     ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();}
   // club: shaft + head beside the ball, waggle while aiming, swing on strike
   if(b.rest&&!b.holed&&!G.overview&&bq){
-    var wag=G.swingPhase?Math.sin(performance.now()/160)*0.10
-                        :Math.sin(performance.now()/700)*0.04;
-    var side=0.85,backC=0.45+wag;
+    var aiming2=G.dragging||G.charging;
+    var wag=aiming2?0:Math.sin(performance.now()/700)*0.04;
+    /* club draws back as power builds, like a real backswing */
+    var side=0.85,backC=0.45+wag+activePower()*1.5;
     var hx=b.x-Math.cos(G.aim)*backC-Math.sin(G.aim)*side;
     var hy=b.y-Math.sin(G.aim)*backC+Math.cos(G.aim)*side;
     var head=project(hx,hy,heightAt(h,hx,hy)+0.12);
@@ -500,9 +585,13 @@ function draw(){
       ctx.strokeStyle='#10141a';ctx.lineWidth=1.5;
       ctx.beginPath();ctx.rect(-hw2*0.3,-hh2/2,hw2,hh2);ctx.fill();ctx.stroke();
       ctx.restore();
-      ctx.fillStyle='rgba(255,255,255,.92)';
-      ctx.font='bold 13px sans-serif';ctx.textAlign='left';
-      ctx.fillText(CLUBS[G.club].name,grip.x+8,grip.y-6);
+      ctx.font='bold 15px sans-serif';ctx.textAlign='left';
+      var cname='Club: '+CLUBS[G.club].name;
+      var tw=ctx.measureText(cname).width;
+      ctx.fillStyle='rgba(10,35,20,.8)';
+      ctx.beginPath();ctx.rect(grip.x+6,grip.y-26,tw+14,22);ctx.fill();
+      ctx.fillStyle='#fff';
+      ctx.fillText(cname,grip.x+13,grip.y-10);
     }
   }
   // wind arrow
@@ -517,18 +606,35 @@ function draw(){
   ctx.fillText('wind '+Math.hypot(h.wind.x,h.wind.y).toFixed(0)+' m/s',46,92);
   updateHud();
 }
+var hudCache='';
+function setText(id,text){
+  var el=document.getElementById(id);
+  if(el&&el.textContent!==text)el.textContent=text;
+}
 function updateHud(){
-  var st=document.getElementById('status');
   var total=G.scores.reduce(function(a,s){return a+s;},0);
   var parSoFar=G.scores.reduce(function(a,s,i){return a+makeHole(i).par;},0);
-  st.textContent='Hole '+(G.holeIdx+1)+' of 9 · Par '+G.hole.par+' · '+
+  setText('status','Hole '+(G.holeIdx+1)+' of 9 · Par '+G.hole.par+' · '+
     Math.round(distToPin())+'m to pin · Strokes '+G.strokes+
-    (G.scores.length?' · Round '+(total-parSoFar>=0?'+':'')+(total-parSoFar):'');
-  if(G.msg)document.getElementById('msg').textContent=G.msg;
-  document.getElementById('card').textContent=G.scores.length?
-    'Card: '+G.scores.join(' '):'';
-  document.getElementById('swing').style.width=
-    (G.swingPhase?G.meter*100:0)+'%';
+    (G.scores.length?' · Round '+(total-parSoFar>=0?'+':'')+(total-parSoFar):''));
+  if(G.msg)setText('msg',G.msg);
+  setText('card',G.scores.length?'Card: '+G.scores.join(' '):'');
+  /* Big chips over the course: hole / par / strokes / distance / club */
+  var hud='Hole '+(G.holeIdx+1)+'/9|Par '+G.hole.par+
+    '|Strokes '+G.strokes+'|'+Math.round(distToPin())+'m to pin'+
+    '|Club: '+CLUBS[G.club].name;
+  if(hud!==hudCache){
+    hudCache=hud;
+    document.getElementById('hud').innerHTML=hud.split('|')
+      .map(function(s){return '<span>'+s+'</span>';}).join('');
+  }
+  /* Power bar: live while dragging/charging, labelled either way */
+  var pw=activePower(),aiming=G.dragging||G.charging;
+  document.getElementById('swing').style.width=(pw*100)+'%';
+  setText('swingLabel',!canShoot()?'POWER':
+    aiming?(pw<0.04?'POWER 0% — drag up for power, let go now to cancel'
+      :'POWER '+Math.round(pw*100)+'% — let go to hit! (drag back down to cancel)')
+    :'POWER — drag up on the course, let go to hit');
 }
 function afterShot(){
   var b=G.ball;
@@ -556,57 +662,142 @@ function afterShot(){
   }else{
     G.lastRest={x:b.x,y:b.y};
     var surf=surfaceAt(G.hole,b.x,b.y);
-    G.msg='On the '+surf+', '+Math.round(distToPin())+'m to the pin.';
+    G.msg='On the '+surf+', '+Math.round(distToPin())+
+      'm to the pin. Drag up to aim, let go to hit.';
   }
   aimAtPin();pickClub();
 }
-function swingPress(){
-  if(G.roundOver||!G.ball.rest||G.ball.holed)return;
-  if(G.swingPhase===0){G.swingPhase=1;G.meter=0;G.meterDir=1;
-    G.msg='Press again to set power…';}
-  else if(G.swingPhase===1){G.power=G.meter;G.swingPhase=2;G.meter=0;G.meterDir=1;
-    G.msg='Now press in the white zone for accuracy…';}
-  else{
-    G.accuracy=(G.meter-0.5)*2;G.swingPhase=0;
-    G.strokes++;
-    strike(G.hole,G.ball,G.aim,CLUBS[G.club],G.power,G.accuracy);
-    G.msg=CLUBS[G.club].name+' away…';
+/* One shot model everywhere (drag, hold button, hold Space):
+   build power, release to hit, release small / drag back to cancel.
+   The ball goes exactly where the arrow points (accuracy 0). */
+var MIN_POWER=0.04;
+function shoot(power){
+  if(!canShoot())return;
+  if(power<MIN_POWER){
+    G.msg='Shot cancelled — no stroke taken. Drag up further for power, '+
+      'then let go to hit.';
+    return;
   }
+  G.power=power;G.strokes++;
+  G.bannerDismissed=true;showBanner(false);
+  strike(G.hole,G.ball,G.aim,CLUBS[G.club],power,0);
+  G.msg=CLUBS[G.club].name+' away at '+Math.round(power*100)+'% power…';
+}
+function cancelAim(){
+  G.dragging=false;G.dragPower=0;G.charging=false;G.chargePower=0;
+  if(cv)cv.classList.remove('dragging');
 }
 function init(){
   cv=document.getElementById('cv');ctx=cv.getContext('2d');
   var box=document.getElementById('clubs');
+  var CLUB_HINT=['longest, low','long','medium-long','medium',
+    'shorter, higher','short, very high','on the green'];
   CLUBS.forEach(function(c,i){
-    var btn=document.createElement('button');btn.textContent=c.name;
-    btn.onclick=function(){G.club=i;syncClubButtons();};
+    var btn=document.createElement('button');
+    btn.innerHTML=c.name+'<small>'+CLUB_HINT[i]+'</small>';
+    btn.setAttribute('aria-label','Club: '+c.name+', '+CLUB_HINT[i]);
+    btn.onclick=function(){
+      G.club=i;syncClubButtons();
+      G.msg='Club: '+c.name+' ('+CLUB_HINT[i]+
+        '). Drag up on the course to aim, let go to hit.';};
     box.appendChild(btn);
   });
   newRound();
-  document.getElementById('swingBtn').onclick=swingPress;
+  /* Hold-to-charge alternative to dragging (same release-to-hit model) */
+  var swingBtn=document.getElementById('swingBtn');
+  swingBtn.addEventListener('pointerdown',function(e){
+    if(!canShoot()||G.dragging)return;
+    e.preventDefault();
+    try{swingBtn.setPointerCapture(e.pointerId);}catch(err){}
+    G.charging=true;G.chargePower=0;
+    G.msg='Power building… let go to hit, or release straight away to cancel.';
+  });
+  function endCharge(){
+    if(!G.charging)return;
+    var p=G.chargePower;G.charging=false;G.chargePower=0;shoot(p);
+  }
+  swingBtn.addEventListener('pointerup',endCharge);
+  swingBtn.addEventListener('pointercancel',function(){
+    G.charging=false;G.chargePower=0;});
+  var banner=document.getElementById('banner');
+  document.getElementById('helpBtn').onclick=function(){
+    showBanner(banner.style.display==='none');};
+  document.getElementById('bannerClose').onclick=function(){
+    G.bannerDismissed=true;showBanner(false);};
   document.getElementById('newRound').onclick=function(){newRound();};
   document.getElementById('viewBtn').onclick=function(){
-    G.overview=!G.overview;this.textContent=G.overview?'Behind ball':'Overview';};
-  var dragging=false,lastX=0;
-  cv.addEventListener('pointerdown',function(e){dragging=true;lastX=e.clientX;});
-  window.addEventListener('pointerup',function(){dragging=false;});
+    G.overview=!G.overview;
+    this.textContent=G.overview?'Behind ball':'Overview';
+    if(G.overview)G.msg='Overview of the hole. Press "Behind ball", '+
+      'or just drag on the course, to take your shot.';
+  };
+  /* Drag to aim + power, release to shoot. Pointer Events make mouse,
+     touch and pen identical. Drag up = power, sideways = turn aim,
+     back down to a small drag = cancel (aim is kept). */
+  var dragId=null,dragStartX=0,dragStartY=0,dragStartAim=0;
+  cv.addEventListener('pointerdown',function(e){
+    if(dragId!==null||!canShoot())return;
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    e.preventDefault();
+    if(G.overview){ /* shooting happens behind the ball */
+      G.overview=false;
+      document.getElementById('viewBtn').textContent='Overview';
+    }
+    dragId=e.pointerId;dragStartX=e.clientX;dragStartY=e.clientY;
+    dragStartAim=G.aim;
+    G.dragging=true;G.dragPower=0;G.charging=false;G.chargePower=0;
+    cv.classList.add('dragging');
+    try{cv.setPointerCapture(e.pointerId);}catch(err){}
+    G.msg='Drag up for power, sideways to aim — let go to hit, '+
+      'drag back down to cancel.';
+  });
   cv.addEventListener('pointermove',function(e){
-    if(!dragging)return;
-    G.aim+=(e.clientX-lastX)*0.0035;lastX=e.clientX;});
+    if(e.pointerId!==dragId||!G.dragging)return;
+    e.preventDefault();
+    var dx=e.clientX-dragStartX,up=dragStartY-e.clientY;
+    G.aim=dragStartAim+dx*0.0028; /* drag right aims right */
+    /* 12px dead zone = cancel zone; ~220px up = full power.
+       Smoothstep gives finer control at low power (putting). */
+    var p=Math.max(0,Math.min(1,(up-12)/208));
+    G.dragPower=p*p*(3-2*p);
+  });
+  function endDrag(e,fire){
+    if(e.pointerId!==dragId)return;
+    dragId=null;
+    var p=G.dragPower;
+    G.dragging=false;G.dragPower=0;
+    cv.classList.remove('dragging');
+    if(fire)shoot(p);
+    else G.msg='Shot cancelled — no stroke taken.';
+  }
+  cv.addEventListener('pointerup',function(e){endDrag(e,true);});
+  cv.addEventListener('pointercancel',function(e){endDrag(e,false);});
+  cv.addEventListener('contextmenu',function(e){e.preventDefault();});
   document.addEventListener('keydown',function(e){
-    if(e.key==='ArrowLeft')G.aim-=0.012;
-    if(e.key==='ArrowRight')G.aim+=0.012;
-    if(e.key===' '){e.preventDefault();swingPress();}
+    if(e.key==='ArrowLeft'&&canShoot())G.aim-=0.012;
+    if(e.key==='ArrowRight'&&canShoot())G.aim+=0.012;
+    if(e.key==='Escape'&&(G.dragging||G.charging)){
+      dragId=null;cancelAim();
+      G.msg='Shot cancelled — no stroke taken.';
+    }
+    if(e.key===' '&&!e.repeat){
+      e.preventDefault();
+      if(canShoot()&&!G.dragging&&!G.charging){
+        G.charging=true;G.chargePower=0;
+        G.msg='Power building… release Space to hit.';
+      }
+    }
+  });
+  document.addEventListener('keyup',function(e){
+    if(e.key===' '){e.preventDefault();endCharge();}
   });
   if('serviceWorker' in navigator){
     try{navigator.serviceWorker.register('./golf-sw.js');}catch(e){}}
   var last=performance.now();
   function frame(now){
     var dt=Math.min(0.05,(now-last)/1000);last=now;
-    if(G.swingPhase){
-      G.meter+=G.meterDir*dt*(G.swingPhase===1?0.85:1.5);
-      if(G.meter>1){G.meter=1;G.meterDir=-1;}
-      if(G.meter<0){G.meter=0;G.meterDir=1;}
-    }
+    if(G.charging) /* hold button / Space: power builds, release fires */
+      G.chargePower=Math.min(1,G.chargePower+dt/1.4);
     if(!G.ball.rest){
       var steps=Math.max(1,Math.round(dt*120));
       for(var i=0;i<steps&&!G.ball.rest;i++)stepBall(G.hole,G.ball,dt/steps);

@@ -20,9 +20,19 @@ canvas{display:block;width:100%;height:auto;background:#87ceeb;border:3px solid 
 .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0;align-items:center}
 button{padding:10px 18px;font-size:15px;font-weight:700;border:none;border-radius:8px;cursor:pointer;background:#fff8e1;color:#2e4a22;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 button:active{background:#ffb300;transform:translateY(2px);box-shadow:none}
-#touch{display:none;gap:8px;justify-content:center;margin-top:4px}
-#touch button{width:74px;height:58px;font-size:22px;padding:0}
-@media(pointer:coarse){#touch{display:flex}}
+#touch{display:none}
+html,body{overscroll-behavior:none}
+#joyHint{position:fixed;left:18px;bottom:182px;z-index:1000;background:rgba(18,40,22,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:700;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#joyPad{position:fixed;left:18px;bottom:18px;z-index:1000;width:148px;height:148px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.55);box-shadow:0 4px 18px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
+#joyPad.active{background:rgba(255,255,255,.26);cursor:grabbing}
+#joyPad:before,#joyPad:after{content:"";position:absolute;background:rgba(255,255,255,.28);pointer-events:none}
+#joyPad:before{left:50%;top:10px;bottom:10px;width:2px;transform:translateX(-50%)}
+#joyPad:after{top:50%;left:10px;right:10px;height:2px;transform:translateY(-50%)}
+#joyKnob{position:absolute;left:50%;top:50%;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid rgba(255,255,255,.85);box-shadow:0 3px 10px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none}
+#joyActions{position:fixed;right:18px;bottom:28px;z-index:1000;display:flex;gap:12px}
+.joy-action{width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.6);color:#fff;font-size:34px;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.joy-action.active{background:rgba(255,183,77,.7)}
+@media(max-width:560px){#joyPad{width:132px;height:132px}#joyHint{bottom:166px;font-size:13px}.joy-action{width:72px;height:72px}}
 .help{opacity:.92;font-size:13px;margin-top:8px;text-align:center;max-width:760px;line-height:1.45}
 </style>
 <style id="lenaos-style-review">
@@ -211,6 +221,11 @@ else init();
 </div>
 <div id="touch">
 <button id="tLeft">◀</button><button id="tGas">▲</button><button id="tBrake">▼</button><button id="tRight">▶</button><button id="tItem">🍊</button>
+</div>
+<div id="joyHint">Drag circle left/right to turn &middot; up to accelerate, down to brake</div>
+<div id="joyPad" role="application" aria-label="Steering circle. Drag circle left/right to turn, up to accelerate, down to brake."><div id="joyKnob"></div></div>
+<div id="joyActions">
+<button class="joy-action" id="joyBoost" aria-label="Eat an orange for boost">🍊</button>
 </div>
 <div class="help">Arrow keys / WASD to drive, <b>Space</b> to eat an orange for boost. Three laps against seven rivals.
 The capybara will saunter to his kart first — he is never in a hurry, except on the track.
@@ -595,7 +610,7 @@ function newGame(){
   for(i=0;i<ITEM_SPOTS.length;i++)ITEM_SPOTS[i].takenLap=-1;
 }
 newGame();
-var keys={};
+var keys={},joy={x:0,y:0};
 function setMsg(m){G.msg=m;G.msgT=2.6;}
 function playerPos(){var a=trackAt(G.player.s);return vadd(a.p,vscale(a.right,G.player.x));}
 function racerTotal(r){return r.lap*NSEG+r.s;}
@@ -622,13 +637,17 @@ function updateRace(dt,driving){
   var offroad=Math.abs(p.x)>ROAD_W;
   var maxSpeed=(p.boost>0?47:38)*(offroad?0.45:1);
   if(driving){
-    if(keys.up)p.speed+=17*dt*(p.boost>0?1.5:1);
+    /* steering circle: up accelerates, down brakes (analog) */
+    var gas=keys.up?1:Math.max(0,-joy.y);
+    var brake=keys.down?1:Math.max(0,joy.y);
+    if(gas>0.08)p.speed+=17*dt*(p.boost>0?1.5:1)*gas;
     else p.speed-=6*dt;
-    if(keys.down)p.speed-=26*dt;
+    if(brake>0.08)p.speed-=26*dt*brake;
   }else p.speed-=10*dt;
   p.speed=clamp(p.speed,0,maxSpeed);
   if(p.boost>0)p.boost-=dt;
-  var steerIn=(keys.left?-1:0)+(keys.right?1:0);
+  /* steering circle: drag left steers left, right steers right */
+  var steerIn=clamp((keys.left?-1:0)+(keys.right?1:0)+joy.x,-1,1);
   p.steer=lerp(p.steer,driving?steerIn:0,Math.min(1,dt*7));
   var latSpeed=p.steer*(4.5+p.speed*0.16);
   /* centrifugal push on curves — lift off or steer into it */
@@ -1028,7 +1047,7 @@ function frame(ts){
   }else if(G.phase==='count'){
     G.countT+=dt;
     updateRace(dt,false);
-    if(keys.up&&rand(G.t*40)>0.4){var pp=playerPos(),a=trackAt(G.player.s);
+    if((keys.up||joy.y<-0.2)&&rand(G.t*40)>0.4){var pp=playerPos(),a=trackAt(G.player.s);
       spawnParticle(vadd(pp,vscale(a.tan,-1.2)),vadd(vscale(a.tan,-4),[0,1.4,0]),'rgba(220,225,230,0.9)',0.5,0.18);}
     renderRace();
     if(G.countT>=3.6){G.phase='race';G.raceT=0;G.player.lapStart=0;setMsg('GO! GO! GO!');}
@@ -1070,6 +1089,55 @@ function bindHold(id,name){
 }
 bindHold('tLeft','left');bindHold('tRight','right');
 bindHold('tGas','up');bindHold('tBrake','down');
+/* Analog steering circle (tablet): drag left to steer left, right to
+   steer right, up to accelerate, down to brake. Pointer events with
+   per-pointer capture, so a second finger can tap the orange boost
+   button at the same time. Keyboard controls are unchanged. */
+(function(){
+  var pad=document.getElementById('joyPad'),knob=document.getElementById('joyKnob');
+  if(!pad||!knob)return;
+  var pid=null;
+  function setJoy(e){
+    var r=pad.getBoundingClientRect();
+    var dx=(e.clientX-(r.left+r.width/2))/(r.width/2);
+    var dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+    var m=Math.sqrt(dx*dx+dy*dy);
+    if(m>1){dx/=m;dy/=m;m=1;}
+    knob.style.transform='translate(calc(-50% + '+(dx*42)+'px),calc(-50% + '+(dy*42)+'px))';
+    if(m<0.12){joy.x=0;joy.y=0;}else{joy.x=dx;joy.y=dy;}
+  }
+  function end(e){
+    if(pid!==null&&e.pointerId!==pid)return;
+    pid=null;joy.x=0;joy.y=0;
+    knob.style.transform='translate(-50%,-50%)';
+    pad.classList.remove('active');e.preventDefault();
+  }
+  pad.addEventListener('pointerdown',function(e){
+    if(pid!==null)return;
+    pid=e.pointerId;pad.classList.add('active');
+    try{pad.setPointerCapture(pid);}catch(err){}
+    setJoy(e);e.preventDefault();
+  });
+  pad.addEventListener('pointermove',function(e){
+    if(e.pointerId!==pid)return;
+    setJoy(e);e.preventDefault();
+  });
+  pad.addEventListener('pointerup',end);
+  pad.addEventListener('pointercancel',end);
+  pad.addEventListener('contextmenu',function(e){e.preventDefault();});
+  var boost=document.getElementById('joyBoost');
+  if(boost){
+    boost.addEventListener('pointerdown',function(e){
+      boost.classList.add('active');
+      try{boost.setPointerCapture(e.pointerId);}catch(err){}
+      useOrange();e.preventDefault();
+    });
+    function boostOff(e){boost.classList.remove('active');e.preventDefault();}
+    boost.addEventListener('pointerup',boostOff);
+    boost.addEventListener('pointercancel',boostOff);
+    boost.addEventListener('contextmenu',function(e){e.preventDefault();});
+  }
+})();
 document.getElementById('tItem').addEventListener('click',useOrange);
 document.getElementById('startBtn').addEventListener('click',function(){
   if(G.phase==='intro')startCountdown();
@@ -1088,7 +1156,7 @@ if('serviceWorker' in navigator){
 /* exposed for automated tests */
 window.CapyKart={state:function(){return G;},newGame:newGame,startCountdown:startCountdown,
   updateRace:updateRace,useOrange:useOrange,computePosition:computePosition,
-  trackAt:trackAt,polyCount:function(){return polyCount;},keys:keys,NSEG:NSEG};
+  trackAt:trackAt,polyCount:function(){return polyCount;},keys:keys,joy:joy,NSEG:NSEG};
 </script>
 
 </body>

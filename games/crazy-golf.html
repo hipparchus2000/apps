@@ -21,9 +21,27 @@ button:hover{filter:brightness(1.07)}button:disabled{opacity:.45;cursor:default}
 #status{font-size:17px;font-weight:700;min-height:24px;text-align:center}
 #msg{min-height:22px;text-align:center;opacity:.94;max-width:980px}
 #wrap{position:relative;width:min(98vw,980px)}
-canvas{width:100%;display:block;border-radius:12px;background:#8fd0e8;touch-action:none;cursor:crosshair;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-#powerwrap{position:absolute;left:12px;right:12px;bottom:12px;height:24px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.65);border-radius:8px;overflow:hidden}
-#power{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#ffd23f,#e33)}
+canvas{width:100%;height:auto;display:block;border-radius:12px;background:#8fd0e8;touch-action:none;cursor:grab;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+canvas:active{cursor:grabbing}
+button{min-height:44px}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;z-index:3}
+.chip{background:rgba(10,35,25,.72);border:1.5px solid rgba(255,255,255,.55);border-radius:999px;padding:5px 12px;font-size:15px;font-weight:800;text-shadow:0 1px 2px #000}
+.chip b{color:#ffd23f}
+#powerwrap{position:absolute;left:12px;right:12px;bottom:12px;height:28px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);border-radius:9px;overflow:hidden;z-index:3;pointer-events:none}
+#power{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#ffd23f 65%,#e33);transition:width .03s linear}
+#powerwrap.cancel #power{background:repeating-linear-gradient(45deg,#888 0 10px,#666 10px 20px)}
+#powerwrap .tick{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.55)}
+#powerlabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;letter-spacing:.5px;text-shadow:0 1px 3px #000,0 0 6px #000}
+#result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(8,25,35,.38);border-radius:12px}
+#result.show{display:flex}
+#resultCard{background:rgba(255,248,225,.97);color:#4a1430;border-radius:16px;padding:22px 30px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45);max-width:88%}
+#resultTitle{font-size:34px;font-weight:900}
+#resultText{font-size:17px;font-weight:700;margin:8px 0 16px;line-height:1.45}
+#nextHoleBtn{background:#2e9e5b;color:#fff;font-size:19px;padding:13px 26px;border-radius:12px}
+#replayBtn{margin-left:8px;font-size:16px;padding:13px 18px}
+#helpPanel{display:none;max-width:980px;width:min(98vw,980px);background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.4);border-radius:12px;padding:12px 18px;margin-top:10px;line-height:1.65;font-size:15px;text-align:left}
+#helpPanel.show{display:block}
+@media (max-width:560px){h1{font-size:21px}.chip{font-size:13px;padding:4px 9px}button{padding:8px 10px;font-size:14px}#resultTitle{font-size:26px}}
 .help{opacity:.88;font-size:13px;max-width:980px;text-align:center;margin-top:8px;line-height:1.5}
 #card{font-size:14px;font-weight:700;text-align:center}
 </style>
@@ -62,7 +80,7 @@ input, select, textarea { border-radius: 8px; }
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"Camera sits behind the ball. Drag back (down) for power, sideways to aim, release to putt. Or use ◀ ▶ to aim and hold Space.":["La cámara está detrás de la bola. Arrastra hacia atrás (abajo) para dar fuerza, hacia los lados para apuntar y suelta para golpear. O usa ◀ ▶ para apuntar y mantén pulsado Espacio.","Die Kamera sitzt hinter dem Ball. Ziehe zurück (nach unten) für Kraft, seitwärts zum Zielen, und lasse los, um zu putten. Oder nutze ◀ ▶ zum Zielen und halte die Leertaste gedrückt.","La caméra est derrière la balle. Tirez en arrière (vers le bas) pour la puissance, sur les côtés pour viser, puis relâchez pour putter. Ou utilisez ◀ ▶ pour viser et maintenez Espace.","A câmara está atrás da bola. Arrasta para trás (para baixo) para dar força, para os lados para apontar e solta para tacar. Ou usa ◀ ▶ para apontar e mantém premido Espaço.","La telecamera è dietro la palla. Trascina indietro (in basso) per la potenza, lateralmente per mirare, rilascia per puttare. Oppure usa ◀ ▶ per mirare e tieni premuta la barra spaziatrice.","De camera zit achter de bal. Sleep terug (omlaag) voor kracht, zijwaarts om te richten, laat los om te putten. Of gebruik ◀ ▶ om te richten en houd Spatie ingedrukt.","Kamera znajduje się za piłką. Przeciągnij w tył (w dół), aby ustawić siłę, na boki, aby wycelować, i puść, aby wykonać putt. Lub użyj ◀ ▶, aby celować, i przytrzymaj Spację.","Камера находится за мячом. Потяните назад (вниз) для силы, в стороны для прицеливания, отпустите, чтобы ударить. Или используйте ◀ ▶ для прицеливания и удерживайте Пробел.","摄像机位于球后。向后（向下）拖动蓄力，左右拖动瞄准，松开推杆。或使用 ◀ ▶ 瞄准并按住空格键。","カメラはボールの後ろにあります。後ろ（下）にドラッグしてパワーを決め、左右で狙い、離してパットします。または ◀ ▶ で狙い、スペースを長押しします。"],"Crazy Golf 3D":["Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D"],"Hold to putt (Space)":["Mantén para golpear (Espacio)","Halten zum Putten (Leertaste)","Maintiens pour putter (Espace)","Segure para tacar (Espaço)","Tieni premuto per puttare (Spazio)","Houd vast om te putten (Spatie)","Przytrzymaj, aby uderzyć (Spacja)","Удерживайте, чтобы ударить (Пробел)","按住推杆（空格）","長押しでパット（スペース）"],"Hole ▶":["Hoyo ▶","Loch ▶","Trou ▶","Buraco ▶","Buca ▶","Hole ▶","Dołek ▶","Лунка ▶","球洞 ▶","ホール ▶"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"New round":["Nueva ronda","Neue Runde","Nouvelle manche","Nova rodada","Nuovo giro","Nieuwe ronde","Nowa runda","Новый раунд","新一轮","新しいラウンド"],"Nine seaside holes: time the windmill, ride the ramps, thread the tunnel and dodge the moving lighthouse obstacle. Too much pace at the cup and it lips out.":["Nueve hoyos junto al mar: calcula el molino de viento, sube por las rampas, atraviesa el túnel y esquiva el obstáculo móvil del faro. Demasiada velocidad en el hoyo y la bola sale por el borde.","Neun Löcher am Meer: erwische die Windmühle im richtigen Moment, fahre die Rampen, fädle dich durch den Tunnel und weiche dem beweglichen Leuchtturm-Hindernis aus. Zu viel Tempo am Loch und der Ball lippt aus.","Neuf trous en bord de mer : chronométrez le moulin à vent, empruntez les rampes, traversez le tunnel et évitez l’obstacle mobile du phare. Trop de vitesse au trou et la balle ressort.","Nove buracos à beira-mar: acerta o momento do moinho, sobe as rampas, atravessa o túnel e desvia-te do obstáculo móvel do farol. Velocidade a mais no buraco e a bola sai pela borda.","Nove buche sul mare: temporeggia il mulino a vento, percorri le rampe, attraversa il tunnel ed evita l'ostacolo mobile del faro. Troppa velocità alla buca e la palla esce dal bordo.","Negen holes aan zee: timing de windmolen, rijd over de hellingen, ga door de tunnel en ontwijk het bewegende vuurtorenobstakel. Te veel snelheid bij de hole en hij lip uit.","Dziewięć dołków nad morzem: wyczuj wiatrak, jedź po rampach, przejdź przez tunel i unikaj ruchomej przeszkody latarni morskiej. Zbyt duża prędkość przy dołku i piłka wypadnie.","Девять лунок у моря: подгадайте момент с ветряной мельницей, проедьте по рампам, пройдите туннель и уклонитесь от движущегося препятствия-маяка. Слишком большая скорость у лунки — и мяч выйдет за край.","九个海滨球洞：把握风车时机、驶上坡道、穿过隧道、躲避移动的灯塔障碍。洞口速度太快，球会滑出。","海辺の9ホール：風車のタイミングを計り、ランプを上り、トンネルを抜け、動く灯台の障害物を避けてください。カップで速すぎるとボールがはじき出されます。"],"Top view":["Vista superior","Draufsicht","Vue du dessus","Vista de cima","Vista dall'alto","Bovenaanzicht","Widok z góry","Вид сверху","俯视图","上面図"],"◀ Hole":["◀ Hoyo","◀ Loch","◀ Trou","◀ Buraco","◀ Buca","◀ Hole","◀ Dołek","◀ Лунка","◀ 球洞","◀ ホール"],"🎪 Crazy Golf 3D":["🎪 Minigolf loco 3D","🎪 Verrücktes Golf 3D","🎪 Golf fou 3D","🎪 Golfe maluco 3D","🎪 Golf pazzo 3D","🎪 Gek golf 3D","🎪 Szalony golf 3D","🎪 Сумасшедший гольф 3D","🎪 疯狂高尔夫 3D","🎪 クレイジーゴルフ 3D"]};
+var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"Camera sits behind the ball. Drag back (down) for power, sideways to aim, release to putt. Or use ◀ ▶ to aim and hold Space.":["La cámara está detrás de la bola. Arrastra hacia atrás (abajo) para dar fuerza, hacia los lados para apuntar y suelta para golpear. O usa ◀ ▶ para apuntar y mantén pulsado Espacio.","Die Kamera sitzt hinter dem Ball. Ziehe zurück (nach unten) für Kraft, seitwärts zum Zielen, und lasse los, um zu putten. Oder nutze ◀ ▶ zum Zielen und halte die Leertaste gedrückt.","La caméra est derrière la balle. Tirez en arrière (vers le bas) pour la puissance, sur les côtés pour viser, puis relâchez pour putter. Ou utilisez ◀ ▶ pour viser et maintenez Espace.","A câmara está atrás da bola. Arrasta para trás (para baixo) para dar força, para os lados para apontar e solta para tacar. Ou usa ◀ ▶ para apontar e mantém premido Espaço.","La telecamera è dietro la palla. Trascina indietro (in basso) per la potenza, lateralmente per mirare, rilascia per puttare. Oppure usa ◀ ▶ per mirare e tieni premuta la barra spaziatrice.","De camera zit achter de bal. Sleep terug (omlaag) voor kracht, zijwaarts om te richten, laat los om te putten. Of gebruik ◀ ▶ om te richten en houd Spatie ingedrukt.","Kamera znajduje się za piłką. Przeciągnij w tył (w dół), aby ustawić siłę, na boki, aby wycelować, i puść, aby wykonać putt. Lub użyj ◀ ▶, aby celować, i przytrzymaj Spację.","Камера находится за мячом. Потяните назад (вниз) для силы, в стороны для прицеливания, отпустите, чтобы ударить. Или используйте ◀ ▶ для прицеливания и удерживайте Пробел.","摄像机位于球后。向后（向下）拖动蓄力，左右拖动瞄准，松开推杆。或使用 ◀ ▶ 瞄准并按住空格键。","カメラはボールの後ろにあります。後ろ（下）にドラッグしてパワーを決め、左右で狙い、離してパットします。または ◀ ▶ で狙い、スペースを長押しします。"],"Crazy Golf 3D":["Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D","Crazy Golf 3D"],"Hold to putt (Space)":["Mantén para golpear (Espacio)","Halten zum Putten (Leertaste)","Maintiens pour putter (Espace)","Segure para tacar (Espaço)","Tieni premuto per puttare (Spazio)","Houd vast om te putten (Spatie)","Przytrzymaj, aby uderzyć (Spacja)","Удерживайте, чтобы ударить (Пробел)","按住推杆（空格）","長押しでパット（スペース）"],"Hole ▶":["Hoyo ▶","Loch ▶","Trou ▶","Buraco ▶","Buca ▶","Hole ▶","Dołek ▶","Лунка ▶","球洞 ▶","ホール ▶"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"New round":["Nueva ronda","Neue Runde","Nouvelle manche","Nova rodada","Nuovo giro","Nieuwe ronde","Nowa runda","Новый раунд","新一轮","新しいラウンド"],"Nine seaside holes: time the windmill, ride the ramps, thread the tunnel and dodge the moving lighthouse obstacle. Too much pace at the cup and it lips out.":["Nueve hoyos junto al mar: calcula el molino de viento, sube por las rampas, atraviesa el túnel y esquiva el obstáculo móvil del faro. Demasiada velocidad en el hoyo y la bola sale por el borde.","Neun Löcher am Meer: erwische die Windmühle im richtigen Moment, fahre die Rampen, fädle dich durch den Tunnel und weiche dem beweglichen Leuchtturm-Hindernis aus. Zu viel Tempo am Loch und der Ball lippt aus.","Neuf trous en bord de mer : chronométrez le moulin à vent, empruntez les rampes, traversez le tunnel et évitez l’obstacle mobile du phare. Trop de vitesse au trou et la balle ressort.","Nove buracos à beira-mar: acerta o momento do moinho, sobe as rampas, atravessa o túnel e desvia-te do obstáculo móvel do farol. Velocidade a mais no buraco e a bola sai pela borda.","Nove buche sul mare: temporeggia il mulino a vento, percorri le rampe, attraversa il tunnel ed evita l'ostacolo mobile del faro. Troppa velocità alla buca e la palla esce dal bordo.","Negen holes aan zee: timing de windmolen, rijd over de hellingen, ga door de tunnel en ontwijk het bewegende vuurtorenobstakel. Te veel snelheid bij de hole en hij lip uit.","Dziewięć dołków nad morzem: wyczuj wiatrak, jedź po rampach, przejdź przez tunel i unikaj ruchomej przeszkody latarni morskiej. Zbyt duża prędkość przy dołku i piłka wypadnie.","Девять лунок у моря: подгадайте момент с ветряной мельницей, проедьте по рампам, пройдите туннель и уклонитесь от движущегося препятствия-маяка. Слишком большая скорость у лунки — и мяч выйдет за край.","九个海滨球洞：把握风车时机、驶上坡道、穿过隧道、躲避移动的灯塔障碍。洞口速度太快，球会滑出。","海辺の9ホール：風車のタイミングを計り、ランプを上り、トンネルを抜け、動く灯台の障害物を避けてください。カップで速すぎるとボールがはじき出されます。"],"Top view":["Vista superior","Draufsicht","Vue du dessus","Vista de cima","Vista dall'alto","Bovenaanzicht","Widok z góry","Вид сверху","俯视图","上面図"],"◀ Hole":["◀ Hoyo","◀ Loch","◀ Trou","◀ Buraco","◀ Buca","◀ Hole","◀ Dołek","◀ Лунка","◀ 球洞","◀ ホール"],"🎪 Crazy Golf 3D":["🎪 Minigolf loco 3D","🎪 Verrücktes Golf 3D","🎪 Golf fou 3D","🎪 Golfe maluco 3D","🎪 Golf pazzo 3D","🎪 Gek golf 3D","🎪 Szalony golf 3D","🎪 Сумасшедший гольф 3D","🎪 疯狂高尔夫 3D","🎪 クレイジーゴルフ 3D"],"Drag back, release to shoot. A small drag cancels.":["Arrastra hacia atrás y suelta para golpear. Un arrastre pequeño cancela.", "Ziehe zurück und lasse los, um zu schießen. Ein kurzes Ziehen bricht ab.", "Tirez en arrière et relâchez pour tirer. Un petit glissement annule.", "Arrasta para trás e solta para tacar. Um arrasto pequeno cancela.", "Trascina indietro e rilascia per tirare. Un piccolo trascinamento annulla.", "Sleep terug en laat los om te schieten. Een kleine sleep annuleert.", "Przeciągnij w tył i puść, aby uderzyć. Małe przeciągnięcie anuluje.", "Потяните назад и отпустите, чтобы ударить. Короткое перетаскивание отменяет.", "向后拖动，松开击球。短拖动会取消。", "後ろにドラッグして離すとショット。小さなドラッグはキャンセルです。"],"Release to cancel":["Suelta para cancelar", "Loslassen zum Abbrechen", "Relâchez pour annuler", "Solta para cancelar", "Rilascia per annullare", "Laat los om te annuleren", "Puść, aby anulować", "Отпустите, чтобы отменить", "松开取消", "離すとキャンセル"],"Power {n}%":["Potencia {n}%", "Kraft {n}%", "Puissance {n}%", "Força {n}%", "Potenza {n}%", "Kracht {n}%", "Siła {n}%", "Сила {n}%", "力量 {n}%", "パワー {n}%"],"Next hole ▶":["Siguiente hoyo ▶", "Nächstes Loch ▶", "Trou suivant ▶", "Buraco seguinte ▶", "Buca successiva ▶", "Volgende hole ▶", "Następny dołek ▶", "Следующая лунка ▶", "下一洞 ▶", "次のホール ▶"],"Play again":["Jugar otra vez", "Nochmal spielen", "Rejouer", "Jogar novamente", "Gioca ancora", "Speel opnieuw", "Zagraj ponownie", "Играть снова", "再玩一次", "もう一度プレイ"],"Top view shows the whole hole. T toggles view, M sound, H help.":["La vista superior muestra todo el hoyo. T cambia la vista, M el sonido, H la ayuda.", "Die Draufsicht zeigt das ganze Loch. T wechselt die Ansicht, M den Ton, H die Hilfe.", "La vue du dessus montre tout le trou. T change la vue, M le son, H l'aide.", "A vista de cima mostra todo o buraco. T alterna a vista, M o som, H a ajuda.", "La vista dall'alto mostra tutta la buca. T cambia vista, M audio, H aiuto.", "Bovenaanzicht toont de hele hole. T wisselt aanzicht, M geluid, H hulp.", "Widok z góry pokazuje cały dołek. T przełącza widok, M dźwięk, H pomoc.", "Вид сверху показывает всю лунку. T — вид, M — звук, H — помощь.", "俯视图显示整个球洞。T 切换视角，M 声音，H 帮助。", "上面図ではホール全体が見えます。Tで視点、Mで音、Hでヘルプ。"],"Cancelled — drag further to putt.":["Cancelado: arrastra más para golpear.", "Abgebrochen — ziehe weiter, um zu putten.", "Annulé — tirez plus loin pour putter.", "Cancelado — arrasta mais para tacar.", "Annullato — trascina di più per puttare.", "Geannuleerd — sleep verder om te putten.", "Anulowano — przeciągnij dalej, aby uderzyć.", "Отменено — потяните дальше, чтобы ударить.", "已取消——拖得更远再推杆。", "キャンセル — もっとドラッグしてパットしてください。"]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -210,13 +228,32 @@ else init();
   <button id="prevBtn">◀ Hole</button>
   <button id="nextBtn">Hole ▶</button>
   <button id="newBtn">New round</button>
+  <button id="helpBtn" aria-label="Help">? Help</button>
+  <button id="soundBtn" aria-label="Sound">🔊 On</button>
   <span id="card"></span>
 </div>
 <div id="status"></div>
 <div id="msg">Camera sits behind the ball. Drag back (down) for power, sideways to aim, release to putt. Or use ◀ ▶ to aim and hold Space.</div>
 <div id="wrap">
   <canvas id="cv" width="980" height="580"></canvas>
-  <div id="powerwrap"><div id="power"></div></div>
+  <div id="hud">
+    <span class="chip" id="hudHole"></span>
+    <span class="chip" id="hudPar"></span>
+    <span class="chip" id="hudStrokes"></span>
+    <span class="chip" id="hudDist"></span>
+  </div>
+  <div id="powerwrap"><div id="power"></div>
+    <span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span>
+    <span id="powerlabel"></span></div>
+  <div id="result"><div id="resultCard">
+    <div id="resultTitle"></div><div id="resultText"></div>
+    <button id="nextHoleBtn">Next hole ▶</button><button id="replayBtn">Play again</button>
+  </div></div>
+</div>
+<div id="helpPanel">
+  <div>Drag back, release to shoot. A small drag cancels.</div>
+  <div>Camera sits behind the ball. Drag back (down) for power, sideways to aim, release to putt. Or use ◀ ▶ to aim and hold Space.</div>
+  <div>Top view shows the whole hole. T toggles view, M sound, H help.</div>
 </div>
 <div class="help">Nine seaside holes: time the windmill, ride the ramps, thread the tunnel and dodge the moving lighthouse obstacle. Too much pace at the cup and it lips out.</div>
 <script>
@@ -381,7 +418,19 @@ if(typeof document!=='undefined'){
 var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 var holeIdx=Math.max(0,Math.min(8,(parseInt((location.search.match(/hole=(\d+)/)||[])[1],10)||1)-1)),strokes=[],curStrokes=0,aim=0,power=0,charging=false,
     rolling=false,topView=false,time0=performance.now()/1000,lastT=time0,
-    ball=null,sinkT=0,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null;
+    ball=null,sinkT=0,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null,
+    dragPoint=null,dragDist=0,holeDone=false,resultTimer=null,trail=[],trailTick=0,
+    soundOn=true,audioCtx=null,powerShown=-1;
+try{soundOn=localStorage.getItem('crazy-golf-sound')!=='off';}catch(e){}
+var TIPS=['Time the windmill blades and putt through the gate.',
+ 'Ride the ramp — too much pace and you fly off the back.',
+ 'Thread the tunnel mouth, then bend round to the cup.',
+ 'Dodge the moving ball and mind the lighthouse.',
+ 'Up and over the hump: gentle pace drops it by the cup.',
+ 'Castle gate: the sails guard the middle — wait for your gap.',
+ 'Round the wall, or use a ramp to change level.',
+ 'Pinball: pick a gap between the bumpers, not through them.',
+ 'Pier Head: ramp first, then time the big windmill.'];
 function hole(){return HOLES[holeIdx];}
 function now(){return performance.now()/1000-time0;}
 function resetBall(){
@@ -389,18 +438,66 @@ function resetBall(){
   ball.z=surfaceHeight(hole(),ball.x,ball.y);
   aim=Math.atan2(hole().cup[1]-ball.y,hole().cup[0]-ball.x);
   rolling=false;power=0;curStrokes=0;camYaw=aim;camPos=null;sinkT=0;
+  holeDone=false;trail=[];dragging=false;charging=false;
+  if(resultTimer){clearTimeout(resultTimer);resultTimer=null;}
+  document.getElementById('result').className='';
+  powerShown=-1;updatePowerUI();
+}
+function holeIntro(){
+  say('Hole '+(holeIdx+1)+': '+hole().name+' · Par '+hole().par+' — '+TIPS[holeIdx]);
 }
 function status(){
   var total=strokes.reduce(function(a,s){return a+(s||0);},0);
-  var par=HOLES.reduce(function(a,h){return a+h.par;},0);
+  var parPlayed=HOLES.reduce(function(a,h,i){return a+(strokes[i]==null?0:h.par);},0);
+  var diff=total-parPlayed;
   document.getElementById('status').textContent=
     'Hole '+(holeIdx+1)+' of 9 · '+hole().name+' · Par '+hole().par+
     ' · Strokes '+curStrokes;
   document.getElementById('card').textContent=
-    'Card: '+HOLES.map(function(h,i){return strokes[i]==null?'–':strokes[i];}).join(' ')+
-    ' · Total '+total+' / par '+par;
+    'Card: '+HOLES.map(function(h,i){
+      return (i===holeIdx?'▸':'')+(i+1)+':'+(strokes[i]==null?'–':strokes[i]);}).join(' ')+
+    ' · Total '+total+(parPlayed?' ('+(diff===0?'level par':diff>0?'+'+diff+' over':(-diff)+' under')+')':'');
+  document.getElementById('hudHole').textContent='⛳ '+(holeIdx+1)+'/9 '+hole().name;
+  document.getElementById('hudPar').textContent='Par '+hole().par;
+  document.getElementById('hudStrokes').textContent='Strokes '+curStrokes;
+  if(ball)document.getElementById('hudDist').textContent=
+    '🎯 '+Math.hypot(hole().cup[0]-ball.x,hole().cup[1]-ball.y).toFixed(1)+' m';
+  document.getElementById('prevBtn').disabled=holeIdx===0;
+  document.getElementById('nextBtn').disabled=holeIdx===8;
 }
 function say(t){document.getElementById('msg').textContent=t;}
+function ensureAudio(){
+  if(!soundOn)return;
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+  }catch(e){}
+}
+function tone(freq,dur,type,gain,when,slideTo){
+  if(!soundOn||!audioCtx)return;
+  try{
+    var t0=audioCtx.currentTime+(when||0);
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,t0);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(gain||0.12,t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t0);o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+function puttSound(pw){tone(160+pw*120,0.09,'triangle',0.22,0,70);}
+function holeSound(){[523,659,784,1047].forEach(function(f,i){tone(f,0.22,'sine',0.14,i*0.11);});}
+function cancelSound(){tone(220,0.08,'sine',0.06,0,160);}
+function updatePowerUI(){
+  var pct=Math.round(power*100);
+  var cancel=(dragging||charging)&&power<0.06;
+  var key=cancel?-2:pct;
+  if(key===powerShown)return;powerShown=key;
+  document.getElementById('power').style.width=pct+'%';
+  document.getElementById('powerwrap').className=cancel?'cancel':'';
+  document.getElementById('powerlabel').textContent=
+    cancel?'Release to cancel':(pct>0?'Power '+pct+'%':'Drag back, release to shoot. A small drag cancels.');
+}
 
 /* ---- 3D camera: behind the ball, looking along the aim ---- */
 function angDiff(a,b){var d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;}
@@ -409,9 +506,9 @@ function updateCamera(){
   var wantYaw=(rolling&&sp>0.9)?Math.atan2(ball.vy,ball.vx):aim;
   camYaw+=angDiff(wantYaw,camYaw)*Math.min(1,camDt*3.2);
   var dcup=Math.hypot(h.cup[0]-ball.x,h.cup[1]-ball.y);
-  var dist=Math.max(2.9,Math.min(4.8,1.6+dcup*0.3));
+  var dist=Math.max(3.1,Math.min(5.2,1.9+dcup*0.32));
   var fx=Math.cos(camYaw),fy=Math.sin(camYaw);
-  var want={x:ball.x-fx*dist,y:ball.y-fy*dist,z:0.85+dist*0.3};
+  var want={x:ball.x-fx*dist,y:ball.y-fy*dist,z:1.0+dist*0.34};
   if(!camPos)camPos=want;
   else{var k=Math.min(1,camDt*2.6);
     camPos.x+=(want.x-camPos.x)*k;camPos.y+=(want.y-camPos.y)*k;
@@ -424,13 +521,13 @@ function updateCamera(){
   var rl=Math.hypot(right[0],right[1])||1;right=[right[0]/rl,right[1]/rl,0];
   var up=[fwd[1]*right[2]-fwd[2]*right[1],fwd[2]*right[0]-fwd[0]*right[2],
           fwd[0]*right[1]-fwd[1]*right[0]];
-  cam={pos:camPos,fwd:fwd,right:right,up:up,focal:cv.height*0.92};
+  cam={pos:camPos,fwd:fwd,right:right,up:up,focal:Math.min(cv.height*0.98,cv.width*0.82)};
 }
 function project(x,y,z){
   var h=hole();
   if(topView){
-    var scale=Math.min(cv.width/(h.w*1.06),cv.height/(h.h*1.62))*1.55;
-    return {x:cv.width/2+(x-h.w/2)*scale,y:cv.height/2+(y-h.h/2)*scale,
+    var scale=Math.min((cv.width-28)/h.w,(cv.height-118)/h.h);
+    return {x:cv.width/2+(x-h.w/2)*scale,y:(cv.height-34)/2+(y-h.h/2)*scale,
             s:scale,depth:y};
   }
   var dx=x-cam.pos.x,dy=y-cam.pos.y,dz=z-cam.pos.z;
@@ -471,15 +568,15 @@ function drawWall(s,color){
   var nx=-dy/len*0.055,ny=dx/len*0.055,hgt=s.h;
   /* two long sides, two ends, then the cap: a solid extruded kerb */
   quad3([s.x1-nx,s.y1-ny,0],[s.x2-nx,s.y2-ny,0],[s.x2-nx,s.y2-ny,hgt],
-        [s.x1-nx,s.y1-ny,hgt],shade(color,0.72));
+        [s.x1-nx,s.y1-ny,hgt],shade(color,0.72),'rgba(40,5,20,.45)');
   quad3([s.x2+nx,s.y2+ny,0],[s.x1+nx,s.y1+ny,0],[s.x1+nx,s.y1+ny,hgt],
-        [s.x2+nx,s.y2+ny,hgt],color);
+        [s.x2+nx,s.y2+ny,hgt],color,'rgba(40,5,20,.45)');
   quad3([s.x1+nx,s.y1+ny,0],[s.x1-nx,s.y1-ny,0],[s.x1-nx,s.y1-ny,hgt],
         [s.x1+nx,s.y1+ny,hgt],shade(color,0.85));
   quad3([s.x2-nx,s.y2-ny,0],[s.x2+nx,s.y2+ny,0],[s.x2+nx,s.y2+ny,hgt],
         [s.x2-nx,s.y2-ny,hgt],shade(color,0.85));
   quad3([s.x1-nx,s.y1-ny,hgt],[s.x2-nx,s.y2-ny,hgt],[s.x2+nx,s.y2+ny,hgt],
-        [s.x1+nx,s.y1+ny,hgt],shade(color,1.28));
+        [s.x1+nx,s.y1+ny,hgt],shade(color,1.28),'rgba(255,255,255,.65)');
 }
 function drawCylinder(x,y,r,z0,z1,side,top,taper){
   var r1=r*(taper||1),N=16,i,a1,a2;
@@ -523,6 +620,7 @@ function drawSphere(x,y,z,r,c1,c2){
   var grad=ctx.createRadialGradient(p.x-rad*0.35,p.y-rad*0.4,rad*0.15,p.x,p.y,rad);
   grad.addColorStop(0,c1);grad.addColorStop(1,c2);
   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(p.x,p.y,rad,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(20,30,40,.45)';ctx.lineWidth=Math.max(1,rad*0.09);ctx.stroke();
 }
 function draw(){
   var h=hole(),t=now();
@@ -592,6 +690,32 @@ function draw(){
       }
     });
   });
+  /* ramp chevrons pointing uphill, so the slope direction is obvious */
+  (h.ramps||[]).forEach(function(r){
+    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineCap='round';
+    for(var k=0;k<3;k++){
+      var f=0.25+k*0.25;
+      var cx2=r.x+r.w*(r.dx!==0?(r.dx>0?f:1-f):0.5);
+      var cy2=r.y+r.h*(r.dy!==0?(r.dy>0?f:1-f):0.5);
+      var ux=r.dx,uy=r.dy,px2=-uy,py2=ux;
+      var tip=project(cx2+ux*0.34,cy2+uy*0.34,surfaceHeight(h,cx2+ux*0.34,cy2+uy*0.34)+0.03);
+      var lft=project(cx2-ux*0.2+px2*0.42,cy2-uy*0.2+py2*0.42,surfaceHeight(h,cx2,cy2)+0.03);
+      var rgt=project(cx2-ux*0.2-px2*0.42,cy2-uy*0.2-py2*0.42,surfaceHeight(h,cx2,cy2)+0.03);
+      if(behind([tip,lft,rgt]))continue;
+      ctx.lineWidth=Math.max(3,0.09*tip.s);
+      ctx.beginPath();ctx.moveTo(lft.x,lft.y);ctx.lineTo(tip.x,tip.y);ctx.lineTo(rgt.x,rgt.y);ctx.stroke();
+    }
+  });
+  /* dashed track showing where the moving obstacle travels */
+  if(h.mover){
+    var ma=project(h.mover.x1,h.mover.y1,0.03),mb=project(h.mover.x2,h.mover.y2,0.03);
+    if(!behind([ma,mb])){
+      ctx.strokeStyle='rgba(255,143,171,.85)';ctx.lineWidth=Math.max(3,0.07*ma.s);
+      ctx.setLineDash([10,8]);
+      ctx.beginPath();ctx.moveTo(ma.x,ma.y);ctx.lineTo(mb.x,mb.y);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
   /* depth-sorted solid objects */
   var objs=[];
   function add(x,y,z,fn){objs.push({d:project(x,y,z).depth,fn:fn});}
@@ -601,6 +725,11 @@ function draw(){
   });
   add(h.cup[0],h.cup[1],0,function(){
     var cup=project(h.cup[0],h.cup[1],0.012);
+    var pulse=1.85+0.3*Math.sin(t*3.2);
+    ctx.strokeStyle='rgba(255,210,63,.9)';ctx.lineWidth=Math.max(2.5,0.05*cup.s);
+    ctx.beginPath();
+    ctx.ellipse(cup.x,cup.y,Math.max(7,CUP_R*pulse*cup.s),
+                Math.max(4,CUP_R*pulse*cup.s*(topView?1:0.45)),0,0,7);ctx.stroke();
     ctx.fillStyle='#eaf7ee';ctx.beginPath();
     ctx.ellipse(cup.x,cup.y,Math.max(4,CUP_R*1.5*cup.s),
                 Math.max(3,CUP_R*1.5*cup.s*(topView?1:0.45)),0,0,7);ctx.fill();
@@ -612,6 +741,8 @@ function draw(){
     ctx.beginPath();ctx.moveTo(cup.x,cup.y);ctx.lineTo(fp.x,fp.y);ctx.stroke();
     var wave=Math.sin(t*4)*0.05,fl=Math.max(16,0.55*fp.s);
     poly([fp,{x:fp.x+fl,y:fp.y+fl*0.28+wave*fl},{x:fp.x,y:fp.y+fl*0.55}],'#e33');
+    ctx.fillStyle='#fff';ctx.font='bold '+Math.max(11,fl*0.34)+'px sans-serif';
+    ctx.textAlign='left';ctx.fillText(String(holeIdx+1),fp.x+fl*0.14,fp.y+fl*0.4);
   });
   if(h.tunnel)add(h.tunnel.x,h.tunnel.y,0.6,function(){
     var x0=5,x1=10,y0=2.6,y1=4.4,hh=1.18;
@@ -637,6 +768,10 @@ function draw(){
   (h.circles||[]).forEach(function(c){
     add(c.x,c.y,0.4,function(){
       groundShadow(c.x,c.y,c.r*1.25);
+      var bp2=project(c.x,c.y,0.02);
+      ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=Math.max(2,0.045*bp2.s);
+      ctx.beginPath();
+      ctx.ellipse(bp2.x,bp2.y,c.r*1.12*bp2.s,c.r*1.12*bp2.s*(topView?1:0.45),0,0,7);ctx.stroke();
       if(c.kind==='lighthouse'){
         drawCylinder(c.x,c.y,c.r,0,0.55,'#e33','#fff',0.92);
         drawCylinder(c.x,c.y,c.r*0.92,0.55,1.05,'#f4f4f4','#e33',0.9);
@@ -685,18 +820,58 @@ function draw(){
     });
     drawSphere(wm.x,wm.y,1.72,0.13,'#ffd23f','#c9930a');
   });
-  if(!rolling&&!ball.holed)add(ball.x,ball.y,0.1,function(){
-    var len=1.1+power*4.2;
-    for(var k=1;k<=9;k++){
-      var d=len*k/9;
-      var p=project(ball.x+Math.cos(aim)*d,ball.y+Math.sin(aim)*d,
-                    surfaceHeight(h,ball.x+Math.cos(aim)*d,ball.y+Math.sin(aim)*d)+0.07);
+  if(!rolling&&!ball.holed&&!holeDone)add(ball.x,ball.y,0.1,function(){
+    var ux=Math.cos(aim),uy=Math.sin(aim);
+    var col=power<0.45?'#3cb371':power<0.75?'#ffd23f':'#ff5533';
+    /* pulsing ring round the ball: this is what you are about to hit */
+    var bp3=project(ball.x,ball.y,ball.z+0.02);
+    ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.ellipse(bp3.x,bp3.y,Math.max(12,(BALL_R*2.1+0.03*Math.sin(t*4))*bp3.s),
+                Math.max(7,(BALL_R*2.1)*bp3.s*(topView?1:0.45)),0,0,7);ctx.stroke();
+    /* dotted guide beyond the arrow tip */
+    var len=0.9+power*3.8;
+    for(var k=1;k<=7;k++){
+      var d=len+0.45*k;
+      var p=project(ball.x+ux*d,ball.y+uy*d,
+                    surfaceHeight(h,ball.x+ux*d,ball.y+uy*d)+0.07);
       if(behind([p]))continue;
-      ctx.fillStyle='rgba(255,210,63,'+(1-k/13)+')';
-      ctx.beginPath();ctx.arc(p.x,p.y,Math.max(2.5,0.045*p.s),0,7);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,'+(0.85-k/10)+')';
+      ctx.beginPath();ctx.arc(p.x,p.y,Math.max(2.5,0.04*p.s),0,7);ctx.fill();
+    }
+    /* the arrow itself: shaft + head lying on the green */
+    var a0=project(ball.x+ux*0.32,ball.y+uy*0.32,ball.z+0.09);
+    var a1=project(ball.x+ux*len,ball.y+uy*len,
+                   surfaceHeight(h,ball.x+ux*len,ball.y+uy*len)+0.09);
+    if(!behind([a0,a1])){
+      ctx.strokeStyle='rgba(20,40,25,.55)';ctx.lineCap='round';
+      ctx.lineWidth=Math.max(9,0.16*a0.s);
+      ctx.beginPath();ctx.moveTo(a0.x,a0.y+3);ctx.lineTo(a1.x,a1.y+3);ctx.stroke();
+      ctx.strokeStyle=col;ctx.lineWidth=Math.max(7,0.13*a0.s);
+      ctx.beginPath();ctx.moveTo(a0.x,a0.y);ctx.lineTo(a1.x,a1.y);ctx.stroke();
+      var hx=ball.x+ux*(len+0.42),hy=ball.y+uy*(len+0.42);
+      var lx=ball.x+ux*(len-0.05)-uy*0.3,ly=ball.y+uy*(len-0.05)+ux*0.3;
+      var rx=ball.x+ux*(len-0.05)+uy*0.3,ry=ball.y+uy*(len-0.05)-ux*0.3;
+      poly([project(hx,hy,surfaceHeight(h,hx,hy)+0.09),
+            project(lx,ly,surfaceHeight(h,lx,ly)+0.09),
+            project(rx,ry,surfaceHeight(h,rx,ry)+0.09)],col,'rgba(20,40,25,.6)');
+    }
+    /* slingshot line from the ball back to your finger/mouse while dragging */
+    if(dragging&&dragPoint){
+      ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.setLineDash([7,6]);
+      ctx.beginPath();ctx.moveTo(bp3.x,bp3.y);ctx.lineTo(dragPoint.x,dragPoint.y);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=power<0.06?'#999':col;
+      ctx.beginPath();ctx.arc(dragPoint.x,dragPoint.y,11,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();
     }
   });
   add(ball.x,ball.y,ball.z,function(){
+    trail.forEach(function(tp,i){
+      var p=project(tp.x,tp.y,tp.z+0.05);if(behind([p]))return;
+      ctx.fillStyle='rgba(255,255,255,'+(0.35*i/Math.max(1,trail.length))+')';
+      ctx.beginPath();ctx.arc(p.x,p.y,Math.max(2,BALL_R*0.8*p.s),0,7);ctx.fill();
+    });
     groundShadow(ball.x,ball.y,BALL_R*1.5);
     /* Sinking: ball drops into the cup and shrinks away over ~0.55s,
        clipped at the cup rim so it visibly goes down the hole. */
@@ -717,7 +892,10 @@ function draw(){
   });
   objs.sort(function(a,b){return b.d-a.d;});
   objs.forEach(function(o){o.fn();});
-  document.getElementById('power').style.width=(power*100)+'%';
+  updatePowerUI();
+  var distTxt='🎯 '+Math.hypot(h.cup[0]-ball.x,h.cup[1]-ball.y).toFixed(1)+' m';
+  if(distTxt!==draw.distTxt){draw.distTxt=distTxt;
+    document.getElementById('hudDist').textContent=distTxt;}
 }
 function frame(){
   var t=now(),dt=Math.min(0.033,t-lastT);lastT=t;camDt=Math.max(dt,0.001);
@@ -726,29 +904,63 @@ function frame(){
   if(rolling){
     var ev='';
     for(var i=0;i<4;i++)ev=stepBall(ball,hole(),dt/4,t);
+    if(++trailTick%2===0){trail.push({x:ball.x,y:ball.y,z:ball.z});
+      if(trail.length>36)trail.shift();}
     if(ev==='holed'){
-      rolling=false;sinkT=0.0001;strokes[holeIdx]=curStrokes;
-      var diff=curStrokes-hole().par;
-      say(diff<0?'Holed! '+(diff===-1?'Birdie!':(-diff)+' under par!')
-        :diff===0?'Holed in par.':'Holed in '+curStrokes+'.');
-      status();
-      setTimeout(function(){
-        if(holeIdx<8){holeIdx++;resetBall();status();say('Hole '+(holeIdx+1)+': '+hole().name);}
-        else say('Round complete! Total '+strokes.reduce(function(a,s){return a+(s||0);},0)+' against par 27.');
-      },1400);
+      rolling=false;holeDone=true;sinkT=0.0001;strokes[holeIdx]=curStrokes;
+      holeSound();status();showResult();
     }else if(ev==='stopped'||(Math.hypot(ball.vx,ball.vy)<0.001&&ball.vz===0)){
-      rolling=false;power=0;
+      rolling=false;power=0;trail=[];
       aim=Math.atan2(hole().cup[1]-ball.y,hole().cup[0]-ball.x);
-      say('Strokes '+curStrokes+'. Aim again.');
+      status();
+      say('Strokes '+curStrokes+' · '+
+        Math.hypot(hole().cup[0]-ball.x,hole().cup[1]-ball.y).toFixed(1)+
+        ' m to the cup. Drag back to putt again.');
+    }else if(ev==='lipout'&&!frame.lipSaid){
+      frame.lipSaid=true;tone(880,0.12,'sine',0.08,0,660);
+      say('Too much pace — it lips out!');
     }
+    if(ev!=='lipout')frame.lipSaid=false;
   }
   draw();
   requestAnimationFrame(frame);
 }
+function showResult(){
+  var diff=curStrokes-hole().par;
+  var title=curStrokes===1?'⛳ Hole in one!':
+    diff===-2?'🦅 Eagle!':diff===-1?'🐦 Birdie!':diff===0?'⛳ Par':
+    diff===1?'Bogey':'Holed in '+curStrokes;
+  var total=strokes.reduce(function(a,x){return a+(x||0);},0);
+  var last=holeIdx===8;
+  document.getElementById('resultTitle').textContent=title;
+  document.getElementById('resultText').textContent=
+    'Hole '+(holeIdx+1)+' '+hole().name+': '+curStrokes+' strokes, par '+hole().par+
+    '. Running total '+total+'.'+
+    (last?' Round complete — par for the course is 27.':'');
+  document.getElementById('nextHoleBtn').textContent=last?'Play again':'Next hole ▶';
+  document.getElementById('replayBtn').style.display=last?'none':'';
+  say(title+' '+curStrokes+' strokes on hole '+(holeIdx+1)+'.');
+  resultTimer=setTimeout(function(){
+    document.getElementById('result').className='show';
+    document.getElementById('nextHoleBtn').focus();
+  },750);
+}
+function goHole(idx){
+  holeIdx=Math.max(0,Math.min(8,idx));resetBall();status();holeIntro();
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+}
+function nextHole(){
+  ensureAudio();
+  if(holeIdx<8)goHole(holeIdx+1);
+  else{strokes=[];goHole(0);}
+}
 function doPutt(){
-  if(rolling||ball.holed||power<0.02)return;
-  curStrokes++;rolling=true;
+  if(rolling||ball.holed||holeDone)return;
+  if(power<0.06){power=0;cancelSound();say('Cancelled — drag further to putt.');return;}
+  ensureAudio();puttSound(power);
+  curStrokes++;rolling=true;trail=[];
   putt(ball,aim,power);power=0;status();
+  say('Stroke '+curStrokes+' away…');
 }
 function canvasPos(e){
   var r=cv.getBoundingClientRect();
@@ -756,46 +968,94 @@ function canvasPos(e){
           y:(e.clientY-r.top)*cv.height/r.height};
 }
 cv.addEventListener('pointerdown',function(e){
-  if(rolling)return;dragging=true;cv.setPointerCapture(e.pointerId);
-  dragStart={p:canvasPos(e),aim:aim};
+  if(rolling||holeDone)return;ensureAudio();
+  dragging=true;dragDist=0;power=0;
+  try{cv.setPointerCapture(e.pointerId);}catch(err){}
+  dragStart={p:canvasPos(e),aim:aim};dragPoint=dragStart.p;
+  e.preventDefault();
 });
 cv.addEventListener('pointermove',function(e){
   if(!dragging||rolling||!dragStart)return;
-  var p=canvasPos(e);
+  var p=canvasPos(e);dragPoint=p;
   var dx=p.x-dragStart.p.x,dy=p.y-dragStart.p.y;
+  dragDist=Math.hypot(dx,dy);
+  var scale=cv.width/Math.max(1,cv.clientWidth); /* CSS px -> canvas px */
   if(topView){
     var bp=project(ball.x,ball.y,ball.z);
-    aim=Math.atan2(-(p.y-bp.y),-(p.x-bp.x));
-    power=Math.min(1,Math.hypot(p.x-bp.x,p.y-bp.y)/260);
+    if(dragDist>14*scale)aim=Math.atan2(-(p.y-bp.y),-(p.x-bp.x));
+    power=dragDist<18*scale?0:
+      Math.min(1,Math.max(0,Math.hypot(p.x-bp.x,p.y-bp.y)-18*scale)/(300*scale));
   }else{
-    aim=dragStart.aim+dx*0.0028;
-    power=Math.min(1,Math.max(0,dy)/240);
+    aim=dragStart.aim+dx*0.0032/Math.max(1,scale);
+    power=Math.min(1,Math.max(0,dy-12*scale)/(235*scale));
   }
+  updatePowerUI();
 });
-cv.addEventListener('pointerup',function(){
-  if(dragging){dragging=false;doPutt();}
-});
+function endDrag(cancelled){
+  if(!dragging)return;dragging=false;dragPoint=null;
+  if(cancelled){power=0;cancelSound();say('Cancelled — drag further to putt.');}
+  else doPutt();
+}
+cv.addEventListener('pointerup',function(){endDrag(false);});
+cv.addEventListener('pointercancel',function(){endDrag(true);});
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
 var puttBtn=document.getElementById('puttBtn');
-puttBtn.addEventListener('pointerdown',function(){charging=true;});
-puttBtn.addEventListener('pointerup',function(){charging=false;doPutt();});
+puttBtn.addEventListener('pointerdown',function(e){
+  if(rolling||holeDone)return;ensureAudio();charging=true;power=0;
+  try{puttBtn.setPointerCapture(e.pointerId);}catch(err){}
+});
+function endCharge(cancelled){
+  if(!charging)return;charging=false;
+  if(cancelled){power=0;cancelSound();say('Cancelled — drag further to putt.');}
+  else doPutt();
+}
+puttBtn.addEventListener('pointerup',function(){endCharge(false);});
+puttBtn.addEventListener('pointercancel',function(){endCharge(true);});
 document.addEventListener('keydown',function(e){
-  if(e.code==='ArrowLeft')aim-=0.045;
-  if(e.code==='ArrowRight')aim+=0.045;
-  if(e.code==='Space'&&!e.repeat){charging=true;e.preventDefault();}
+  if(e.code==='ArrowLeft'){aim-=0.04;e.preventDefault();}
+  if(e.code==='ArrowRight'){aim+=0.04;e.preventDefault();}
+  if(e.code==='Space'&&!e.repeat&&!rolling&&!holeDone){
+    ensureAudio();charging=true;power=0;e.preventDefault();}
+  if(e.code==='Escape'){endDrag(true);endCharge(true);}
+  if(e.code==='KeyT')document.getElementById('viewBtn').click();
+  if(e.code==='KeyM')document.getElementById('soundBtn').click();
+  if(e.code==='KeyH')document.getElementById('helpBtn').click();
+  if((e.code==='Enter'||e.code==='KeyN')&&holeDone){e.preventDefault();nextHole();}
 });
 document.addEventListener('keyup',function(e){
-  if(e.code==='Space'){charging=false;doPutt();}
+  if(e.code==='Space'){e.preventDefault();endCharge(false);}
 });
 document.getElementById('viewBtn').onclick=function(){
-  topView=!topView;this.textContent=topView?'3D view':'Top view';};
-document.getElementById('prevBtn').onclick=function(){
-  if(holeIdx>0){holeIdx--;resetBall();status();}};
-document.getElementById('nextBtn').onclick=function(){
-  if(holeIdx<8){holeIdx++;resetBall();status();}};
-document.getElementById('newBtn').onclick=function(){
-  holeIdx=0;strokes=[];resetBall();status();say('New round. Hole 1: Windmill — time the blades!');};
+  topView=!topView;this.textContent=topView?'3D view':'Top view';
+  say(topView?'Top view: drag away from the ball to aim, release to putt.'
+             :'3D view: drag back for power, sideways to aim.');};
+document.getElementById('prevBtn').onclick=function(){goHole(holeIdx-1);};
+document.getElementById('nextBtn').onclick=function(){goHole(holeIdx+1);};
+document.getElementById('newBtn').onclick=function(){strokes=[];goHole(0);};
+document.getElementById('nextHoleBtn').onclick=nextHole;
+document.getElementById('replayBtn').onclick=function(){strokes[holeIdx]=null;goHole(holeIdx);};
+document.getElementById('helpBtn').onclick=function(){
+  document.getElementById('helpPanel').classList.toggle('show');};
+var soundBtn=document.getElementById('soundBtn');
+function paintSound(){soundBtn.textContent=soundOn?'🔊 On':'🔇 Off';}
+soundBtn.onclick=function(){
+  soundOn=!soundOn;paintSound();
+  try{localStorage.setItem('crazy-golf-sound',soundOn?'on':'off');}catch(e){}
+  if(soundOn){ensureAudio();tone(660,0.12,'sine',0.1);}
+};
+paintSound();
+/* Fit the backing store to the screen: sharper on retina, taller on phones
+   so the green, HUD and power bar all stay in frame. */
+function fitCanvas(){
+  var w=cv.clientWidth||980;
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(w*dpr);
+  cv.height=Math.round(w*dpr*(w<560?0.82:0.592));
+}
+window.addEventListener('resize',fitCanvas);
+fitCanvas();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./crazy-golf-sw.js').catch(function(){});
-resetBall();status();requestAnimationFrame(frame);
+resetBall();status();holeIntro();requestAnimationFrame(frame);
 }
 </script>
 

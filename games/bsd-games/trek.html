@@ -172,14 +172,153 @@ else init();
 })();
 
 </script>
-<main><p><a href=index.html>← BSD Games</a></p><h1>Trek</h1><p>BSD <i>trek</i> style, original code: command a starship, clear raiders before stardate runs out. E=you R=raider B=base *=star</p><pre id=grid></pre><p id=stat></p><p id=msg></p>
-<div><button onclick=move(-1,0)>↑</button><button onclick=move(1,0)>↓</button><button onclick=move(0,-1)>←</button><button onclick=move(0,1)>→</button></div>
-<button onclick=phasers()>Phasers (100)</button><button onclick=torp()>Torpedo (50)</button><button onclick=dock()>Dock/refuel at base</button><button onclick=newGame()>New mission</button><script>let px,py,energy,shields,date,raiders,bases,stars,over;const R=n=>Math.random()*n|0;function place(){let x,y;do{x=R(8);y=R(8)}while(x==px&&y==py);return[x,y]}function newGame(){px=3;py=3;energy=2000;shields=500;date=30;raiders=Array.from({length:5},place).map(p=>({x:p[0],y:p[1],hp:200}));bases=[place(),place()];stars=Array.from({length:8},place);over=false;msg.textContent='Clear 5 raiders in 30 stardates.';draw()}
-function draw(){let s='';for(let y=0;y<8;y++){for(let x=0;x<8;x++){let c=' . ';if(stars.some(p=>p[0]==x&&p[1]==y))c=' * ';if(bases.some(p=>p[0]==x&&p[1]==y))c=' B ';let r=raiders.find(r=>r.x==x&&r.y==y);if(r)c=' R ';if(x==px&&y==py)c=' E ';s+=c}s+='\n'}grid.textContent=s;stat.textContent=`Energy ${energy} Shields ${shields} Stardates left ${date} Raiders ${raiders.length}`}
-function turn(){if(over)return;date--;for(let r of raiders){if(Math.abs(r.x-px)+Math.abs(r.y-py)<=2){let d=40+R(80);shields-=d;if(shields<0){energy+=shields;shields=0}msg.textContent='Raider fire! -'+d+' shields.'}}if(!raiders.length){over=true;msg.textContent='Galaxy clear. You win!'}else if(energy<=0||date<0){over=true;msg.textContent='Mission failed.'}draw()}
-function move(dx,dy){if(over)return;let x=px+dx,y=py+dy;if(x<0||x>7||y<0||y>7||raiders.some(r=>r.x==x&&r.y==y)||stars.some(p=>p[0]==x&&p[1]==y)){msg.textContent='Blocked.';return}px=x;py=y;energy-=20;turn()}
-function nearest(){return raiders.sort((a,b)=>(Math.abs(a.x-px)+Math.abs(a.y-py))-(Math.abs(b.x-px)+Math.abs(b.y-py)))[0]}
-function phasers(){if(over||!raiders.length)return;energy-=100;let r=nearest(),d=Math.abs(r.x-px)+Math.abs(r.y-py),hit=Math.max(20,220-d*35);r.hp-=hit;msg.textContent='Phaser hit '+hit+'.';if(r.hp<=0)raiders=raiders.filter(q=>q!=r);turn()}
-function torp(){if(over||!raiders.length)return;energy-=50;let r=nearest();if(Math.abs(r.x-px)+Math.abs(r.y-py)<=3&&Math.random()<.75){raiders=raiders.filter(q=>q!=r);msg.textContent='Torpedo destroyed a raider!'}else msg.textContent='Torpedo missed.';turn()}
-function dock(){if(bases.some(p=>Math.abs(p[0]-px)+Math.abs(p[1]-py)<=1)){energy=2000;shields=500;msg.textContent='Refuelled.';turn()}else msg.textContent='No base adjacent.'}newGame();</script></main>
+<main>
+<style>
+body{background:radial-gradient(900px 520px at 50% -10%,#1d3a6e,#050914 65%)}
+main{max-width:920px}.card{background:#0d1730e6;border:1px solid #35507e;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 8px 30px #0007}
+h1{font-size:clamp(30px,6vw,48px);margin:.1em 0}.sub{color:#b9d7c5;line-height:1.5}
+.hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.stat{background:#060f22;border:1px solid #2c4a78;border-radius:12px;padding:10px}.stat b{display:block;font-size:23px;color:#fff}.stat span{color:#9fc3ff;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.bar{height:12px;background:#1b2745;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#37d67a,#b6ff7a);transition:width .3s}.bar.sh i{background:linear-gradient(90deg,#3aa0ff,#9be7ff)}.bar.low i{background:linear-gradient(90deg,#ff5252,#ffb020)}
+#msg{font-size:20px;line-height:1.45;min-height:58px}#msg.good{color:#8dff9e}#msg.bad{color:#ff9d9d}#msg.warn{color:#ffe08a}
+button{min-height:52px;font-size:16px;touch-action:manipulation}button.sel{background:#2e7d46;border-color:#8dff9e}button:disabled{opacity:.35}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.controls .grow{flex:1}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;max-width:560px;margin:auto}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(19px,5vw,30px);background:#0a1428;border:1px solid #22365e;border-radius:10px;min-height:0;padding:0;margin:0}
+.cell.adj{border-color:#ffe08a;box-shadow:inset 0 0 0 2px #ffe08a66}.cell.me{background:#17452b;border-color:#57c47c}.cell.raider{background:#4a1620;border-color:#ff7b7b}.cell.target{outline:3px solid #ffb020;outline-offset:-3px}.cell.base{background:#123a52;border-color:#5ec8ff}.cell small{position:absolute}
+.legend{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:10px;color:#c8dcff}
+.cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.cmd{background:#101c38;border:1px solid #2c4a78;border-radius:12px;padding:12px}.cmd button{width:100%}.cmd p{color:#b9d7c5;line-height:1.45;margin:.5em 0 0}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center}.dpad button{font-size:24px;margin:0}
+details{line-height:1.55}summary{cursor:pointer;font-size:19px;color:#8be9fd}li{margin:.35em 0}.log{color:#b9d7c5;line-height:1.5;padding-left:22px}.kbd{background:#000;border:1px solid #557;border-bottom-width:3px;border-radius:5px;padding:1px 6px}
+@media(max-width:560px){body{padding:10px}}
+</style>
+<p><a href=index.html>← BSD Games</a></p>
+<h1>🖖 Trek</h1>
+<p class=sub><b>Objective:</b> command your starship in this 8×8 sector and destroy every raider before the stardates run out — without draining your energy or losing your shields.</p>
+<details class=card open><summary>How to play — every command explained</summary>
+<ul>
+<li><b>Move</b> one square up/down/left/right (tap a gold-outlined square, use the arrow pad, or <span class=kbd>↑↓←→</span>/<span class=kbd>WASD</span>). Costs <b>20 energy</b> and 1 stardate. Stars ✦ and raiders block you; a blocked move costs nothing.</li>
+<li><b>⚡ Phasers</b> always hit your selected target (tap a raider to select it), but damage falls with distance: about <b>185 at range 1, 115 at range 3, 45 at range 5</b>. Choose 50/100/200 energy — bigger shots do proportionally more. Raider hull is 200.</li>
+<li><b>🚀 Torpedo</b> costs 50 energy + 1 torpedo, destroys a raider outright, but only within <b>range 3</b> and only <b>75%</b> of the time. Save them for close, healthy raiders.</li>
+<li><b>🛡️ Shields</b> absorb raider fire first (raiders within range 2 shoot back after every action you take). When shields hit zero, damage eats your <b>energy</b> — and energy is also your fuel and ammunition. At 0 energy you are dead in space.</li>
+<li><b>⚓ Dock</b> when next to (or on) a starbase 🛰️ to refill energy, shields and torpedoes. Docking still uses a stardate, and raiders still shoot.</li>
+<li>Every successful command uses <b>1 stardate</b>. <b>You win</b> by clearing all raiders in time; <b>you lose</b> if energy or stardates run out. Keys: <span class=kbd>P</span> phasers, <span class=kbd>T</span> torpedo, <span class=kbd>B</span> dock, <span class=kbd>N</span> new mission.</li>
+</ul></details>
+<div class="card controls" role=group aria-label="Difficulty"><b>Difficulty</b>
+<button data-diff=easy onclick="setDiff('easy')">Easy · 4 raiders, 35 dates</button>
+<button data-diff=normal onclick="setDiff('normal')">Medium · 5 raiders, 30 dates</button>
+<button data-diff=hard onclick="setDiff('hard')">Hard · 7 raiders, 25 dates</button>
+<button class=grow onclick="newGame()">↻ New mission</button></div>
+<div class="card hud">
+<div class=stat><span>⚡ Energy</span><b id=hEnergy>–</b><div class=bar id=barE><i></i></div></div>
+<div class=stat><span>🛡️ Shields</span><b id=hShields>–</b><div class="bar sh" id=barS><i></i></div></div>
+<div class=stat><span>📅 Stardates left</span><b id=hDate>–</b></div>
+<div class=stat><span>👾 Raiders left</span><b id=hRaiders>–</b></div>
+<div class=stat><span>🚀 Torpedoes</span><b id=hTorp>–</b></div>
+<div class=stat><span>🎯 Target</span><b id=hTarget style="font-size:17px">–</b></div>
+</div>
+<div class=card><div id=msg aria-live=polite></div></div>
+<div class=card><div id=grid aria-label="Sector map, 8 by 8"></div>
+<div class=legend><span>🛸 you</span><span>👾 raider (tap to target)</span><span>🛰️ starbase</span><span>✦ star (blocks)</span><span>· empty space</span></div></div>
+<div class=card><div class=dpad>
+<span></span><button onclick="move(0,-1)" aria-label="Move up">↑</button><span></span>
+<button onclick="move(-1,0)" aria-label="Move left">←</button><button onclick="dock()" aria-label="Dock at base">⚓</button><button onclick="move(1,0)" aria-label="Move right">→</button>
+<span></span><button onclick="move(0,1)" aria-label="Move down">↓</button><span></span></div>
+<p style="text-align:center;color:#9fc3ff">Move: 20 energy + 1 stardate · ⚓ centre button docks when beside a base</p></div>
+<div class="card cmds">
+<div class=cmd><b>⚡ Phasers</b><div class=controls style="margin-top:8px">
+<button data-power=50 onclick="setPower(50)">50</button><button data-power=100 onclick="setPower(100)">100</button><button data-power=200 onclick="setPower(200)">200</button></div>
+<button id=btnPhaser onclick="phasers()" style="margin-top:8px">Fire phasers</button><p id=phaserInfo></p></div>
+<div class=cmd><b>🚀 Torpedo</b><button id=btnTorp onclick="torp()" style="margin-top:8px">Launch torpedo (50 energy)</button><p id=torpInfo></p></div>
+<div class=cmd><b>⚓ Starbase</b><button id=btnDock onclick="dock()" style="margin-top:8px">Dock / refuel</button><p id=dockInfo></p></div>
+</div>
+<div class=card><b>Captain's log</b><ol class=log id=log></ol></div>
+<script>
+const DIFF={easy:{raiders:4,date:35,energy:2400,shields:600,torps:10,dmg:[30,70],label:'Easy'},normal:{raiders:5,date:30,energy:2000,shields:500,torps:8,dmg:[40,120],label:'Medium'},hard:{raiders:7,date:25,energy:2000,shields:400,torps:6,dmg:[50,150],label:'Hard'}};
+let diff='normal',px,py,energy,shields,date,raiders,bases,stars,over,torps,power=100,target=null,logItems=[],maxE,maxS;
+const $=id=>document.getElementById(id),R=n=>Math.random()*n|0,dist=(a,b,c,d)=>Math.abs(a-c)+Math.abs(b-d);
+function occupied(x,y){return (x===px&&y===py)||raiders.some(r=>r.x===x&&r.y===y)||bases.some(p=>p[0]===x&&p[1]===y)||stars.some(p=>p[0]===x&&p[1]===y)}
+function place(minD){let x,y,t=0;do{x=R(8);y=R(8);t++}while((occupied(x,y)||dist(x,y,px,py)<(minD||0))&&t<500);return[x,y]}
+function setDiff(d){diff=d;document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('sel',b.dataset.diff===d));newGame()}
+function setPower(p){power=p;document.querySelectorAll('[data-power]').forEach(b=>b.classList.toggle('sel',+b.dataset.power===p));draw()}
+function newGame(){const d=DIFF[diff];px=3;py=3;energy=maxE=d.energy;shields=maxS=d.shields;date=d.date;torps=d.torps;raiders=[];bases=[];stars=[];over=false;logItems=[];
+ for(let i=0;i<d.raiders;i++){const p=place(3);raiders.push({x:p[0],y:p[1],hp:200})}
+ bases.push(place(2));bases.push(place(2));for(let i=0;i<8;i++)stars.push(place(1));
+ target=nearest();say('Mission: destroy '+d.raiders+' raiders in '+d.date+' stardates. Tap a raider to target it, then fire — or move closer for stronger phasers.','');addLog('Mission started ('+d.label+').');draw()}
+function nearest(){return raiders.slice().sort((a,b)=>dist(a.x,a.y,px,py)-dist(b.x,b.y,px,py))[0]||null}
+function say(m,cls){$('msg').textContent=m;$('msg').className=cls||''}
+function addLog(m){logItems.unshift(m);logItems=logItems.slice(0,8)}
+function phaserDamage(r){const d=dist(r.x,r.y,px,py);return Math.max(10,Math.round((220-d*35)*power/100))}
+function end(win,m){over=true;say((win?'🏆 YOU WIN — ':'💀 MISSION FAILED — ')+m,win?'good':'bad');addLog(m);draw()}
+function turn(actionMsg){
+ if(!raiders.length)return end(true,'Galaxy clear with '+date+' stardate(s) and '+energy+' energy to spare!');
+ let fire=0,shooters=0;
+ for(const r of raiders)if(dist(r.x,r.y,px,py)<=2){shooters++;fire+=DIFF[diff].dmg[0]+R(DIFF[diff].dmg[1]-DIFF[diff].dmg[0])}
+ let extra='';
+ if(fire){const absorbed=Math.min(shields,fire);shields-=absorbed;const through=fire-absorbed;energy-=through;
+   extra=' 👾 '+shooters+' raider(s) fired back: '+fire+' damage ('+absorbed+' stopped by shields'+(through?', '+through+' through to energy!':').');
+   addLog('Raider fire: -'+fire+' ('+absorbed+' shields'+(through?', '+through+' energy':'')+').')}
+ date--;
+ if(energy<=0)return end(false,'Your energy is gone — dead in space with '+raiders.length+' raider(s) still out there.');
+ if(date<0)return end(false,'Stardates exhausted with '+raiders.length+' raider(s) remaining.');
+ say(actionMsg+extra+(shields<=100?' ⚠ Shields critical — dock at a 🛰️ base!':energy<=300?' ⚠ Energy low — dock at a 🛰️ base!':''),fire?'warn':'good');
+ if(!target||!raiders.includes(target))target=nearest();
+ draw()}
+function move(dx,dy){if(over)return;const x=px+dx,y=py+dy;
+ if(x<0||x>7||y<0||y>7)return say('⛔ Edge of the sector — that move costs nothing.','warn');
+ if(stars.some(p=>p[0]===x&&p[1]===y))return say('⛔ A star blocks that square — no cost, try another direction.','warn');
+ if(raiders.some(r=>r.x===x&&r.y===y))return say('⛔ A raider occupies that square. Shoot it instead — no cost for the blocked move.','warn');
+ px=x;py=y;energy-=20;addLog('Moved to ('+(x+1)+','+(y+1)+'), -20 energy.');turn('🛸 Moved to column '+(x+1)+', row '+(y+1)+'.')}
+function selectTarget(r){if(over)return;target=r;say('🎯 Target locked: raider at column '+(r.x+1)+', row '+(r.y+1)+' — range '+dist(r.x,r.y,px,py)+', hull '+r.hp+'/200. Phasers would do ~'+phaserDamage(r)+' damage.','');draw()}
+function phasers(){if(over||!target)return;if(energy<power)return say('⛔ Not enough energy for a '+power+'-energy phaser shot. Dock or choose a smaller shot.','warn');
+ energy-=power;const r=target,hit=phaserDamage(r);r.hp-=hit;
+ let m='⚡ Phasers hit for '+hit+' damage (range '+dist(r.x,r.y,px,py)+').';
+ if(r.hp<=0){raiders=raiders.filter(q=>q!==r);m+=' 👾 Raider destroyed! '+raiders.length+' left.';target=nearest()}else m+=' Target hull now '+r.hp+'/200.';
+ addLog(m);turn(m)}
+function torp(){if(over||!target)return;const d=dist(target.x,target.y,px,py);
+ if(torps<=0)return say('⛔ No torpedoes left — dock at a 🛰️ base to reload.','warn');
+ if(d>3)return say('⛔ Target is at range '+d+'; torpedoes only reach range 3. Move closer or use phasers — nothing spent.','warn');
+ if(energy<50)return say('⛔ A torpedo launch needs 50 energy.','warn');
+ energy-=50;torps--;let m;
+ if(Math.random()<.75){raiders=raiders.filter(q=>q!==target);m='🚀 Torpedo hit — raider destroyed outright! '+raiders.length+' left.';target=nearest()}
+ else m='🚀 Torpedo missed (75% hit chance). '+torps+' torpedo(es) left.';
+ addLog(m);turn(m)}
+function dock(){if(over)return;
+ if(!bases.some(p=>dist(p[0],p[1],px,py)<=1))return say('⛔ No starbase adjacent. Sail next to a 🛰️ first — nothing spent.','warn');
+ energy=maxE;shields=maxS;torps=DIFF[diff].torps;addLog('Docked: energy, shields and torpedoes refilled.');turn('⚓ Docked and fully refuelled, re-shielded and reloaded.')}
+function draw(){
+ $('hEnergy').textContent=energy;$('hShields').textContent=shields;$('hDate').textContent=Math.max(0,date);
+ $('hRaiders').textContent=raiders.length;$('hTorp').textContent=torps;
+ $('hTarget').textContent=target?('range '+dist(target.x,target.y,px,py)+' · hull '+target.hp):'none';
+ $('barE').firstElementChild.style.width=Math.max(0,energy/maxE*100)+'%';$('barE').classList.toggle('low',energy<maxE*.2);
+ $('barS').firstElementChild.style.width=Math.max(0,shields/maxS*100)+'%';$('barS').classList.toggle('low',shields<maxS*.25);
+ let s='';
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+   const r=raiders.find(r=>r.x===x&&r.y===y);let c='·',cls='cell';
+   if(stars.some(p=>p[0]===x&&p[1]===y))c='✦';
+   if(bases.some(p=>p[0]===x&&p[1]===y)){c='🛰️';cls+=' base'}
+   if(r){c='👾';cls+=' raider'+(r===target?' target':'')}
+   if(x===px&&y===py){c='🛸';cls+=' me'}
+   else if(!over&&dist(x,y,px,py)===1&&!r)cls+=' adj';
+   s+='<button class="'+cls+'" aria-label="column '+(x+1)+' row '+(y+1)+'" onclick="cellTap('+x+','+y+')">'+c+'</button>'}
+ $('grid').innerHTML=s;
+ $('phaserInfo').textContent=target?'Always hits. At range '+dist(target.x,target.y,px,py)+' a '+power+'-energy shot does ~'+phaserDamage(target)+' damage to hull '+target.hp+'. Closer = stronger.':'No target.';
+ $('torpInfo').textContent=target?'Destroys outright, 75% hit, range ≤3. Target range: '+dist(target.x,target.y,px,py)+(dist(target.x,target.y,px,py)>3?' — TOO FAR, move closer.':' — in range!'):'No target.';
+ const canDock=bases.some(p=>dist(p[0],p[1],px,py)<=1);
+ $('dockInfo').textContent=canDock?'A base is adjacent — docking refills everything, but uses a stardate and raiders may fire.':'Sail next to a 🛰️ starbase to refuel energy, shields and torpedoes.';
+ $('btnPhaser').disabled=over||!target||energy<power;$('btnTorp').disabled=over||!target||torps<=0;
+ $('btnDock').disabled=over||!canDock;
+ $('log').innerHTML=logItems.map(x=>'<li>'+x+'</li>').join('')}
+function cellTap(x,y){if(over)return;const r=raiders.find(r=>r.x===x&&r.y===y);
+ if(r)return selectTarget(r);
+ if(dist(x,y,px,py)===1)return move(x-px,y-py);
+ say('Tap a gold-outlined square next to your ship to move, or tap a 👾 raider to target it.','warn')}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowup'||k==='w')move(0,-1);else if(k==='arrowdown'||k==='s')move(0,1);
+ else if(k==='arrowleft'||k==='a')move(-1,0);else if(k==='arrowright'||k==='d')move(1,0);
+ else if(k==='p')phasers();else if(k==='t')torp();else if(k==='b')dock();else if(k==='n')newGame()});
+document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('sel',b.dataset.diff===diff));
+document.querySelectorAll('[data-power]').forEach(b=>b.classList.toggle('sel',+b.dataset.power===power));
+newGame();
+</script>
+</main>
 </body></html>

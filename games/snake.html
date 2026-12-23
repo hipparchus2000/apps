@@ -12,19 +12,68 @@
 <title>Snake</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#14532d,#1e7a3e);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center;padding:14px}
-h1{margin-bottom:6px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0;align-items:center}
-button,select{padding:10px 16px;font-size:15px;font-weight:600;border:none;border-radius:8px;cursor:pointer;background:#e8f5e9;color:#14532d}
-button:active{background:#f2b705}
-#info{font-size:18px;font-weight:700;min-height:26px;text-align:center}
-canvas{background:#0e2a18;border:3px solid #a5d6a7;border-radius:6px;width:min(92vw,480px,calc(100vh - 320px));height:min(92vw,480px,calc(100vh - 320px));touch-action:none}
-#controls{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,56px);gap:6px;margin-top:12px}
-#controls button{font-size:15px;padding:0}
+:root{--ink:#f2fbf3;--panel:rgba(255,255,255,.10);--panel-line:rgba(190,242,200,.28);--accent:#f2b705;--good:#8fe388}
+body{font-family:'Segoe UI',system-ui,Tahoma,Geneva,Verdana,sans-serif;background:radial-gradient(1100px 650px at 50% -10%,#2e9e4f 0%,#1e7a3e 42%,#0d3d20 100%);min-height:100dvh;color:var(--ink);padding:16px 14px 28px;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1060px;margin:0 auto}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;justify-content:center;text-align:center;margin-bottom:12px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.tagline{opacity:.9;font-size:15px}
+.layout{display:grid;grid-template-columns:minmax(0,640px) 300px;gap:18px;justify-content:center;align-items:start}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:7px 6px 8px;text-align:center;backdrop-filter:blur(3px)}
+.card .label{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.card .value{display:block;font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.card.pop{animation:pop .28s ease}
+@keyframes pop{40%{transform:scale(1.09);border-color:var(--accent)}}
+#boardWrap{position:relative;width:100%;aspect-ratio:1/1;border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.45),0 0 0 3px rgba(165,214,167,.55);overflow:hidden;background:#0e2a18}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,rgba(6,30,16,.38),rgba(6,30,16,.78));pointer-events:none;transition:opacity .18s ease;padding:18px}
+#overlay.hidden{opacity:0;visibility:hidden}
+.overlay-card{text-align:center;max-width:420px}
+#overlayTitle{font-size:clamp(30px,7vw,46px);font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.35);margin-bottom:8px}
+#overlayMsg{font-size:16px;line-height:1.45;margin-bottom:16px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#overlayBtn{pointer-events:auto;background:var(--accent);color:#3a2c00;font-size:19px;padding:14px 30px;border-radius:999px;box-shadow:0 6px 0 #a97e00}
+#overlayBtn:active{box-shadow:0 2px 0 #a97e00}
+#status{min-height:26px;text-align:center;font-size:16px;font-weight:700;margin-top:10px}
+#bonusWrap{height:9px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:4px;visibility:hidden}
+#bonusWrap.show{visibility:visible}
+#bonusFill{height:100%;width:100%;background:linear-gradient(90deg,#f2b705,#ffe27a);border-radius:99px}
+aside{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--panel-line);border-radius:16px;padding:16px;backdrop-filter:blur(3px)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.controls label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+button,select{font:inherit;font-weight:700;border:none;border-radius:10px;min-height:48px;background:#e8f5e9;color:#14532d;padding:10px 12px}
+select{width:100%;font-size:16px}
+button{cursor:pointer;font-size:16px}
+button:active{background:var(--accent)}
+#newBtn{background:var(--accent);color:#3a2c00}
+.dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:270px;width:100%;margin:0 auto}
+.dpad button{min-height:64px;font-size:29px;padding:0;border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.dpad button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #up{grid-column:2;grid-row:1}#left{grid-column:1;grid-row:2}
 #down{grid-column:2;grid-row:3}#right{grid-column:3;grid-row:2}
-#pauseBtn2{grid-column:2;grid-row:2;font-size:14px}
-.help{opacity:.85;font-size:13px;margin-top:10px;text-align:center;max-width:520px}
+#pauseBtn2{grid-column:2;grid-row:2;font-size:19px}
+.legend{display:grid;gap:7px;font-size:14.5px;line-height:1.35}
+.legend div{display:flex;align-items:center;gap:9px}
+.dot{flex:0 0 auto;width:19px;height:19px;border-radius:50%;box-shadow:inset -3px -4px 0 rgba(0,0,0,.22)}
+.dot.apple{background:#e05252}.dot.berry{background:#9b59d0}.dot.chili{background:#ff7043;border-radius:60% 40% 60% 40%}
+.dot.bonus{background:#ffd93b;border-radius:4px;transform:rotate(45deg);width:15px;height:15px;margin:2px}
+.dot.block{background:#8d9b8a;border-radius:4px}
+.help{opacity:.92;font-size:14px;line-height:1.5}
+.help strong{color:#ffe27a}
+@media (max-width:920px){
+  .layout{grid-template-columns:minmax(0,min(94vw,620px))}
+  aside{padding:13px}
+  .dpad-wrap{order:-1}
+  .dpad{max-width:min(78vw,300px)}
+  .dpad button{min-height:66px}
+}
+@media (min-width:921px) and (max-height:760px){
+  .layout{grid-template-columns:minmax(0,calc(100dvh - 185px)) 300px}
+}
+@media (prefers-reduced-motion:reduce){
+  .card.pop{animation:none}
+  #overlay{transition:none}
+}
 </style>
 <style id="lenaos-style-review">
 /* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
@@ -61,7 +110,7 @@ input, select, textarea { border-radius: 8px; }
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"< Left":["< Izquierda","< Links","< Gauche","< Esquerda","< Sinistra","< Links","< W lewo","< Влево","< 左","< 左"],"Arrow keys / WASD, on-screen buttons, or swipe. Eat apples, don't hit the walls or yourself. Speed creeps up as you eat.":["Teclas de flecha / WASD, botones en pantalla o deslizar. Come manzanas, no choques con las paredes ni contigo mismo. La velocidad aumenta poco a poco al comer.","Pfeiltasten / WASD, Schaltflächen auf dem Bildschirm oder Wischen. Iss Äpfel, stoße nicht gegen die Wände oder dich selbst. Die Geschwindigkeit steigt beim Essen allmählich.","Touches fléchées / WASD, boutons à l’écran ou balayage. Mangez des pommes, ne heurtez ni les murs ni vous-même. La vitesse augmente peu à peu quand vous mangez.","Teclas de seta / WASD, botões no ecrã ou deslizar. Come maçãs, não batas nas paredes nem em ti próprio. A velocidade aumenta gradualmente ao comer.","Tasti freccia / WASD, pulsanti sullo schermo o scorri. Mangia le mele, non colpire le pareti né te stesso. La velocità aumenta gradualmente mentre mangi.","Pijltjestoetsen / WASD, knoppen op het scherm of vegen. Eet appels, raak de muren of jezelf niet. De snelheid neemt geleidelijk toe terwijl je eet.","Klawisze strzałek / WASD, przyciski na ekranie lub przesunięcie. Jedz jabłka, nie uderzaj w ściany ani w siebie. Prędkość stopniowo rośnie podczas jedzenia.","Клавиши со стрелками / WASD, экранные кнопки или свайп. Ешьте яблоки, не врезайтесь в стены или в себя. Скорость постепенно растёт, когда вы едите.","方向键 / WASD、屏幕按钮或滑动。吃苹果，不要撞墙或撞到自己。吃得越多，速度越快。","矢印キー／WASD、画面上のボタン、またはスワイプ。リンゴを食べ、壁や自分にぶつからないでください。食べるにつれて速度が少しずつ上がります。"],"Fast":["Rápido","Schnell","Rapide","Rápido","Veloce","Snel","Szybko","Быстро","快","速い"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"New game":["Nueva partida","Neues Spiel","Nouvelle partie","Novo jogo","Nuova partita","Nieuw spel","Nowa gra","Новая игра","新游戏","新しいゲーム"],"Normal":["Normal","Normal","Normal","Normal","Normale","Normaal","Normalny","Обычный","正常","通常"],"Pause":["Pausa","Pause","Pause","Pausa","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Right >":["Derecha >","Rechts >","Droite >","Direita >","Destra >","Rechts >","Prawo >","Вправо >","右 >","右 >"],"Slow":["Lento","Langsam","Lent","Lento","Lento","Langzaam","Wolno","Медленно","慢","遅い"],"Snake":["Serpiente","Snake","Snake","Cobra","Snake","Snake","Wąż","Змейка","贪吃蛇","スネーク"],"Speed":["Velocidad","Geschwindigkeit","Vitesse","Velocidade","Velocità","Snelheid","Prędkość","Скорость","速度","速度"],"Turbo":["Turbo","Turbo","Turbo","Turbo","Turbo","Turbo","Turbo","Турбо","涡轮","ターボ"],"^ Up":["^ Arriba","^ Nach oben","^ Haut","^ Cima","^ Su","^ Omhoog","^ W górę","^ Вверх","^ 上","^ 上へ"],"v Down":["v Abajo","v Runter","v Bas","v Baixo","v Giù","v Omlaag","v W dół","v Вниз","v 向下","v 下"],"Press an arrow key or tap a direction to start. Best {n}":["Pulsa una flecha o toca una dirección para empezar. Récord {n}","Drücke eine Pfeiltaste oder tippe eine Richtung, um zu starten. Bestleistung {n}","Appuyez sur une flèche ou touchez une direction pour commencer. Record {n}","Prime uma seta ou toca numa direção para começar. Recorde {n}","Premi una freccia o tocca una direzione per iniziare. Record {n}","Druk op een pijltjestoets of tik een richting om te starten. Record {n}","Naciśnij strzałkę lub dotknij kierunku, aby zacząć. Rekord {n}","Нажмите стрелку или коснитесь направления, чтобы начать. Рекорд {n}","按方向键或点按方向开始。最佳 {n}","矢印キーを押すか方向をタップして開始。ベスト {n}"]};
+var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"< Left":["< Izquierda","< Links","< Gauche","< Esquerda","< Sinistra","< Links","< W lewo","< Влево","< 左","< 左"],"Arrow keys / WASD, on-screen buttons, or swipe. Eat apples, don't hit the walls or yourself. Speed creeps up as you eat.":["Teclas de flecha / WASD, botones en pantalla o deslizar. Come manzanas, no choques con las paredes ni contigo mismo. La velocidad aumenta poco a poco al comer.","Pfeiltasten / WASD, Schaltflächen auf dem Bildschirm oder Wischen. Iss Äpfel, stoße nicht gegen die Wände oder dich selbst. Die Geschwindigkeit steigt beim Essen allmählich.","Touches fléchées / WASD, boutons à l’écran ou balayage. Mangez des pommes, ne heurtez ni les murs ni vous-même. La vitesse augmente peu à peu quand vous mangez.","Teclas de seta / WASD, botões no ecrã ou deslizar. Come maçãs, não batas nas paredes nem em ti próprio. A velocidade aumenta gradualmente ao comer.","Tasti freccia / WASD, pulsanti sullo schermo o scorri. Mangia le mele, non colpire le pareti né te stesso. La velocità aumenta gradualmente mentre mangi.","Pijltjestoetsen / WASD, knoppen op het scherm of vegen. Eet appels, raak de muren of jezelf niet. De snelheid neemt geleidelijk toe terwijl je eet.","Klawisze strzałek / WASD, przyciski na ekranie lub przesunięcie. Jedz jabłka, nie uderzaj w ściany ani w siebie. Prędkość stopniowo rośnie podczas jedzenia.","Клавиши со стрелками / WASD, экранные кнопки или свайп. Ешьте яблоки, не врезайтесь в стены или в себя. Скорость постепенно растёт, когда вы едите.","方向键 / WASD、屏幕按钮或滑动。吃苹果，不要撞墙或撞到自己。吃得越多，速度越快。","矢印キー／WASD、画面上のボタン、またはスワイプ。リンゴを食べ、壁や自分にぶつからないでください。食べるにつれて速度が少しずつ上がります。"],"Fast":["Rápido","Schnell","Rapide","Rápido","Veloce","Snel","Szybko","Быстро","快","速い"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"New game":["Nueva partida","Neues Spiel","Nouvelle partie","Novo jogo","Nuova partita","Nieuw spel","Nowa gra","Новая игра","新游戏","新しいゲーム"],"Normal":["Normal","Normal","Normal","Normal","Normale","Normaal","Normalny","Обычный","正常","通常"],"Pause":["Pausa","Pause","Pause","Pausa","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Right >":["Derecha >","Rechts >","Droite >","Direita >","Destra >","Rechts >","Prawo >","Вправо >","右 >","右 >"],"Slow":["Lento","Langsam","Lent","Lento","Lento","Langzaam","Wolno","Медленно","慢","遅い"],"Snake":["Serpiente","Snake","Snake","Cobra","Snake","Snake","Wąż","Змейка","贪吃蛇","スネーク"],"Speed":["Velocidad","Geschwindigkeit","Vitesse","Velocidade","Velocità","Snelheid","Prędkość","Скорость","速度","速度"],"Turbo":["Turbo","Turbo","Turbo","Turbo","Turbo","Turbo","Turbo","Турбо","涡轮","ターボ"],"^ Up":["^ Arriba","^ Nach oben","^ Haut","^ Cima","^ Su","^ Omhoog","^ W górę","^ Вверх","^ 上","^ 上へ"],"v Down":["v Abajo","v Runter","v Bas","v Baixo","v Giù","v Omlaag","v W dół","v Вниз","v 向下","v 下"]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -202,199 +251,851 @@ else init();
 
 </script>
 
-<h1>Snake</h1>
-<div id="info"></div>
-<div class="bar">
-<button id="newBtn">New game</button>
-<button id="pauseBtn">Pause</button>
-<label>Speed <select id="speedSel"><option value="220">Slow</option><option value="150" selected>Normal</option><option value="95">Fast</option><option value="60">Turbo</option></select></label>
+<div class="wrap">
+<header>
+  <h1>Snake</h1>
+  <p class="tagline">Eat, grow, level up — and grab the golden bonus before it fades.</p>
+</header>
+<div class="layout">
+  <main>
+    <div class="hud" aria-label="Score board">
+      <div class="card" id="scoreCard"><span class="label">Score</span><span class="value" id="scoreVal">0</span></div>
+      <div class="card"><span class="label">Best</span><span class="value" id="bestVal">0</span></div>
+      <div class="card"><span class="label">Level</span><span class="value" id="levelVal">1</span></div>
+      <div class="card"><span class="label">Length</span><span class="value" id="lengthVal">4</span></div>
+    </div>
+    <div id="boardWrap">
+      <canvas id="game" width="620" height="620" role="img" aria-label="Snake game board. Use arrow keys, WASD, swipe, or the on-screen pad to steer."></canvas>
+      <div id="overlay">
+        <div class="overlay-card">
+          <div id="overlayTitle">Ready?</div>
+          <p id="overlayMsg">Steer with arrow keys, WASD, a swipe, or the pad. Eat the fruit, dodge the blocks, and do not bite yourself.</p>
+          <button id="overlayBtn" type="button">Start</button>
+        </div>
+      </div>
+    </div>
+    <div id="status" aria-live="polite"></div>
+    <div id="bonusWrap" aria-hidden="true"><div id="bonusFill"></div></div>
+  </main>
+  <aside>
+    <div class="controls">
+      <button id="newBtn" type="button">New game</button>
+      <button id="pauseBtn" type="button">Pause</button>
+      <label>Speed
+        <select id="speedSel">
+          <option value="slow">Slow</option>
+          <option value="normal" selected>Normal</option>
+          <option value="fast">Fast</option>
+          <option value="turbo">Turbo</option>
+        </select>
+      </label>
+      <label>Walls
+        <select id="wallsSel">
+          <option value="on" selected>On — deadly</option>
+          <option value="wrap">Wrap around</option>
+        </select>
+      </label>
+    </div>
+    <div class="dpad-wrap">
+      <div class="dpad" aria-label="Direction pad">
+        <button id="up" type="button" aria-label="Up">&#9650;</button>
+        <button id="left" type="button" aria-label="Left">&#9664;</button>
+        <button id="pauseBtn2" type="button" aria-label="Pause">&#10073;&#10073;</button>
+        <button id="right" type="button" aria-label="Right">&#9654;</button>
+        <button id="down" type="button" aria-label="Down">&#9660;</button>
+      </div>
+    </div>
+    <div class="legend" aria-label="Food guide">
+      <div><span class="dot apple"></span><span><strong>Apple</strong> — 10 points, grow by 1</span></div>
+      <div><span class="dot berry"></span><span><strong>Berry</strong> — 20 points, grow by 1</span></div>
+      <div><span class="dot chili"></span><span><strong>Chili</strong> — 30 points, shrink by 1</span></div>
+      <div><span class="dot bonus"></span><span><strong>Golden bonus</strong> — 50 points, grow by 2, timed</span></div>
+      <div><span class="dot block"></span><span><strong>Stone blocks</strong> — appear as you level up</span></div>
+    </div>
+    <p class="help">Arrow keys / WASD, on-screen buttons, or swipe. Eat apples, don't hit the walls or yourself. Speed creeps up as you eat.</p>
+    <p class="help"><strong>Space / P</strong> pauses, <strong>R</strong> restarts, tapping the board pauses or resumes. Every 5 foods you level up: faster, with more stone blocks. With walls set to <strong>Wrap around</strong> you slip through the edges instead of crashing.</p>
+  </aside>
 </div>
-<canvas id="game" width="480" height="480"></canvas>
-<div id="controls">
-<button id="up">^ Up</button>
-<button id="left">&lt; Left</button>
-<button id="pauseBtn2">Pause</button>
-<button id="right">Right &gt;</button>
-<button id="down">v Down</button>
 </div>
-<div class="help">Arrow keys / WASD, on-screen buttons, or swipe. Eat apples, don't hit the walls or yourself. Speed creeps up as you eat.</div>
 <script>
 'use strict';
-/* ---------- Pure snake logic (no DOM) ---------- */
-var SnakeLogic=(function(){
-  var SIZE=20;
-  function newGame(){
-    var mid=Math.floor(SIZE/2);
-    var s={snake:[{x:mid,y:mid},{x:mid-1,y:mid},{x:mid-2,y:mid}],
-           dir:{x:1,y:0},pendingDir:{x:1,y:0},food:null,score:0,over:false,won:false};
-    s.food=placeFood(s);
-    return s;
-  }
-  function placeFood(s){
-    var free=[];
-    for(var y=0;y<SIZE;y++)for(var x=0;x<SIZE;x++){
-      var onSnake=false;
-      for(var i=0;i<s.snake.length;i++)
-        if(s.snake[i].x===x&&s.snake[i].y===y){onSnake=true;break;}
-      if(!onSnake)free.push({x:x,y:y});
-    }
-    if(!free.length)return null;
-    return free[Math.floor(Math.random()*free.length)];
-  }
-  function setDirection(s,dx,dy){
-    // ignore reversing into yourself (judged against current heading)
-    if(s.snake.length>1&&dx===-s.dir.x&&dy===-s.dir.y)return false;
-    s.pendingDir={x:dx,y:dy};
-    return true;
-  }
-  // advance one step; returns 'ok' | 'eat' | 'dead' | 'won'
-  function step(s){
-    if(s.over)return 'dead';
-    s.dir=s.pendingDir;
-    var head={x:s.snake[0].x+s.dir.x,y:s.snake[0].y+s.dir.y};
-    if(head.x<0||head.y<0||head.x>=SIZE||head.y>=SIZE){s.over=true;return 'dead';}
-    var eating=s.food&&head.x===s.food.x&&head.y===s.food.y;
-    // body to check: tail vacates unless eating
-    var limit=eating?s.snake.length:s.snake.length-1;
-    for(var i=0;i<limit;i++)
-      if(s.snake[i].x===head.x&&s.snake[i].y===head.y){s.over=true;return 'dead';}
-    s.snake.unshift(head);
-    if(eating){
-      s.score+=10;
-      s.food=placeFood(s);
-      if(!s.food){s.over=true;s.won=true;return 'won';}
-      return 'eat';
-    }
-    s.snake.pop();
-    return 'ok';
-  }
-  function intervalFor(base,score){
-    return Math.max(45,base-Math.floor(score/50)*8);
-  }
-  return {SIZE:SIZE,newGame:newGame,placeFood:placeFood,
-    setDirection:setDirection,step:step,intervalFor:intervalFor};
-})();
-if(typeof module!=='undefined'&&module.exports)module.exports=SnakeLogic;
+/* ---------- Pure snake logic (no DOM, unit-testable) ---------- */
+var SnakeLogic = (function () {
+  var SIZE = 21;
+  var FOODS = {
+    apple: { points: 10, growth: 1 },
+    berry: { points: 20, growth: 1 },
+    chili: { points: 30, growth: -1 }
+  };
+  var SPEEDS = { slow: 195, normal: 145, fast: 102, turbo: 72 };
+  var BONUS_POINTS = 50;
 
-/* ---------- UI ---------- */
-function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('game')){
-(function(){
-  var cv=document.getElementById('game'),ctx=cv.getContext('2d'),
-      info=document.getElementById('info'),speedSel=document.getElementById('speedSel');
-  var CELL=cv.width/SnakeLogic.SIZE;
-  var game,best=+(lsGet('snake-best')||0),timer=null,paused=false,started=false;
-  function renderInfo(msg){
-    info.textContent=msg||('Score '+game.score+'   Best '+best+'   Length '+game.snake.length);
-  }
-  function restartTimer(){
-    if(timer)clearInterval(timer);
-    timer=setInterval(tick,SnakeLogic.intervalFor(+speedSel.value,game.score));
-  }
-  function newGame(){
-    game=SnakeLogic.newGame();paused=false;started=false;
-    document.getElementById('pauseBtn').textContent='Pause';
-    renderInfo('Press an arrow key or tap a direction to start. Best '+best);
-    draw();
-    if(timer)clearInterval(timer);
-  }
-  function start(){
-    if(started||game.over)return;
-    started=true;restartTimer();renderInfo();
-  }
-  function tick(){
-    if(paused||game.over)return;
-    var res=SnakeLogic.step(game);
-    if(res==='eat'){
-      if(game.score>best){best=game.score;lsSet('snake-best',String(best));}
-      restartTimer(); // speed up gradually
-    }
-    if(res==='dead'||res==='won'){
-      if(game.score>best){best=game.score;lsSet('snake-best',String(best));}
-      renderInfo(game.won?'🏆 You filled the board! Score '+game.score
-                         :'💀 Game over — score '+game.score+' (best '+best+')');
-      if(timer)clearInterval(timer);
-    }else renderInfo();
-    draw();
-  }
-  function draw(){
-    ctx.fillStyle='#0e2a18';ctx.fillRect(0,0,cv.width,cv.height);
-    ctx.strokeStyle='rgba(255,255,255,.05)';
-    for(var i=1;i<SnakeLogic.SIZE;i++){
-      ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,cv.height);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(cv.width,i*CELL);ctx.stroke();
-    }
-    if(game.food){
-      ctx.fillStyle='#e05252';
-      ctx.beginPath();
-      ctx.arc(game.food.x*CELL+CELL/2,game.food.y*CELL+CELL/2,CELL*0.38,0,Math.PI*2);
-      ctx.fill();
-      ctx.fillStyle='#2e9e4f';
-      ctx.fillRect(game.food.x*CELL+CELL/2-1,game.food.y*CELL+2,3,6);
-    }
-    for(i=game.snake.length-1;i>=0;i--){
-      var seg=game.snake[i];
-      var t=game.snake.length>1?i/(game.snake.length-1):0;
-      ctx.fillStyle=i===0?'#a5d6a7':('rgb('+Math.round(46+40*(1-t))+','+
-        Math.round(158-50*t)+','+Math.round(79-20*t)+')');
-      var pad=i===0?1:2;
-      ctx.fillRect(seg.x*CELL+pad,seg.y*CELL+pad,CELL-2*pad,CELL-2*pad);
-      if(i===0){
-        ctx.fillStyle='#0e2a18';
-        var ex=seg.x*CELL+CELL/2+game.dir.x*5,ey=seg.y*CELL+CELL/2+game.dir.y*5;
-        ctx.beginPath();ctx.arc(ex-game.dir.y*5,ey-game.dir.x*5,2.4,0,Math.PI*2);ctx.fill();
-        ctx.beginPath();ctx.arc(ex+game.dir.y*5,ey+game.dir.x*5,2.4,0,Math.PI*2);ctx.fill();
+  /* Stone-block layouts, cumulative by level (level 1 is an open board). */
+  var LAYOUTS = [
+    [],
+    [[4,4],[16,4],[4,16],[16,16]],
+    [[10,3],[10,17],[3,10],[17,10]],
+    [[5,4],[15,4],[5,16],[15,16]],
+    [[10,7],[10,13],[7,10],[13,10]],
+    [[4,10],[16,10],[10,4],[10,16]]
+  ];
+  function layoutForLevel(level) {
+    var out = [], seen = {};
+    for (var l = 2; l <= Math.min(level, LAYOUTS.length); l++) {
+      var cells = LAYOUTS[l - 1] || [];
+      for (var i = 0; i < cells.length; i++) {
+        var k = cells[i][0] + ',' + cells[i][1];
+        if (!seen[k]) { seen[k] = 1; out.push({ x: cells[i][0], y: cells[i][1] }); }
       }
     }
-    if(paused){
-      ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,cv.width,cv.height);
-      ctx.fillStyle='#fff';ctx.font='bold 30px sans-serif';ctx.textAlign='center';
-      ctx.fillText('Paused',cv.width/2,cv.height/2);
+    return out;
+  }
+
+  function freeCells(s) {
+    var taken = {}, free = [], i;
+    for (i = 0; i < s.snake.length; i++) taken[s.snake[i].x + ',' + s.snake[i].y] = 1;
+    for (i = 0; i < s.obstacles.length; i++) taken[s.obstacles[i].x + ',' + s.obstacles[i].y] = 1;
+    if (s.food) taken[s.food.x + ',' + s.food.y] = 1;
+    if (s.bonus) taken[s.bonus.x + ',' + s.bonus.y] = 1;
+    for (var y = 0; y < SIZE; y++) for (var x = 0; x < SIZE; x++)
+      if (!taken[x + ',' + y]) free.push({ x: x, y: y });
+    return free;
+  }
+  function pick(s, free) {
+    if (!free.length) return null;
+    return free[Math.min(free.length - 1, Math.floor(s.rng() * free.length))];
+  }
+  function placeFood(s) {
+    var cell = pick(s, freeCells(s));
+    if (!cell) { s.food = null; return null; }
+    var roll = s.rng();
+    var type = roll < 0.68 ? 'apple' : (roll < 0.90 ? 'berry' : 'chili');
+    s.food = { x: cell.x, y: cell.y, type: type };
+    return s.food;
+  }
+  function spawnBonus(s) {
+    var cell = pick(s, freeCells(s));
+    s.bonus = cell ? { x: cell.x, y: cell.y } : null;
+    return s.bonus;
+  }
+  /* Obstacles for the current level, kept clear of the snake, food, bonus
+     and a safety bubble around the head so a level-up is never an ambush. */
+  function applyLevel(s) {
+    var head = s.snake[0];
+    s.obstacles = layoutForLevel(s.level).filter(function (o) {
+      if (Math.abs(o.x - head.x) + Math.abs(o.y - head.y) <= 4) return false;
+      for (var i = 0; i < s.snake.length; i++)
+        if (s.snake[i].x === o.x && s.snake[i].y === o.y) return false;
+      if (s.food && s.food.x === o.x && s.food.y === o.y) return false;
+      if (s.bonus && s.bonus.x === o.x && s.bonus.y === o.y) return false;
+      return true;
+    });
+  }
+
+  function newGame(opts) {
+    opts = opts || {};
+    var mid = Math.floor(SIZE / 2);
+    var s = {
+      snake: [{x:mid,y:mid},{x:mid-1,y:mid},{x:mid-2,y:mid},{x:mid-3,y:mid}],
+      dir: { x: 1, y: 0 }, queue: [],
+      food: null, bonus: null, obstacles: [],
+      score: 0, foodsEaten: 0, level: 1, pendingGrowth: 0,
+      walls: opts.walls !== false,
+      over: false, won: false, reason: null,
+      rng: typeof opts.rng === 'function' ? opts.rng : Math.random,
+      lastEvent: null
+    };
+    placeFood(s);
+    return s;
+  }
+
+  /* Queue up to 3 turns. Each is judged against the last queued heading,
+     so two fast turns inside one step cannot reverse the snake into itself. */
+  function setDirection(s, dx, dy) {
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return false;
+    var last = s.queue.length ? s.queue[s.queue.length - 1] : s.dir;
+    if (dx === last.x && dy === last.y) return false;
+    if (dx === -last.x && dy === -last.y) return false;
+    if (s.queue.length >= 3) return false;
+    s.queue.push({ x: dx, y: dy });
+    return true;
+  }
+
+  function die(s, reason) {
+    s.over = true; s.reason = reason;
+    s.lastEvent = { type: 'dead', points: 0, reason: reason };
+    return 'dead';
+  }
+
+  /* Advance one cell. Returns 'ok' | 'eat' | 'bonus' | 'dead' | 'won';
+     details (points, food type, level-up, bonus spawn) land in s.lastEvent. */
+  function step(s) {
+    if (s.over) return 'dead';
+    if (s.queue.length) s.dir = s.queue.shift();
+    var head = { x: s.snake[0].x + s.dir.x, y: s.snake[0].y + s.dir.y };
+    if (head.x < 0 || head.y < 0 || head.x >= SIZE || head.y >= SIZE) {
+      if (s.walls) return die(s, 'wall');
+      head.x = (head.x + SIZE) % SIZE;
+      head.y = (head.y + SIZE) % SIZE;
+    }
+    var i;
+    for (i = 0; i < s.obstacles.length; i++)
+      if (s.obstacles[i].x === head.x && s.obstacles[i].y === head.y)
+        return die(s, 'obstacle');
+    var eating = !!(s.food && head.x === s.food.x && head.y === s.food.y);
+    var bonusEating = !!(s.bonus && head.x === s.bonus.x && head.y === s.bonus.y);
+    /* The tail cell vacates unless growth is still owed from earlier food. */
+    var limit = s.pendingGrowth > 0 ? s.snake.length : s.snake.length - 1;
+    for (i = 0; i < limit; i++)
+      if (s.snake[i].x === head.x && s.snake[i].y === head.y)
+        return die(s, 'self');
+
+    s.snake.unshift(head);
+    if (s.pendingGrowth > 0) {
+      s.pendingGrowth--;
+    } else {
+      s.snake.pop();
+      if (s.pendingGrowth < 0) {           /* chili shrink, floor of 3 */
+        if (s.snake.length > 3) s.snake.pop();
+        s.pendingGrowth = s.snake.length > 3 ? s.pendingGrowth + 1 : 0;
+      }
+    }
+
+    var ev = { type: 'ok', points: 0, foodType: null, levelUp: false, bonusSpawned: false };
+    if (eating) {
+      var spec = FOODS[s.food.type] || FOODS.apple;
+      ev.type = 'eat'; ev.foodType = s.food.type; ev.points += spec.points;
+      s.pendingGrowth += spec.growth;
+      s.food = null;
+      s.foodsEaten++;
+      var newLevel = 1 + Math.floor(s.foodsEaten / 5);
+      if (newLevel > s.level) { s.level = newLevel; ev.levelUp = true; applyLevel(s); }
+      if (!placeFood(s)) {
+        s.score += ev.points; s.over = true; s.won = true;
+        ev.type = 'won'; s.lastEvent = ev; return 'won';
+      }
+      if (s.foodsEaten % 4 === 0 && !s.bonus && spawnBonus(s)) ev.bonusSpawned = true;
+    }
+    if (bonusEating) {
+      if (!eating) ev.type = 'bonus';
+      ev.points += BONUS_POINTS;
+      s.pendingGrowth += 2;
+      s.bonus = null;
+    }
+    s.score += ev.points;
+    s.lastEvent = ev;
+    return ev.type;
+  }
+
+  function intervalForSpeed(speedKey, level) {
+    var base = SPEEDS[speedKey] || SPEEDS.normal;
+    return Math.max(45, base - (Math.max(1, level) - 1) * 6);
+  }
+  /* Kept from the previous version: interval from a base and a score. */
+  function intervalFor(base, score) {
+    return Math.max(45, base - Math.floor(score / 50) * 8);
+  }
+  return {
+    SIZE: SIZE, FOODS: FOODS, SPEEDS: SPEEDS, BONUS_POINTS: BONUS_POINTS,
+    newGame: newGame, placeFood: placeFood, spawnBonus: spawnBonus,
+    setDirection: setDirection, step: step,
+    intervalFor: intervalFor, intervalForSpeed: intervalForSpeed,
+    layoutForLevel: layoutForLevel, applyLevel: applyLevel
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = SnakeLogic;
+
+/* ---------- UI ---------- */
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+if (typeof document !== 'undefined' && document.getElementById && document.getElementById('game')) {
+(function () {
+  var SIZE = SnakeLogic.SIZE;
+  var BONUS_MS = 7000;
+  var cv = document.getElementById('game'), ctx = cv.getContext('2d');
+  var boardWrap = document.getElementById('boardWrap');
+  var overlay = document.getElementById('overlay');
+  var overlayTitle = document.getElementById('overlayTitle');
+  var overlayMsg = document.getElementById('overlayMsg');
+  var overlayBtn = document.getElementById('overlayBtn');
+  var statusEl = document.getElementById('status');
+  var bonusWrap = document.getElementById('bonusWrap');
+  var bonusFill = document.getElementById('bonusFill');
+  var speedSel = document.getElementById('speedSel');
+  var wallsSel = document.getElementById('wallsSel');
+  var pauseBtn = document.getElementById('pauseBtn');
+  var pauseBtn2 = document.getElementById('pauseBtn2');
+  var hud = {
+    score: document.getElementById('scoreVal'),
+    best: document.getElementById('bestVal'),
+    level: document.getElementById('levelVal'),
+    length: document.getElementById('lengthVal'),
+    scoreCard: document.getElementById('scoreCard')
+  };
+  var reducedMotion = false;
+  try { reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  var savedSpeed = lsGet('snake-speed');
+  if (savedSpeed && SnakeLogic.SPEEDS[savedSpeed]) speedSel.value = savedSpeed;
+  var savedWalls = lsGet('snake-walls');
+  if (savedWalls === 'wrap' || savedWalls === 'on') wallsSel.value = savedWalls;
+
+  var best = Math.max(0, parseInt(lsGet('snake-best') || '0', 10) || 0);
+  var game = null, prevSnake = [], mode = 'ready';
+  var accumulator = 0, lastTime = 0, pausedAlpha = 1;
+  var particles = [], floaters = [];
+  var bonusRemaining = 0, shakeUntil = 0, flashUntil = 0;
+  var bestAtStart = best, newBestAnnounced = false;
+  var viewSize = 620;
+
+  function copySnake() {
+    return game.snake.map(function (s) { return { x: s.x, y: s.y }; });
+  }
+  function setText(el, text) { if (el.textContent !== String(text)) el.textContent = String(text); }
+  function setStatus(text) { setText(statusEl, text); }
+  function updateHUD(pop) {
+    setText(hud.score, game.score);
+    setText(hud.best, best);
+    setText(hud.level, game.level);
+    setText(hud.length, game.snake.length);
+    if (pop && !reducedMotion) {
+      hud.scoreCard.classList.remove('pop');
+      void hud.scoreCard.offsetWidth;
+      hud.scoreCard.classList.add('pop');
     }
   }
-  function steer(dx,dy){
-    if(game.over)return;
-    SnakeLogic.setDirection(game,dx,dy);
-    start();
+  function showOverlay(title, msg, btn) {
+    setText(overlayTitle, title);
+    setText(overlayMsg, msg);
+    setText(overlayBtn, btn);
+    overlay.classList.remove('hidden');
   }
-  function togglePause(){
-    if(!started||game.over)return;
-    paused=!paused;
-    document.getElementById('pauseBtn').textContent=paused?'Resume':'Pause';
-    draw();
+  function hideOverlay() { overlay.classList.add('hidden'); }
+  function syncPauseButtons() {
+    var paused = mode === 'paused';
+    setText(pauseBtn, paused ? 'Resume' : 'Pause');
+    pauseBtn2.innerHTML = paused ? '&#9654;' : '&#10073;&#10073;';
+    pauseBtn2.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
   }
-  document.getElementById('newBtn').onclick=newGame;
-  document.getElementById('pauseBtn').onclick=togglePause;
-  document.getElementById('pauseBtn2').onclick=togglePause;
-  speedSel.onchange=function(){if(started&&!game.over)restartTimer();};
-  document.getElementById('up').onclick=function(){steer(0,-1);};
-  document.getElementById('down').onclick=function(){steer(0,1);};
-  document.getElementById('left').onclick=function(){steer(-1,0);};
-  document.getElementById('right').onclick=function(){steer(1,0);};
-  document.addEventListener('keydown',function(e){
-    var k=e.key;
-    if(k==='ArrowUp'||k==='w'||k==='W'){steer(0,-1);e.preventDefault();}
-    else if(k==='ArrowDown'||k==='s'||k==='S'){steer(0,1);e.preventDefault();}
-    else if(k==='ArrowLeft'||k==='a'||k==='A'){steer(-1,0);e.preventDefault();}
-    else if(k==='ArrowRight'||k==='d'||k==='D'){steer(1,0);e.preventDefault();}
-    else if(k===' '||k==='p'||k==='P'){togglePause();e.preventDefault();}
+
+  function reset(startNow) {
+    game = SnakeLogic.newGame({ walls: wallsSel.value === 'on' });
+    prevSnake = copySnake();
+    mode = startNow ? 'playing' : 'ready';
+    accumulator = 0; pausedAlpha = 1;
+    particles = []; floaters = [];
+    bonusRemaining = 0; shakeUntil = 0; flashUntil = 0;
+    bestAtStart = best; newBestAnnounced = false;
+    updateHUD(false);
+    syncPauseButtons();
+    if (startNow) {
+      hideOverlay();
+      setStatus('Go! Eat the fruit and mind the blocks.');
+    } else {
+      showOverlay('Ready?',
+        'Steer with arrow keys, WASD, a swipe, or the pad. Eat the fruit, dodge the blocks, and do not bite yourself. Best score: ' + best + '.',
+        'Start');
+      setStatus('Press Start, an arrow key, or tap a direction.');
+    }
+  }
+  function start() {
+    if (mode === 'over') { reset(true); return; }
+    if (mode === 'ready' || mode === 'paused') {
+      mode = 'playing';
+      hideOverlay();
+      syncPauseButtons();
+      setStatus('');
+    }
+  }
+  function pause() {
+    if (mode !== 'playing') return;
+    mode = 'paused';
+    showOverlay('Paused', 'Score ' + game.score + ' · Level ' + game.level + ' · Best ' + best + '.', 'Resume');
+    syncPauseButtons();
+    setStatus('Paused.');
+  }
+  function togglePause() {
+    if (mode === 'playing') pause();
+    else if (mode === 'paused' || mode === 'ready') start();
+  }
+  function steer(dx, dy) {
+    if (mode === 'over') return;
+    SnakeLogic.setDirection(game, dx, dy);
+    if (mode === 'ready' || mode === 'paused') start();
+  }
+
+  function burst(cx, cy, colors, count, power) {
+    if (reducedMotion) count = Math.min(count, 5);
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var v = (0.25 + Math.random() * 0.75) * power;
+      particles.push({
+        x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.35,
+        life: 0, ttl: 420 + Math.random() * 420,
+        r: 2 + Math.random() * 3.5,
+        color: colors[i % colors.length]
+      });
+    }
+  }
+  function floater(cx, cy, text, color) {
+    floaters.push({ x: cx, y: cy, text: text, color: color, life: 0, ttl: 950 });
+  }
+  function cellCentre(cell) {
+    var c = viewSize / SIZE;
+    return { x: (cell.x + 0.5) * c, y: (cell.y + 0.5) * c };
+  }
+
+  function saveBest() {
+    if (game.score > best) {
+      best = game.score;
+      lsSet('snake-best', String(best));
+    }
+  }
+  function gameOver(won) {
+    mode = 'over';
+    saveBest();
+    updateHUD(false);
+    syncPauseButtons();
+    var head = cellCentre(game.snake[0]);
+    if (won) {
+      burst(head.x, head.y, ['#ffd93b', '#8fe388', '#ffffff'], 60, 260);
+      showOverlay('You win!',
+        'You filled the whole board. Score ' + game.score + ' (best ' + best + ').',
+        'Play again');
+      setStatus('You filled the board! Score ' + game.score + '.');
+    } else {
+      shakeUntil = performance.now() + (reducedMotion ? 0 : 320);
+      flashUntil = performance.now() + 260;
+      burst(head.x, head.y, ['#e05252', '#ffb3b3', '#8fe388'], 30, 210);
+      var why = game.reason === 'wall' ? 'You hit the wall.'
+        : game.reason === 'obstacle' ? 'You crashed into a stone block.'
+        : 'You bit yourself.';
+      var record = game.score > bestAtStart && bestAtStart > 0 ? ' New best score!' : '';
+      showOverlay('Game over',
+        why + ' Score ' + game.score + ' · Level ' + game.level + ' · Best ' + best + '.' + record,
+        'Play again');
+      setStatus('Game over — score ' + game.score + ' (best ' + best + ').' + record);
+    }
+  }
+
+  function handleStep(result) {
+    var ev = game.lastEvent || { points: 0 };
+    if (ev.points > 0) {
+      var head = cellCentre(game.snake[0]);
+      var colors = ev.type === 'bonus' || ev.bonusSpawned
+        ? ['#ffd93b', '#fff3b0', '#ffffff']
+        : ev.foodType === 'berry' ? ['#c39bd3', '#9b59d0', '#ffffff']
+        : ev.foodType === 'chili' ? ['#ff7043', '#ffd93b', '#ffffff']
+        : ['#ff8a80', '#e05252', '#b9f6ca'];
+      burst(head.x, head.y, colors, ev.points >= 50 ? 34 : 16, ev.points >= 50 ? 240 : 170);
+      floater(head.x, head.y - viewSize / SIZE * 0.4, '+' + ev.points,
+        ev.points >= 50 ? '#ffd93b' : '#ffffff');
+      saveBest();
+      updateHUD(true);
+      if (best > bestAtStart && !newBestAnnounced && bestAtStart > 0) {
+        newBestAnnounced = true;
+        setStatus('New best score!');
+      }
+    } else {
+      updateHUD(false);
+    }
+    if (ev.levelUp) {
+      var c = cellCentre(game.snake[0]);
+      burst(c.x, c.y, ['#8fe388', '#ffd93b', '#ffffff'], 36, 230);
+      setStatus('Level ' + game.level + ' — faster, and new stone blocks have appeared.');
+    }
+    if (ev.bonusSpawned) {
+      bonusRemaining = BONUS_MS;
+      setStatus('Golden bonus! Grab the star before the ring runs out.');
+    }
+    if (ev.type === 'bonus') setStatus('Golden bonus +50!');
+    if (result === 'dead') gameOver(false);
+    else if (result === 'won') gameOver(true);
+  }
+
+  function currentInterval() {
+    return SnakeLogic.intervalForSpeed(speedSel.value, game.level);
+  }
+
+  /* ---------- Drawing ---------- */
+  function resize() {
+    var size = Math.max(220, Math.floor(boardWrap.clientWidth));
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    viewSize = size;
+    cv.width = Math.round(size * dpr);
+    cv.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function interpolatedPoints(alpha) {
+    var c = viewSize / SIZE;
+    return game.snake.map(function (seg, i) {
+      var prev = prevSnake[Math.min(i, prevSnake.length - 1)] || seg;
+      var x = seg.x, y = seg.y;
+      if (Math.abs(seg.x - prev.x) <= 1 && Math.abs(seg.y - prev.y) <= 1) {
+        x = prev.x + (seg.x - prev.x) * alpha;
+        y = prev.y + (seg.y - prev.y) * alpha;
+      }
+      return { x: (x + 0.5) * c, y: (y + 0.5) * c };
+    });
+  }
+  function drawBoard(now) {
+    var c = viewSize / SIZE, x, y;
+    var grad = ctx.createRadialGradient(viewSize/2, viewSize/2, viewSize*0.1, viewSize/2, viewSize/2, viewSize*0.75);
+    grad.addColorStop(0, '#14401f');
+    grad.addColorStop(1, '#0a2413');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewSize, viewSize);
+    for (y = 0; y < SIZE; y++) for (x = 0; x < SIZE; x++) {
+      if ((x + y) % 2 === 0) continue;
+      ctx.fillStyle = 'rgba(255,255,255,.035)';
+      ctx.fillRect(x * c, y * c, c, c);
+    }
+    /* Edge: amber = deadly walls, dashed teal = wrap-around portals. */
+    ctx.save();
+    ctx.lineWidth = Math.max(4, c * 0.18);
+    if (game.walls) {
+      ctx.strokeStyle = 'rgba(242,183,5,.9)';
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = 'rgba(45,212,191,.95)';
+      ctx.setLineDash([c * 0.45, c * 0.3]);
+      ctx.lineDashOffset = reducedMotion ? 0 : -now / 40;
+    }
+    var inset = ctx.lineWidth / 2 + 1;
+    roundRect(inset, inset, viewSize - inset * 2, viewSize - inset * 2, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawObstacles() {
+    var c = viewSize / SIZE;
+    game.obstacles.forEach(function (o) {
+      var x = o.x * c, y = o.y * c, pad = c * 0.07;
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      roundRect(x + pad, y + pad + 2, c - pad * 2, c - pad * 2, c * 0.18); ctx.fill();
+      var g = ctx.createLinearGradient(x, y, x, y + c);
+      g.addColorStop(0, '#aebba8'); g.addColorStop(0.5, '#7e8c7a'); g.addColorStop(1, '#5c6a58');
+      ctx.fillStyle = g;
+      roundRect(x + pad, y + pad, c - pad * 2, c - pad * 2, c * 0.18); ctx.fill();
+      ctx.strokeStyle = 'rgba(20,35,20,.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)';
+      ctx.beginPath();
+      ctx.moveTo(x + c * 0.22, y + c * 0.30);
+      ctx.lineTo(x + c * 0.48, y + c * 0.52);
+      ctx.lineTo(x + c * 0.38, y + c * 0.74);
+      ctx.stroke();
+    });
+  }
+  function drawFood(now) {
+    if (!game.food) return;
+    var c = viewSize / SIZE;
+    var p = cellCentre(game.food);
+    var pulse = reducedMotion ? 1 : 1 + Math.sin(now / 190) * 0.07;
+    var r = c * 0.36 * pulse;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    if (game.food.type === 'berry') {
+      ctx.fillStyle = '#8e44ad';
+      [[-0.32,0.18],[0.32,0.18],[0,-0.24]].forEach(function (o) {
+        ctx.beginPath(); ctx.arc(p.x + o[0] * r, p.y + o[1] * r, r * 0.68, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = '#c39bd3';
+      ctx.beginPath(); ctx.arc(p.x - r * 0.2, p.y - r * 0.42, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2e9e4f';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - r * 0.95, r * 0.42, r * 0.2, -0.4, 0, Math.PI * 2); ctx.fill();
+    } else if (game.food.type === 'chili') {
+      ctx.strokeStyle = '#e64a19'; ctx.lineWidth = r * 0.62; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(p.x - r * 0.1, p.y - r * 0.15, r * 0.72, Math.PI * 0.15, Math.PI * 1.25);
+      ctx.stroke();
+      ctx.strokeStyle = '#ff8a65'; ctx.lineWidth = r * 0.2;
+      ctx.beginPath();
+      ctx.arc(p.x - r * 0.1, p.y - r * 0.15, r * 0.72, Math.PI * 0.35, Math.PI * 0.8);
+      ctx.stroke();
+      ctx.fillStyle = '#2e9e4f';
+      ctx.beginPath(); ctx.ellipse(p.x + r * 0.55, p.y - r * 0.72, r * 0.4, r * 0.2, 0.7, 0, Math.PI * 2); ctx.fill();
+    } else {
+      var g = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.4, r * 0.15, p.x, p.y, r * 1.15);
+      g.addColorStop(0, '#ff9e9e'); g.addColorStop(0.45, '#e05252'); g.addColorStop(1, '#a71e1e');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.08, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6d4c2f'; ctx.lineWidth = Math.max(2, r * 0.14); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - r * 0.75); ctx.quadraticCurveTo(p.x + r * 0.1, p.y - r * 1.1, p.x + r * 0.3, p.y - r * 1.18); ctx.stroke();
+      ctx.fillStyle = '#43c465';
+      ctx.beginPath(); ctx.ellipse(p.x + r * 0.42, p.y - r * 0.95, r * 0.42, r * 0.2, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath(); ctx.arc(p.x - r * 0.38, p.y - r * 0.3, r * 0.17, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawBonus(now) {
+    if (!game.bonus) return;
+    var c = viewSize / SIZE;
+    var p = cellCentre(game.bonus);
+    var frac = Math.max(0, Math.min(1, bonusRemaining / BONUS_MS));
+    var pulse = reducedMotion ? 1 : 1 + Math.sin(now / 130) * 0.12;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,217,59,.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, c * 0.47, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffd93b';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, c * 0.47, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+    ctx.stroke();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(reducedMotion ? 0 : now / 650);
+    ctx.scale(pulse, pulse);
+    ctx.shadowColor = 'rgba(255,200,0,.85)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ffd93b';
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rad = i % 2 === 0 ? c * 0.36 : c * 0.16;
+      var a = -Math.PI / 2 + i * Math.PI / 5;
+      var px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawSnake(now, alpha) {
+    var c = viewSize / SIZE;
+    var pts = interpolatedPoints(alpha);
+    var n = pts.length, i;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 3;
+    for (i = n - 1; i >= 1; i--) {
+      var a = pts[i], b = pts[i - 1];
+      if (Math.hypot(b.x - a.x, b.y - a.y) > c * 1.6) continue; /* wrap seam */
+      var t = n > 1 ? i / (n - 1) : 0;
+      ctx.strokeStyle = 'hsl(128,58%,' + Math.round(52 - 22 * t) + '%)';
+      ctx.lineWidth = c * (0.84 - 0.38 * t);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.restore();
+    /* Head */
+    var head = pts[0];
+    var neck = pts[1] || head;
+    var dx = head.x - neck.x, dy = head.y - neck.y;
+    var len = Math.hypot(dx, dy);
+    if (len < 0.5 || len > c * 1.6) { dx = game.dir.x; dy = game.dir.y; len = 1; }
+    dx /= len; dy /= len;
+    var px = -dy, py = dx;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 3;
+    var g = ctx.createRadialGradient(head.x - c * 0.14, head.y - c * 0.16, c * 0.08, head.x, head.y, c * 0.55);
+    g.addColorStop(0, '#c9f7c0'); g.addColorStop(0.55, '#7ed957'); g.addColorStop(1, '#3d9b47');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(head.x, head.y, c * 0.47, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (mode === 'playing' && !reducedMotion && (now % 1700) < 260) {
+      var tx = head.x + dx * c * 0.47, ty = head.y + dy * c * 0.47;
+      var mx = head.x + dx * c * 0.72, my = head.y + dy * c * 0.72;
+      ctx.strokeStyle = '#e05252'; ctx.lineWidth = Math.max(2, c * 0.07); ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty); ctx.lineTo(mx, my);
+      ctx.moveTo(mx, my); ctx.lineTo(mx + (dx + px * 0.45) * c * 0.16, my + (dy + py * 0.45) * c * 0.16);
+      ctx.moveTo(mx, my); ctx.lineTo(mx + (dx - px * 0.45) * c * 0.16, my + (dy - py * 0.45) * c * 0.16);
+      ctx.stroke();
+    }
+    [-1, 1].forEach(function (side) {
+      var ex = head.x + dx * c * 0.16 + px * side * c * 0.21;
+      var ey = head.y + dy * c * 0.16 + py * side * c * 0.21;
+      if (mode === 'over' && !game.won) {
+        ctx.strokeStyle = '#17351d'; ctx.lineWidth = Math.max(2, c * 0.08); ctx.lineCap = 'round';
+        var s = c * 0.11;
+        ctx.beginPath();
+        ctx.moveTo(ex - s, ey - s); ctx.lineTo(ex + s, ey + s);
+        ctx.moveTo(ex + s, ey - s); ctx.lineTo(ex - s, ey + s);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(ex, ey, c * 0.14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#17351d';
+        ctx.beginPath();
+        ctx.arc(ex + dx * c * 0.05, ey + dy * c * 0.05, c * 0.075, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+  function drawEffects(dt) {
+    var i, p;
+    for (i = particles.length - 1; i >= 0; i--) {
+      p = particles[i];
+      p.life += dt;
+      if (p.life >= p.ttl) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt / 1000; p.y += p.vy * dt / 1000;
+      p.vy += 330 * dt / 1000;
+      ctx.globalAlpha = 1 - p.life / p.ttl;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    for (i = floaters.length - 1; i >= 0; i--) {
+      p = floaters[i];
+      p.life += dt;
+      if (p.life >= p.ttl) { floaters.splice(i, 1); continue; }
+      var k = p.life / p.ttl;
+      ctx.globalAlpha = 1 - k * k;
+      ctx.font = '800 ' + Math.max(15, viewSize / SIZE * 0.72) + 'px system-ui, sans-serif';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,35,17,.85)';
+      var y = p.y - k * viewSize / SIZE * 1.25;
+      ctx.strokeText(p.text, p.x, y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function draw(now, alpha, dt) {
+    ctx.save();
+    if (now < shakeUntil) {
+      var m = (shakeUntil - now) / 320 * 7;
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+    drawBoard(now);
+    drawObstacles();
+    drawFood(now);
+    drawBonus(now);
+    drawSnake(now, alpha);
+    drawEffects(mode === 'paused' ? 0 : dt);
+    ctx.restore();
+    if (now < flashUntil) {
+      ctx.fillStyle = 'rgba(224,60,60,' + (0.28 * (flashUntil - now) / 260) + ')';
+      ctx.fillRect(0, 0, viewSize, viewSize);
+    }
+  }
+
+  /* ---------- Main loop: fixed logic steps, interpolated rendering ---------- */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!lastTime) lastTime = now;
+    var dt = Math.min(100, Math.max(0, now - lastTime));
+    lastTime = now;
+    var alpha = 1;
+    if (mode === 'playing') {
+      if (game.bonus) {
+        bonusRemaining -= dt;
+        if (bonusRemaining <= 0) {
+          var bp = cellCentre(game.bonus);
+          game.bonus = null;
+          burst(bp.x, bp.y, ['#ffd93b', '#ffffff'], 8, 90);
+          setStatus('The golden bonus faded away.');
+        }
+      }
+      accumulator += dt;
+      var guard = 0;
+      while (mode === 'playing' && accumulator >= currentInterval() && guard++ < 6) {
+        accumulator -= currentInterval();
+        prevSnake = copySnake();
+        handleStep(SnakeLogic.step(game));
+      }
+      if (guard >= 6) accumulator = 0;
+      alpha = mode === 'playing'
+        ? Math.max(0, Math.min(1, accumulator / currentInterval())) : 1;
+      pausedAlpha = alpha;
+    } else if (mode === 'paused') {
+      alpha = pausedAlpha;
+    }
+    if (game.bonus && mode !== 'over') {
+      bonusWrap.classList.add('show');
+      bonusFill.style.width = Math.max(0, bonusRemaining / BONUS_MS * 100) + '%';
+    } else {
+      bonusWrap.classList.remove('show');
+    }
+    draw(now, alpha, dt);
+  }
+
+  /* ---------- Controls ---------- */
+  document.getElementById('newBtn').addEventListener('click', function () { reset(false); });
+  pauseBtn.addEventListener('click', togglePause);
+  overlayBtn.addEventListener('click', function () {
+    if (mode === 'over') reset(true); else start();
   });
-  var touchX=null,touchY=null;
-  cv.addEventListener('touchstart',function(e){
-    touchX=e.touches[0].clientX;touchY=e.touches[0].clientY;
-  },{passive:true});
-  cv.addEventListener('touchend',function(e){
-    if(touchX===null)return;
-    var dx=e.changedTouches[0].clientX-touchX,dy=e.changedTouches[0].clientY-touchY;
-    if(Math.abs(dx)>24||Math.abs(dy)>24){
-      if(Math.abs(dx)>Math.abs(dy))steer(dx>0?1:-1,0);else steer(0,dy>0?1:-1);
+  speedSel.addEventListener('change', function () {
+    lsSet('snake-speed', speedSel.value);
+    setStatus('Speed: ' + speedSel.options[speedSel.selectedIndex].text + '.');
+  });
+  wallsSel.addEventListener('change', function () {
+    lsSet('snake-walls', wallsSel.value);
+    game.walls = wallsSel.value === 'on';
+    setStatus(game.walls
+      ? 'Walls on — the amber edge is deadly.'
+      : 'Wrap around — slip through the teal edges.');
+  });
+
+  function bindPress(el, fn) {
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); });
+    el.addEventListener('click', function (e) { if (e.detail === 0) fn(); });
+  }
+  bindPress(document.getElementById('up'), function () { steer(0, -1); });
+  bindPress(document.getElementById('down'), function () { steer(0, 1); });
+  bindPress(document.getElementById('left'), function () { steer(-1, 0); });
+  bindPress(document.getElementById('right'), function () { steer(1, 0); });
+  bindPress(pauseBtn2, togglePause);
+
+  document.addEventListener('keydown', function (e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if ((k === ' ' || k === 'Enter') && tag === 'BUTTON') return; /* native click */
+    if (k === 'ArrowUp' || k === 'w') { steer(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's') { steer(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a') { steer(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd') { steer(1, 0); e.preventDefault(); }
+    else if (k === ' ' || k === 'p') { togglePause(); e.preventDefault(); }
+    else if (k === 'Enter') {
+      if (mode === 'over') reset(true); else start();
+      e.preventDefault();
     }
-    touchX=touchY=null;
-  },{passive:true});
-  newGame();
-  if('serviceWorker' in navigator){
-    try{navigator.serviceWorker.register('./snake-sw.js');}catch(e){}
+    else if (k === 'r') { reset(true); e.preventDefault(); }
+  });
+
+  /* Swipe anywhere on the board; keep steering through one long swipe.
+     A short tap pauses or resumes. */
+  var pointer = null;
+  cv.addEventListener('pointerdown', function (e) {
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, t: performance.now() };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    var dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
+    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? 1 : -1, 0);
+    else steer(0, dy > 0 ? 1 : -1);
+    pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved = true;
+  });
+  function endPointer(e) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    var wasTap = !pointer.moved && performance.now() - pointer.t < 450;
+    pointer = null;
+    if (wasTap) togglePause();
+  }
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', function () { pointer = null; });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pause();
+  });
+  window.addEventListener('blur', pause);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(boardWrap);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+
+  resize();
+  reset(false);
+  requestAnimationFrame(frame);
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('./snake-sw.js'); } catch (e) {}
   }
 })();
 }
