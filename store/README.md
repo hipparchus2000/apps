@@ -30,3 +30,18 @@ Unit Converter, Tip Splitter, Password Generator, Pomodoro
 Timer, Habit Tracker, Shopping List, Dice Roller, Metronome,
 Colour Picker, Morse Code. All single-file, offline, no
 libraries; local-storage ones say so in permissions.
+
+## Functional-area apps (24 Dec 2026)
+
+One app per Debian stable functional area (libraries and
+programming tools discarded, similar packages joined, Lena-covered
+functions removed): Retro plus Playbox, Documents, Organiser,
+Learn, Audio, Video, Graphics, Electronics, Science, Maps, Comms,
+Web, TextTools, Files, Backup, Print, Desktop, Shell, SysAdmin,
+Monitor, Security, Network, Database, Virtualisation and Misc.
+Each is a single offline HTML file with an honest Coverage tab
+mapping every Debian function in its area to what the page does
+and does not do. Published on the showcase App Store page
+(https://hipparchus2000.github.io/appstore/, source
+showcase/appstore/index.html), browsable by category and
+searchable; LenaOS uses that URL as its default store URL.
