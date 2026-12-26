@@ -8,9 +8,9 @@ body{margin:0;background:#fff;color:#1d1d1f;line-height:1.5;font-family:-apple-s
 a{color:#0066cc;text-decoration:none}a:hover{text-decoration:underline}
 nav{position:sticky;top:0;background:rgba(251,251,253,.9);border-bottom:1px solid rgba(0,0,0,.08)}
 .navin{max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center}
-.logo{font-weight:600;font-size:17px;color:#1d1d1f;margin-right:auto}
+.logo{font-weight:700;font-size:17px;color:#000;background:#fff;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;letter-spacing:-.01em;margin-right:auto;display:inline-flex;align-items:center}
 nav a{color:#1d1d1f;font-size:13px;opacity:.85}
-.ring{display:inline-block;width:14px;height:14px;border:3px solid #b64400;border-radius:50%;vertical-align:-2px;margin-right:8px}
+
 .wrap{max-width:1024px;margin:auto;padding:0 22px 72px}
 .hero{text-align:center;padding:64px 22px 40px}
 h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.025em;margin:0}
@@ -29,7 +29,7 @@ h2{font-size:28px;letter-spacing:-.02em;margin:48px 0 6px}
 .note{font-size:13px;color:#6e6e73;margin:12px 0 0}
 footer{text-align:center;color:#6e6e73;padding:32px 22px;border-top:1px solid rgba(0,0,0,.08)}
 </style></head><body>
-<nav><div class="navin"><span class="logo"><span class="ring"></span>LenaOS Team</span>
+<nav><div class="navin"><span class="logo">LenaOS Team</span>
 <a href="../">Home</a><a href="../appstore/">App Store</a><a href="../join.html">Join</a>
 <a href="https://github.com/hipparchus2000">GitHub</a></div></nav>
 <div class="hero"><h1>Product map</h1>
@@ -116,6 +116,10 @@ model; FPGA fit work continues, shooting for 8 cores.</p>
 <p>A building that learns itself: advisory control with hard safety limits and
 a deterministic controller. The LLM suggests; it never drives the boiler.</p>
 <div class="actions"><a href="https://github.com/hipparchus2000/BuildingManager">Repository</a></div></div>
+
+<div class="card"><h3>Industrial protocols</h3><span class="status">Demo · both roles</span>
+<p>Modbus/TCP, EtherNet/IP and PROFINET, master and slave each, with frame traces. PROFINET frame-level simulated, not certified.</p>
+<div class="actions"><a class="btn" href="../industrial/">▶ Run demo</a></div></div>
 
 <div class="card"><h3>Stormpier</h3><span class="status">Playable · native test pending</span>
 <p>A first-person shooter built from scratch — WebGL and Android versions,
