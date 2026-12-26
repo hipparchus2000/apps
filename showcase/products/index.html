@@ -1,0 +1,137 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product map — LenaOS Team</title>
+<meta name="description" content="Every LenaOS Team product on one page: what it is for, its status, and where to try it.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#1d1d1f;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+a{color:#0066cc;text-decoration:none}a:hover{text-decoration:underline}
+nav{position:sticky;top:0;background:rgba(251,251,253,.9);border-bottom:1px solid rgba(0,0,0,.08)}
+.navin{max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center}
+.logo{font-weight:600;font-size:17px;color:#1d1d1f;margin-right:auto}
+nav a{color:#1d1d1f;font-size:13px;opacity:.85}
+.ring{display:inline-block;width:14px;height:14px;border:3px solid #b64400;border-radius:50%;vertical-align:-2px;margin-right:8px}
+.wrap{max-width:1024px;margin:auto;padding:0 22px 72px}
+.hero{text-align:center;padding:64px 22px 40px}
+h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.025em;margin:0}
+.sub{font-size:20px;color:#6e6e73;max-width:700px;margin:16px auto 0}
+h2{font-size:28px;letter-spacing:-.02em;margin:48px 0 6px}
+.lede{color:#6e6e73;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.card{background:#f5f5f7;border-radius:24px;padding:28px;display:flex;flex-direction:column}
+.card h3{margin:0 0 8px;font-size:24px;letter-spacing:-.01em}
+.card p{margin:0 0 14px;color:#3a3a3c;flex:1}
+.status{display:inline-block;background:#e8e8ed;border-radius:980px;padding:4px 12px;font-size:13px;font-weight:600;margin:0 0 14px;align-self:flex-start}
+.actions{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.btn{display:inline-block;background:#0071e3;color:#fff;border-radius:980px;padding:10px 20px;font-size:15px}
+.btn:hover{background:#0077ed;text-decoration:none}
+.btn.ghost{background:transparent;color:#0066cc;border:1px solid #0066cc}
+.note{font-size:13px;color:#6e6e73;margin:12px 0 0}
+footer{text-align:center;color:#6e6e73;padding:32px 22px;border-top:1px solid rgba(0,0,0,.08)}
+</style></head><body>
+<nav><div class="navin"><span class="logo"><span class="ring"></span>LenaOS Team</span>
+<a href="../">Home</a><a href="../appstore/">App Store</a><a href="../join.html">Join</a>
+<a href="https://github.com/hipparchus2000">GitHub</a></div></nav>
+<div class="hero"><h1>Product map</h1>
+<p class="sub">Everything we build, on one page: what it is for, where it stands,
+and where to try it. Statuses are stated plainly — proved, simulation, or
+hardware pending.</p></div>
+<div class="wrap">
+
+<h2>Boot something now</h2>
+<p class="lede">In your browser, no install.</p>
+<div class="grid">
+<div class="card"><h3>F00 DOS on F64</h3><span class="status">Live in browser</span>
+<p>Our DOS and all 32 of its programs — BASIC, FORTH, Advent, Pac-Man — ported to
+the F64 CPU and running in your browser. Boots to <code>A&gt;</code> in about
+50 milliseconds.</p>
+<div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
+<a href="https://github.com/hipparchus2000/f00">F00 repo</a>
+<a href="https://github.com/hipparchus2000/f64">F64 repo</a></div></div>
+
+<div class="card"><h3>LenaOS 1.1 on F64</h3><span class="status">Work in progress</span>
+<p>Our operating system on our CPU, emulated in your browser. Caveat, stated
+plainly: it boots to setup in about 30 seconds, serial setup works, and the
+graphical setup form may not draw yet. Profiling is under way.</p>
+<div class="actions"><a class="btn ghost" href="../f64-lenaos/">▶ Boot LenaOS (30s)</a>
+<a href="https://github.com/hipparchus2000/LenaOS">LenaOS repo</a></div></div>
+
+<div class="card"><h3>LenaOffice &amp; apps</h3><span class="status">Live in browser</span>
+<p>Office suite and dozens of single-file offline apps — word processor,
+spreadsheet, slides, database, games. No account, no cloud, no subscription.</p>
+<div class="actions"><a class="btn" href="../appstore/">Open App Store</a>
+<a href="https://github.com/hipparchus2000/apps">Apps repo</a></div></div>
+</div>
+
+<h2>Operating systems &amp; proof</h2>
+<div class="grid">
+<div class="card"><h3>LenaOS</h3><span class="status">1.1 beta · Pi test pending</span>
+<p>An appliance operating system with its own browser, desktop and local
+inference, for airgapped local intelligence. Almost no external libraries.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/LenaOS">Repository</a>
+<a href="https://github.com/hipparchus2000/LenaOS/releases">Releases</a></div></div>
+
+<div class="card"><h3>LenaOS/Rattle</h3><span class="status">124/124 proved (1.02)</span>
+<p>The formally proved translation of LenaOS: 124 of 124 components proved,
+no clause weakened. 1.1 port under way; changed components await re-proof.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/LenaOS-Rattle">Repository</a></div></div>
+
+<div class="card"><h3>fastRattle</h3><span class="status">Live · sub-second</span>
+<p>Check for Rattle bugs before the expensive Rattle compile. A lightweight
+inner-loop checker — 97% of clauses in 0.4 seconds — that caught real bugs in
+already-proved code. It does not replace the full proof gate.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/fastRattle">Repository</a></div></div>
+</div>
+
+<h2>Silicon &amp; boards</h2>
+<div class="grid">
+<div class="card"><h3>Piranha</h3><span class="status">48.048 MHz measured · board pending</span>
+<p>Inference silicon designed to minimise token cost: MAC tiles, SRAM and a
+descriptor sequencer. Stage 1 timing measured on Tang Mega; nothing
+programmed yet.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/piranha">Repository</a></div></div>
+
+<div class="card"><h3>BareMetalMind</h3><span class="status">Simulation · real inference</span>
+<p>The no-CPU mind: a self-booting LLM board with no conventional CPU and no
+OS. State machines load the model, drive the display and write its own
+Markdown memory. A tiny custom model runs on actual Piranha RTL in simulation.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/BareMetalMind">Repository</a></div></div>
+
+<div class="card"><h3>F00</h3><span class="status">9 MHz timing closed · board pending</span>
+<p>A small computer you can understand end to end: VHDL CPU, FAT16 DOS, apps
+and games, and a V6-style Unix. Fits the Tang Nano 9K at 9 MHz.</p>
+<div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
+<a href="https://github.com/hipparchus2000/f00">Repository</a></div></div>
+
+<div class="card"><h3>F64</h3><span class="status">Simulation · fit in progress</span>
+<p>The 64-bit out-of-order successor to F00. LenaOS boots on the golden
+model; FPGA fit work continues, shooting for 8 cores.</p>
+<div class="actions"><a class="btn ghost" href="../f64-lenaos/">▶ Boot LenaOS (30s)</a>
+<a href="https://github.com/hipparchus2000/f64">Repository</a></div></div>
+</div>
+
+<h2>Apps &amp; games</h2>
+<div class="grid">
+<div class="card"><h3>BuildingManager</h3><span class="status">Native app · advisory</span>
+<p>A building that learns itself: advisory control with hard safety limits and
+a deterministic controller. The LLM suggests; it never drives the boiler.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/BuildingManager">Repository</a></div></div>
+
+<div class="card"><h3>Stormpier</h3><span class="status">Playable · native test pending</span>
+<p>A first-person shooter built from scratch — WebGL and Android versions,
+native build awaiting its real-device frame-rate test.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/storm-pier">Repository</a></div></div>
+
+<div class="card"><h3>Gridlock ’02</h3><span class="status">Windows/Android known-good</span>
+<p>A traffic-management game port. Windows and Android known-good; iOS
+source-only and untested, labelled as such.</p>
+<div class="actions"><a href="https://github.com/hipparchus2000/gridlock02-pc">Repository</a></div></div>
+</div>
+
+<p class="note" style="margin-top:40px">Occasional updates by email, no spam:
+<a href="../join.html">join the LenaOS list</a>. Support the work:
+<a href="https://ko-fi.com/lenaosteam">Ko-fi</a> ·
+<a href="https://www.patreon.com/c/LenaOSTeam">Patreon</a>.</p>
+</div>
+<footer>LenaOS Team — building things, from first principles.</footer>
+</body></html>
