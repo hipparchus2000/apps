@@ -3257,6 +3257,9 @@ else init();
                         i++;
                     }
                 }
+                /* Lone surrogates have no UTF-8 encoding; writing
+                   them as CESU-8 produces invalid XML parts. */
+                if (cp >= 0xD800 && cp <= 0xDFFF) cp = 0xFFFD;
                 if (cp < 0x80) out.push(cp);
                 else if (cp < 0x800) out.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
                 else if (cp < 0x10000) out.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
@@ -3265,7 +3268,12 @@ else init();
             return new Uint8Array(out);
         }
         function decodeUTF8(bytes) {
-            var out = '';
+            // TextDecoder where available: the hand loop below is
+            // per-character string concatenation, which takes
+            // seconds on a multi-MB part (crafted or legitimate).
+            if (typeof TextDecoder !== 'undefined')
+                return new TextDecoder('utf-8').decode(bytes);
+            var parts = [], out = '';
             var i = 0;
             while (i < bytes.length) {
                 var b = bytes[i];
@@ -3283,15 +3291,20 @@ else init();
                 }
                 if (!valid) { out += '�'; i++; continue; }
                 i += len;
-                if (cp > 0xFFFF) {
+                if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+                    out += '\uFFFD';
+                } else if (cp > 0xFFFF) {
                     cp -= 0x10000;
                     out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
                 } else {
                     out += String.fromCharCode(cp);
                 }
+                if (out.length >= 8192) { parts.push(out); out = ''; }
             }
+            parts.push(out);
+            var joined = parts.join('');
             // Strip a UTF-8 BOM if present.
-            return out.charCodeAt(0) === 0xFEFF ? out.slice(1) : out;
+            return joined.charCodeAt(0) === 0xFEFF ? joined.slice(1) : joined;
         }
         function bytesToBase64(bytes) {
             var binary = '';
@@ -3408,7 +3421,11 @@ else init();
             });
         }
 
-        function inflateRaw(bytes) {
+        // Inflate with a hard cap: a zip entry that lies about its
+        // uncompressed size (zip bomb) is aborted as soon as the
+        // output passes the declared size, instead of expanding the
+        // whole payload into memory before the size check.
+        function inflateRaw(bytes, maxBytes) {
             if (typeof DecompressionStream === 'undefined') {
                 return Promise.reject(new Error(
                     'This browser cannot inflate compressed ODT entries ' +
@@ -3422,16 +3439,47 @@ else init();
                 source = new Response(bytes).body;
             }
             var stream = source.pipeThrough(new DecompressionStream('deflate-raw'));
-            return new Response(stream).arrayBuffer().then(function (buf) {
-                return new Uint8Array(buf);
-            });
+            if (!stream.getReader) {
+                return new Response(stream).arrayBuffer().then(function (buf) {
+                    if (buf.byteLength > maxBytes)
+                        throw new Error('Zip entry expands beyond its declared size');
+                    return new Uint8Array(buf);
+                });
+            }
+            var reader = stream.getReader();
+            var chunks = [], total = 0;
+            function step() {
+                return reader.read().then(function (res) {
+                    if (res.done) {
+                        var out = new Uint8Array(total), pos = 0;
+                        chunks.forEach(function (ch) { out.set(ch, pos); pos += ch.length; });
+                        return out;
+                    }
+                    total += res.value.length;
+                    if (total > maxBytes) {
+                        reader.cancel();
+                        throw new Error('Zip entry expands beyond its declared size');
+                    }
+                    chunks.push(res.value);
+                    return step();
+                });
+            }
+            return step();
         }
 
         // Parse a zip via its central directory. Resolves to
         // {order:[names], files:{name:Uint8Array}}; rejects with a clear
-        // message on non-zip, encrypted, zip64 or unsupported-method input.
+        // message on non-zip, encrypted, zip64, duplicate-part or
+        // unsupported-method input. Entries are extracted one at a
+        // time (bounded transient memory, deterministic duplicate
+        // handling, no leaked unhandled rejections from parallel jobs).
         function readZipEntries(buffer) {
-            var bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+            var bytes;
+            try {
+                bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+            } catch (err) {
+                return Promise.reject(new Error('Not a valid ODT file (no data)'));
+            }
             function u16(off) { return bytes[off] | (bytes[off + 1] << 8); }
             function u32(off) {
                 return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) |
@@ -3450,7 +3498,11 @@ else init();
             if (count === 0xFFFF || cdOffset === 0xFFFFFFFF) {
                 return Promise.reject(new Error('Zip64 ODT files are not supported'));
             }
+            if (count > 4096) {
+                return Promise.reject(new Error('ODT file has too many zip entries (' + count + ')'));
+            }
             var entries = [];
+            var seen = Object.create(null);
             var pos = cdOffset;
             var totalUncompressed = 0;
             for (var n = 0; n < count; n++) {
@@ -3473,6 +3525,13 @@ else init();
                 if (compSize === 0xFFFFFFFF || size === 0xFFFFFFFF || localOffset === 0xFFFFFFFF) {
                     return Promise.reject(new Error('Zip64 ODT files are not supported'));
                 }
+                if (name.length > 1024) {
+                    return Promise.reject(new Error('Corrupt ODT file (zip entry name too long)'));
+                }
+                if (seen[name]) {
+                    return Promise.reject(new Error('Corrupt ODT file (duplicate zip entry ' + name + ')'));
+                }
+                seen[name] = true;
                 totalUncompressed += size;
                 if (size > 100 * 1024 * 1024 || totalUncompressed > 200 * 1024 * 1024) {
                     return Promise.reject(new Error('ODT file is implausibly large when uncompressed'));
@@ -3481,42 +3540,42 @@ else init();
                                size: size, localOffset: localOffset });
                 pos += 46 + nameLen + extraLen + commentLen;
             }
-            var files = {};
-            var order = [];
-            var jobs = entries.filter(function (e) { return e.name.slice(-1) !== '/'; })
-                .map(function (entry) {
-                    var lo = entry.localOffset;
-                    if (lo + 30 > bytes.length || u32(lo) !== 0x04034b50) {
-                        throw new Error('Corrupt ODT file (bad local header for ' + entry.name + ')');
-                    }
-                    var dataStart = lo + 30 + u16(lo + 26) + u16(lo + 28);
-                    var comp = bytes.subarray(dataStart, dataStart + entry.compSize);
-                    if (comp.length !== entry.compSize) {
-                        throw new Error('Corrupt ODT file (truncated ' + entry.name + ')');
-                    }
-                    var dataPromise;
-                    if (entry.method === 0) dataPromise = Promise.resolve(new Uint8Array(comp));
-                    else if (entry.method === 8) dataPromise = inflateRaw(comp);
-                    else {
-                        throw new Error('Unsupported zip compression method ' + entry.method +
-                            ' for ' + entry.name);
-                    }
-                    return dataPromise.then(function (data) {
-                        if (data.length !== entry.size) {
-                            throw new Error('Corrupt ODT file (size mismatch for ' + entry.name + ')');
+            var files = Object.create(null);
+            var chain = Promise.resolve();
+            entries.filter(function (e) { return e.name.slice(-1) !== '/'; })
+                .forEach(function (entry) {
+                    chain = chain.then(function () {
+                        var lo = entry.localOffset;
+                        if (lo + 30 > bytes.length || u32(lo) !== 0x04034b50) {
+                            throw new Error('Corrupt ODT file (bad local header for ' + entry.name + ')');
                         }
-                        if (entry.crc && crc32(data) !== entry.crc) {
-                            throw new Error('Corrupt ODT file (checksum mismatch for ' + entry.name + ')');
+                        var dataStart = lo + 30 + u16(lo + 26) + u16(lo + 28);
+                        var comp = bytes.subarray(dataStart, dataStart + entry.compSize);
+                        if (comp.length !== entry.compSize) {
+                            throw new Error('Corrupt ODT file (truncated ' + entry.name + ')');
                         }
-                        files[entry.name] = data;
-                        order.push(entry.name);
+                        var dataPromise;
+                        if (entry.method === 0) dataPromise = Promise.resolve(new Uint8Array(comp));
+                        else if (entry.method === 8) dataPromise = inflateRaw(comp, entry.size);
+                        else {
+                            throw new Error('Unsupported zip compression method ' + entry.method +
+                                ' for ' + entry.name);
+                        }
+                        return dataPromise.then(function (data) {
+                            if (data.length !== entry.size) {
+                                throw new Error('Corrupt ODT file (size mismatch for ' + entry.name + ')');
+                            }
+                            if (entry.crc && crc32(data) !== entry.crc) {
+                                throw new Error('Corrupt ODT file (checksum mismatch for ' + entry.name + ')');
+                            }
+                            files[entry.name] = data;
+                        });
                     });
                 });
-            return Promise.all(jobs).then(function () {
-                // Preserve central-directory order regardless of inflate timing.
-                order = entries.map(function (e) { return e.name; })
-                    .filter(function (name) { return name.slice(-1) !== '/'; });
-                return { order: order, files: files };
+            return chain.then(function () {
+                return { order: entries.map(function (e) { return e.name; })
+                    .filter(function (name) { return name.slice(-1) !== '/'; }),
+                    files: files };
             });
         }
 
@@ -5514,10 +5573,11 @@ else init();
         }
         // Attribute value from an HTML or XML tag string, entity-decoded,
         // or null. Handles double, single and unquoted values.
+        var docxAttrCache = Object.create(null);
         function docxAttr(tag, name) {
-            var re = new RegExp('(?:^|\\s)' +
-                name.replace(/[:]/g, '\\:') +
-                '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i');
+            var re = docxAttrCache[name] || (docxAttrCache[name] = new RegExp(
+                '(?:^|\\s)' + name.replace(/[:]/g, '\\:') +
+                '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i'));
             var m = String(tag).match(re);
             if (!m) return null;
             return docxDecodeEntities(
@@ -5775,19 +5835,38 @@ else init();
             setLink(null);
             return out.replace(/<w:hyperlink[^>]*><\/w:hyperlink>/g, '');
         }
-        function docxParagraph(inner, style, bullet, ctx) {
+        function docxParagraph(inner, style, bullet, ctx, align) {
             var pPr = '';
             if (style) pPr += '<w:pStyle w:val="' + style + '"/>';
+            if (align) pPr += '<w:jc w:val="' +
+                (align === 'justify' ? 'both' : align) + '"/>';
             if (bullet) pPr += '<w:numPr><w:ilvl w:val="0"/>' +
-                '<w:numId w:val="1"/></w:numPr>';
+                '<w:numId w:val="' + (bullet === 'ol' ? '2' : '1') +
+                '"/></w:numPr>';
             return '<w:p>' + (pPr ? '<w:pPr>' + pPr + '</w:pPr>' : '') +
                 docxRuns(inner, ctx) + '</w:p>';
         }
         function htmlToDocx(html) {
             var ctx = docxNewExportCtx();
-            var blocks = [], re = /<(h[1-6]|p|li|blockquote|pre|tr)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi, m;
-            while ((m = re.exec(String(html || ''))) !== null)
-                blocks.push({ tag: m[1].toLowerCase(), inner: m[2] });
+            var blocks = [], re = /<(h[1-6]|p|li|blockquote|pre|tr)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi, m;
+            var srcHtml = String(html || '');
+            while ((m = re.exec(srcHtml)) !== null) {
+                var alignM = (m[2] || '').match(
+                    /text-align\s*:\s*(left|center|right|justify)/i);
+                var block = { tag: m[1].toLowerCase(), inner: m[3],
+                              align: alignM ? alignM[1].toLowerCase() : null };
+                if (block.tag === 'li') {
+                    /* Nearest enclosing list tag before this item
+                       decides bullet vs numbered export. */
+                    var before = srcHtml.slice(0, m.index);
+                    var listTags = [...before.matchAll(
+                        /<(\/?)(ol|ul)\b[^>]*>/gi)];
+                    var last = listTags[listTags.length - 1];
+                    block.listType = last && !last[1] &&
+                        last[2].toLowerCase() === 'ol' ? 'ol' : 'ul';
+                }
+                blocks.push(block);
+            }
             if (!blocks.length && String(html || '').trim())
                 blocks.push({ tag: 'p', inner: String(html) });
             var body = '';
@@ -5812,13 +5891,14 @@ else init();
                         '</w:tblPr>' + rows + '</w:tbl>';
                 } else if (/^h[1-6]$/.test(b.tag)) {
                     body += docxParagraph(b.inner,
-                        'Heading' + b.tag.charAt(1), false, ctx);
+                        'Heading' + b.tag.charAt(1), false, ctx, b.align);
                 } else if (b.tag === 'li') {
-                    body += docxParagraph(b.inner, null, true, ctx);
+                    body += docxParagraph(b.inner, null,
+                        b.listType || true, ctx, b.align);
                 } else if (b.tag === 'blockquote') {
-                    body += docxParagraph(b.inner, 'Quote', false, ctx);
+                    body += docxParagraph(b.inner, 'Quote', false, ctx, b.align);
                 } else {
-                    body += docxParagraph(b.inner, null, false, ctx);
+                    body += docxParagraph(b.inner, null, false, ctx, b.align);
                 }
             }
             var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -5846,7 +5926,12 @@ else init();
                 '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0">' +
                 '<w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/>' +
                 '<w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>' +
-                '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>';
+                '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0">' +
+                '<w:start w:val="1"/><w:numFmt w:val="decimal"/>' +
+                '<w:lvlText w:val="%1."/>' +
+                '<w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>' +
+                '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+                '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>';
             var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
                 '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"' +
                 ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' +
@@ -5896,25 +5981,78 @@ else init();
             ].concat(ctx.media));
         }
         function docxNewImportCtx(zip) {
-            var rels = {};
+            var rels = Object.create(null);
             var relsEntry = zip.files['word/_rels/document.xml.rels'];
             if (relsEntry) {
                 var relsXml = decodeUTF8(relsEntry);
-                var re = /<Relationship\b(?:[^>"']|"[^"]*"|'[^']*')*\/?>/g, m;
-                while ((m = re.exec(relsXml)) !== null) {
-                    var id = docxAttr(m[0], 'Id');
+                /* Balance guard skipped: the rel scanner below is
+                   linear and count-capped, so unclosed tags cannot
+                   make it quadratic. */
+                docxCheckXmlSafe(relsXml, 'word/_rels/document.xml.rels', true);
+                /* Linear quote-aware tag scan. A regex for this
+                   backtracks catastrophically when corrupted
+                   quotes leave the last attribute unterminated. */
+                var relCount = 0, relPos = 0;
+                while (relCount < 10000) {
+                    var relStart = relsXml.indexOf('<Relationship', relPos);
+                    if (relStart < 0) break;
+                    var afterName = relsXml[relStart + 13];
+                    if (afterName && !/[\s\/>]/.test(afterName)) {
+                        relPos = relStart + 13;
+                        continue;
+                    }
+                    var quote = null, relEnd = relStart + 13;
+                    while (relEnd < relsXml.length) {
+                        var ch = relsXml[relEnd];
+                        if (quote) { if (ch === quote) quote = null; }
+                        else if (ch === '"' || ch === "'") quote = ch;
+                        else if (ch === '>') break;
+                        relEnd++;
+                    }
+                    if (relEnd >= relsXml.length) break;
+                    var tag = relsXml.slice(relStart, relEnd + 1);
+                    relPos = relEnd + 1;
+                    relCount++;
+                    /* No legitimate relationship tag is anywhere
+                       near this long (URLs are capped at 4096);
+                       skip absurd tags instead of scanning them. */
+                    if (tag.length > 8192) continue;
+                    var id = docxAttr(tag, 'Id');
                     if (id) rels[id] = {
-                        type: docxAttr(m[0], 'Type') || '',
-                        target: docxAttr(m[0], 'Target') || '',
+                        type: docxAttr(tag, 'Type') || '',
+                        target: docxAttr(tag, 'Target') || '',
                         external: /^external$/i.test(
-                            docxAttr(m[0], 'TargetMode') || '')
+                            docxAttr(tag, 'TargetMode') || '')
                     };
                 }
             }
+            /* Numbering definitions, so ordered/nested lists can
+               be told apart from the bullet lists the model holds
+               and reported instead of silently flattened. */
+            var numFmts = {};
+            var numberingEntry = zip.files['word/numbering.xml'];
+            if (numberingEntry) {
+                var numberingXml = decodeUTF8(numberingEntry);
+                if (docxUnclosedTag(numberingXml)) numberingXml = '';
+                var abstractFmt = {}, am;
+                var are = /<w:abstractNum\b[^>]*w:abstractNumId="(\d+)"[^>]*>([\s\S]*?)<\/w:abstractNum>/g;
+                while ((am = are.exec(numberingXml)) !== null) {
+                    var fmtM = am[2].match(
+                        /<w:numFmt[^>]*w:val="([^"]+)"/);
+                    abstractFmt[am[1]] = fmtM ? fmtM[1] : '';
+                }
+                var nre = /<w:num\b[^>]*w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g, nm;
+                while ((nm = nre.exec(numberingXml)) !== null) {
+                    var absM = nm[2].match(
+                        /<w:abstractNumId[^>]*w:val="(\d+)"/);
+                    if (absM) numFmts[nm[1]] = abstractFmt[absM[1]] || '';
+                }
+            }
             return { zip: zip, rels: rels, imageCount: 0, imageBytes: 0,
-                     linkCount: 0,
+                     linkCount: 0, numFmts: numFmts,
                      skipped: { images: 0, svg: 0, externalImages: 0,
-                                links: 0 } };
+                                links: 0, styles: 0, numbering: 0,
+                                tableCells: 0, textBoxes: 0 } };
         }
         function docxImportPlaceholder(alt) {
             return escapeHTML(alt ? '[Image: ' + alt + ']' : '[Image]');
@@ -5925,7 +6063,18 @@ else init();
         // rejected outright and never fetched, and SVG is skipped
         // (a raster fallback blip, when present, is used instead).
         function docxImportImage(drawing, ctx) {
-            if (/txbxContent/.test(drawing)) return ''; // text box, not a picture
+            if (/txbxContent/.test(drawing)) {
+                /* Text box: the model has no floating boxes, so
+                   its text is kept inline and the loss of the box
+                   is reported. */
+                ctx.skipped.textBoxes++;
+                var boxText = '';
+                var tre = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, tm;
+                while ((tm = tre.exec(drawing)) !== null)
+                    boxText += (boxText ? ' ' : '') +
+                        docxDecodeEntities(tm[1]);
+                return escapeHTML(boxText);
+            }
             var docPr = drawing.match(/<wp:docPr\b[^>]*>/);
             var cNvPr = drawing.match(/<pic:cNvPr\b[^>]*>/);
             var alt = '';
@@ -6024,22 +6173,32 @@ else init();
                 '" width="' + size.width + '" height="' + size.height +
                 '">';
         }
+        var docxFmtCache = Object.create(null);
         function docxRunToHtml(run, ctx) {
             function fmtOn(name) {
-                var m = run.match(new RegExp(
+                var re = docxFmtCache[name] || (docxFmtCache[name] = new RegExp(
                     '<w:' + name + '(?:\\s[^>]*)?/?>'));
+                var m = run.match(re);
                 if (!m) return false;
                 var val = docxAttr(m[0], 'w:val');
                 return !/^(0|false|none|off)$/i.test(val || '');
             }
             var bold = fmtOn('b'), italic = fmtOn('i'),
                 underline = fmtOn('u'), strike = fmtOn('strike');
+            var vertM = run.match(
+                /<w:vertAlign[^>]*w:val="([^"]+)"/);
+            var sub = vertM && vertM[1] === 'subscript';
+            var sup = vertM && vertM[1] === 'superscript';
+            if (/<w:(sz|color|rFonts|highlight|shd)\b/.test(run))
+                ctx.skipped.styles++;
             var hasDrawing = /<w:drawing>/.test(run);
             var html = '';
             var re = /<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>|<w:tab\b[^>]*\/>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:drawing>([\s\S]*?)<\/w:drawing>|<w:pict>([\s\S]*?)<\/w:pict>/g, m;
             while ((m = re.exec(run)) !== null) {
                 if (m[1] !== undefined) {
                     var text = escapeHTML(docxDecodeEntities(m[1]));
+                    if (sub) text = '<sub>' + text + '</sub>';
+                    if (sup) text = '<sup>' + text + '</sup>';
                     if (strike) text = '<s>' + text + '</s>';
                     if (underline) text = '<u>' + text + '</u>';
                     if (italic) text = '<em>' + text + '</em>';
@@ -6076,7 +6235,25 @@ else init();
             ctx = ctx || docxNewImportCtx({ files: {} });
             var styleM = inner.match(/<w:pStyle[^>]*w:val="([^"]+)"/);
             var style = styleM ? styleM[1] : '';
-            var bullet = /<w:numPr>/.test(inner);
+            var listStyleM = style.match(
+                /^List\s*(Bullet|Number)\s*(\d)?$/i);
+            if (style && !listStyleM &&
+                    !/^(Heading[1-6]|heading\s*[1-6]|Quote|IntenseQuote|Normal|ListParagraph|Title|Subtitle)$/i.test(style))
+                ctx.skipped.styles++;
+            var bullet = /<w:numPr>/.test(inner) || !!listStyleM;
+            var ordered = !!(listStyleM &&
+                /^number$/i.test(listStyleM[1]));
+            if (bullet) {
+                var ilvlM = inner.match(/<w:ilvl[^>]*w:val="(\d+)"/);
+                var numIdM = inner.match(/<w:numId[^>]*w:val="(\d+)"/);
+                var fmt = numIdM ? ctx.numFmts[numIdM[1]] : '';
+                if (fmt && fmt !== 'bullet' && fmt !== 'none')
+                    ordered = true;
+                var level = ilvlM ? parseInt(ilvlM[1], 10)
+                    : (listStyleM && listStyleM[2]
+                        ? parseInt(listStyleM[2], 10) - 1 : 0);
+                if (level > 0) ctx.skipped.numbering++;
+            }
             var html = '', m;
             var re = /<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>|<w:hyperlink\b[^>]*\/>|<w:r\b[^>]*>([\s\S]*?)<\/w:r>|<w:r\b[^>]*\/>/g;
             while ((m = re.exec(inner)) !== null) {
@@ -6109,18 +6286,107 @@ else init();
                     html += docxRunToHtml(m[3], ctx);
                 }
             }
+            var jcM = inner.match(/<w:jc[^>]*w:val="([^"]+)"/);
+            var align = jcM ? { center: 'center', right: 'right',
+                both: 'justify', distribute: 'justify' }[jcM[1]] : null;
+            var styleAttr = align
+                ? ' style="text-align: ' + align + '"' : '';
             var hm = style.match(/^Heading([1-6])$/i) ||
                      style.match(/^heading\s*([1-6])$/i);
-            if (hm) return '<h' + hm[1] + '>' + html + '</h' + hm[1] + '>';
-            if (/^quote$/i.test(style)) return '<blockquote>' + html + '</blockquote>';
-            if (bullet) return '<ul><li>' + html + '</li></ul>';
-            return '<p>' + html + '</p>';
+            if (hm) return '<h' + hm[1] + styleAttr + '>' + html + '</h' + hm[1] + '>';
+            if (/^(intense)?quote$/i.test(style)) return '<blockquote' + styleAttr + '>' + html + '</blockquote>';
+            if (/^title$/i.test(style)) return '<h1' + styleAttr + '>' + html + '</h1>';
+            if (/^subtitle$/i.test(style)) return '<h2' + styleAttr + '>' + html + '</h2>';
+            if (bullet) return ordered
+                ? '<ol><li' + styleAttr + '>' + html + '</li></ol>'
+                : '<ul><li' + styleAttr + '>' + html + '</li></ul>';
+            return '<p' + styleAttr + '>' + html + '</p>';
+        }
+        // Linear tag-balance guard: the regex element scanners below
+        // are quadratic on thousands of unclosed tags (crafted
+        // <w:p><w:p><w:p>... with no closes), so reject a part with
+        // an implausible unclosed excess before scanning it. Valid
+        // OOXML is balanced; 128 of slack absorbs minor malformation.
+        function docxUnclosedTag(xml) {
+            var counts = Object.create(null);
+            var i = 0, lt;
+            while ((lt = xml.indexOf('<', i)) >= 0) {
+                if (xml.startsWith('<!--', lt)) {
+                    var e1 = xml.indexOf('-->', lt + 4);
+                    i = e1 < 0 ? xml.length : e1 + 3;
+                    continue;
+                }
+                if (xml.startsWith('<![CDATA[', lt)) {
+                    var e2 = xml.indexOf(']]>', lt + 9);
+                    i = e2 < 0 ? xml.length : e2 + 3;
+                    continue;
+                }
+                var c1 = xml[lt + 1];
+                if (c1 === '?' || c1 === '!') {
+                    var e3 = xml.indexOf('>', lt + 2);
+                    i = e3 < 0 ? xml.length : e3 + 1;
+                    continue;
+                }
+                var closing = c1 === '/';
+                var nameStart = lt + (closing ? 2 : 1);
+                var c0 = xml[nameStart];
+                if (!c0 || !/[A-Za-z_]/.test(c0)) { i = lt + 1; continue; }
+                var j = nameStart;
+                while (j < xml.length && /[\w:.-]/.test(xml[j])) j++;
+                var name = xml.slice(nameStart, j);
+                var local = name.slice(name.lastIndexOf(':') + 1);
+                // scan to '>' respecting quoted attribute values
+                var quote = null, k = j;
+                while (k < xml.length) {
+                    var ch = xml[k];
+                    if (quote) { if (ch === quote) quote = null; }
+                    else if (ch === '"' || ch === "'") quote = ch;
+                    else if (ch === '>') break;
+                    k++;
+                }
+                if (closing) counts[local] = (counts[local] || 0) - 1;
+                else if (xml[k - 1] !== '/')
+                    counts[local] = (counts[local] || 0) + 1;
+                i = k + 1;
+            }
+            for (var key in counts)
+                if (counts[key] > 128) return key;
+            return null;
+        }
+        function docxCheckXmlSafe(xml, partName, skipBalance) {
+            // Entities are never expanded by this parser, but a
+            // DOCTYPE with ENTITY/SYSTEM/PUBLIC is an XXE attempt
+            // (or a file no Word would write): reject it outright.
+            if (/<!DOCTYPE[^>]*(ENTITY|SYSTEM|PUBLIC)/i.test(xml))
+                throw new Error('Not a .docx file (' + partName +
+                    ' has a DOCTYPE/entity declaration)');
+            var unclosed = skipBalance ? null : docxUnclosedTag(xml);
+            if (unclosed)
+                throw new Error('Corrupt .docx file (' + partName +
+                    ' has too many unclosed <' + unclosed + '> elements)');
         }
         function docxToHtml(buffer) {
             return readZipEntries(buffer).then(function (zip) {
                 var entry = zip.files['word/document.xml'];
                 if (!entry) throw new Error('Not a .docx file (no word/document.xml)');
                 var xml = decodeUTF8(entry);
+                docxCheckXmlSafe(xml, 'word/document.xml');
+                /* Shield text-box paragraphs from the block regex
+                   below (their </w:p> would end the outer paragraph
+                   early and swallow following text), and drop the
+                   mc:Fallback duplicate of a text box. */
+                xml = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g,
+                    function (block) {
+                        return /txbxContent/.test(block) ? '' : block;
+                    });
+                xml = xml.replace(
+                    /<w:txbxContent>([\s\S]*?)<\/w:txbxContent>/g,
+                    function (m, inner) {
+                        return '<w:txbxContent>' + inner
+                            .replace(/<w:p(?=[\s>])/g, '<w:txp')
+                            .replace(/<\/w:p>/g, '<\/w:txp>') +
+                            '</w:txbxContent>';
+                    });
                 var ctx = docxNewImportCtx(zip);
                 var html = '';
                 var re = /<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>|<w:p\b[^>]*\/>/g, m;
@@ -6130,10 +6396,18 @@ else init();
                         while ((trm = trre.exec(m[1])) !== null) {
                             var cells = '', tcm, tcre = /<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g;
                             while ((tcm = tcre.exec(trm[1])) !== null) {
-                                var pm = tcm[1].match(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/);
-                                cells += '<td>' + (pm
-                                    ? docxParaToHtml(pm[1], ctx).replace(/^<p>|<\/p>$/g, '')
-                                    : '') + '</td>';
+                                if (/<w:(gridSpan|vMerge|shd)\b/.test(tcm[1]))
+                                    ctx.skipped.tableCells++;
+                                var cellParas = [...tcm[1].matchAll(
+                                    /<w:p\b[^>]*>([\s\S]*?)<\/w:p>|<w:p\b[^>]*\/>/g)]
+                                    .map(function (pm) {
+                                        return pm[1] === undefined ? ''
+                                            : docxParaToHtml(pm[1], ctx)
+                                                .replace(/^<(p|h[1-6]|blockquote)(\s[^>]*)?>|<\/(p|h[1-6]|blockquote)>$/g, '');
+                                    })
+                                    .filter(function (x) { return x !== ''; });
+                                cells += '<td>' +
+                                    cellParas.join('<br>') + '</td>';
                             }
                             rows += '<tr>' + cells + '</tr>';
                         }
@@ -6144,7 +6418,8 @@ else init();
                         html += '<p></p>';
                     }
                 }
-                html = html.replace(/<\/ul><ul>/g, '');
+                html = html.replace(/<\/ul><ul>/g, '')
+                           .replace(/<\/ol><ol>/g, '');
                 var notes = [], sk = ctx.skipped;
                 function note(count, singular, plural) {
                     if (count) notes.push('skipped ' + count + ' ' +
@@ -6161,6 +6436,50 @@ else init();
                 if (sk.links) notes.push('dropped ' + sk.links +
                     ' unsafe, unsupported, or internal link target' +
                     (sk.links === 1 ? '' : 's') + ' (text kept)');
+                /* Features the html model cannot hold: counted and
+                   reported, never silently swallowed. */
+                if (sk.styles) notes.push(sk.styles +
+                    ' custom style/direct formatting run(s) flattened');
+                if (sk.numbering) notes.push(sk.numbering +
+                    ' nested list item(s) flattened to one level');
+                if (sk.tableCells) notes.push(sk.tableCells +
+                    ' merged/shaded table cell(s) flattened');
+                var textBoxes = Math.max(sk.textBoxes,
+                    (xml.match(/<w:txbxContent>/g) || []).length);
+                if (textBoxes) notes.push(textBoxes +
+                    ' text box(es) kept as inline text');
+                var partCount = function (re) {
+                    return Object.keys(zip.files)
+                        .filter(function (n) { return re.test(n); }).length;
+                };
+                var headers = partCount(/^word\/header\d*\.xml$/);
+                var footers = partCount(/^word\/footer\d*\.xml$/);
+                if (headers) notes.push('dropped ' + headers +
+                    ' header part(s) (headers not imported)');
+                if (footers) notes.push('dropped ' + footers +
+                    ' footer part(s) (footers not imported)');
+                var footnotes = partCount(
+                    /^word\/(footnotes|endnotes)\.xml$/);
+                if (footnotes || /<w:(footnote|endnote)Reference\b/.test(xml))
+                    notes.push('dropped footnotes/endnotes (not imported)');
+                if (partCount(/^word\/comments\.xml$/) ||
+                        /<w:commentReference\b/.test(xml))
+                    notes.push('dropped comments (not imported)');
+                var tracked = (xml.match(/<w:(ins|del)\b/g) || []).length;
+                if (tracked) notes.push(tracked +
+                    ' tracked change(s) accepted as final text');
+                var fields = (xml.match(/<w:(fldSimple|instrText)\b/g) ||
+                    []).length;
+                if (fields) notes.push(fields +
+                    ' field(s) kept as their cached result');
+                var sections = (xml.match(/<w:sectPr\b/g) || []).length;
+                var colsM = xml.match(/<w:cols[^>]*w:num="(\d+)"/);
+                if (colsM && colsM[1] !== '1')
+                    notes.push(colsM[1] +
+                        '-column section shown as one column');
+                else if (sections > 1)
+                    notes.push(sections +
+                        ' sections shown as one section');
                 return { html: typeof DOMParser !== 'undefined' ? sanitizeHTML(html) : html,
                          notes: notes,
                          pageSetup: null, bibliography: null };

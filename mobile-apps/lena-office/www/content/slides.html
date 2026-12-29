@@ -990,6 +990,10 @@ function readZipDirectory(bytes) {
         entry.localOffset === 0xFFFFFFFF)
       throw new Error('ZIP64 ODP files are not supported');
     entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+    if (entry.name.length > 1024)
+      throw new Error('Corrupt zip central directory (entry name too long)');
+    if (entries.has(entry.name))
+      throw new Error('Corrupt zip file (duplicate entry ' + entry.name + ')');
     entries.set(entry.name, entry);
     off += 46 + nameLen + extraLen + commentLen;
   }
@@ -1013,8 +1017,30 @@ async function extractZipEntry(bytes, entry) {
     if (typeof DecompressionStream === 'undefined')
       throw new Error('This browser cannot inflate compressed ODP entries (no DecompressionStream)');
     try {
+      /* Capped inflate: abort as soon as output passes the
+         declared size, so a zip bomb that lies about its
+         uncompressed size never expands fully in memory. */
       const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      data = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (stream.getReader) {
+        const reader = stream.getReader();
+        const chunks = [];
+        let total = 0;
+        for (;;) {
+          const res = await reader.read();
+          if (res.done) break;
+          total += res.value.length;
+          if (total > entry.uncompSize) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+          }
+          chunks.push(res.value);
+        }
+        data = new Uint8Array(total);
+        let pos = 0;
+        for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+      } else {
+        data = new Uint8Array(await new Response(stream).arrayBuffer());
+      }
     } catch (e) {
       throw new Error('Could not inflate ODP entry ' + entry.name + ': ' + ((e && e.message) || e));
     }
@@ -1052,6 +1078,13 @@ function parseXML(xml) {
   let i = 0;
   const root = { tag:'#root', local:'#root', attrs:{}, children:[] };
   const stack = [root];
+  /* Open-tag counts make a mismatched close O(1) to reject;
+     scanning the stack for every close is quadratic on crafted
+     deep XML with mismatched closes. Depth/node caps bound the
+     tree a crafted part can force us to build. */
+  const openCounts = new Map();
+  let nodeCount = 0;
+  const attrRe = /([^\s=\/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   function pushText(t) { if (t) stack[stack.length - 1].children.push({ text: xmlDecodeEntities(t) }); }
   while (i < s.length) {
     const lt = s.indexOf('<', i);
@@ -1072,13 +1105,21 @@ function parseXML(xml) {
         if (s[j] === '[') depth++; else if (s[j] === ']') depth--;
         j++;
       }
+      /* Entities are never expanded here, but a DOCTYPE carrying
+         ENTITY/SYSTEM/PUBLIC is an XXE attempt: reject it. */
+      if (/ENTITY|SYSTEM|PUBLIC/i.test(s.slice(lt, j + 1)))
+        throw new Error('XML has a DOCTYPE/entity declaration');
       i = j + 1;
     } else if (s.startsWith('</', lt)) {
       const e = s.indexOf('>', lt + 2);
       if (e < 0) break;
       const name = s.slice(lt + 2, e).trim();
-      for (let k = stack.length - 1; k > 0; k--) {
-        if (stack[k].tag === name) { stack.length = k; break; }
+      if (openCounts.get(name)) {
+        for (let k = stack.length - 1; k > 0; k--) {
+          const popped = stack[k].tag;
+          openCounts.set(popped, openCounts.get(popped) - 1);
+          if (popped === name) { stack.length = k; break; }
+        }
       }
       i = e + 1;
     } else {
@@ -1095,18 +1136,25 @@ function parseXML(xml) {
       let inside = s.slice(lt + 1, j);
       const selfClose = /\/\s*$/.test(inside);
       if (selfClose) inside = inside.replace(/\/\s*$/, '');
-      const nameMatch = inside.match(/^\s*([^\s/>]+)/);
+      const nameMatch = inside.match(/^\s*([^\s\/>]+)/);
       if (!nameMatch) { i = j + 1; continue; }
       const tag = nameMatch[1];
-      const attrs = {};
-      const attrRe = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+      if (++nodeCount > 1000000)
+        throw new Error('XML has too many elements');
+      const attrs = Object.create(null);
       let m;
       const rest = inside.slice(nameMatch[0].length);
+      attrRe.lastIndex = 0;
       while ((m = attrRe.exec(rest)) !== null)
         attrs[m[1]] = xmlDecodeEntities(m[2] != null ? m[2] : m[3]);
       const node = { tag: tag, local: tag.split(':').pop(), attrs: attrs, children: [] };
       stack[stack.length - 1].children.push(node);
-      if (!selfClose) stack.push(node);
+      if (!selfClose) {
+        if (stack.length > 512)
+          throw new Error('XML is nested too deeply');
+        stack.push(node);
+        openCounts.set(tag, (openCounts.get(tag) || 0) + 1);
+      }
       i = j + 1;
     }
   }
@@ -2094,9 +2142,10 @@ async function parseODP(bytes) {
    (data-URI media parts), tables (a:tbl) and charts as native
    DrawingML chart parts (c:chartSpace with cached categories/
    values, so no embedded workbook is needed to render).
-   Backgrounds (solid/gradient), speaker notes and fade/push/
-   wipe transitions are carried too. Entrance animations are
-   not exported. Import is bounded (PPTX_LIMITS), rejects
+   Backgrounds (solid/gradient), speaker notes, fade/push/
+   wipe/dissolve transitions and entrance animations (preset
+   timing: appear/fly-in/fade/zoom, click/with/after triggers)
+   are carried too. Import is bounded (PPTX_LIMITS), rejects
    non-presentation packages, never fetches external
    relationships, and validates every relationship target
    stays inside the package.
@@ -2107,7 +2156,12 @@ const PPTX_MIMETYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const PPTX_LIMITS = {
   slides: 500, elementsPerSlide: 1000, textChars: 20000,
-  totalTextChars: 5000000, zipEntries: 2000,
+  totalTextChars: 5000000,
+  /* 500 slides with notes alone need 2000+ parts (slide, rels,
+     notes, notes rels each) before media/charts/layouts, so the
+     entry cap must clear the largest deck the slide cap allows
+     or our own export would not re-import. */
+  zipEntries: 8192,
   zipEntryBytes: 32 * 1024 * 1024, zipTotalBytes: 128 * 1024 * 1024,
   xmlBytes: 16 * 1024 * 1024, imageBytes: 16 * 1024 * 1024,
   groupDepth: 10
@@ -2304,6 +2358,44 @@ function pptxNotesMasterXML() {
     '<p:notesStyle><a:lvl1pPr><a:defRPr sz="1200"/></a:lvl1pPr></p:notesStyle>' +
     '</p:notesMaster>';
 }
+/* Entrance animations as preset timing. Preset IDs verified
+   against LibreOffice 24.2 conversion (appear 1, fly-in 2,
+   fade 10, zoom 23); triggers ride on nodeType. */
+function pptxTimingXML(anims) {
+  if (!anims.length) return '';
+  const preset = { appear: 1, 'fly-in': 2, fade: 10, zoom: 23 };
+  const ordered = anims.slice()
+    .sort((a, b) => a.anim.order - b.anim.order);
+  let seq = '';
+  ordered.forEach((entry, i) => {
+    const anim = entry.anim;
+    const nodeType = anim.trigger === 'click' ? 'clickEffect'
+      : anim.trigger === 'withPrevious' ? 'withEffect' : 'afterEffect';
+    const cond = anim.trigger === 'click'
+      ? '<p:cond delay="indefinite" evt="onClick"/>'
+      : '<p:cond delay="0"/>';
+    const base = 3 + i * 3;
+    seq += '<p:par><p:cTn id="' + base + '" fill="hold">' +
+      '<p:stCondLst>' + cond + '</p:stCondLst><p:childTnLst>' +
+      '<p:par><p:cTn id="' + (base + 1) + '" presetID="' +
+      preset[anim.effect] + '" presetClass="entr" presetSubtype="0" ' +
+      'fill="hold" dur="' + Math.round(anim.duration) +
+      '" nodeType="' + nodeType + '"><p:childTnLst>' +
+      '<p:set><p:cBhvr><p:cTn id="' + (base + 2) +
+      '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/>' +
+      '</p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="' + entry.id +
+      '"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility' +
+      '</p:attrName></p:attrNameLst></p:cBhvr>' +
+      '<p:to><p:strVal val="visible"/></p:to></p:set>' +
+      '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>';
+  });
+  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" ' +
+    'restart="never" nodeType="tmRoot"><p:childTnLst>' +
+    '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" ' +
+    'dur="indefinite" nodeType="mainSeq"><p:childTnLst>' + seq +
+    '</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn>' +
+    '</p:par></p:tnLst></p:timing>';
+}
 function buildPPTXEntries(d) {
   d = normalizeDeck(d || deck);
   const theme = themeById(d.theme);
@@ -2368,8 +2460,11 @@ function buildPPTXEntries(d) {
     let relSeq = 1, shapeSeq = 1;
     let titleSeen = false, bodySeen = false;
     const shapes = [];
+    const anims = [];
     for (const el of slide.elements) {
       const id = ++shapeSeq;
+      if (el.anim && el.anim.effect !== 'none')
+        anims.push({ id: id, anim: el.anim });
       if (el.type === 'text') {
         let ph = '';
         if (el.role === 'title' && !titleSeen) {
@@ -2442,7 +2537,7 @@ function buildPPTXEntries(d) {
     }
     let transition = '';
     if (slide.transition) {
-      const inner = { fade:'<p:fade thruBlk="1"/>',
+      const inner = { fade:'<p:fade/>',
         push:'<p:push dir="l"/>', wipe:'<p:wipe dir="r"/>',
         dissolve:'<p:fade thruBlk="1"/>' }[slide.transition.effect];
       if (inner) transition = '<p:transition spd="med" dur="' +
@@ -2456,7 +2551,7 @@ function buildPPTXEntries(d) {
       '<a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/>' +
       '</a:xfrm></p:grpSpPr>' + shapes.join('') + '</p:spTree></p:cSld>' +
       '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' + transition +
-      '</p:sld>';
+      pptxTimingXML(anims) + '</p:sld>';
     if (slide.notes.trim()) {
       const nName = 'notesSlide' + (notesParts.length + 1) + '.xml';
       const rid = 'rId' + (++relSeq);
@@ -2710,6 +2805,16 @@ async function parsePPTX(bytes) {
   }
   const skipped = [];
   const skip = what => { if (!skipped.includes(what)) skipped.push(what); };
+  /* The model has one blank layout/master; a foreign deck's
+     layout/master set is flattened to it (theme colours are
+     still read from the master). */
+  const layoutCount = [...entries.keys()]
+    .filter(n => /^ppt\/slideLayouts\/[^/]+\.xml$/.test(n)).length;
+  const masterCount = [...entries.keys()]
+    .filter(n => /^ppt\/slideMasters\/[^/]+\.xml$/.test(n)).length;
+  if (layoutCount > 1 || masterCount > 1)
+    skip('slide layouts/masters flattened to one blank layout (' +
+      layoutCount + ' layout(s), ' + masterCount + ' master(s))');
   const dec = new TextDecoder();
   async function readPart(name, cap) {
     const entry = entries.get(name);
@@ -3017,10 +3122,14 @@ async function parsePPTX(bytes) {
     };
     const push = raw => {
       const el = normalizeElement(raw);
-      if (el && slide.elements.length < PPTX_LIMITS.elementsPerSlide)
+      if (el && slide.elements.length < PPTX_LIMITS.elementsPerSlide) {
         slide.elements.push(el);
-      else if (el) skip('elements beyond ' + PPTX_LIMITS.elementsPerSlide +
-        ' per slide');
+        const cNvPr = pptxFindAll(node, 'cNvPr')[0];
+        const shapeId = cNvPr && pptxAttr(cNvPr, 'id');
+        if (shapeId && slide._pptxIds && !slide._pptxIds.has(shapeId))
+          slide._pptxIds.set(shapeId, el);
+      } else if (el) skip('elements beyond ' +
+        PPTX_LIMITS.elementsPerSlide + ' per slide');
       return el;
     };
     if (node.local === 'grpSp') {
@@ -3099,6 +3208,9 @@ async function parsePPTX(bytes) {
       return;
     }
     if (node.local === 'pic') {
+      if (pptxFindAll(node, 'videoFile').length ||
+          pptxFindAll(node, 'audioFile').length)
+        skip('video/audio media (poster image kept)');
       const blip = pptxFindAll(node, 'blip')[0];
       const rid = blip && (pptxAttr(blip, 'r:embed') || pptxAttr(blip, 'embed'));
       const target = relTarget(slidePart, slideRels, rid, 'image');
@@ -3132,7 +3244,11 @@ async function parsePPTX(bytes) {
       const uri = graphicData ? (pptxAttr(graphicData, 'uri') || '') : '';
       if (uri.endsWith('/table')) {
         const tbl = pptxFindAll(node, 'tbl')[0];
-        const rows = tbl ? xmlChildEls(tbl, 'tr').slice(0, 20).map(tr =>
+        const allRows = tbl ? xmlChildEls(tbl, 'tr') : [];
+        if (allRows.length > 20 ||
+            allRows.some(tr => xmlChildEls(tr, 'tc').length > 10))
+          skip('table truncated to 20 rows x 10 columns');
+        const rows = tbl ? allRows.slice(0, 20).map(tr =>
           xmlChildEls(tr, 'tc').slice(0, 10).map(tc => {
             const tb = pptxChild(tc, 'txBody');
             return tb ? capText(xmlChildEls(tb, 'p')
@@ -3208,17 +3324,59 @@ async function parsePPTX(bytes) {
     if (transition) {
       const kind = xmlChildEls(transition)[0];
       const map = { fade:'fade', push:'push', wipe:'wipe' };
-      if (kind && map[kind.local])
-        slide.transition = { effect: map[kind.local], duration: 500 };
+      if (kind && map[kind.local]) {
+        const effect = kind.local === 'fade' &&
+            pptxAttr(kind, 'thruBlk') === '1' ? 'dissolve' : map[kind.local];
+        slide.transition = { effect: effect, duration: 500 };
+      }
       else if (kind) skip('unsupported slide transition "' + kind.local + '"');
     }
+    slide._pptxIds = new Map();
     const spTree = pptxFindAll(root, 'spTree')[0];
     if (spTree) {
       for (const child of xmlChildEls(spTree)) {
         if (child.local === 'nvGrpSpPr' || child.local === 'grpSpPr') continue;
+        if (slide.elements.length >= PPTX_LIMITS.elementsPerSlide) {
+          skip('elements beyond ' + PPTX_LIMITS.elementsPerSlide + ' per slide');
+          break;
+        }
         await convertShape(child, slide, slidePart, slideRels, null, 0);
       }
     }
+    /* Entrance animations: preset timing the model can hold
+       (appear/fly-in/fade/zoom; IDs verified against
+       LibreOffice). Other presets/classes are reported. */
+    const timing = pptxChild(root, 'timing');
+    if (timing) {
+      const presetMap = { 1: 'appear', 2: 'fly-in', 7: 'fly-in',
+                          10: 'fade', 23: 'zoom' };
+      let order = 0;
+      for (const cTn of pptxFindAll(timing, 'cTn')) {
+        const presetId = pptxAttr(cTn, 'presetID');
+        if (presetId === null || presetId === undefined) continue;
+        const presetClass = pptxAttr(cTn, 'presetClass') || 'entr';
+        const effect = presetClass === 'entr'
+          ? presetMap[parseInt(presetId, 10)] : null;
+        if (!effect) {
+          skip('unsupported animation preset ' + presetId +
+            ' (' + presetClass + ')');
+          continue;
+        }
+        const spTgt = pptxFindAll(cTn, 'spTgt')[0];
+        const el = spTgt && slide._pptxIds.get(pptxAttr(spTgt, 'spid'));
+        if (!el) {
+          skip('animation on unsupported element');
+          continue;
+        }
+        const nodeType = pptxAttr(cTn, 'nodeType') || '';
+        el.anim = { effect: effect,
+          trigger: nodeType === 'withEffect' ? 'withPrevious'
+            : nodeType === 'afterEffect' ? 'afterPrevious' : 'click',
+          order: order++,
+          duration: clampNum(pptxAttr(cTn, 'dur'), 0, 10000, 600) };
+      }
+    }
+    delete slide._pptxIds;
     // Speaker notes via the slide's notesSlide relationship.
     for (const rel of slideRels.values()) {
       if (!rel.type.endsWith('/notesSlide')) continue;

@@ -1,1 +1,60 @@
-<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>LenaOffice</title><style>body{font-family:system-ui,sans-serif;background:#120826;color:#ffe9fb;margin:0;padding:24px}main{max-width:760px;margin:auto}h1{color:#ff5fd2}a{color:#7df9ff}li{margin:10px 0}.soon{opacity:.75}</style></head><body><main><h1>LenaOffice</h1><p>Jeff named it 22 Dec 2026. Office apps get Lena names; files move in the planned tidy session when the LenaOS build script is updated, so originals stay put for now and these pages point at them — no drift.</p><ul><li><a href=LenaWord.html>LenaWord</a> — Word processor (currently office/richtext-editor.html)</li><li><a href=LenaSheet.html>LenaSheet</a> — Spreadsheet (currently office/sheet.html)</li><li><a href=LenaBase.html>LenaBase</a> — Database (currently office/base.html)</li><li><a href=LenaSlides.html>LenaSlides</a> — Presentations (currently office/slides.html)</li><li><a href=LenaDraw.html>LenaDraw</a> — Drawing (currently office/draw.html)</li><li><a href=LenaCalc.html>LenaCalc</a> — Calculator (currently office/calc.html)</li><li><a href=LenaMath.html>LenaMath</a> — Maths (currently office/math.html)</li></ul></main></body></html>
+<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>LenaOffice</title><style>body{font-family:system-ui,sans-serif;background:#120826;color:#ffe9fb;margin:0;padding:24px}main{max-width:760px;margin:auto}h1{color:#ff5fd2}a{color:#7df9ff}li{margin:10px 0}.soon{opacity:.75}
+/* First-run notice + terms (Jeff approved 29 Dec 2026): plain dialog, not a store. */
+#firstRun,#terms{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(5,7,14,.72);padding:18px}
+#terms{z-index:40}
+#firstRun.open,#terms.open{display:grid}
+.notice-card{width:min(640px,100%);max-height:calc(100dvh - 36px);overflow:auto;background:#1a2230;color:#f7f4ea;border:1px solid #36445c;border-radius:24px;padding:24px;line-height:1.55}
+.notice-card h2{margin:0 0 12px;font-size:26px}
+.notice-item{margin-left:1.2em;text-indent:-1.2em}
+.notice-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.notice-actions button{min-height:50px;padding:11px 18px;border-radius:14px;cursor:pointer;font-weight:900;font-size:16px;font:inherit}
+#firstRunStart{background:#e89b3d;color:#241a02;border:0}
+#firstRunTerms,#termsClose{background:transparent;color:#f7f4ea;border:1px solid #36445c}
+.linklike{background:none;border:0;color:#7df9ff;font:inherit;font-weight:800;cursor:pointer;padding:0;text-decoration:underline}
+</style></head><body><main><h1>LenaOffice</h1><p>Jeff named it 22 Dec 2026. Office apps get Lena names; files move in the planned tidy session when the LenaOS build script is updated, so originals stay put for now and these pages point at them — no drift.</p><ul><li><a href=LenaWord.html>LenaWord</a> — Word processor (currently office/richtext-editor.html)</li><li><a href=LenaSheet.html>LenaSheet</a> — Spreadsheet (currently office/sheet.html)</li><li><a href=LenaBase.html>LenaBase</a> — Database (currently office/base.html)</li><li><a href=LenaSlides.html>LenaSlides</a> — Presentations (currently office/slides.html)</li><li><a href=LenaDraw.html>LenaDraw</a> — Drawing (currently office/draw.html)</li><li><a href=LenaCalc.html>LenaCalc</a> — Calculator (currently office/calc.html)</li><li><a href=LenaMath.html>LenaMath</a> — Maths (currently office/math.html)</li></ul>
+<p id="about"><b>About LenaOffice</b> · <button id="aboutTerms" class="linklike" type="button">Read the full terms</button></p>
+</main>
+<div id="firstRun" role="dialog" aria-modal="true" aria-labelledby="firstRunTitle">
+  <div class="notice-card">
+  <h2 id="firstRunTitle">Welcome to LenaOffice.</h2>
+  <p>LenaOffice is a small office suite from the LenaOS Team: word processor, spreadsheet, presentations and more, in single-file apps you can understand end to end.</p>
+  <p>Three things worth knowing before you start:</p>
+  <p class="notice-item">1. Your documents are yours. LenaOffice saves in OpenDocument format (.odt, .ods, .odp) by default — an open standard that LibreOffice and many other tools can read. Nothing is locked in.</p>
+  <p class="notice-item">2. Microsoft formats (.docx, .xlsx, .pptx) are supported for import and export, but conversion can lose features that LenaOffice does not have. Importing never changes your original file. Before you overwrite an important document in a converted format, check the result looks right.</p>
+  <p class="notice-item">3. Keep backups of important documents, as you would with any software.</p>
+  <p>LenaOffice is free and open source under the MIT licence, provided "as is" without warranty. That does not affect any rights you have under consumer law if you bought it through an app store.</p>
+  <div class="notice-actions"><button id="firstRunStart" type="button">Start using LenaOffice</button><button id="firstRunTerms" type="button">Read the full terms</button></div>
+  </div>
+</div>
+<div id="terms" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
+  <div class="notice-card">
+  <h2 id="termsTitle">LenaOffice — terms of use</h2>
+  <p class="notice-item">1. What this is. LenaOffice is a suite of office applications by the LenaOS Team. The source code is available under the MIT licence; the licence text governs the source code.</p>
+  <p class="notice-item">2. Your documents. Documents you create are yours. LenaOffice does not claim any rights in them and does not send them anywhere.</p>
+  <p class="notice-item">3. Formats. The native formats are OpenDocument (.odt, .ods, .odp and related). Microsoft Office formats (.docx, .xlsx, .pptx) are imported and exported on a best-effort basis: features LenaOffice does not support may be lost in conversion. Importing a file does not modify the original. You are responsible for checking converted documents before relying on or overwriting them, and for keeping backups.</p>
+  <p class="notice-item">4. No warranty beyond the law. Except where the law says otherwise, LenaOffice is provided "as is", without warranty that it will be error-free or fit for a particular purpose. Nothing in these terms excludes or restricts liability that cannot lawfully be excluded or restricted, including liability for death or personal injury caused by negligence, or your statutory rights as a consumer, including under the Consumer Rights Act 2015 where it applies.</p>
+  <p class="notice-item">5. Liability limit. To the extent the law allows, the LenaOS Team's total liability arising from LenaOffice is limited to the amount you paid for it (which may be nothing). This limit does not apply where the law forbids it.</p>
+  <p class="notice-item">6. App stores. If you obtained LenaOffice through an app store, that store's terms also apply, and refunds are handled under them.</p>
+  <p class="notice-item">7. Names. "LenaOS" and "LenaOffice" are names of the LenaOS Team's projects. The MIT licence does not grant rights in those names.</p>
+  <p class="notice-item">8. Changes. These terms may be updated; the version shown in the app or listing at the time you obtained it applies to that copy.</p>
+  <div class="notice-actions"><button id="termsClose" type="button">Close</button></div>
+  </div>
+</div>
+<script>
+// First-run notice (Jeff approved 29 Dec 2026): shown once, dismissible.
+// Same storage flag as the mobile launcher; the app list is never gated.
+const $=id=>document.getElementById(id);
+const FIRST_RUN_KEY="lena-office-first-run-seen";
+function firstRunSeen(){try{return localStorage.getItem(FIRST_RUN_KEY)==="1"}catch(e){return false}}
+function dismissFirstRun(){try{localStorage.setItem(FIRST_RUN_KEY,"1")}catch(e){}$("firstRun").classList.remove("open")}
+function showTerms(){$("terms").classList.add("open");$("termsClose").focus()}
+function closeTerms(){$("terms").classList.remove("open")}
+function initFirstRun(){
+  $("firstRunStart").onclick=dismissFirstRun;
+  $("firstRunTerms").onclick=showTerms;
+  $("aboutTerms").onclick=showTerms;
+  $("termsClose").onclick=closeTerms;
+  if(!firstRunSeen()){$("firstRun").classList.add("open");$("firstRunStart").focus()}
+}
+initFirstRun();
+</script></body></html>

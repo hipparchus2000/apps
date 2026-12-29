@@ -4788,6 +4788,10 @@ function readZipDirectory(bytes) {
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODS files are not supported');
         entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+        if (entry.name.length > 1024)
+            throw new Error('Corrupt zip central directory (entry name too long)');
+        if (entries.has(entry.name))
+            throw new Error('Corrupt zip file (duplicate entry ' + entry.name + ')');
         entries.set(entry.name, entry);
         off += 46 + nameLen + extraLen + commentLen;
     }
@@ -4813,9 +4817,31 @@ async function extractZipEntry(bytes, entry) {
             throw new Error('This browser cannot inflate compressed ODS entries ' +
                 '(no DecompressionStream) — try a current Chrome, Edge, Firefox or Safari');
         try {
+            /* Capped inflate: abort as soon as output passes the
+               declared size, so a zip bomb that lies about its
+               uncompressed size never expands fully in memory. */
             const stream = new Blob([comp]).stream()
                 .pipeThrough(new DecompressionStream('deflate-raw'));
-            data = new Uint8Array(await new Response(stream).arrayBuffer());
+            if (stream.getReader) {
+                const reader = stream.getReader();
+                const chunks = [];
+                let total = 0;
+                for (;;) {
+                    const res = await reader.read();
+                    if (res.done) break;
+                    total += res.value.length;
+                    if (total > entry.uncompSize) {
+                        await reader.cancel();
+                        throw new Error('expands beyond its declared size');
+                    }
+                    chunks.push(res.value);
+                }
+                data = new Uint8Array(total);
+                let pos = 0;
+                for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+            } else {
+                data = new Uint8Array(await new Response(stream).arrayBuffer());
+            }
         } catch (e) {
             throw new Error('Could not inflate ODS entry ' + entry.name + ': ' +
                 ((e && e.message) || e));
@@ -5446,9 +5472,11 @@ async function importODSBuffer(buffer, fileName) {
    shared/inline strings, numbers, booleans, formulas
    (shared formulas degraded to cached value). Native save
    stays .ods; .xlsx is Export/Import only. Cell styles,
-   conditional formats and native bar/line/pie charts cross
-   both ways within the app model (no borders/top-10 in the
-   model, so those drop on import and are counted).
+   conditional formats, native bar/line/pie charts, merges,
+   freeze panes, AutoFilter and named ranges cross both ways
+   within the app model; 1904-system dates import correctly.
+   No borders/top-10/data-validation/print-setup in the model,
+   so those drop on import and are counted in `dropped`.
    ============================================================ */
 const XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /* Bounds for untrusted .xlsx input (and sane export sizes). The
@@ -6056,11 +6084,70 @@ function buildXLSXEntries() {
         } else {
             drawingParts[si] = null;
         }
+        /* Merges, freeze panes and AutoFilter cross too (the model
+           has all three; earlier exports silently dropped them). */
+        const extras = sheetExtras(sheet);
+        const freeze = extras.freeze || { rows: 0, cols: 0 };
+        const freezeXml = (freeze.rows || freeze.cols)
+            ? '<sheetViews><sheetView workbookViewId="0">' +
+              '<pane' + (freeze.cols ? ' xSplit="' + freeze.cols + '"' : '') +
+              (freeze.rows ? ' ySplit="' + freeze.rows + '"' : '') +
+              ' topLeftCell="' + getCellRef(freeze.rows, freeze.cols) +
+              '" activePane="' + (freeze.rows && freeze.cols
+                  ? 'bottomRight' : freeze.rows ? 'bottomLeft' : 'topRight') +
+              '" state="frozen"/></sheetView></sheetViews>' : '';
+        const merges = (extras.merges || []).map(cleanBounds)
+            .filter(b => b && (b.endRow > b.startRow ||
+                               b.endCol > b.startCol));
+        const mergeXml = merges.length
+            ? '<mergeCells count="' + merges.length + '">' +
+              merges.map(b => '<mergeCell ref="' + xlsxRangeRef(
+                  b.startRow, b.startCol, b.endRow, b.endCol) + '"/>')
+                  .join('') + '</mergeCells>' : '';
+        let filterXml = '';
+        if (extras.filter && cleanBounds(extras.filter.range)) {
+            const r = cleanBounds(extras.filter.range);
+            const opMap = { '>': 'greaterThan', '<': 'lessThan',
+                '>=': 'greaterThanOrEqual', '<=': 'lessThanOrEqual',
+                '=': 'equal', '<>': 'notEqual' };
+            const colsXml = Object.keys(extras.filter.criteria || {})
+                .map(k => {
+                    const col = parseInt(k, 10);
+                    const crit = extras.filter.criteria[k];
+                    if (!isFinite(col) || col < r.startCol ||
+                            col > r.endCol || !crit) return '';
+                    if (crit.op === 'contains')
+                        return '<filterColumn colId="' + (col - r.startCol) +
+                            '"><customFilters><customFilter ' +
+                            'operator="equal" val="*' +
+                            xlsxEscAttr(String(crit.value)) +
+                            '*"/></customFilters></filterColumn>';
+                    if (!opMap[crit.op]) return '';
+                    return '<filterColumn colId="' + (col - r.startCol) +
+                        '"><customFilters><customFilter operator="' +
+                        opMap[crit.op] + '" val="' +
+                        xlsxEscAttr(String(crit.value)) +
+                        '"/></customFilters></filterColumn>';
+                }).join('');
+            filterXml = '<autoFilter ref="' + xlsxRangeRef(
+                r.startRow, r.startCol, r.endRow, r.endCol) + '">' +
+                colsXml + '</autoFilter>';
+        }
         return { xml: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
             '<dimension ref="' + xlsxRangeRef(0, 0, maxRow, maxCol) + '"/>' +
-            '<sheetData>' + rowsXml + '</sheetData>' + condXml +
+            freezeXml + (() => {
+                const cols = (sheet.colWidths || []).map((w, c) =>
+                    w && Math.round(w) !== DEFAULT_COL_WIDTH
+                        ? '<col min="' + (c + 1) + '" max="' + (c + 1) +
+                          '" width="' + Math.max(1,
+                              (Math.round(w) - 5) / 7).toFixed(2) +
+                          '" customWidth="1"/>' : '').join('');
+                return cols ? '<cols>' + cols + '</cols>' : '';
+            })() +
+            '<sheetData>' + rowsXml + '</sheetData>' + filterXml +
+            mergeXml + condXml +
             drawingXml + '</worksheet>',
             relsXml: sheetRelsXml };
     });
@@ -6119,12 +6206,42 @@ function buildXLSXEntries() {
                       xlsxRgbAttr(dxf.bg) + '"/></patternFill></fill>' : '') +
                   '</dxf>').join('') + '</dxfs>' : '') +
         '</styleSheet>';
+    const definedNamesXml = (() => {
+        const entries = [];
+        for (const name of Object.keys(namedRanges || {})) {
+            if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ||
+                    /^[A-Za-z]{1,3}[0-9]+$/.test(name)) continue;
+            const b = parseRangeString(namedRanges[name], sheets);
+            if (!b || b.sheetIndex < 0 || b.sheetIndex >= names.length)
+                continue;
+            entries.push('<definedName name="' + xlsxEscAttr(name, 255) +
+                '">' + xlsxEsc(xlsxAbsRangeRef(names[b.sheetIndex],
+                    b.startRow, b.startCol, b.endRow, b.endCol)) +
+                '</definedName>');
+            if (entries.length >= 1024) break;
+        }
+        /* Excel pairs <autoFilter> with a sheet-local
+           _FilterDatabase name; LibreOffice needs it to keep
+           the filter on rewrite (verified 29 Dec 2026). */
+        sheets.forEach((sheet, si) => {
+            const extras = sheetExtras(sheet);
+            if (!extras.filter || !cleanBounds(extras.filter.range))
+                return;
+            const r = cleanBounds(extras.filter.range);
+            entries.push('<definedName name="_xlnm._FilterDatabase" ' +
+                'localSheetId="' + si + '" hidden="1">' +
+                xlsxEsc(xlsxAbsRangeRef(names[si], r.startRow,
+                    r.startCol, r.endRow, r.endCol)) + '</definedName>');
+        });
+        return entries.length
+            ? '<definedNames>' + entries.join('') + '</definedNames>' : '';
+    })();
     const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
         names.map((n, i) => '<sheet name="' + xlsxEscAttr(n, 31) +
             '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) +
-            '"/>').join('') + '</sheets></workbook>';
+            '"/>').join('') + '</sheets>' + definedNamesXml + '</workbook>';
     const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         names.map((n, i) => '<Relationship Id="rId' + (i + 1) +
@@ -6181,32 +6298,100 @@ function exportXLSX() {
 function xlsxUnescape(s) {
     return String(s).replace(/&#x([0-9a-fA-F]+);/g, (m, h) => {
             const cp = parseInt(h, 16);
-            return cp <= 0x10FFFF ? String.fromCodePoint(cp) : '\uFFFD';
+            return cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)
+                ? String.fromCodePoint(cp) : '\uFFFD';
         })
         .replace(/&#(\d+);/g, (m, d) => {
             const cp = parseInt(d, 10);
-            return cp <= 0x10FFFF ? String.fromCodePoint(cp) : '\uFFFD';
+            return cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)
+                ? String.fromCodePoint(cp) : '\uFFFD';
         })
         .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
         .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
+const xlsxAttrCache = new Map();
 function xlsxAttr(tag, name) {
     if (!tag) return null;
-    const m = String(tag).match(new RegExp(
-        '\\b' + name.replace(/:/g, '\\:') +
-        '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')'));
+    let re = xlsxAttrCache.get(name);
+    if (!re) {
+        re = new RegExp('\\b' + name.replace(/:/g, '\\:') +
+            '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')');
+        xlsxAttrCache.set(name, re);
+    }
+    const m = String(tag).match(re);
     return m ? xlsxUnescape(m[1] !== undefined ? m[1] : m[2]) : null;
 }
 /* Elements with a local name (any prefix): [{attrs, inner}].
    Non-greedy, so same-name nesting is not supported; the parts we
    parse (fonts, xfs, cfRules, series...) do not nest same-name. */
-function xlsxEls(xml, local) {
+const xlsxElsCache = new Map();
+function xlsxEls(xml, local, limit) {
     if (!xml) return [];
-    const re = new RegExp('<(?:[A-Za-z_][\\w.-]*:)?' + local +
-        '(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:[A-Za-z_][\\w.-]*:)?' +
-        local + '\\s*>)', 'g');
-    return [...String(xml).matchAll(re)].map(m =>
-        ({ attrs: m[1] || '', inner: m[2] || '' }));
+    let re = xlsxElsCache.get(local);
+    if (!re) {
+        re = new RegExp('<(?:[A-Za-z_][\\w.-]*:)?' + local +
+            '(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:[A-Za-z_][\\w.-]*:)?' +
+            local + '\\s*>)', 'g');
+        xlsxElsCache.set(local, re);
+    }
+    re.lastIndex = 0;
+    const out = [];
+    let m;
+    while ((m = re.exec(String(xml))) !== null) {
+        out.push({ attrs: m[1] || '', inner: m[2] || '' });
+        if (limit && out.length >= limit) break;
+        if (m[0].length === 0) re.lastIndex++;
+    }
+    return out;
+}
+/* Linear tag-balance guard: the regex element scanners are
+   quadratic on thousands of unclosed tags (crafted <c><c><c>...
+   with no closes), so reject a part with an implausible unclosed
+   excess before scanning it. Valid OOXML is balanced; 128 of
+   slack absorbs minor malformation. */
+function xlsxUnclosedTag(xml) {
+    const counts = new Map();
+    let i = 0, lt;
+    while ((lt = xml.indexOf('<', i)) >= 0) {
+        if (xml.startsWith('<!--', lt)) {
+            const e = xml.indexOf('-->', lt + 4);
+            i = e < 0 ? xml.length : e + 3;
+            continue;
+        }
+        if (xml.startsWith('<![CDATA[', lt)) {
+            const e = xml.indexOf(']]>', lt + 9);
+            i = e < 0 ? xml.length : e + 3;
+            continue;
+        }
+        const c1 = xml[lt + 1];
+        if (c1 === '?' || c1 === '!') {
+            const e = xml.indexOf('>', lt + 2);
+            i = e < 0 ? xml.length : e + 1;
+            continue;
+        }
+        const closing = c1 === '/';
+        const nameStart = lt + (closing ? 2 : 1);
+        const c0 = xml[nameStart];
+        if (!c0 || !/[A-Za-z_]/.test(c0)) { i = lt + 1; continue; }
+        let j = nameStart;
+        while (j < xml.length && /[\w:.-]/.test(xml[j])) j++;
+        const name = xml.slice(nameStart, j);
+        const local = name.slice(name.lastIndexOf(':') + 1);
+        let quote = null, k = j;
+        while (k < xml.length) {
+            const ch = xml[k];
+            if (quote) { if (ch === quote) quote = null; }
+            else if (ch === '"' || ch === "'") quote = ch;
+            else if (ch === '>') break;
+            k++;
+        }
+        if (closing) counts.set(local, (counts.get(local) || 0) - 1);
+        else if (xml[k - 1] !== '/')
+            counts.set(local, (counts.get(local) || 0) + 1);
+        i = k + 1;
+    }
+    for (const [local, n] of counts) if (n > 128) return local;
+    return null;
 }
 function xlsxSection(xml, local) {
     const els = xlsxEls(xml, local);
@@ -6227,7 +6412,9 @@ function xlsxChildFlag(inner, local) {
 function xlsxParseRels(relsXml, baseDir) {
     const map = new Map();
     if (!relsXml) return map;
+    let relCount = 0;
     for (const m of relsXml.matchAll(/<Relationship\b[^>]*>/g)) {
+        if (++relCount > 10000) break;
         const id = xlsxAttr(m[0], 'Id');
         const target = xlsxAttr(m[0], 'Target');
         if (!id || !target) continue;
@@ -6274,7 +6461,8 @@ function xlsxParseStyles(stylesXml) {
     };
     const numFmts = {};
     for (const el of capCheck(xlsxEls(
-            xlsxSection(stylesXml, 'numFmts') || '', 'numFmt'), 'numFmts')) {
+            xlsxSection(stylesXml, 'numFmts') || '', 'numFmt',
+            XLSX_CAPS.styleParts + 1), 'numFmts')) {
         const id = parseInt(xlsxAttr(el.attrs, 'numFmtId'), 10);
         const fmt = xlsxImportNumFmt(xlsxAttr(el.attrs, 'formatCode'));
         if (isFinite(id) && fmt) numFmts[id] = fmt;
@@ -6293,10 +6481,12 @@ function xlsxParseStyles(stylesXml) {
         return font;
     };
     const fonts = capCheck(xlsxEls(
-        xlsxSection(stylesXml, 'fonts') || '', 'font'), 'fonts')
+        xlsxSection(stylesXml, 'fonts') || '', 'font',
+        XLSX_CAPS.styleParts + 1), 'fonts')
         .map(el => parseFont(el.inner));
     const fills = capCheck(xlsxEls(
-        xlsxSection(stylesXml, 'fills') || '', 'fill'), 'fills')
+        xlsxSection(stylesXml, 'fills') || '', 'fill',
+        XLSX_CAPS.styleParts + 1), 'fills')
         .map(el => {
             const pattern = xlsxEls(el.inner, 'patternFill')[0];
             if (!pattern) return null;
@@ -6308,7 +6498,8 @@ function xlsxParseStyles(stylesXml) {
                    (bg && xlsxParseColorAttrs(bg.attrs)) || null;
         });
     const parseXfs = (section) => capCheck(xlsxEls(
-        xlsxSection(stylesXml, section) || '', 'xf'), section)
+        xlsxSection(stylesXml, section) || '', 'xf',
+        XLSX_CAPS.styleParts + 1), section)
         .map(el => ({
             numFmtId: parseInt(xlsxAttr(el.attrs, 'numFmtId'), 10) || 0,
             fontId: parseInt(xlsxAttr(el.attrs, 'fontId'), 10) || 0,
@@ -6379,7 +6570,8 @@ function xlsxParseStyles(stylesXml) {
     };
     const xfCache = new Map();
     const dxfs = capCheck(xlsxEls(
-        xlsxSection(stylesXml, 'dxfs') || '', 'dxf'), 'dxfs')
+        xlsxSection(stylesXml, 'dxfs') || '', 'dxf',
+        XLSX_CAPS.styleParts + 1), 'dxfs')
         .map(el => {
             const style = {};
             const font = xlsxEls(el.inner, 'font')[0];
@@ -6534,7 +6726,9 @@ function xlsxParseCondFormats(sheetXml, styles, stats) {
             }
         }
     };
-    for (const block of xlsxEls(sheetXml, 'conditionalFormatting')) {
+    const condBlocks = xlsxEls(sheetXml, 'conditionalFormatting', 1024);
+    if (condBlocks.length >= 1024) stats.condDropped++;
+    for (const block of condBlocks) {
         /* The x14 extension form carries its sqref in a child. */
         let sqref = xlsxAttr(block.attrs, 'sqref');
         if (!sqref) {
@@ -6577,7 +6771,7 @@ function xlsxParseChartRef(ref) {
 }
 function xlsxChartCachePoints(sectionXml) {
     if (!sectionXml) return [];
-    return xlsxEls(sectionXml, 'pt')
+    return xlsxEls(sectionXml, 'pt', XLSX_CAPS.chartPoints)
         .map(el => ({ idx: parseInt(xlsxAttr(el.attrs, 'idx'), 10),
                       v: xlsxUnescape(
                           (xlsxEls(el.inner, 'v')[0] || {}).inner || '') }))
@@ -6588,8 +6782,11 @@ function xlsxChartCachePoints(sectionXml) {
    single-series). Range-linked where the references land inside
    the grid, otherwise a snapshot from the cached points. */
 function xlsxParseChartPart(chartXml, ownerName, sheetNames, stats) {
+    /* Prefix-agnostic: openpyxl writes chart parts in the default
+       namespace (<barChart>), Excel/LibreOffice use <c:barChart>. */
     const typeAt = ['barChart', 'lineChart', 'pieChart']
-        .map(tag => ({ tag, at: chartXml.indexOf('<c:' + tag) }))
+        .map(tag => ({ tag, at: chartXml.search(new RegExp(
+            '<(?:[A-Za-z_][\\w.-]*:)?' + tag + '(?=[\\s/>])')) }))
         .filter(entry => entry.at !== -1)
         .sort((a, b) => a.at - b.at)[0];
     if (!typeAt) { stats.chartsDropped++; return []; }
@@ -6606,8 +6803,7 @@ function xlsxParseChartPart(chartXml, ownerName, sheetNames, stats) {
         }
     }
     title = xlsxCleanText(title, 512);
-    const seriesEls = xlsxEls(chartXml, 'ser')
-        .slice(0, XLSX_CAPS.seriesPerChart);
+    const seriesEls = xlsxEls(chartXml, 'ser', XLSX_CAPS.seriesPerChart);
     const charts = [];
     seriesEls.forEach((ser, seriesIndex) => {
         const catXml = xlsxSection(ser.inner, 'cat');
@@ -6694,9 +6890,13 @@ async function parseXLSX(buffer) {
         if (totalBytes > XLSX_CAPS.totalBytes)
             throw new Error('XLSX file expands to too much data');
         const xml = dec.decode(await extractZipEntry(bytes, entry));
-        if (/<!DOCTYPE[^>]*(\[|ENTITY)/i.test(xml))
+        if (/<!DOCTYPE/i.test(xml))
             throw new Error('XLSX part ' + name +
                 ' has a DOCTYPE/entity declaration');
+        const unclosed = xlsxUnclosedTag(xml);
+        if (unclosed)
+            throw new Error('XLSX part ' + name +
+                ' has too many unclosed <' + unclosed + '> elements');
         return xml;
     };
     const workbookXml = await read('xl/workbook.xml');
@@ -6706,23 +6906,63 @@ async function parseXLSX(buffer) {
     let stylesPart = 'xl/styles.xml';
     for (const rel of wbRels.values())
         if (/\/styles$/.test(rel.type)) stylesPart = rel.target;
-    const styles = xlsxParseStyles(await read(stylesPart));
+    const stylesXmlText = await read(stylesPart);
+    const styles = xlsxParseStyles(stylesXmlText);
     let sharedPart = 'xl/sharedStrings.xml';
     for (const rel of wbRels.values())
         if (/\/sharedStrings$/.test(rel.type)) sharedPart = rel.target;
     let shared = [];
     const sharedXml = await read(sharedPart);
     if (sharedXml) {
-        shared = xlsxEls(sharedXml, 'si').map(si =>
-            xlsxEls(si.inner, 't')
-                .map(t => xlsxUnescape(t.inner)).join(''));
+        const siEls = xlsxEls(sharedXml, 'si',
+            XLSX_CAPS.sharedStrings + 1);
+        if (siEls.length > XLSX_CAPS.sharedStrings)
+            throw new Error('XLSX file has too many shared strings');
+        shared = siEls.map(si => {
+            /* Rich-text runs keep their text; run formatting has
+               no model field and is counted when a cell uses it. */
+            const rich = /<(?:[A-Za-z_][\w.-]*:)?rPr(?=[\s/>])/
+                .test(si.inner);
+            return { text: xlsxEls(si.inner, 't')
+                .map(t => xlsxUnescape(t.inner)).join(''), rich };
+        });
         if (shared.length > XLSX_CAPS.sharedStrings)
             throw new Error('XLSX file has too many shared strings');
     }
-    const sheetTags = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)];
+    const sheetTags = [];
+    for (const m of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
+        sheetTags.push(m);
+        if (sheetTags.length > XLSX_CAPS.sheets) break;
+    }
     if (!sheetTags.length) throw new Error('XLSX workbook contains no sheets');
     const stats = { truncated: sheetTags.length > XLSX_CAPS.sheets,
-                    condDropped: 0, chartsDropped: 0 };
+                    condDropped: 0, chartsDropped: 0,
+                    dataValidations: 0, printSetup: 0, arrayFormulas: 0,
+                    externalLinks: 0, richText: 0, borders: 0,
+                    comments: 0, hyperlinks: 0, images: 0 };
+    /* Borders/comments/hyperlinks/images have no model field:
+       count them so the import report never drops them silently.
+       (Corpus check-ooxml-corpus.mjs found all four silent.) */
+    if (stylesXmlText)
+        stats.borders = xlsxEls(
+            xlsxSection(stylesXmlText, 'borders') || '', 'border')
+            .filter(b => /style\s*=/.test(b.inner)).length;
+    for (const partName of entries.keys()) {
+        if (/^xl\/media\//.test(partName)) stats.images++;
+        if (/^xl\/(comments\d*|comments\/comment\d+|threadedComments\/threadedComment\d+)\.xml$/.test(partName)) {
+            const commentsXml = await read(partName);
+            if (commentsXml)
+                stats.comments += xlsxEls(commentsXml, 'comment').length +
+                    xlsxEls(commentsXml, 'threadedComment').length;
+        }
+    }
+    /* 1904 date system (old Mac workbooks): serials run 1462
+       behind the 1900 system this app stores. */
+    const wbPr = xlsxEls(workbookXml, 'workbookPr')[0];
+    const date1904 = wbPr &&
+        xlsxFlag(wbPr.attrs, 'date1904') === true;
+    stats.externalLinks +=
+        xlsxEls(workbookXml, 'externalReference').length;
     let untranslated = 0, chartCount = 0, condCount = 0;
     const sheetNames = sheetTags.slice(0, XLSX_CAPS.sheets)
         .map((tag, i) => xlsxAttr(tag[0], 'name') || ('Sheet' + (i + 1)));
@@ -6737,8 +6977,10 @@ async function parseXLSX(buffer) {
         if (!xml) throw new Error('XLSX sheet ' + name +
             ' is missing (' + target + ')');
         const outCells = {};
+        let cellsScanned = 0;
         for (const cm of xml.matchAll(
                 /<c(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+            if (++cellsScanned > 250000) { stats.truncated = true; break; }
             const attrs = cm[1] || '';
             const inner = cm[2] || '';
             const pos = xlsxRefPos(xlsxAttr(attrs, 'r'));
@@ -6766,7 +7008,13 @@ async function parseXLSX(buffer) {
             const formula = fEl ? xlsxUnescape(fEl.inner).trim() : '';
             if (formula) {
                 /* Shared-formula masters carry the formula; followers
-                   (empty <f t="shared"/>) degrade to cached values. */
+                   (empty <f t="shared"/>) degrade to cached values.
+                   Array formulas keep their text as a plain formula
+                   (no array semantics in the model) and external-book
+                   references cannot resolve; both are counted. */
+                if (fEl && xlsxAttr(fEl.attrs, 't') === 'array')
+                    stats.arrayFormulas++;
+                if (/\[\d+\]/.test(formula)) stats.externalLinks++;
                 value = '=' + formula.replace(/_xlfn\./g, '');
             } else if (t === 's') {
                 const index = parseInt(v, 10);
@@ -6775,10 +7023,13 @@ async function parseXLSX(buffer) {
                     throw new Error('XLSX cell ' +
                         getCellRef(pos.row, pos.col) +
                         ' references missing shared string ' + v);
-                value = shared[index];
+                value = shared[index].text;
+                if (shared[index].rich) stats.richText++;
             } else if (t === 'inlineStr') {
                 value = xlsxEls(inner, 't')
                     .map(x => xlsxUnescape(x.inner)).join('');
+                if (/<(?:[A-Za-z_][\w.-]*:)?rPr(?=[\s/>])/.test(inner))
+                    stats.richText++;
             } else if (t === 'b') {
                 value = (v === '1' || /^true$/i.test(v || ''))
                     ? 'TRUE' : 'FALSE';
@@ -6797,7 +7048,7 @@ async function parseXLSX(buffer) {
                 isDateFormat(format.numberFormat) &&
                 /(yyyy|yy|dd)/.test(format.numberFormat) &&
                 /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value.trim())) {
-                const serial = parseFloat(value);
+                const serial = parseFloat(value) + (date1904 ? 1462 : 0);
                 if (serial >= 1 && serial <= 2958465) {
                     const p = serialToParts(serial);
                     const pad = n => String(n).padStart(2, '0');
@@ -6811,6 +7062,92 @@ async function parseXLSX(buffer) {
             if (value !== '' || Object.keys(format).length)
                 outCells[getCellRef(pos.row, pos.col)] = { value, format };
         }
+        /* Merges, freeze panes, AutoFilter: model features, kept.
+           Data validation and print setup have no model field:
+           counted as dropped, never silently swallowed. */
+        const merges = [];
+        for (const mc of xlsxEls(xml, 'mergeCell', 4096)) {
+            const ref = xlsxAttr(mc.attrs, 'ref') || '';
+            const ends = ref.split(':').map(xlsxRefPos);
+            if (!ends[0]) continue;
+            const b = ends[1] || ends[0];
+            const bounds = { startRow: Math.min(ends[0].row, b.row),
+                endRow: Math.max(ends[0].row, b.row),
+                startCol: Math.min(ends[0].col, b.col),
+                endCol: Math.max(ends[0].col, b.col) };
+            if (bounds.startRow >= ROWS || bounds.startCol >= COLS ||
+                    merges.length >= 1024) {
+                stats.truncated = true;
+                continue;
+            }
+            if (bounds.endRow >= ROWS || bounds.endCol >= COLS)
+                stats.truncated = true;
+            merges.push(cleanBounds(bounds));
+        }
+        let freeze = { rows: 0, cols: 0 };
+        const pane = xlsxEls(xml, 'pane')[0];
+        if (pane && /frozen/i.test(xlsxAttr(pane.attrs, 'state') || '')) {
+            freeze = {
+                rows: Math.max(0, Math.min(ROWS - 1,
+                    parseInt(xlsxAttr(pane.attrs, 'ySplit'), 10) || 0)),
+                cols: Math.max(0, Math.min(COLS - 1,
+                    parseInt(xlsxAttr(pane.attrs, 'xSplit'), 10) || 0)) };
+        }
+        let filter = null;
+        const autoFilter = xlsxEls(xml, 'autoFilter')[0];
+        if (autoFilter) {
+            const ref = xlsxAttr(autoFilter.attrs, 'ref') || '';
+            const ends = ref.split(':').map(xlsxRefPos);
+            if (ends[0]) {
+                const b = ends[1] || ends[0];
+                const range = cleanBounds({
+                    startRow: Math.min(ends[0].row, b.row),
+                    endRow: Math.max(ends[0].row, b.row),
+                    startCol: Math.min(ends[0].col, b.col),
+                    endCol: Math.max(ends[0].col, b.col) });
+                const criteria = {};
+                const opMap = { greaterThan: '>', lessThan: '<',
+                    greaterThanOrEqual: '>=', lessThanOrEqual: '<=',
+                    equal: '=', notEqual: '<>' };
+                for (const fc of xlsxEls(autoFilter.inner, 'filterColumn')) {
+                    const colId = parseInt(xlsxAttr(fc.attrs, 'colId'), 10);
+                    const custom = xlsxEls(fc.inner, 'customFilter')[0];
+                    if (!isFinite(colId) || !custom) continue;
+                    const op = opMap[xlsxAttr(custom.attrs, 'operator') ||
+                                       'equal'];
+                    const val = xlsxAttr(custom.attrs, 'val') || '';
+                    if (!op) continue;
+                    if (op === '=' && /^\*.*\*$/.test(val) &&
+                            val.length > 2) {
+                        criteria[range.startCol + colId] =
+                            { op: 'contains', value: val.slice(1, -1) };
+                    } else {
+                        criteria[range.startCol + colId] = { op,
+                            value: isFinite(Number(val)) && val !== ''
+                                ? Number(val) : val };
+                    }
+                }
+                filter = { range, criteria };
+            }
+        }
+        stats.dataValidations += xlsxEls(xml, 'dataValidation').length;
+        stats.hyperlinks += xlsxEls(xml, 'hyperlink').length;
+        /* Column widths: Excel width units (~characters of the
+           default font) <-> model pixels. */
+        const colWidths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
+        for (const colEl of xlsxEls(xml, 'col')) {
+            const min = parseInt(xlsxAttr(colEl.attrs, 'min'), 10);
+            const max = parseInt(xlsxAttr(colEl.attrs, 'max'), 10);
+            const width = parseFloat(xlsxAttr(colEl.attrs, 'width'));
+            if (!isFinite(min) || !isFinite(width)) continue;
+            const px = Math.max(30, Math.min(600,
+                Math.round(width * 7 + 5)));
+            for (let c = min - 1; c <= Math.min((isFinite(max) ? max : min) - 1, COLS - 1); c++)
+                if (c >= 0) colWidths[c] = px;
+        }
+        for (const tag of ['pageSetup', 'printOptions', 'headerFooter',
+                           'pageMargins'])
+            if (xlsxEls(xml, tag).length) stats.printSetup++;
         const condFormats = xlsxParseCondFormats(xml, styles, stats);
         condCount += condFormats.length;
         /* Charts via sheet -> drawing -> chart relationships. A
@@ -6850,19 +7187,51 @@ async function parseXLSX(buffer) {
         }
         chartCount += sheetCharts.length;
         sheetsOut.push({ name, cells: outCells, charts: sheetCharts,
-            colWidths: new Array(COLS).fill(DEFAULT_COL_WIDTH),
-            merges: [], condFormats });
+            colWidths, merges, freeze, filter, condFormats });
+    }
+    /* Defined names: workbook-level ranges the model can hold.
+       Built-ins (_xlnm.Print_Area etc.) and sheet-local names
+       have no model field; print ones count as print setup. */
+    const namedRangesOut = {};
+    for (const dn of xlsxEls(workbookXml, 'definedName')) {
+        const name = (xlsxAttr(dn.attrs, 'name') || '').trim();
+        const local = xlsxAttr(dn.attrs, 'localSheetId');
+        if (/^_xlnm\./i.test(name)) {
+            if (/print/i.test(name)) stats.printSetup++;
+            continue;
+        }
+        if (local !== null || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+                /^[A-Za-z]{1,3}[0-9]+$/i.test(name) ||
+                Object.keys(namedRangesOut).length >= 1024) continue;
+        const target = xlsxUnescape(dn.inner).trim().replace(/\$/g, '');
+        const b = parseRangeString(target,
+            sheetNames.map(n => ({ name: n })));
+        if (!b || b.sheetIndex < 0) continue;
+        namedRangesOut[name.toUpperCase()] = normalizeRangeString(
+            qualifySheetName(sheetNames[b.sheetIndex]) + '!' +
+            getCellRef(b.startRow, b.startCol) + ':' +
+            getCellRef(b.endRow, b.endCol));
     }
     return { sheets: sheetsOut, sheetCount: sheetsOut.length,
              chartCount, condCount, truncated: stats.truncated,
-             untranslated, namedRanges: {},
+             untranslated, namedRanges: namedRangesOut,
              dropped: { charts: stats.chartsDropped,
-                        condFormats: stats.condDropped } };
+                        condFormats: stats.condDropped,
+                        dataValidations: stats.dataValidations,
+                        printSetup: stats.printSetup,
+                        arrayFormulas: stats.arrayFormulas,
+                        externalLinks: stats.externalLinks,
+                        richText: stats.richText,
+                        borders: stats.borders,
+                        comments: stats.comments,
+                        hyperlinks: stats.hyperlinks,
+                        images: stats.images } };
 }
 async function importXLSXBuffer(buffer, fileName) {
     const parsed = await parseXLSX(buffer);
     pushUndo();
-    loadStateData({ sheets: parsed.sheets, namedRanges: {}, activeSheet: 0,
+    loadStateData({ sheets: parsed.sheets,
+                    namedRanges: parsed.namedRanges || {}, activeSheet: 0,
                     fileName: fileName ? nativeFileName(fileName) : null });
     markDirty();
     selectCell(0, 0, false);
@@ -6879,6 +7248,34 @@ async function importXLSXBuffer(buffer, fileName) {
         notes.push('dropped ' + parsed.dropped.charts + ' unsupported ' +
             'chart(s), ' + parsed.dropped.condFormats +
             ' unsupported conditional format(s)');
+    if (parsed.dropped) {
+        const d = parsed.dropped;
+        if (d.dataValidations)
+            notes.push('dropped ' + d.dataValidations +
+                ' data validation rule(s)');
+        if (d.printSetup)
+            notes.push('print setup not imported');
+        if (d.arrayFormulas)
+            notes.push(d.arrayFormulas +
+                ' array formula(s) kept as plain formulas');
+        if (d.externalLinks)
+            notes.push(d.externalLinks +
+                ' external link(s) cannot resolve');
+        if (d.richText)
+            notes.push(d.richText +
+                ' rich-text cell(s) flattened to plain text');
+        if (d.borders)
+            notes.push('cell borders not imported');
+        if (d.comments)
+            notes.push('dropped ' + d.comments + ' cell comment(s)');
+        if (d.hyperlinks)
+            notes.push('dropped ' + d.hyperlinks +
+                ' cell hyperlink target(s) (text kept)');
+        if (d.images)
+            notes.push('dropped ' + d.images + ' embedded image(s)');
+    }
+    const nameCount = Object.keys(parsed.namedRanges || {}).length;
+    if (nameCount) notes.push(nameCount + ' named range(s)');
     setStatus('Imported ' + (fileName || 'XLSX file') +
         (notes.length ? ' (' + notes.join('; ') + ')' : ''));
     return parsed;
