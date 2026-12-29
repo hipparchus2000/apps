@@ -40,8 +40,10 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;te
 <div class="row"><span class="name">F64 out-of-order</span><span class="tag ok">Device-ready</span>
 <span class="meta">64-bit VHDL · Tang Mega 138K · 3.125 MHz (Fmax 5.080) · logic 66%</span>
 <a class="dl" href="https://github.com/hipparchus2000/f64/releases/tag/f64-ooo-nohdmi-2026-12-29"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a>
-<a class="dl" href="https://github.com/hipparchus2000/LenaOS/releases/tag/v1.02-beta"><svg class="ic"><use href="#i-sd"/></svg>LenaOS 1.02 beta</a>
-<span class="meta">golden model, not an SD image · DOS, FreeRTOS: simulation only</span> <details class="q"><summary aria-label="How was FreeRTOS ported without a C compiler?">?</summary><span class="pop">No native C compiler yet. FreeRTOS+lwIP compiled with clang for RISC-V, then translated to F64 by rv2f64.py. Emulation only, Ethernet RX unverified.</span></details></div>
+<a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/lenaos-f64-sd.img.xz"><svg class="ic"><use href="#i-sd"/></svg>LenaOS</a>
+<a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/f64-dos-sd.img"><svg class="ic"><use href="#i-sd"/></svg>DOS</a>
+<a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/f64-freertos-sd.img"><svg class="ic"><use href="#i-sd"/></svg>FreeRTOS</a>
+<span class="meta">SD images, emulator-verified, hardware-untested</span> <details class="q"><summary aria-label="How was FreeRTOS ported without a C compiler?">?</summary><span class="pop">No native C compiler yet. FreeRTOS+lwIP compiled with clang for RISC-V, then translated to F64 by rv2f64.py. Emulation only, Ethernet RX unverified.</span></details></div>
 <div class="row"><span class="name">F64 in-order</span><span class="tag wip">In progress</span>
 <span class="meta">Tang Mega 138K · Fmax 23.604, ~20 MHz derate running</span></div>
 <div class="row"><span class="name">F00</span><span class="tag wip">Released, warnings uncaptured</span>
