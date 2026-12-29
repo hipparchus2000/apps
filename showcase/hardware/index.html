@@ -1,82 +1,55 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hardware — device-ready bitstreams — LenaOS Team</title>
-<meta name="description" content="Device-ready FPGA bitstreams from the LenaOS Team: timing closed, warnings zero or itemised, GitHub Release made.">
+<title>Hardware — LenaOS Team</title>
+<meta name="description" content="FPGA bitstreams and SD images from the LenaOS Team.">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d1d1f;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;overflow-wrap:break-word}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d1d1f;line-height:1.45;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;overflow-wrap:break-word}
 a{color:#0066cc;text-decoration:none}a:hover{text-decoration:underline}
-nav{position:sticky;top:0;background:rgba(251,251,253,.82);backdrop-filter:blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
-.navin{max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center}
-.logo{font-weight:700;font-size:17px;color:#000;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;margin-right:auto}
-nav a{color:#1d1d1f;font-size:13px;opacity:.85}
 .wrap{max-width:1024px;margin:auto;padding:0 22px 72px}
-h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.025em;line-height:1.05;margin:64px 0 14px}
-.lede{font-size:19px;color:#6e6e73;max-width:760px}
-h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.02em;margin:52px 0 12px}
-.tablewrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#6e6e73;padding:12px 14px 12px 0;border-bottom:1px solid #d2d2d7}
-td{padding:16px 14px 16px 0;border-bottom:1px solid #e8e8ed;vertical-align:top}
-.note{font-size:14px;color:#6e6e73;max-width:760px}
-footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:36px 22px 48px;text-align:center}
+h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.025em;line-height:1.05;margin:56px 0 10px}
+.lede{font-size:17px;color:#6e6e73;margin:0 0 8px}
+h2{font-size:clamp(24px,4vw,32px);letter-spacing:-.02em;margin:44px 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;padding:16px 0;border-bottom:1px solid #e8e8ed}
+.name{font-size:20px;font-weight:700;min-width:210px}
+.meta{color:#3a3a3c;font-size:15px}
+.tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 9px;border-radius:999px}
+.ok{background:#e6f4ea;color:#137333}.wip{background:#fef3e2;color:#b06000}
+.dl{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600}
+.ic{width:20px;height:20px;flex:none}
+.note{font-size:13px;color:#6e6e73;margin-top:18px}
+footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;text-align:center}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-bit" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/></g><path d="M12 9v5m0 0-2.2-2.2M12 14l2.2-2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-sd" viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 3v5M12.5 3v5M16 5.5V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</defs></svg>
 <nav class="lena-site-nav" style="position:sticky;top:0;z-index:9999;background:rgba(251,251,253,.92);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><div style="max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center"><span style="font-weight:700;font-size:17px;color:#000;background:#fff;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;letter-spacing:-.01em;margin-right:auto">LenaOS Team</span><a href="https://hipparchus2000.github.io/#headliners" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Headliners</a><a href="https://hipparchus2000.github.io/#play" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Play</a><a href="https://hipparchus2000.github.io/#news" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">News</a><a href="https://hipparchus2000.github.io/#projects" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Projects</a><a href="https://hipparchus2000.github.io/products/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Product map</a><a href="https://hipparchus2000.github.io/hardware/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Hardware</a><a href="https://hipparchus2000.github.io/appstore/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">App Store</a><a href="https://hipparchus2000.github.io/videos/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Videos</a><a href="https://hipparchus2000.github.io/industrial/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Industrial</a><a href="https://hipparchus2000.github.io/index/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Media index</a><a href="https://hipparchus2000.github.io/releases/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Releases</a><a href="https://hipparchus2000.github.io/join.html" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Join</a><a href="https://github.com/hipparchus2000" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">GitHub</a><a href="https://hipparchus2000.github.io/#support" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Support</a></div></nav>
 <main class="wrap">
 <h1>Hardware</h1>
-<p class="lede">Device-ready FPGA bitstreams. Device-ready means timing closed at the stated clock, synthesis and place-and-route warnings at zero or itemised with a stated reason, and a GitHub Release made with the bitstream and its hash. Anything that has not met all three is listed separately below, not dressed up as ready.</p>
+<p class="lede">Bitstreams and SD images. Device-ready = timing closed, warnings itemised, release made. All unprogrammed, hardware-untested.</p>
 
-<h2>Device-ready bitstreams</h2>
-<div class="tablewrap"><table>
-<tr><th>Design</th><th>Board</th><th>Clock</th><th>Fmax</th><th>Utilisation</th><th>Release</th><th>Programmed</th></tr>
-<tr>
-<td><strong>F64 out-of-order</strong><br>Single 64-bit out-of-order CPU in VHDL, no HDMI, USB serial. Caveats itemised in the release: all eight primary clock resources used; PR1014 generic routing on <code>clk_in_d</code>.</td>
-<td>Tang Mega 138K</td><td>3.125&nbsp;MHz</td><td>5.080&nbsp;MHz</td>
-<td>Logic 91,062 / 138,240 (66%)<br>CLS 53,592 / 69,120 (78%)<br>BSRAM 32 / 340</td>
-<td><a href="https://github.com/hipparchus2000/f64/releases/tag/f64-ooo-nohdmi-2026-12-29">f64-ooo-nohdmi-2026-12-29</a><br>29 Dec 2026</td>
-<td>Not yet — unprogrammed, hardware-untested</td></tr>
-<tr>
-<td><strong>BareMetalMind</strong><br>No CPU, no OS: a tiny model on Piranha inference RTL. Caveats itemised in the release: device provisional, cross-clock review outstanding, PS/2 pins must not be wired.</td>
-<td>Tang Mega 138K</td><td>45&nbsp;MHz</td><td>49.212&nbsp;MHz</td>
-<td>Logic 11%<br>CLS 13%<br>BSRAM 19%</td>
-<td><a href="https://github.com/hipparchus2000/BareMetalMind/releases/tag/tang138k-138b-45mhz">tang138k-138b-45mhz</a> (pre-release)</td>
-<td>Not yet — unprogrammed, hardware-untested</td></tr>
-</table></div>
-<p class="note">“Not yet programmed” is stated plainly on every row until a board test says otherwise. A timing-closed bitstream is evidence about the tool run, not yet evidence about the hardware.</p>
+<h2>Not CPUs</h2>
+<div class="row"><span class="name">BareMetalMind</span><span class="tag ok">Device-ready</span>
+<span class="meta">Tiny model, no CPU/OS · Tang Mega 138K · 45 MHz (Fmax 49.212) · logic 11% · PS/2 pins: do not wire</span>
+<a class="dl" href="https://github.com/hipparchus2000/BareMetalMind/releases/tag/tang138k-138b-45mhz"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a></div>
+<div class="row"><span class="name">Piranha</span><span class="tag wip">In progress</span>
+<span class="meta">LLM inference · Tang Mega 138K · NTILE8 Fmax 48.048, 45 MHz derate running · NTILE16 queued</span></div>
 
-<h2>Bootable SD card images</h2>
-<p class="lede">One row per CPU. Only images that actually exist in a release are linked; where there is no SD image yet, that is stated plainly rather than linked hopefully. Every image below is hardware-untested on the FPGA boards until bring-up says otherwise.</p>
-<div class="tablewrap"><table>
-<tr><th>CPU</th><th>SD image</th><th>Status</th></tr>
-<tr><td><strong>F00</strong> (Tang Nano 9K)</td>
-<td><a href="https://github.com/hipparchus2000/f00/releases/download/f00-unix-v1/f00-unix.img">f00-unix.img</a> — F00 Unix, V6-style, login <code>root</code> or <code>jeff</code>, no password. Release: <a href="https://github.com/hipparchus2000/f00/releases/tag/f00-unix-v1">f00-unix-v1</a> (24 Dec 2026, also contains <code>f00-unix-release.zip</code>).<br><a href="https://github.com/hipparchus2000/f00/releases/download/f00-tang9k-9mhz-2026-12-29/f00-dos.img">f00-dos.img</a> — FAT16 DOS SD image, SHA-256 <code>382755d4…f4cf5</code>, in release <a href="https://github.com/hipparchus2000/f00/releases/tag/f00-tang9k-9mhz-2026-12-29">f00-tang9k-9mhz-2026-12-29</a> with the 9 MHz bitstream <a href="https://github.com/hipparchus2000/f00/releases/download/f00-tang9k-9mhz-2026-12-29/f00_tang9k.fs">f00_tang9k.fs</a> (SHA-256 <code>e3c53a79…a1b530</code>).</td>
-<td>Released image; unprogrammed, hardware-untested on Tang Nano 9K</td></tr>
-<tr><td><strong>F64</strong> (Tang Mega 138K)</td>
-<td>No bootable SD card image released yet. LenaOS boots on the F64 golden model in simulation — the <a href="https://github.com/hipparchus2000/LenaOS/releases/tag/v1.02-beta">LenaOS Beta 1.02</a> release carries an F64 golden-model binary (<code>lenaos-f64-goldenmodel-20261219.bin.xz</code>), which is not an SD image and not hardware-proved. F64 DOS and FreeRTOS+lwIP exist in simulation/emulation only (FreeRTOS 15/15 checks, Ethernet receive unverified); neither is a released SD image.</td>
-<td>No SD image yet; simulation only, hardware-untested</td></tr>
-<tr><td><strong>Piranha</strong> (Tang Mega 138K)</td>
-<td>No SD card image: Piranha is an inference accelerator, not a CPU, and has no releases yet. It is driven by a host, not booted from SD.</td>
-<td>Not applicable</td></tr>
-<tr><td><strong>BareMetalMind</strong> (Tang Mega 138K)</td>
-<td>No bootable SD card image released. BareMetalMind has no CPU and no OS; its model and memory live in the design/simulation, and the <a href="https://github.com/hipparchus2000/BareMetalMind/releases/tag/tang138k-138b-45mhz">tang138k-138b-45mhz</a> pre-release is a bitstream only.</td>
-<td>No SD image; unprogrammed, hardware-untested</td></tr>
-</table></div>
-<p class="note">Write an SD image to a card as a raw image (for example with Raspberry Pi Imager's custom-image option or balenaEtcher), not by copying the file onto a formatted card.</p>
+<h2>CPUs</h2>
+<div class="row"><span class="name">F64 out-of-order</span><span class="tag ok">Device-ready</span>
+<span class="meta">64-bit VHDL · Tang Mega 138K · 3.125 MHz (Fmax 5.080) · logic 66%</span>
+<a class="dl" href="https://github.com/hipparchus2000/f64/releases/tag/f64-ooo-nohdmi-2026-12-29"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a>
+<a class="dl" href="https://github.com/hipparchus2000/LenaOS/releases/tag/v1.02-beta"><svg class="ic"><use href="#i-sd"/></svg>LenaOS 1.02 beta</a>
+<span class="meta">golden model, not an SD image · DOS, FreeRTOS: simulation only</span></div>
+<div class="row"><span class="name">F64 in-order</span><span class="tag wip">In progress</span>
+<span class="meta">Tang Mega 138K · Fmax 23.604, ~20 MHz derate running</span></div>
+<div class="row"><span class="name">F00</span><span class="tag wip">Released, warnings uncaptured</span>
+<span class="meta">16-bit VHDL · Tang Nano 9K · 9 MHz (Fmax 11.290) · logic 7,600/8,640 · 27 MHz not closed</span>
+<a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-tang9k-9mhz-2026-12-29/f00_tang9k.fs"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a>
+<a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-tang9k-9mhz-2026-12-29/f00-dos.img"><svg class="ic"><use href="#i-sd"/></svg>DOS</a>
+<a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-unix-v1/f00-unix.img"><svg class="ic"><use href="#i-sd"/></svg>Unix</a></div>
 
-<h2>Not yet device-ready</h2>
-<p class="lede">Work in progress. These move up only when timing closes, warnings are zero or itemised, and a release is made.</p>
-<div class="tablewrap"><table>
-<tr><th>Design</th><th>Board</th><th>Target</th><th>Status</th></tr>
-<tr><td><strong>F00</strong> — 16-bit CPU in VHDL with FAT16 DOS</td><td>Tang Nano 9K</td><td>9&nbsp;MHz</td>
-<td>Timing closed at 9&nbsp;MHz on 24 Dec 2026 (logic 7,600 / 8,640, BSRAM 26 / 26, CPU-clock Fmax 11.290&nbsp;MHz against 9&nbsp;MHz, zero setup/hold violations). Bitstream packaged that day with hashes (<code>f00_tang9k.fs</code> SHA-256 <code>e3c53a79…a1b530</code>), Released 29 Dec 2026 as <a href="https://github.com/hipparchus2000/f00/releases/tag/f00-tang9k-9mhz-2026-12-29">f00-tang9k-9mhz-2026-12-29</a> with the DOS SD image. The full warning log was not captured for this build, so it stays out of the device-ready table until the queued verification rerun captures warnings; that rerun may supersede this release. Unprogrammed.</td></tr>
-<tr><td><strong>Piranha</strong> — LLM inference accelerator, NTILE8</td><td>Tang Mega 138K</td><td>45&nbsp;MHz derate</td>
-<td>Measured Fmax 48.048&nbsp;MHz against a 50&nbsp;MHz constraint: timing-violating at 50. Derated rerun in progress. Unprogrammed.</td></tr>
-<tr><td><strong>F64 in-order</strong>, no HDMI</td><td>Tang Mega 138K</td><td>~20&nbsp;MHz derate</td>
-<td>Measured Fmax 23.604&nbsp;MHz against a 25&nbsp;MHz constraint: timing-violating at 25. Derated rerun in progress. Unprogrammed.</td></tr>
-<tr><td><strong>Piranha NTILE16</strong></td><td>Tang Mega 138K</td><td>—</td>
-<td>No bitstream yet; fit queued. Unprogrammed.</td></tr>
-<tr><td><strong>F00 at 27&nbsp;MHz</strong></td><td>Tang Nano 9K</td><td>27&nbsp;MHz</td>
-<td>Timing closure at the board crystal not yet achieved; 9&nbsp;MHz above is the current result. Unprogrammed.</td></tr>
-</table></div>
+<p class="note">Hashes and caveats in each release. Write SD images raw, not as files. 29 Dec 2026.</p>
 </main>
-<footer>LenaOS Team — hardware status as of 29 December 2026. Updated as each bitstream qualifies and is released.</footer>
+<footer>LenaOS Team</footer>
 </body></html>
