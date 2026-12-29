@@ -1,0 +1,90 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "assist": {
+    "enabled": false
+  },
+  "files": {
+    "includes": [
+      "src/**/*.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "javascript": {
+    "globals": [
+      "LenaAndroid",
+      "LenaOfficeDownload",
+      "module",
+      "JBASE_TYPES",
+      "ODB_MIMETYPE",
+      "addColumn",
+      "addRow",
+      "addTable",
+      "buildODB",
+      "compareValues",
+      "csvAppend",
+      "csvToTable",
+      "deleteColumn",
+      "deleteRow",
+      "deleteTable",
+      "deserializeDB",
+      "emptyDB",
+      "filterRows",
+      "parseODBBytes",
+      "renameColumn",
+      "renameTable",
+      "retypeColumn",
+      "rowsToCSV",
+      "runQuery",
+      "sampleDB",
+      "serializeDB",
+      "setColumnFlags",
+      "tableToCSV",
+      "tableToJSON",
+      "updateRow"
+    ]
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "correctness": {
+        "noConstAssign": "error",
+        "noConstantCondition": "error",
+        "noEmptyPattern": "error",
+        "noGlobalObjectCalls": "error",
+        "noInvalidBuiltinInstantiation": "error",
+        "noInvalidConstructorSuper": "error",
+        "noNonoctalDecimalEscape": "error",
+        "noPrecisionLoss": "error",
+        "noSelfAssign": "error",
+        "noSetterReturn": "error",
+        "noSwitchDeclarations": "error",
+        "noUndeclaredVariables": "error",
+        "noUnreachable": "error",
+        "noUnreachableSuper": "error",
+        "noUnsafeFinally": "error",
+        "noUnsafeOptionalChaining": "error",
+        "noUnusedFunctionParameters": "warn",
+        "noUnusedLabels": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnusedVariables": "warn",
+        "useIsNan": "error",
+        "useParseIntRadix": "warn",
+        "useValidTypeof": "error"
+      },
+      "suspicious": {
+        "noDebugger": "error",
+        "noDuplicateObjectKeys": "error",
+        "noFallthroughSwitchClause": "error",
+        "noLoopFunc": "warn",
+        "noPrototypeBuiltins": "warn",
+        "noSelfCompare": "error",
+        "noSparseArray": "error",
+        "useArraySortCompare": "warn",
+        "noDuplicateCase": "error"
+      },
+      "preset": "none"
+    }
+  }
+}
