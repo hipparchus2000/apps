@@ -44,10 +44,10 @@ hardware pending.</p></div>
 the F64 CPU and running in your browser. Boots to <code>A&gt;</code> in about
 50 milliseconds.</p>
 <div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
-<a class="btn ghost" href="https://github.com/hipparchus2000/f00/releases/download/f00-unix-v1/f00-unix.img">Unix SD image (F00)</a>
-<a class="btn ghost" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/f64-freertos-sd.img">FreeRTOS SD image</a>
+<a class="btn" href="../f00-unix/">▶ Boot Unix (F00)</a>
+<a class="btn" href="../f64-freertos/">▶ Boot FreeRTOS</a>
 <a href="https://github.com/hipparchus2000/f64">F64 repo</a></div>
-<p class="note">Unix and FreeRTOS are SD images (emulator-verified, hardware-untested), not browser boots yet.</p></div>
+<p class="note">Boot Unix is our native V6-style Unix for the 16-bit F00 (not translated), booting to a login prompt in the F00 web IDE. Boot FreeRTOS is FreeRTOS+lwIP on F64: C compiled with clang for RISC-V, then translated instruction-by-instruction to F64 (rv2f64); it runs 15 self-tests, then a shell. Both emulator-only, hardware-untested.</p></div>
 
 <div class="card"><h3>LenaOS 1.1 on F64</h3><span class="status">Work in progress</span>
 <p>Our operating system on our CPU, emulated in your browser. Caveat, stated
