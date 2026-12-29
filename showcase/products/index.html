@@ -84,29 +84,34 @@ fix. It does not replace the proof.</p>
 
 <h2>Silicon &amp; boards</h2>
 <div class="grid">
-<div class="card"><h3>Piranha</h3><span class="status">48.048 MHz measured · board pending</span>
-<p>Inference silicon designed to minimise token cost: MAC tiles, SRAM and a
-descriptor sequencer. Stage 1 timing measured on Tang Mega; nothing
-programmed yet.</p>
+<div class="card"><h3>Piranha</h3><span class="status">45 MHz bitstream + host bundle released · unprogrammed</span>
+<p>Inference silicon designed to minimise token cost: MAC tiles, SRAM
+and a descriptor sequencer. An 8-tile 45 MHz bitstream is released for the
+Tang Mega, with host chat, server and model-card tools for Windows and Pi.
+SD and DDR integration is next; nothing programmed yet.</p>
 <div class="actions"><a href="https://github.com/hipparchus2000/piranha">Repository</a></div></div>
 
-<div class="card"><h3>BareMetalMind</h3><span class="status">Simulation · real inference</span>
-<p>The no-CPU mind: a self-booting LLM board with no conventional CPU and no
-OS. State machines load the model, drive the display and write its own
-Markdown memory. A tiny custom model runs on actual Piranha RTL in simulation.</p>
+<div class="card"><h3>BareMetalMind</h3><span class="status">Rebuild under way · simulation first</span>
+<p>An inference laptop with no CPU and no operating system: Piranha
+tiles, a model loaded from SD card, its own display and keyboard, and a
+SOUL.md on the card telling it how to read and write its own memory.
+Current release is simulator-only; the board build follows SD and DDR.</p>
 <div class="actions"><a href="https://github.com/hipparchus2000/BareMetalMind">Repository</a></div></div>
 
-<div class="card"><h3>F00</h3><span class="status">9 MHz timing closed · board pending</span>
-<p>A small computer you can understand end to end: VHDL CPU, FAT16 DOS, apps
-and games, and a V6-style Unix. Fits the Tang Nano 9K at 9 MHz.</p>
+<div class="card"><h3>F00</h3><span class="status">27 MHz release · unprogrammed</span>
+<p>A small computer you can understand end to end: VHDL CPU, FAT16 DOS,
+apps and games, and a V6-style Unix. Bitstream and DOS card image released
+for the Tang Nano 9K at the full 27 MHz crystal speed; a 9 MHz fallback is
+included. Nothing programmed yet.</p>
 <div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
 <a href="https://github.com/hipparchus2000/f00">Repository</a></div></div>
 
-<div class="card"><h3>F64</h3><span class="status">Simulation · fit in progress</span>
+<div class="card"><h3>F64</h3><span class="status">Bitstreams released · unprogrammed</span>
 <p>The 64-bit out-of-order successor to F00. LenaOS boots on the golden
 model. FPGA work aims first at a single out-of-order core on the Tang Mega
 138K; a multicore version is unlikely unless funding provides a larger
-FPGA.</p>
+FPGA. In-order core timing-closed at 20 MHz and released; the
+out-of-order core is released at 5 MHz. Nothing programmed yet.</p>
 <div class="actions"><a class="btn ghost" href="../f64-lenaos/">▶ Boot LenaOS (30s)</a>
 <a href="https://github.com/hipparchus2000/f64">Repository</a></div></div>
 </div>
