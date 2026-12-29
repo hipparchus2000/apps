@@ -101,12 +101,15 @@ Current release is simulator-only; the board build follows SD and DDR.</p>
 <div class="actions"><a href="https://github.com/hipparchus2000/BareMetalMind">Repository</a></div></div>
 
 <div class="card"><h3>F00</h3><span class="status">27 MHz release · unprogrammed</span>
-<p>A small computer you can understand end to end: VHDL CPU, FAT16 DOS,
+<p>A small computer you can understand end to end: a 16-bit VHDL CPU, FAT16 DOS,
 apps and games, and a V6-style Unix. Bitstream and DOS card image released
 for the Tang Nano 9K at the full 27 MHz crystal speed; a 9 MHz fallback is
 included. Nothing programmed yet.</p>
 <div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
-<a href="https://github.com/hipparchus2000/f00">Repository</a></div></div>
+<a class="btn ghost" href="../f00-unix/">▶ Boot Unix</a>
+<a class="btn ghost" href="https://github.com/hipparchus2000/f00/releases/download/f00-rtos-sd-2026-12-29/f00-rtos-sd.img.xz">RTOS SD image (native assembly, not FreeRTOS)</a>
+<a href="https://github.com/hipparchus2000/f00">Repository</a></div>
+<p class="note">Boot Unix is our native V6-style Unix for the 16-bit F00, in the F00 web IDE. The RTOS is our native F00 assembly RTOS subset — not FreeRTOS — as an SD image (emulator-verified, hardware-untested).</p></div>
 
 <div class="card"><h3>F64</h3><span class="status">Bitstreams released · unprogrammed</span>
 <p>The 64-bit out-of-order successor to F00. LenaOS boots on the golden
