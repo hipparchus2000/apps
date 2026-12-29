@@ -1,0 +1,222 @@
+<!-- LENAOS-LINK: 1bbe3b3a-1f31-501f-b8dd-2d954dedfa4f component=slides area=office-slides -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Single-file presentation slides with themes, speaker notes, present mode, OpenDocument (.odp) native format and PowerPoint (.pptx) import/export">
+<meta name="theme-color" content="#7d3c98">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Slides">
+<link rel="manifest" href="./slides.manifest.json">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%237d3c98'/%3E%3Crect x='12' y='18' width='76' height='52' rx='4' fill='white'/%3E%3Crect x='20' y='27' width='44' height='8' fill='%237d3c98'/%3E%3Crect x='20' y='42' width='60' height='5' fill='%23bdc3c7'/%3E%3Crect x='20' y='52' width='52' height='5' fill='%23bdc3c7'/%3E%3Cpath d='M42 78 L58 78 L50 90 Z' fill='white'/%3E%3C/svg%3E">
+<title>Slides</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:#ececf1; height:100vh; display:flex; flex-direction:column; color:#222; line-height:1.5; }
+  .toolbar { background:#4a235a; color:#fff; padding:7px 10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .toolbar button, .toolbar select { background:#7d3c98; color:#fff; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .toolbar button:hover, .toolbar select:hover { background:#8e44ad; }
+  .toolbar button:disabled { background:#6c5b73; cursor:default; }
+  .toolbar button.active { background:#a569bd; outline:2px solid #e8daef; }
+  .toolbar input[type="text"] { padding:6px 8px; border:none; border-radius:4px; font-size:13px; width:170px; }
+  .toolbar input[type="color"] { width:34px; height:28px; border:none; border-radius:4px; cursor:pointer; padding:0; background:none; }
+  .toolbar label { font-size:12px; }
+  .toolbar .sep { width:1px; align-self:stretch; background:#7d5a8c; margin:2px 2px; }
+  #dirtyDot { color:#f9e79f; font-size:16px; visibility:hidden; }
+  .main { flex:1; display:flex; min-height:0; }
+  .slide-list { width:196px; flex:none; overflow-y:auto; background:#dcdce4; padding:10px; display:flex; flex-direction:column; gap:10px; }
+  .thumb { cursor:pointer; display:block; overflow:hidden; margin-bottom:12px; }
+  .thumb .thumb-label { font-size:11px; line-height:1.6; color:#444; margin:4px 0 3px; padding-top:2px; display:block; overflow:hidden; word-break:break-word; }
+  .thumb.selected .slide-surface { outline:3px solid #7d3c98; }
+  .thumb .slide-surface { width:168px; height:94px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .thumb .el-text { padding:1px 3px; line-height:1.3; overflow:hidden; }
+  .stage-wrap { flex:1; min-width:0; display:flex; flex-direction:column; padding:14px; gap:10px; overflow:auto; }
+  .stage-holder { flex:1; display:flex; align-items:center; justify-content:center; min-height:200px; }
+  .stage-holder .slide-surface { width:min(100%, calc((100vh - 300px) * 16 / 9)); min-width:320px; box-shadow:0 2px 14px rgba(0,0,0,.4); }
+  .notes-box label { font-size:12px; font-weight:600; color:#444; }
+  .notes-box textarea { width:100%; height:64px; padding:8px; border:1px solid #b8b8c4; border-radius:4px; font:inherit; font-size:13px; resize:vertical; }
+  .props { width:228px; flex:none; overflow-y:auto; background:#f4f4f8; border-left:1px solid #c9c9d4; padding:12px; font-size:13px; }
+  .props h3 { font-size:13px; line-height:1.65; padding-top:3px; margin-bottom:8px; color:#4a235a; }
+  .props .row { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .props label { font-size:12px; color:#444; }
+  .props button { background:#7d3c98; color:#fff; border:none; padding:5px 9px; border-radius:4px; cursor:pointer; font-size:12px; }
+  .props button:hover { background:#8e44ad; }
+  .props button.active { background:#4a235a; outline:2px solid #d2b4de; }
+  .props input[type="number"] { width:62px; padding:4px; border:1px solid #b8b8c4; border-radius:4px; }
+  .props input[type="color"] { width:36px; height:26px; border:none; padding:0; background:none; cursor:pointer; }
+  .props textarea { width:100%; height:90px; padding:6px; border:1px solid #b8b8c4; border-radius:4px; font:inherit; font-size:13px; }
+  .props textarea.chart-data { height:150px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; white-space:pre; }
+  .props input[type="text"] { width:100%; padding:5px 6px; border:1px solid #b8b8c4; border-radius:4px; font:inherit; font-size:13px; }
+  .props select { padding:4px; border:1px solid #b8b8c4; border-radius:4px; font:inherit; font-size:13px; }
+  .props .hint { color:#666; font-size:12px; line-height:1.5; }
+  /* A slide surface: 960x540 logical units. Element geometry is in
+     percent; font/border sizes use container-query units so the same
+     markup scales from thumbnail to fullscreen to print. */
+  .slide-surface { position:relative; aspect-ratio:16/9; overflow:hidden; container-type:inline-size; background:#fff; flex:none; }
+  .el { position:absolute; }
+  .el-text { padding:6px 9px; padding:0.8cqw 1.2cqw; white-space:pre-wrap; word-break:break-word; line-height:1.35; overflow:hidden; cursor:move; }
+  .el-text[contenteditable="true"] { cursor:text; outline:2px dashed #7d3c98; overflow:auto; }
+  .el-shape { cursor:move; }
+  .el-image { cursor:move; }
+  .el-image img { width:100%; height:100%; object-fit:contain; display:block; pointer-events:none; }
+  .el.selected { outline:2px solid #2980b9; outline-offset:1px; }
+  .el-table { cursor:move; }
+  .el-table table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; background:#fff; }
+  .el-table th, .el-table td { border:1px solid #8e7cc3; padding:0.4cqw 0.8cqw; overflow:hidden; word-break:break-word; vertical-align:top; }
+  .el-table th { color:#fff; font-weight:bold; }
+  .el-chart { cursor:move; overflow:hidden; }
+  .el-chart svg { width:100%; height:100%; display:block; }
+  .anim-hidden { visibility:hidden; }
+  @keyframes anim-fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes anim-fly-in { from { transform:translateY(60px); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes anim-zoom { from { transform:scale(0.6); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .anim-play-fade { animation:anim-fade 0.6s ease both; }
+  .anim-play-fly-in { animation:anim-fly-in 0.6s ease both; }
+  .anim-play-zoom { animation:anim-zoom 0.6s ease both; }
+  @keyframes trans-fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes trans-push { from { transform:translateX(100%); } to { transform:none; } }
+  @keyframes trans-wipe { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+  @keyframes trans-dissolve { from { opacity:0; filter:blur(6px); } to { opacity:1; filter:none; } }
+  .trans-play-fade { animation:trans-fade 0.5s ease both; }
+  .trans-play-push { animation:trans-push 0.5s ease both; }
+  .trans-play-wipe { animation:trans-wipe 0.5s ease both; }
+  .trans-play-dissolve { animation:trans-dissolve 0.5s ease both; }
+  .resize-handle { position:absolute; right:-7px; bottom:-7px; width:14px; height:14px; background:#2980b9; border:2px solid #fff; border-radius:3px; cursor:nwse-resize; z-index:50; }
+  .status-bar { background:#4a235a; color:#e8daef; padding:5px 12px; font-size:13px; display:flex; gap:20px; flex-wrap:wrap; min-height:28px; align-items:center; }
+  #presentOverlay { display:none; position:fixed; inset:0; background:#000; z-index:1000; align-items:center; justify-content:center; cursor:pointer; }
+  #presentOverlay.open { display:flex; }
+  #presentOverlay .slide-surface { width:min(100vw, calc(100vh * 16 / 9)); }
+  #presentExit,#presentPrev,#presentNext { position:absolute; z-index:10; min-width:52px; min-height:52px;
+    border:none; border-radius:12px; background:rgba(0,0,0,.65); color:#fff; font-size:20px; cursor:pointer; }
+  #presentExit { top:14px; right:14px; padding:10px 16px; font-size:17px; }
+  #presentPrev { left:14px; bottom:44px; } #presentNext { right:14px; bottom:44px; }
+  #presentCounter { position:absolute; right:16px; bottom:12px; color:#fff; background:rgba(0,0,0,.55); padding:3px 10px; border-radius:10px; font-size:13px; }
+  #presentNotes { display:none; position:absolute; left:16px; bottom:12px; max-width:55vw; max-height:35vh; overflow:auto; color:#fff; background:rgba(0,0,0,.7); padding:10px 14px; border-radius:6px; font-size:14px; white-space:pre-wrap; }
+  #printArea { display:none; }
+  @media (max-width:900px) { .main { flex-wrap:wrap; } .slide-list { width:110px; } .thumb .slide-surface { width:88px; height:50px; }
+    .props { order:3; width:100%; max-height:40vh; border-left:none; border-top:1px solid #c9c9d4; } }
+  .stage-holder .slide-surface, .stage-holder .el, .resize-handle { touch-action:none; }
+  .el-chart svg, .el-shape svg { pointer-events:none; }
+  @media (pointer:coarse) { .resize-handle { width:30px; height:30px; right:-15px; bottom:-15px; }
+    .toolbar button, .props button { min-height:40px; padding:8px 12px; } }
+  @page { size:landscape; margin:0; }
+  @media print {
+    body > *:not(#printArea) { display:none !important; }
+    #printArea { display:block; }
+    .print-slide { width:100vw; height:100vh; page-break-after:always; break-after:page; display:flex; align-items:center; justify-content:center; }
+    .print-slide:last-child { page-break-after:auto; break-after:auto; }
+    .print-slide .slide-surface { width:min(100vw, calc(100vh * 16 / 9)); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>/*__TS:slides.0.ts__*/</script>
+
+<div class="toolbar" id="toolbar">
+  <input type="text" id="deckTitle" title="Deck title" aria-label="Deck title">
+  <span id="dirtyDot" title="Unsaved changes (autosaved locally)">●</span>
+  <button id="btnNew" title="New deck">New</button>
+  <button id="btnOpen" title="Open .odp or .pptx (legacy files also open)">Open…</button>
+  <button id="btnSave" title="Save OpenDocument .odp (native format)">Save .odp</button>
+  <button id="btnExportPptx" title="Export PowerPoint .pptx">Export .pptx</button>
+  <button id="btnPrint" title="Print / PDF, one slide per page">Print/PDF</button>
+  <div class="sep"></div>
+  <button id="btnUndo" title="Undo (Ctrl+Z)">↩ Undo</button>
+  <button id="btnRedo" title="Redo (Ctrl+Y)">↪ Redo</button>
+  <div class="sep"></div>
+  <button id="btnAddSlide">+ Slide</button>
+  <button id="btnDupSlide">Duplicate slide</button>
+  <button id="btnDelSlide">Delete slide</button>
+  <button id="btnSlideUp" title="Move slide earlier">↑</button>
+  <button id="btnSlideDown" title="Move slide later">↓</button>
+  <div class="sep"></div>
+  <button id="btnAddTitle">+ Title</button>
+  <button id="btnAddBody">+ Text</button>
+  <button id="btnAddRect">▭ Rect</button>
+  <button id="btnAddEllipse">⬭ Ellipse</button>
+  <button id="btnAddLine">╱ Line</button>
+  <button id="btnAddArrow">➜ Arrow</button>
+  <button id="btnAddImage">🖼 Image…</button>
+  <button id="btnAddTable">▦ Table</button>
+  <button id="btnAddChart" title="Insert chart (bar / line / pie)">📊 Chart</button>
+  <div class="sep"></div>
+  <label for="themeSelect">Theme</label>
+  <select id="themeSelect"></select>
+  <label for="bgColor">Slide bg</label>
+  <input type="color" id="bgColor" value="#ffffff">
+  <button id="btnClearBg" title="Use theme background for this slide">Theme bg</button>
+  <div class="sep"></div>
+  <button id="btnPresent" title="Present (fullscreen)">▶ Present</button>
+  <input type="file" id="fileInput" accept=".jslides,.json,.odp,.pptx,application/json,application/vnd.oasis.opendocument.presentation,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+  <input type="file" id="imageInput" accept="image/*" hidden>
+</div>
+
+<div class="main">
+  <div class="slide-list" id="slideList"></div>
+  <div class="stage-wrap">
+    <div class="stage-holder" id="stageHolder"></div>
+    <div class="notes-box">
+      <label for="notesText">Speaker notes</label>
+      <textarea id="notesText" placeholder="Notes for this slide (exported to .odp/.pptx, press N while presenting)"></textarea>
+    </div>
+  </div>
+  <div class="props" id="propsPanel"></div>
+</div>
+
+<div class="status-bar"><span id="slideCounter"></span><span id="statusMsg"></span></div>
+
+<div id="presentOverlay">
+  <button id="presentExit" type="button" title="Exit presentation (Esc / Back)">✕ Exit</button>
+  <button id="presentPrev" type="button" title="Previous slide" aria-label="Previous slide">‹</button>
+  <button id="presentNext" type="button" title="Next slide" aria-label="Next slide">›</button>
+  <div id="presentHolder"></div>
+  <div id="presentNotes"></div>
+  <div id="presentCounter"></div>
+</div>
+<div id="printArea"></div>
+
+<script>/*__TS:slides.1.ts__*/</script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">/*__TS:slides.2.ts__*/</script>
+</body>
+</html>

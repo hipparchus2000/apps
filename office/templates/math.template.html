@@ -1,0 +1,208 @@
+<!-- LENAOS-LINK: 118eb7a0-68ef-5b44-8cb8-41c673f9c52b component=math area=office-math -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Math formula editor: TeX-like input, live MathML preview, ODF formula import/export">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Math">
+    <link rel="manifest" href="./math.manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='12' fill='%232c3e50'/%3E%3Ctext x='50' y='72' font-size='62' font-family='serif' font-style='italic' fill='white' text-anchor='middle'%3E%CF%80%3C/text%3E%3C/svg%3E">
+    <title>Math Formula Editor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5; min-height: 100vh; line-height: 1.5;
+        }
+        .toolbar {
+            background: #2c3e50; color: white; padding: 8px 10px;
+            display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+        }
+        .toolbar button {
+            background: #3498db; color: white; border: none; padding: 7px 11px;
+            border-radius: 4px; cursor: pointer; font-size: 13px; line-height: 1.5; min-height: 36px;
+        }
+        .toolbar button:hover { background: #2980b9; }
+        .toolbar button:disabled { background: #7f8c8d; cursor: default; }
+        .toolbar .sep { width: 1px; align-self: stretch; background: #5d6d7e; margin: 2px 2px; }
+        .toolbar .title { font-weight: 600; font-size: 15px; margin-right: 6px; }
+        .toolbar label { font-size: 13px; }
+        main { display: block; padding: 12px; max-width: 1100px; width: 100%; margin: 0 auto; }
+        .panel { display: block; background: white; border: 1px solid #bdc3c7; border-radius: 6px; padding: 14px 12px; margin-bottom: 12px; overflow: hidden; }
+        .panel h2 { font-size: 13px; line-height: 1.7; padding: 3px 0 5px; text-transform: uppercase; letter-spacing: .05em; color: #5d6d7e; margin-bottom: 8px; }
+        #source {
+            width: 100%; min-height: 84px; padding: 10px; border: 1px solid #bdc3c7; border-radius: 4px;
+            font-family: 'Courier New', monospace; font-size: 16px; line-height: 1.45; resize: vertical;
+        }
+        #source:focus { outline: 2px solid #3498db; border-color: transparent; }
+        #preview {
+            min-height: 72px; display: block; text-align: center;
+            overflow-x: auto; padding: 20px 10px; font-size: 28px; line-height: 1.7;
+            color: #1a1a1a; word-break: break-word;
+        }
+        #preview .frac { display: inline-block; vertical-align: middle; text-align: center; margin: 0 4px; }
+        #preview .frac-num { display: block; padding: 0 8px 3px; border-bottom: 2px solid #1a1a1a; line-height: 1.4; }
+        #preview .frac-den { display: block; padding: 3px 8px 0; line-height: 1.4; }
+        #preview .radicand { border-top: 2px solid #1a1a1a; padding: 2px 4px 0; }
+        #preview sup, #preview sub { font-size: 62%; line-height: 1.2; }
+        .error {
+            display: none; background: #fdedec; border: 1px solid #e74c3c; color: #922b21;
+            border-radius: 4px; padding: 9px 11px; font-size: 14px; margin-top: 8px;
+        }
+        .error.open { display: block; }
+        .error pre { font-family: 'Courier New', monospace; font-size: 13px; margin-top: 5px; white-space: pre-wrap; word-break: break-all; }
+        .palette-group { display: block; margin-bottom: 12px; }
+        .palette-group .group-label { font-size: 12px; line-height: 1.7; padding: 3px 0; color: #5d6d7e; margin-bottom: 5px; }
+        .palette { display: flex; flex-wrap: wrap; gap: 4px; }
+        .palette button {
+            background: #ecf0f1; border: 1px solid #bdc3c7; border-radius: 4px; cursor: pointer;
+            min-width: 46px; min-height: 38px; padding: 8px 9px; margin: 0 4px 5px 0;
+            font-size: 13px; line-height: 1.45; font-family: inherit;
+        }
+        .palette button:hover { background: #d6eaf8; border-color: #3498db; }
+        .examples { display: flex; flex-wrap: wrap; gap: 6px; }
+        .examples button {
+            background: #eaf2f8; border: 1px solid #aed6f1; color: #1a5276; border-radius: 20px;
+            padding: 8px 13px; margin: 0 5px 6px 0; min-height: 38px; line-height: 1.5; cursor: pointer; font-size: 13px;
+        }
+        .examples button:hover { background: #d6eaf8; }
+        #mathmlOut {
+            width: 100%; min-height: 90px; padding: 9px; border: 1px solid #d5dbdb; border-radius: 4px;
+            font-family: 'Courier New', monospace; font-size: 12px; background: #fafafa; resize: vertical;
+        }
+        .preview-controls { display: block; margin-top: 10px; line-height: 1.7; font-size: 13px; color: #555; }
+        .preview-controls label { margin-right: 18px; }
+        .status-bar {
+            background: #2c3e50; color: #ecf0f1; padding: 5px 12px; font-size: 13px;
+            display: flex; gap: 22px; flex-wrap: wrap; min-height: 28px; align-items: center;
+        }
+        .status-bar .status-msg { color: #aed6f1; }
+        .print-source { display: none; }
+        details summary { cursor: pointer; font-size: 13px; color: #5d6d7e; margin-bottom: 8px; }
+        @media print {
+            .toolbar, .status-bar, .no-print { display: none !important; }
+            body { background: white; min-height: auto; }
+            main { padding: 0; max-width: none; }
+            .panel { border: none; padding: 0; }
+            .panel h2 { display: none; }
+            #preview { font-size: 32px; padding: 30px 10px; overflow: visible; }
+            .print-source {
+                display: block; text-align: center; font-family: 'Courier New', monospace;
+                font-size: 12px; color: #555; margin-top: 14px; white-space: pre-wrap;
+            }
+            @page { margin: 15mm; }
+        }
+    </style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>/*__TS:math.0.ts__*/</script>
+
+    <div class="toolbar">
+        <span class="title">Math</span>
+        <button onclick="exportODF()" title="Save .odf OpenDocument formula (Ctrl+S)">Save</button>
+        <button onclick="loadFile()" title="Load .odf formula, .mml, or .tex/.txt (Ctrl+O)">Load</button>
+        <button onclick="saveJMath()" title="Export native .jmath">Export .jmath</button>
+        <button onclick="importODF()" title="Import an ODF formula (.odf) or MathML (.mml) file">Import ODF</button>
+        <button onclick="downloadMML()" title="Download MathML (.mml)">.mml</button>
+        <button onclick="copyMathML()" title="Copy MathML to clipboard">Copy MathML</button>
+        <button onclick="copyHTML()" title="Copy HTML (MathML wrapped in a div) to clipboard">Copy HTML</button>
+        <button onclick="window.print()" title="Print formula">Print</button>
+        <span class="sep"></span>
+        <button id="btnUndo" onclick="undo()" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="btnRedo" onclick="redo()" title="Redo (Ctrl+Shift+Z / Ctrl+Y)">Redo</button>
+        <button onclick="clearFormula()" title="Clear the formula">Clear</button>
+        <span class="sep"></span>
+        <button onclick="defineMacro()" title="Define a macro: inserts a \\newcommand at the top; use it like \\name{arg}">Define macro</button>
+        <button onclick="listMacros()" title="List macros defined in this formula">Macros</button>
+        <button onclick="editMacroLibrary()" title="Shared macro library: definitions available in every formula">Macro library</button>
+    </div>
+
+    <main>
+        <section class="panel no-print">
+            <h2>Formula (TeX-like)</h2>
+            <textarea id="source" spellcheck="false" aria-label="Formula source in TeX-like syntax"
+                placeholder="\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"></textarea>
+            <div class="error" id="errorBox" role="alert"></div>
+        </section>
+
+        <section class="panel">
+            <h2 class="no-print">Preview</h2>
+            <div id="preview" aria-label="Rendered formula"></div>
+            <div class="print-source" id="printSource"></div>
+            <div class="preview-controls no-print">
+                <label><input type="checkbox" id="displayToggle" checked onchange="render()"> Display style</label>
+                <label>Size <input type="range" id="sizeRange" min="16" max="56" value="28" oninput="render()"></label>
+            </div>
+        </section>
+
+        <section class="panel no-print">
+            <h2>Symbols - click to insert</h2>
+            <div id="palette"></div>
+        </section>
+
+        <section class="panel no-print">
+            <h2>Examples</h2>
+            <div class="examples" id="examples"></div>
+        </section>
+
+        <section class="panel no-print">
+            <details>
+                <summary>Generated MathML</summary>
+                <textarea id="mathmlOut" readonly aria-label="Generated MathML"></textarea>
+            </details>
+        </section>
+    </main>
+
+    <div class="status-bar">
+        <span id="statusFile">formula.odf</span>
+        <span class="status-msg" id="statusMsg"></span>
+    </div>
+
+    <script>/*__TS:math.1.ts__*/</script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">/*__TS:math.2.ts__*/</script>
+</body>
+</html>

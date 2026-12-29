@@ -1,0 +1,718 @@
+<!-- LENAOS-LINK: 21a9582a-d842-531c-91d8-e47602a158d5 component=richtext-editor area=office-richtext-editor -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Full-featured rich text editor with formatting and document management">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LenaWord">
+    <link rel="manifest" href="./richtext-editor.manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232c3e50'/%3E%3Crect x='10' y='15' width='80' height='70' rx='4' fill='white'/%3E%3Crect x='10' y='10' width='80' height='15' rx='2' fill='%23ecf0f1'/%3E%3Cg fill='%23555'%3E%3Crect x='18' y='35' width='64' height='2' rx='1'/%3E%3Crect x='18' y='45' width='60' height='2' rx='1'/%3E%3Crect x='18' y='55' width='66' height='2' rx='1'/%3E%3Crect x='18' y='65' width='54' height='2' rx='1'/%3E%3Crect x='18' y='75' width='58' height='2' rx='1'/%3E%3C/g%3E%3C/svg%3E">
+    <title>LenaWord</title>
+    <style>
+        :root {
+            --bg: #f5f5f5;
+            --surface: #ffffff;
+            --toolbar: #ecf0f1;
+            --text: #222222;
+            --muted: #5d6d7e;
+            --border: #bdc3c7;
+            --header-bg: #2c3e50;
+            --btn-bg: #ffffff;
+            --btn-hover: #e8e8e8;
+            --accent: #3498db;
+            --accent-dark: #2980b9;
+            --editor-focus: #fafafa;
+            --th-bg: #ecf0f1;
+            --code-bg: #f4f4f4;
+            --page-width: 210mm;
+            --page-margin-top: 20mm;
+            --page-margin-bottom: 20mm;
+            --page-margin-left: 15mm;
+            --page-margin-right: 15mm;
+        }
+        html[data-theme="dark"] {
+            --bg: #16181b;
+            --surface: #212429;
+            --toolbar: #2a2e35;
+            --text: #e8e8e8;
+            --muted: #a7b0ba;
+            --border: #454c56;
+            --header-bg: #1b2733;
+            --btn-bg: #2e333b;
+            --btn-hover: #3a404a;
+            --accent: #4aa3df;
+            --accent-dark: #3498db;
+            --editor-focus: #24282f;
+            --th-bg: #2e333b;
+            --code-bg: #2a2e35;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 20px;
+        }
+        .container {
+            max-width: var(--page-width);
+            margin: 0 auto;
+            background: var(--surface);
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header { background: var(--header-bg); color: #fff; padding: 16px 20px; text-align: center; }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .toolbar {
+            background: var(--toolbar);
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        }
+        .toolbar-group {
+            display: flex; gap: 4px; align-items: center;
+            padding-right: 8px; border-right: 1px solid var(--border); flex-wrap: wrap;
+        }
+        .toolbar-group:last-child { border-right: none; }
+        button, select, input[type="text"], input[type="url"], input[type="number"] {
+            padding: 7px 10px;
+            background: var(--btn-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button { cursor: pointer; transition: background 0.15s; }
+        button:hover { background: var(--btn-hover); }
+        button.active { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+        button svg { display: block; }
+        select { cursor: pointer; }
+        .colour-label { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
+        input[type="color"] {
+            width: 34px; height: 30px; padding: 2px;
+            border: 1px solid var(--border); border-radius: 4px; background: var(--btn-bg); cursor: pointer;
+        }
+        .find-bar {
+            display: none; gap: 6px; align-items: center; flex-wrap: wrap;
+            background: var(--toolbar); padding: 8px 12px; border-bottom: 1px solid var(--border);
+        }
+        .find-bar.active { display: flex; }
+        .find-bar input[type="text"] { min-width: 150px; }
+        .find-bar .find-count { font-size: 12px; color: var(--muted); min-width: 70px; }
+        .find-bar label { font-size: 12px; color: var(--muted); display: flex; gap: 3px; align-items: center; }
+        #editor ins.track-ins { background:#d5f5e3; text-decoration:underline; }
+        #editor del.track-del { background:#fadbd8; text-decoration:line-through; }
+        #editor .comment { background:#fef9e7; border-bottom:2px dotted #b7950b; }
+        #editor .comment::after { content:" \1F4AC"; font-size:0.8em; }
+        #editor .comment[data-resolved="1"] { background:transparent; border-bottom:none; opacity:0.6; }
+        #editor .toc { border:1px solid #bdc3c7; padding:12px 18px; margin:12px 0; background:#f8f9fa; }
+        #editor .toc-title { font-weight:bold; font-size:1.2em; margin:0 0 8px; }
+        #editor .toc-1 { margin:2px 0; } #editor .toc-2 { margin:2px 0 2px 20px; }
+        #editor .toc-3 { margin:2px 0 2px 40px; }
+        #editor .citation { background:#eaf2f8; border-bottom:1px dotted #2e86c1;
+            border-radius:2px; padding:0 1px; cursor:pointer; white-space:nowrap; }
+        html[data-theme="dark"] #editor .citation { background:#1d3550; }
+        #editor .bibliography { border-top:2px solid var(--border);
+            margin:1.2em 0 0.8em; padding-top:0.6em; }
+        #editor .bibliography-title { font-weight:bold; font-size:1.25em; margin:0 0 10px; }
+        #editor .bibliography-entry { margin:0 0 0.55em 1.6em; text-indent:-1.6em; }
+        #editor .bibliography-empty { color:var(--muted); font-style:italic; }
+        #bibliographyModal .modal-content { max-width:880px; max-height:92vh; overflow-y:auto; }
+        .bib-layout { display:flex; gap:16px; flex-wrap:wrap; }
+        .bib-list-col { flex:0 0 230px; display:flex; flex-direction:column; gap:8px; }
+        .bib-list-col select { width:100%; flex:1; min-height:180px; padding:6px;
+            background:var(--btn-bg); color:var(--text);
+            border:1px solid var(--border); border-radius:4px; font-size:13px; }
+        .bib-form { flex:1 1 380px; min-width:300px; }
+        .bib-form textarea { width:100%; margin-top:4px; padding:9px;
+            background:var(--btn-bg); color:var(--text);
+            border:1px solid var(--border); border-radius:4px; font-size:14px;
+            font-family:inherit; }
+        .bib-hint { font-size:12px; color:var(--muted); margin-bottom:12px; }
+        .bib-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+        #editor {
+            min-height: 500px;
+            padding: var(--page-margin-top) var(--page-margin-right)
+                     var(--page-margin-bottom) var(--page-margin-left);
+            outline: none;
+            font-size: 16px;
+            line-height: 1.6;
+            position: relative;
+            overflow-wrap: break-word;
+        }
+        #editor:focus { background: var(--editor-focus); }
+        #editor:empty::before, #editor.is-empty::before {
+            content: attr(data-placeholder);
+            color: var(--muted);
+            pointer-events: none;
+            position: absolute;
+            top: var(--page-margin-top); left: var(--page-margin-left);
+        }
+        #editor h1 { font-size: 2em; margin: 0.6em 0 0.4em; line-height: 1.25; }
+        #editor h2 { font-size: 1.5em; margin: 0.7em 0 0.35em; line-height: 1.3; }
+        #editor h3 { font-size: 1.2em; margin: 0.7em 0 0.3em; }
+        #editor p, #editor div { margin: 0 0 0.7em; }
+        #editor blockquote {
+            border-left: 4px solid var(--accent);
+            margin: 0.8em 0; padding: 0.2em 0 0.2em 1em; color: var(--muted);
+        }
+        #editor pre {
+            background: var(--code-bg); padding: 12px; border-radius: 4px;
+            font-family: 'Courier New', monospace; font-size: 0.9em;
+            white-space: pre-wrap; margin: 0.8em 0;
+        }
+        #editor code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; font-family: 'Courier New', monospace; font-size: 0.92em; }
+        #editor ul, #editor ol { margin: 0.5em 0 0.8em 1.6em; }
+        #editor ul.checklist { list-style: none; margin-left: 0.4em; }
+        #editor ul.checklist li.checked { color: var(--muted); text-decoration: line-through; }
+        #editor .check-box { cursor: pointer; user-select: none; margin-right: 0.45em; text-decoration: none; display: inline-block; }
+        #editor img { max-width: 100%; height: auto; }
+        #editor table { border-collapse: collapse; margin: 0.8em 0; max-width: 100%; }
+        #editor th, #editor td { border: 1px solid var(--border); padding: 6px 10px; min-width: 60px; vertical-align: top; }
+        #editor th { background: var(--th-bg); text-align: left; }
+        #editor hr { border: none; border-top: 2px solid var(--border); margin: 1.2em 0; }
+        #editor a { color: var(--accent-dark); }
+        ::highlight(find-match) { background: #ffe58a; color: #222; }
+        ::highlight(find-current) { background: #ffb347; color: #222; }
+        .status-bar {
+            background: var(--toolbar);
+            padding: 8px 16px;
+            border-top: 1px solid var(--border);
+            font-size: 12px; color: var(--muted);
+            display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+        }
+        .status-bar #docMeta { font-weight: 600; color: var(--text); }
+        .status-bar #statusText { flex: 1; min-width: 120px; }
+        input[type="file"] { display: none; }
+        .modal {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+            justify-content: center; align-items: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: var(--surface); color: var(--text);
+            padding: 26px; border-radius: 8px; max-width: 500px; width: 90%;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .modal-content h2 { margin-bottom: 12px; }
+        .modal-content p { margin-bottom: 16px; color: var(--muted); }
+        .modal-content label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+        .modal-content label input { width: 100%; margin-top: 4px; padding: 9px; }
+        .modal-row { display: flex; gap: 12px; }
+        .modal-row label { flex: 1; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+        .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+        .btn-primary:hover { background: var(--accent-dark); }
+        .btn-danger { background: #e74c3c; color: #fff; border-color: #c0392b; }
+        .btn-danger:hover { background: #c0392b; }
+        .hf-preview {
+            padding: 6px var(--page-margin-right) 6px var(--page-margin-left);
+            font-size: 12px; color: var(--muted); min-height: 26px;
+            white-space: pre-wrap; overflow-wrap: break-word;
+        }
+        .hf-preview.empty { display: none; }
+        #headerPreview { border-bottom: 1px dashed var(--border); }
+        #footerPreview { border-top: 1px dashed var(--border); }
+        #pageSetupModal .modal-content { max-width: 640px; max-height: 92vh; overflow-y: auto; }
+        .modal-content label select { width: 100%; margin-top: 4px; padding: 9px; }
+        .modal-row .grow { flex: 3; }
+        .modal-content label.checkbox-label {
+            display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text);
+        }
+        .modal-content label.checkbox-label input { width: auto; margin: 0; }
+        .field-token-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+            font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+        .field-token-row button { padding: 4px 8px; font-size: 12px; }
+
+        /* @page size/margins/header/footer margin boxes are generated from
+           the document's page setup into #pageSetupStyle (see applyPageSetup). */
+        @media print {
+            body { background: #fff !important; color: #000 !important; padding: 0; }
+            .container { max-width: none; box-shadow: none; border-radius: 0; background: #fff !important; overflow: visible; }
+            .header, .toolbar, .find-bar, .status-bar, .modal, .hf-preview { display: none !important; }
+            #editor { min-height: auto; padding: 0; background: #fff !important; color: #000 !important; font-size: 12pt; }
+            #editor:empty::before, #editor.is-empty::before { content: none; }
+            #editor a { color: #000; }
+            #editor img, #editor table { max-width: 100%; }
+            #editor table { page-break-inside: auto; }
+            #editor tr { page-break-inside: avoid; }
+        }
+    </style>
+    <style id="pageSetupStyle">@page { size: 210mm 297mm; margin: 20mm 15mm 20mm 15mm; @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #444444; } }</style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>/*__TS:richtext-editor.0.ts__*/</script>
+
+    <div class="container">
+        <div class="header"><h1>LenaWord</h1></div>
+
+        <div class="toolbar" role="toolbar" aria-label="Formatting toolbar">
+            <div class="toolbar-group file-actions">
+                <button type="button" onclick="newDocument()" title="New document">New</button>
+                <button type="button" onclick="triggerLoad()" title="Load / import document (.jdoc, legacy .json, TXT, Markdown, HTML, ODT; a .bib file merges BibTeX entries into the bibliography)">Load</button>
+                <button type="button" onclick="saveDocument()" title="Save document (.odt OpenDocument) (Ctrl/Cmd+S)">Save</button>
+                <select id="exportSelect" aria-label="Export document" title="Export document" onchange="exportDocument(this.value); this.value=''">
+                    <option value="">Export…</option>
+                    <option value="odt">OpenDocument (.odt)</option>
+                    <option value="docx">Word (.docx)</option>
+                    <option value="html">HTML (.html)</option>
+                    <option value="md">Markdown (.md)</option>
+                    <option value="txt">Plain text (.txt)</option>
+                    <option value="pdf">PDF (.pdf)</option>
+                    <option value="bib">Bibliography BibTeX (.bib)</option>
+                </select>
+                <button type="button" onclick="printDocument()" title="Print document (Ctrl/Cmd+P)">Print</button>
+                <button type="button" onclick="openPageSetup()" title="Page size, orientation, margins, header and footer">Page setup</button>
+                <input type="file" id="fileInput" accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt,.docx,.bib" onchange="loadDocument(event)">
+                <input type="file" id="imageInput" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.gif,.webp,.bmp" onchange="insertImageFile(event)">
+            </div>
+
+            <div class="toolbar-group">
+                <select id="styleSelect" aria-label="Paragraph style" title="Paragraph style" onchange="applyStyle(this.value)">
+                    <option value="p">Normal</option>
+                    <option value="h1">Heading 1</option>
+                    <option value="h2">Heading 2</option>
+                    <option value="h3">Heading 3</option>
+                    <option value="blockquote">Quote</option>
+                    <option value="pre">Code</option>
+                </select>
+                <select id="fontSelect" aria-label="Font" title="Font" onchange="formatText('fontName', this.value)">
+                    <option value="">Font</option>
+                    <option value="Arial, sans-serif">Arial</option>
+                    <option value="Georgia, serif">Georgia</option>
+                    <option value="'Times New Roman', serif">Times New Roman</option>
+                    <option value="'Courier New', monospace">Courier New</option>
+                    <option value="Verdana, sans-serif">Verdana</option>
+                </select>
+                <select id="sizeSelect" aria-label="Font size" title="Font size" onchange="formatText('fontSize', this.value)">
+                    <option value="">Size</option>
+                    <option value="10px">Small</option>
+                    <option value="13px">Small+</option>
+                    <option value="16px">Normal</option>
+                    <option value="18px">Medium</option>
+                    <option value="24px">Large</option>
+                    <option value="32px">Large+</option>
+                    <option value="48px">Huge</option>
+                </select>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" data-cmd="bold" aria-pressed="false" onclick="formatText('bold')" title="Bold (Ctrl/Cmd+B)"><strong>B</strong></button>
+                <button type="button" data-cmd="italic" aria-pressed="false" onclick="formatText('italic')" title="Italic (Ctrl/Cmd+I)"><em>I</em></button>
+                <button type="button" data-cmd="underline" aria-pressed="false" onclick="formatText('underline')" title="Underline (Ctrl/Cmd+U)"><u>U</u></button>
+                <button type="button" data-cmd="strikeThrough" aria-pressed="false" onclick="formatText('strikeThrough')" title="Strikethrough"><s>S</s></button>
+                <button type="button" data-cmd="subscript" aria-pressed="false" onclick="formatText('subscript')" title="Subscript">x<sub>2</sub></button>
+                <button type="button" data-cmd="superscript" aria-pressed="false" onclick="formatText('superscript')" title="Superscript">x<sup>2</sup></button>
+                <button type="button" onclick="clearFormatting()" title="Clear formatting from selected text (bold, italic, font, size, colour)">Clear format</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" data-cmd="justifyLeft" aria-pressed="false" onclick="formatText('justifyLeft')" title="Align left" aria-label="Align left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="15" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="3" y1="20" x2="15" y2="20"/></svg></button>
+                <button type="button" data-cmd="justifyCenter" aria-pressed="false" onclick="formatText('justifyCenter')" title="Align centre" aria-label="Align centre"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="21" y2="5"/><line x1="6" y1="10" x2="18" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="6" y1="20" x2="18" y2="20"/></svg></button>
+                <button type="button" data-cmd="justifyRight" aria-pressed="false" onclick="formatText('justifyRight')" title="Align right" aria-label="Align right"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="21" y2="5"/><line x1="9" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="20" x2="21" y2="20"/></svg></button>
+                <button type="button" data-cmd="justifyFull" aria-pressed="false" onclick="formatText('justifyFull')" title="Justify" aria-label="Justify"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="21" y2="5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="3" y1="20" x2="21" y2="20"/></svg></button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" data-cmd="insertOrderedList" aria-pressed="false" onclick="formatText('insertOrderedList')" title="Numbered list">1. List</button>
+                <button type="button" data-cmd="insertUnorderedList" aria-pressed="false" onclick="formatText('insertUnorderedList')" title="Bullet list">&#8226; List</button>
+                <button type="button" onclick="toggleChecklist()" title="Checklist">&#9744; Tasks</button>
+                <button type="button" onclick="toggleBlockquote()" title="Blockquote">&#10077; Quote</button>
+                <button type="button" onclick="formatText('insertHorizontalRule')" title="Horizontal rule">&#8213; Rule</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" onclick="openLinkModal()" title="Insert / edit link (Ctrl/Cmd+K)">Link</button>
+                <button type="button" onclick="document.getElementById('imageInput').click()" title="Insert image from file">Image</button>
+                <button type="button" onclick="openTableModal()" title="Insert table">Table</button>
+                <button type="button" onclick="openFind(false)" title="Find and replace (Ctrl/Cmd+F)">Find</button>
+                <button type="button" onclick="insertTOC()" title="Insert/update table of contents from headings">Contents</button>
+                <button type="button" onclick="openBibliography('cite')" title="Insert a citation from the bibliography">Cite</button>
+                <button type="button" onclick="openBibliography('manage')" title="Bibliography entries, citation style, insert/update bibliography section">Bibliography</button>
+                <button type="button" id="trackToggle" onclick="toggleTracking()" title="Track changes: typed text becomes insertions, deletions are marked">Track</button>
+                <button type="button" onclick="resolveNextTracked(true)" title="Accept the next tracked change">Accept next</button>
+                <button type="button" onclick="resolveNextTracked(false)" title="Reject the next tracked change">Reject next</button>
+                <button type="button" onclick="acceptAllTracked()" title="Accept all tracked changes">Accept all</button>
+                <button type="button" onclick="rejectAllTracked()" title="Reject all tracked changes">Reject all</button>
+                <button type="button" onclick="addComment()" title="Comment on the selected text">Comment</button>
+                <button type="button" onclick="listComments()" title="List comments; click one in the text to resolve/delete">Comments</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" onclick="formatText('indent')" title="Indent" aria-label="Indent">&#8594;</button>
+                <button type="button" onclick="formatText('outdent')" title="Outdent" aria-label="Outdent">&#8592;</button>
+            </div>
+
+            <div class="toolbar-group">
+                <label class="colour-label">Text <input type="color" id="textColor" aria-label="Text colour" onchange="formatText('foreColor', this.value)" title="Text colour"></label>
+                <label class="colour-label">Highlight <input type="color" id="bgColor" value="#ffff00" aria-label="Highlight colour" onchange="formatText('hiliteColor', this.value)" title="Highlight colour"></label>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" onclick="copySelection()" title="Copy selection">Copy</button>
+                <button type="button" onclick="pasteText(false)" title="Paste from clipboard">Paste</button>
+                <button type="button" onclick="pasteText(true)" title="Paste as plain text (Ctrl/Cmd+Shift+V)">Paste plain</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" onclick="formatText('undo')" title="Undo (Ctrl/Cmd+Z)">&#8630; Undo</button>
+                <button type="button" onclick="formatText('redo')" title="Redo (Ctrl/Cmd+Y)">&#8631; Redo</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button type="button" id="themeToggle" onclick="toggleTheme()" title="Toggle dark mode" aria-pressed="false">Dark</button>
+            </div>
+        </div>
+
+        <div id="findBar" class="find-bar" role="search" aria-label="Find and replace">
+            <input type="text" id="findInput" placeholder="Find" aria-label="Find text">
+            <input type="text" id="replaceInput" placeholder="Replace with" aria-label="Replace with">
+            <button type="button" onclick="findStep(-1)" title="Previous match (Shift+Enter)">&#8593; Prev</button>
+            <button type="button" onclick="findStep(1)" title="Next match (Enter)">&#8595; Next</button>
+            <button type="button" onclick="replaceOne()">Replace</button>
+            <button type="button" onclick="replaceAll()">Replace all</button>
+            <label><input type="checkbox" id="findCase" onchange="runFind(true)"> Match case</label>
+            <span id="findCount" class="find-count" aria-live="polite"></span>
+            <button type="button" onclick="closeFind()" title="Close find (Esc)" aria-label="Close find">&#10005;</button>
+        </div>
+
+        <div id="headerPreview" class="hf-preview empty" title="Header (printed on every page)"></div>
+        <div id="editor" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
+             aria-label="Document editor" data-placeholder="Start typing your rich text document here..."></div>
+
+        <div id="footerPreview" class="hf-preview empty" title="Footer (printed on every page)"></div>
+        <div class="status-bar">
+            <span id="docMeta">untitled.odt</span>
+            <span id="statusText" aria-live="polite">Ready</span>
+            <span id="countText">0 words</span>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <h2 id="confirmTitle">Confirm</h2>
+            <p id="confirmMessage"></p>
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" id="confirmButton" class="btn-danger" onclick="runConfirmAction()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="saveModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+            <h2 id="saveTitle">Save Document</h2>
+            <label>Filename
+                <input type="text" id="filenameInput" placeholder="document.odt">
+            </label>
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="confirmSave()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="linkModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
+            <h2 id="linkTitle">Insert Link</h2>
+            <label>URL
+                <input type="url" id="linkUrlInput" placeholder="https://example.com">
+            </label>
+            <label>Link text
+                <input type="text" id="linkTextInput" placeholder="Link text">
+            </label>
+            <div class="modal-actions">
+                <button type="button" id="removeLinkButton" onclick="removeLink()" style="display:none">Remove link</button>
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="confirmLink()">Apply link</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tableModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="tableTitle">
+            <h2 id="tableTitle">Insert Table</h2>
+            <div class="modal-row">
+                <label>Rows (including header)
+                    <input type="number" id="tableRowsInput" min="1" max="50" value="3">
+                </label>
+                <label>Columns
+                    <input type="number" id="tableColsInput" min="1" max="12" value="3">
+                </label>
+            </div>
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="confirmTable()">Insert table</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageSetupModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="pageSetupTitle">
+            <h2 id="pageSetupTitle">Page setup</h2>
+            <div class="modal-row">
+                <label>Page size
+                    <select id="pageSizeSelect">
+                        <option value="A4">A4 (210 &times; 297 mm)</option>
+                        <option value="A5">A5 (148 &times; 210 mm)</option>
+                        <option value="Letter">Letter (216 &times; 279 mm)</option>
+                        <option value="Legal">Legal (216 &times; 356 mm)</option>
+                    </select>
+                </label>
+                <label>Orientation
+                    <select id="pageOrientationSelect">
+                        <option value="portrait">Portrait</option>
+                        <option value="landscape">Landscape</option>
+                    </select>
+                </label>
+            </div>
+            <div class="modal-row">
+                <label>Top margin (mm)
+                    <input type="number" id="marginTopInput" min="0" max="100" step="1">
+                </label>
+                <label>Bottom margin (mm)
+                    <input type="number" id="marginBottomInput" min="0" max="100" step="1">
+                </label>
+                <label>Left margin (mm)
+                    <input type="number" id="marginLeftInput" min="0" max="100" step="1">
+                </label>
+                <label>Right margin (mm)
+                    <input type="number" id="marginRightInput" min="0" max="100" step="1">
+                </label>
+            </div>
+            <div class="modal-row">
+                <label class="grow">Header
+                    <input type="text" id="headerTextInput" placeholder="Header text (blank for none)">
+                </label>
+                <label>Align
+                    <select id="headerAlignSelect">
+                        <option value="left">Left</option>
+                        <option value="center">Centre</option>
+                        <option value="right">Right</option>
+                    </select>
+                </label>
+            </div>
+            <div class="modal-row">
+                <label class="grow">Footer
+                    <input type="text" id="footerTextInput" placeholder="Footer text (blank for none)">
+                </label>
+                <label>Align
+                    <select id="footerAlignSelect">
+                        <option value="left">Left</option>
+                        <option value="center">Centre</option>
+                        <option value="right">Right</option>
+                    </select>
+                </label>
+            </div>
+            <div class="field-token-row">
+                <span>Insert into the header/footer field last used:</span>
+                <button type="button" onclick="insertFieldToken('{page}')">Page number {page}</button>
+                <button type="button" onclick="insertFieldToken('{pages}')">Page count {pages}</button>
+            </div>
+            <label class="checkbox-label">
+                <input type="checkbox" id="differentFirstPageCheckbox" onchange="toggleFirstPageFields()">
+                Different first page header/footer
+            </label>
+            <div id="firstPageFields" style="display:none">
+                <div class="modal-row">
+                    <label class="grow">First page header
+                        <input type="text" id="firstHeaderTextInput" placeholder="First page header (blank for none)">
+                    </label>
+                    <label>Align
+                        <select id="firstHeaderAlignSelect">
+                            <option value="left">Left</option>
+                            <option value="center">Centre</option>
+                            <option value="right">Right</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="modal-row">
+                    <label class="grow">First page footer
+                        <input type="text" id="firstFooterTextInput" placeholder="First page footer (blank for none)">
+                    </label>
+                    <label>Align
+                        <select id="firstFooterAlignSelect">
+                            <option value="left">Left</option>
+                            <option value="center">Centre</option>
+                            <option value="right">Right</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="confirmPageSetup()">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bibliographyModal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="bibliographyTitle">
+            <h2 id="bibliographyTitle">Bibliography &amp; citations</h2>
+            <p class="bib-hint">Entries are stored in the document (.jdoc). Insert a citation
+               at the cursor, then insert/update the bibliography section (at the end of the
+               document, or in place if one already exists). Changing an entry, the style or
+               the scope updates citations and the section. Click a citation in the text to
+               edit its entry.</p>
+            <div class="modal-row">
+                <label>Citation style
+                    <select id="bibliographyStyle" onchange="bibliographyStyleChanged()">
+                        <option value="author-year">Author&ndash;year, e.g. (Smith, 2020)</option>
+                        <option value="numbered">Numbered, e.g. [1]</option>
+                    </select>
+                </label>
+                <label>Bibliography includes
+                    <select id="bibliographyScope" onchange="bibliographyStyleChanged()">
+                        <option value="cited">Cited entries only</option>
+                        <option value="all">All entries</option>
+                    </select>
+                </label>
+            </div>
+            <div class="bib-layout">
+                <div class="bib-list-col">
+                    <label for="bibliographyList" style="font-size:13px;color:var(--muted)">Entries</label>
+                    <select id="bibliographyList" size="10" aria-label="Bibliography entries"
+                            onchange="selectBibliographyEntry()"></select>
+                    <button type="button" onclick="newBibliographyEntry()">New entry</button>
+                    <button type="button" onclick="deleteBibliographyEntry()">Delete entry</button>
+                    <button type="button" onclick="document.getElementById('bibFileInput').click()"
+                            title="Merge entries from a BibTeX file">Import BibTeX&hellip;</button>
+                    <input type="file" id="bibFileInput" accept=".bib,.txt" onchange="importBibTeXFile(event)">
+                    <button type="button" onclick="exportBibTeX()">Export BibTeX</button>
+                </div>
+                <div class="bib-form">
+                    <div class="modal-row">
+                        <label class="grow">Author(s) <span title="Separate authors with 'and', e.g. Smith, Jane and Jones, Bob">(separate with &ldquo;and&rdquo;)</span>
+                            <input type="text" id="bibAuthor" placeholder="Smith, Jane and Jones, Bob">
+                        </label>
+                        <label>Year
+                            <input type="text" id="bibYear" placeholder="2020">
+                        </label>
+                    </div>
+                    <label>Title
+                        <input type="text" id="bibTitle" placeholder="Title of the work">
+                    </label>
+                    <div class="modal-row">
+                        <label>Type
+                            <select id="bibType">
+                                <option value="book">Book</option>
+                                <option value="article">Journal article</option>
+                                <option value="chapter">Book chapter</option>
+                                <option value="conference">Conference paper</option>
+                                <option value="report">Report</option>
+                                <option value="thesis">Thesis</option>
+                                <option value="web">Web page</option>
+                                <option value="misc">Other</option>
+                            </select>
+                        </label>
+                        <label class="grow">Journal / book / site (container)
+                            <input type="text" id="bibContainer" placeholder="Journal of Examples">
+                        </label>
+                    </div>
+                    <div class="modal-row">
+                        <label class="grow">Publisher / institution
+                            <input type="text" id="bibPublisher" placeholder="Acme Press">
+                        </label>
+                        <label>Place
+                            <input type="text" id="bibPlace" placeholder="London">
+                        </label>
+                        <label>Edition
+                            <input type="text" id="bibEdition" placeholder="2nd">
+                        </label>
+                    </div>
+                    <div class="modal-row">
+                        <label>Volume
+                            <input type="text" id="bibVolume" placeholder="3">
+                        </label>
+                        <label>Issue
+                            <input type="text" id="bibIssue" placeholder="2">
+                        </label>
+                        <label class="grow">Pages
+                            <input type="text" id="bibPages" placeholder="10-20">
+                        </label>
+                        <label class="grow">Editor(s)
+                            <input type="text" id="bibEditor" placeholder="Editor, Ed">
+                        </label>
+                    </div>
+                    <div class="modal-row">
+                        <label class="grow">URL
+                            <input type="url" id="bibUrl" placeholder="https://example.org/work">
+                        </label>
+                        <label class="grow">DOI
+                            <input type="text" id="bibDoi" placeholder="10.1000/xyz123">
+                        </label>
+                    </div>
+                    <div class="modal-row">
+                        <label class="grow">ISBN / ISSN
+                            <input type="text" id="bibIsbn" placeholder="978-0-00-000000-0">
+                        </label>
+                        <label>Accessed (web)
+                            <input type="text" id="bibAccessed" placeholder="2026-01-01">
+                        </label>
+                        <label class="grow">Citation key (BibTeX)
+                            <input type="text" id="bibKey" placeholder="auto, e.g. Smith2020">
+                        </label>
+                    </div>
+                    <label>Note
+                        <textarea id="bibNote" rows="2" placeholder="Optional note shown at the end of the entry"></textarea>
+                    </label>
+                </div>
+            </div>
+            <div class="bib-actions">
+                <button type="button" class="btn-primary" onclick="saveBibliographyEntry()">Save entry</button>
+                <button type="button" onclick="insertCitation()">Insert citation at cursor</button>
+                <button type="button" onclick="insertBibliographySection()">Insert / update bibliography section</button>
+                <button type="button" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>/*__TS:richtext-editor.1.ts__*/</script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">/*__TS:richtext-editor.2.ts__*/</script>
+</body>
+</html>

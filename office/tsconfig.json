@@ -1,0 +1,1 @@
+{"compilerOptions":{"forceConsistentCasingInFileNames":true,"lib":["ES2020","DOM","DOM.Iterable"],"module":"preserve","noEmitOnError":false,"noImplicitAny":false,"skipLibCheck":true,"strict":false,"target":"ES2020"},"include":["src/**/*.ts"]}

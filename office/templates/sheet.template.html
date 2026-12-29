@@ -1,0 +1,378 @@
+<!-- LENAOS-LINK: 721d38f9-f786-55ad-9d17-fa4aa1bf9ef2 component=sheet area=office-sheet -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Full-featured spreadsheet application with formulas and charts">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Spreadsheet">
+    <link rel="manifest" href="./sheet.manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232c3e50'/%3E%3Crect x='10' y='20' width='80' height='70' rx='4' fill='white'/%3E%3Cg stroke='%23bdc3c7' stroke-width='1'%3E%3Cline x1='10' y1='35' x2='90' y2='35'/%3E%3Cline x1='10' y1='50' x2='90' y2='50'/%3E%3Cline x1='10' y1='65' x2='90' y2='65'/%3E%3Cline x1='35' y1='20' x2='35' y2='90'/%3E%3Cline x1='62.5' y1='20' x2='62.5' y2='90'/%3E%3C/g%3E%3Crect x='10' y='20' width='80' height='15' fill='%23ecf0f1'/%3E%3C/svg%3E">
+    <title>Spreadsheet App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5; height: 100vh; display: flex; flex-direction: column;
+        }
+        .toolbar {
+            background: #2c3e50; color: white; padding: 8px 10px;
+            display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+        }
+        .toolbar button {
+            background: #3498db; color: white; border: none; padding: 7px 11px;
+            border-radius: 4px; cursor: pointer; font-size: 13px;
+        }
+        .toolbar button:hover { background: #2980b9; }
+        .toolbar button.active { background: #1a5276; outline: 2px solid #aed6f1; }
+        .toolbar button:disabled { background: #7f8c8d; cursor: default; outline: none; }
+        .toolbar input[type="color"], .toolbar select {
+            height: 30px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px;
+        }
+        .toolbar label { font-size: 13px; margin-left: 6px; }
+        .toolbar .sep { width: 1px; align-self: stretch; background: #5d6d7e; margin: 2px 2px; }
+        .formula-bar {
+            background: #ecf0f1; padding: 8px 10px; display: flex; align-items: center;
+            gap: 10px; border-bottom: 1px solid #bdc3c7;
+        }
+        .formula-bar input {
+            flex: 1; padding: 8px; border: 1px solid #bdc3c7; border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .cell-ref {
+            font-weight: 600; min-width: 70px; text-align: center; padding: 8px;
+            background: white; border: 1px solid #bdc3c7; border-radius: 4px;
+        }
+        .find-bar {
+            display: none; background: #fef9e7; padding: 8px 10px; gap: 8px;
+            align-items: center; border-bottom: 1px solid #bdc3c7; flex-wrap: wrap;
+        }
+        .find-bar.open { display: flex; }
+        .find-bar input { padding: 6px 8px; border: 1px solid #bdc3c7; border-radius: 4px; }
+        .find-bar button {
+            background: #3498db; color: white; border: none; padding: 6px 12px;
+            border-radius: 4px; cursor: pointer; font-size: 13px;
+        }
+        .find-bar .find-status { font-size: 13px; color: #555; }
+        .spreadsheet-container {
+            flex: 1; overflow: auto; background: white; position: relative; user-select: none;
+        }
+        .spreadsheet { border-collapse: collapse; background: white; table-layout: fixed; }
+        .spreadsheet th {
+            background: #ecf0f1; font-weight: 600; padding: 8px 4px;
+            border: 1px solid #bdc3c7; text-align: center;
+            position: sticky; top: 0; z-index: 10; cursor: pointer; overflow: hidden;
+        }
+        .spreadsheet th.corner { left: 0; z-index: 15; cursor: default; }
+        .spreadsheet .row-header {
+            background: #ecf0f1; font-weight: 600; padding: 8px 4px;
+            border: 1px solid #bdc3c7; text-align: center;
+            position: sticky; left: 0; z-index: 5; cursor: pointer;
+        }
+        .col-resize {
+            position: absolute; right: 0; top: 0; width: 7px; height: 100%;
+            cursor: col-resize; z-index: 11;
+        }
+        .col-resize:hover { background: #3498db; }
+        .spreadsheet td {
+            border: 1px solid #bdc3c7; padding: 0; height: 40px;
+            position: relative; overflow: hidden;
+        }
+        .spreadsheet td.selected { outline: 2px solid #3498db; outline-offset: -2px; }
+        .spreadsheet td.in-range { background: #d6eaf8; }
+        .cell-display {
+            width: 100%; min-height: 100%; padding: 9px 10px; cursor: cell; font-size: 16px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .cell-input {
+            width: 100%; height: 100%; border: none; padding: 5px 8px;
+            font-family: inherit; font-size: inherit; outline: none;
+        }
+        .status-bar {
+            background: #2c3e50; color: #ecf0f1; padding: 5px 12px; font-size: 13px;
+            display: flex; gap: 22px; flex-wrap: wrap; min-height: 28px; align-items: center;
+        }
+        .status-bar .status-msg { color: #aed6f1; }
+        .sheet-tabs {
+            background: #dfe6ec; padding: 4px 8px 0 8px; display: flex; gap: 4px;
+            align-items: flex-end; overflow-x: auto; border-top: 1px solid #bdc3c7;
+        }
+        .sheet-tab {
+            background: #b9c6d2; color: #2c3e50; border: 1px solid #95a5b5;
+            border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 14px;
+            cursor: pointer; font-size: 13px; white-space: nowrap; user-select: none;
+        }
+        .sheet-tab:hover { background: #cdd9e4; }
+        .sheet-tab.active { background: white; font-weight: 600; }
+        .sheet-tab-add {
+            background: #3498db; color: white; border: none; border-radius: 4px;
+            width: 26px; height: 26px; cursor: pointer; font-size: 16px; line-height: 1;
+            margin-bottom: 3px; flex: none;
+        }
+        .sheet-tab-add:hover { background: #2980b9; }
+        .chart-container {
+            margin: 20px; padding: 20px; background: white; border: 1px solid #bdc3c7;
+            border-radius: 4px; display: inline-block; position: relative; vertical-align: top;
+        }
+        .chart-container h3 {
+            margin: 0 0 15px 0; font-size: 18px; font-weight: 600;
+            color: #2c3e50; text-align: center;
+        }
+        .chart-delete {
+            position: absolute; top: 6px; right: 6px; background: #e74c3c; color: white;
+            border: none; border-radius: 4px; width: 26px; height: 26px;
+            cursor: pointer; font-size: 15px; line-height: 1;
+        }
+        .chart-range-label { font-size: 12px; color: #888; text-align: center; margin-top: 6px; }
+        canvas { max-width: 600px; max-height: 400px; }
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.5);
+            align-items: center; justify-content: center;
+        }
+        .modal-content { background: white; padding: 20px; border-radius: 8px; min-width: 300px; max-width: 500px; }
+        .modal-content h3 { margin-bottom: 15px; }
+        .modal-content label { display: block; margin: 10px 0 5px 0; }
+        .modal-content input, .modal-content select {
+            width: 100%; padding: 8px; border: 1px solid #bdc3c7;
+            border-radius: 4px; margin-bottom: 10px;
+        }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; }
+        .modal-buttons button { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; }
+        .modal-buttons .btn-primary { background: #3498db; color: white; }
+        .modal-buttons .btn-secondary { background: #95a5a6; color: white; }
+        .context-menu {
+            display: none; position: fixed; background: white; border: 1px solid #bdc3c7;
+            border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 1000;
+            min-width: 170px; padding: 4px 0;
+        }
+        .context-menu-item {
+            padding: 8px 16px; cursor: pointer; font-size: 14px; color: #2c3e50;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .context-menu-item:hover { background: #ecf0f1; }
+        .context-menu-separator { height: 1px; background: #bdc3c7; margin: 4px 0; }
+        @media print {
+            .toolbar, .formula-bar, .find-bar, .status-bar, .sheet-tabs, .context-menu,
+            .modal, .chart-delete, .col-resize { display: none !important; }
+            body { height: auto; background: white; }
+            .spreadsheet-container { overflow: visible; }
+            .spreadsheet { width: 100%; }
+            .spreadsheet th, .spreadsheet .row-header { position: static; }
+            .spreadsheet td.selected { outline: none; }
+            .spreadsheet td.in-range { background: white; }
+            .chart-container { break-inside: avoid; }
+            @page { margin: 12mm; }
+        }
+    </style>
+<style id="lenaos-style-review">
+/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
+   each app keeps its own layout and colours: typography, control feel,
+   visible keyboard focus (only 8 of 80 pages had any), selection and
+   scrollbars. No sizing/layout rules that could break game boards. */
+:root { --lenaos-accent: #2563eb; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
+button:hover { filter: brightness(1.06); }
+button:active { transform: translateY(1px); }
+input, select, textarea { border-radius: 8px; }
+:focus-visible {
+  outline: 3px solid var(--lenaos-accent) !important;
+  outline-offset: 2px;
+}
+::selection { background: rgba(37, 99, 235, .28); }
+* { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+</style>
+</head>
+<body>
+<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<script>/*__TS:sheet.0.ts__*/</script>
+
+    <div class="toolbar">
+        <button onclick="saveSpreadsheet()" title="Save .ods OpenDocument (Ctrl+S)">💾 Save</button>
+        <button onclick="loadSpreadsheet()" title="Load .ods, CSV, or legacy files">📂 Load</button>
+        <button onclick="exportCSV()" title="Export displayed values as CSV">⬇ CSV</button>
+        <button onclick="importCSV()" title="Import a CSV file">⬆ CSV</button>
+        <button onclick="exportODS()" title="Export as ODS (LibreOffice/OpenOffice spreadsheet, with formulas)">⬇ ODS</button>
+        <button onclick="importODS()" title="Import an ODS spreadsheet (all sheets)">⬆ ODS</button>
+        <button onclick="exportXLSX()" title="Export as XLSX (Excel spreadsheet, with formulas)">⬇ XLSX</button>
+        <button onclick="importXLSX()" title="Import an XLSX spreadsheet (all sheets)">⬆ XLSX</button>
+        <button onclick="printSheet()" title="Print">🖨 Print</button>
+        <span class="sep"></span>
+        <button id="btnUndo" onclick="undo()" title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button id="btnRedo" onclick="redo()" title="Redo (Ctrl+Shift+Z)">↪ Redo</button>
+        <button onclick="cutCell()" title="Cut (Ctrl+X)">✂ Cut</button>
+        <button onclick="copyCell()" title="Copy (Ctrl+C)">📋 Copy</button>
+        <button onclick="pasteCell()" title="Paste (Ctrl+V)">📄 Paste</button>
+        <button onclick="openFind()" title="Find &amp; replace (Ctrl+F)">🔍 Find</button>
+        <span class="sep"></span>
+        <label>Font:</label>
+        <select id="fontSelect" onchange="formatCell('fontFamily', this.value)">
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="'Courier New', monospace">Courier New</option>
+            <option value="'Times New Roman', serif">Times New Roman</option>
+            <option value="Verdana, sans-serif">Verdana</option>
+        </select>
+        <label>Size:</label>
+        <select id="fontSizeSelect" onchange="formatCell('fontSize', this.value)">
+            <option value="12px">12</option>
+            <option value="14px" selected>14</option>
+            <option value="16px">16</option>
+            <option value="18px">18</option>
+            <option value="20px">20</option>
+        </select>
+        <button id="btnBold" onclick="formatCell('fontWeight', 'bold')" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button id="btnItalic" onclick="formatCell('fontStyle', 'italic')" title="Italic (Ctrl+I)"><i>I</i></button>
+        <button id="btnUnderline" onclick="formatCell('textDecoration', 'underline')" title="Underline (Ctrl+U)"><u>U</u></button>
+        <label>Colour:</label>
+        <input type="color" id="textColor" onchange="formatCell('color', this.value)">
+        <label>Background:</label>
+        <input type="color" id="bgColor" onchange="formatCell('backgroundColor', this.value)" value="#ffffff">
+        <span class="sep"></span>
+        <button id="btnAlignLeft" onclick="formatCell('textAlign', 'left')" title="Align left">⬅</button>
+        <button id="btnAlignCenter" onclick="formatCell('textAlign', 'center')" title="Align centre">↔</button>
+        <button id="btnAlignRight" onclick="formatCell('textAlign', 'right')" title="Align right">➡</button>
+        <button id="btnWrap" onclick="toggleWrap()" title="Wrap text">Wrap</button>
+        <button onclick="clearFormatting()" title="Clear formatting">Clear fmt</button>
+        <label>Number:</label>
+        <select id="numberFormatSelect" onchange="formatCell('numberFormat', this.value)" title="Number format">
+            <option value="">General</option>
+            <option value="0.00">0.00</option>
+            <option value="#,##0">#,##0</option>
+            <option value="#,##0.00">#,##0.00</option>
+            <option value="0%">0%</option>
+            <option value="0.00%">0.00%</option>
+            <option value="£#,##0">£#,##0</option>
+            <option value="£#,##0.00">£#,##0.00</option>
+            <option value="yyyy-mm-dd">yyyy-mm-dd (date)</option>
+            <option value="yyyy-mm-dd hh:mm">yyyy-mm-dd hh:mm</option>
+            <option value="dd/mm/yyyy">dd/mm/yyyy (date)</option>
+        </select>
+        <span class="sep"></span>
+        <button onclick="fillDown()" title="Fill down (Ctrl+D)">Fill ↓</button>
+        <button onclick="fillRight()" title="Fill right (Ctrl+R)">Fill →</button>
+        <button onclick="sortSelection(1)" title="Sort selected rows ascending by the column where the selection started">Sort ↑</button>
+        <button onclick="sortSelection(-1)" title="Sort selected rows descending by the column where the selection started">Sort ↓</button>
+        <span class="sep"></span>
+        <button onclick="insertRow()" title="Insert row above selection">+Row</button>
+        <button onclick="deleteRow()" title="Delete selected row">−Row</button>
+        <button onclick="insertCol()" title="Insert column left of selection">+Col</button>
+        <button onclick="deleteCol()" title="Delete selected column">−Col</button>
+        <span class="sep"></span>
+        <button onclick="showChartModal()">📊 Insert Chart</button>
+        <span class="sep"></span>
+        <button onclick="mergeSelection()" title="Merge selected cells">Merge</button>
+        <button onclick="unmergeSelection()" title="Unmerge selected cells">Unmerge</button>
+        <button onclick="freezeAtSelection()" title="Freeze rows/columns above and left of the selection (click A1 then Freeze to clear)">Freeze</button>
+        <button onclick="toggleAutoFilter()" title="AutoFilter on the selection (first row = headings)">Filter</button>
+        <button onclick="setFilterCriteria()" title="Set a filter criterion for the selected column">Filter…</button>
+        <button onclick="addConditionalFormat()" title="Conditional formatting for the selection">Cond. fmt</button>
+        <button onclick="defineNamedRangeUI()" title="Name the selected range for use in formulas">Name range</button>
+        <button onclick="createPivot()" title="Pivot table from the selected data (first row = headings)">Pivot</button>
+    </div>
+
+    <div class="formula-bar">
+        <span class="cell-ref" id="cellRef">A1</span>
+        <input type="text" id="formulaBar" placeholder="Enter value or formula (=SUM(A1:A3), =Sheet2!A1, ='My Sheet'!A1)">
+    </div>
+
+    <div class="find-bar" id="findBar">
+        <label>Find:</label>
+        <input type="text" id="findInput" placeholder="Search values &amp; formulas">
+        <label>Replace:</label>
+        <input type="text" id="replaceInput" placeholder="Replacement">
+        <button onclick="findNext()">Find next</button>
+        <button onclick="replaceOne()">Replace</button>
+        <button onclick="replaceAll()">Replace all</button>
+        <button onclick="closeFind()">Close (Esc)</button>
+        <span class="find-status" id="findStatus"></span>
+    </div>
+
+    <div class="spreadsheet-container" id="sheetContainer">
+        <table class="spreadsheet" id="spreadsheet" role="grid"><!-- Generated by JavaScript --></table>
+        <div id="chartsArea"></div>
+    </div>
+
+    <div class="sheet-tabs" id="sheetTabs" title="Sheets: click to switch, double-click to rename, right-click for more, drag to reorder"></div>
+
+    <div class="status-bar" id="statusBar">
+        <span id="statusStats">Sum: –&nbsp;&nbsp;Avg: –&nbsp;&nbsp;Count: 0</span>
+        <span class="status-msg" id="statusMsg"></span>
+    </div>
+
+    <div id="chartModal" class="modal">
+        <div class="modal-content">
+            <h3>Insert Chart</h3>
+            <label>Chart Type:</label>
+            <select id="chartType">
+                <option value="line">Line Chart</option>
+                <option value="bar">Bar Chart</option>
+                <option value="pie">Pie Chart</option>
+            </select>
+            <label>Data Range (e.g., A1:B5):</label>
+            <input type="text" id="chartRange" placeholder="A1:B5">
+            <small style="color:#666; display:block; margin-top:5px;">
+                Two columns = labels + values; one column = values. Prefix with a
+                sheet name (Sheet2!A1:B5) to chart another sheet. The chart stays
+                linked to this range and updates when the data changes.
+            </small>
+            <label>Chart Title:</label>
+            <input type="text" id="chartTitle" placeholder="My Chart">
+            <div class="modal-buttons">
+                <button class="btn-secondary" onclick="closeChartModal()">Cancel</button>
+                <button class="btn-primary" onclick="insertChart()">Create Chart</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="contextMenu" class="context-menu">
+        <div class="context-menu-item" onclick="contextMenuAction('cut')"><span>✂</span> Cut</div>
+        <div class="context-menu-item" onclick="contextMenuAction('copy')"><span>📋</span> Copy</div>
+        <div class="context-menu-item" onclick="contextMenuAction('paste')"><span>📄</span> Paste</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" onclick="contextMenuAction('insertRow')">Insert row above</div>
+        <div class="context-menu-item" onclick="contextMenuAction('deleteRow')">Delete row</div>
+        <div class="context-menu-item" onclick="contextMenuAction('insertCol')">Insert column left</div>
+        <div class="context-menu-item" onclick="contextMenuAction('deleteCol')">Delete column</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" onclick="contextMenuAction('clearFormat')">Clear formatting</div>
+        <div class="context-menu-item" onclick="contextMenuAction('delete')"><span>🗑️</span> Delete contents</div>
+    </div>
+
+    <div id="sheetTabMenu" class="context-menu">
+        <div class="context-menu-item" onclick="sheetTabAction('rename')">Rename sheet…</div>
+        <div class="context-menu-item" onclick="sheetTabAction('duplicate')">Duplicate sheet</div>
+        <div class="context-menu-item" onclick="sheetTabAction('moveLeft')">Move left</div>
+        <div class="context-menu-item" onclick="sheetTabAction('moveRight')">Move right</div>
+        <div class="context-menu-separator"></div>
+        <div class="context-menu-item" onclick="sheetTabAction('delete')"><span>🗑️</span> Delete sheet</div>
+    </div>
+
+    <script>/*__TS:sheet.1.ts__*/</script>
+
+<!-- LenaOffice shared fix 23 Dec 2026 (Jeff Android tablet, backported to HTML):
+     opaque dropdowns, no duplicate title when embedded, file inputs accept
+     unknown extensions on Android pickers, native download/clipboard bridge. -->
+<style id="lenaoffice-shared-fix">
+select,option{background:#ffffff!important;color:#111111!important;opacity:1!important}
+.lenaos-lang{background:#ffffff!important;color:#111111!important;opacity:1!important;z-index:99999!important}
+.toolbar .lenaos-lang,#toolbar .lenaos-lang{position:static!important;margin-left:auto;flex:0 0 auto}
+html.lena-embedded .header{display:none!important}
+#editor{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
+<script id="lenaoffice-shared-fix-js">/*__TS:sheet.2.ts__*/</script>
+</body>
+</html>
