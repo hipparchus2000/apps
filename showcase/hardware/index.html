@@ -45,8 +45,9 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;te
 <a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/f64-dos-sd.img"><svg class="ic"><use href="#i-sd"/></svg>DOS</a>
 <a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-sd-images-2026-12-29/f64-freertos-sd.img"><svg class="ic"><use href="#i-sd"/></svg>FreeRTOS</a>
 <span class="meta">SD images, emulator-verified, hardware-untested</span> <details class="q"><summary aria-label="How was FreeRTOS ported without a C compiler?">?</summary><span class="pop">No native C compiler yet. FreeRTOS+lwIP compiled with clang for RISC-V, then translated to F64 by rv2f64.py. Emulation only, Ethernet RX unverified.</span></details></div>
-<div class="row"><span class="name">F64 in-order</span><span class="tag wip">Not device-ready</span>
-<span class="meta">Tang Mega 138K · 20 MHz setup closed (Fmax 20.173) · 61 hold violations, worst -0.764ns · constraint review/waiver owed</span></div>
+<div class="row"><span class="name">F64 in-order</span><span class="tag ok">Device-ready</span>
+<span class="meta">Tang Mega 138K · 20 MHz · Fmax 20.154 · setup/hold violations 0/0 · logic 14,726/138,240 · 4 warnings itemised · unprogrammed</span>
+<a class="dl" href="https://github.com/hipparchus2000/f64/releases/download/f64-inorder-20mhz-2026-12-29/f64_inorder_holdfix.fs"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a></div>
 <div class="row"><span class="name">F00</span><span class="tag wip">Released, warnings uncaptured</span>
 <span class="meta">16-bit VHDL · Tang Nano 9K · 9 MHz (Fmax 11.290) · logic 7,600/8,640 · 27 MHz closed (Fmax 27.029, 40ps margin, unreleased)</span>
 <a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-tang9k-9mhz-2026-12-29/f00_tang9k.fs"><svg class="ic"><use href="#i-bit"/></svg>Bitstream</a>
