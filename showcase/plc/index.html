@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LenaOS Industrial — PLC/HMI flavour</title>
+<meta name="description" content="LenaOS industrial build: soft-PLC scan engine, tag database, Structured Text and ladder, HMI runtime, industrial protocols. Prototype, not certified.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d1d1f;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+a{color:#0066cc}nav{border-bottom:1px solid rgba(0,0,0,.08)}.navin{max-width:1024px;margin:auto;padding:12px 22px;display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.logo{font-weight:700;color:#000;background:#fff;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;margin-right:auto}
+.wrap{max-width:1024px;margin:auto;padding:40px 22px 72px}h1{font-size:clamp(34px,6vw,54px);letter-spacing:-.025em;margin:0 0 12px}
+.sub{font-size:19px;color:#6e6e73;max-width:760px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:28px}
+.card{background:#f5f5f7;border-radius:24px;padding:26px}.card h3{margin:0 0 8px}
+.btn{display:inline-block;background:#0071e3;color:#fff;border:0;border-radius:980px;padding:10px 20px;font-size:15px;cursor:pointer;margin:4px 6px 4px 0}
+.btn.ghost{background:#fff;color:#0066cc;border:1px solid #0066cc}
+.tank{height:220px;border:3px solid #1d1d1f;border-radius:12px;position:relative;overflow:hidden;background:#fff}
+.level{position:absolute;bottom:0;left:0;right:0;background:#C6781F;transition:height .1s}
+.lamp{display:inline-block;width:16px;height:16px;border-radius:50%;background:#d2d2d7;vertical-align:-2px;margin-right:8px}
+.lamp.on{background:#30d158}.lamp.alarm.on{background:#ff453a}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid #d2d2d7;text-align:left;font-variant-numeric:tabular-nums}
+pre{background:#1d1d1f;color:#f5f5f7;border-radius:16px;padding:18px;overflow:auto;font-size:13px}
+.note{color:#6e6e73;font-size:14px}footer{text-align:center;color:#6e6e73;padding:32px;border-top:1px solid rgba(0,0,0,.08)}
+</style></head><body>
+<nav class="lena-site-nav" style="position:sticky;top:0;z-index:9999;background:rgba(251,251,253,.92);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><div style="max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center"><span style="font-weight:700;font-size:17px;color:#000;background:#fff;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;letter-spacing:-.01em;margin-right:auto">LenaOS Team</span><a href="https://hipparchus2000.github.io/#headliners" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Headliners</a><a href="https://hipparchus2000.github.io/#play" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Play</a><a href="https://hipparchus2000.github.io/#news" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">News</a><a href="https://hipparchus2000.github.io/#projects" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Projects</a><a href="https://hipparchus2000.github.io/products/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Product map</a><a href="https://hipparchus2000.github.io/hardware/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Hardware</a><a href="https://hipparchus2000.github.io/appstore/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">App Store</a><a href="https://hipparchus2000.github.io/videos/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Videos</a><a href="https://hipparchus2000.github.io/industrial/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Industrial</a><a href="https://hipparchus2000.github.io/index/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Media index</a><a href="https://hipparchus2000.github.io/releases/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Releases</a><a href="https://hipparchus2000.github.io/join.html" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Join</a><a href="https://github.com/hipparchus2000" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">GitHub</a><a href="https://hipparchus2000.github.io/#support" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Support</a></div></nav>
+<div class="wrap">
+<h1>LenaOS Industrial</h1>
+<p class="sub">A PLC/HMI flavour of the main LenaOS build — same kernel, same proved
+components, industrial build flag. Deterministic scan cycle, tag database,
+Structured Text and ladder, HMI screens as single-file apps, and the industrial
+protocol suite built in. <strong>Prototype: not certified, not safety-rated.</strong></p>
+
+<div class="grid">
+<div class="card"><h3>HMI — tank fill</h3>
+<div class="tank"><div class="level" id="level" style="height:20%"></div></div>
+<p><span class="lamp" id="pumpLamp"></span>Pump &nbsp; <span class="lamp alarm" id="alarmLamp"></span>High alarm</p>
+<button class="btn" id="start">Start</button><button class="btn ghost" id="stop">Stop</button>
+<button class="btn ghost" id="drain">Drain</button>
+<p class="note" id="scanStats">scan: —</p></div>
+
+<div class="card"><h3>Tag database</h3><table id="tags"></table>
+<p class="note">Inputs read, program executes, outputs written — every scan, in that order.</p></div>
+</div>
+
+<h2>Program (Structured Text subset)</h2>
+<pre>HIGH := LEVEL &gt;= 90.0;
+IF STOP OR HIGH THEN RUNNING := FALSE;
+ELSIF START THEN RUNNING := TRUE; END_IF;
+PUMP := RUNNING AND NOT HIGH;
+ALARM := LEVEL &gt;= 95.0;</pre>
+
+<div class="grid">
+<div class="card"><h3>Scan engine</h3><p>Fixed-period scan with watchdog and scan-time
+statistics. Function blocks: TON timer, CTU counter, R_TRIG edge. Ladder rungs
+with seal-in and normally-closed contacts alongside Structured Text.</p></div>
+<div class="card"><h3>Protocols</h3><p>Modbus/TCP, EtherNet/IP, PROFINET, OPC UA,
+CAN/CANopen, MQTT/Sparkplug B, HART, PTP+TSN, EtherCAT — master and slave each.
+<a href="../industrial/">Run the protocol demo</a>. Frame-level simulation where
+stated; EtherCAT needs ESC hardware.</p></div>
+<div class="card"><h3>Hardware path</h3><p>Pi for evaluation, Tang Mega 138K as
+master/controller, Tang Nano 9K as slave device, F64 when silicon lands.
+Airgapped by design; the LLM suggests, it never drives the plant.</p></div>
+</div>
+<p class="note" style="margin-top:36px">Honest scope: soft-PLC prototype in
+simulation. No IEC 61131-3 certification, no safety rating, no claim to replace
+a certified controller where one is required.</p>
+</div>
+<footer>LenaOS Team — building things, from first principles.</footer>
+<script>
+// Mirror of plc.py scan semantics: read inputs, execute, write outputs.
+const T={LEVEL:20,START:false,STOP:false,RUNNING:false,HIGH:false,PUMP:false,ALARM:false};
+let scans=0,totalMs=0,maxMs=0;
+document.getElementById('start').onclick=()=>{T.START=true;T.STOP=false};
+document.getElementById('stop').onclick=()=>{T.STOP=true;T.START=false};
+document.getElementById('drain').onclick=()=>{T.LEVEL=Math.max(0,T.LEVEL-30)};
+function scan(){
+  const t0=performance.now();
+  // execute ST program
+  T.HIGH=T.LEVEL>=90;
+  if(T.STOP||T.HIGH)T.RUNNING=false; else if(T.START)T.RUNNING=true;
+  T.PUMP=T.RUNNING&&!T.HIGH;
+  T.ALARM=T.LEVEL>=95;
+  // plant simulation (outside PLC): pump fills, slow leak drains
+  if(T.PUMP)T.LEVEL=Math.min(100,T.LEVEL+0.6);
+  T.LEVEL=Math.max(0,T.LEVEL-0.02);
+  const dt=performance.now()-t0; scans++; totalMs+=dt; maxMs=Math.max(maxMs,dt);
+  // HMI render from tags
+  document.getElementById('level').style.height=T.LEVEL+'%';
+  document.getElementById('pumpLamp').className='lamp'+(T.PUMP?' on':'');
+  document.getElementById('alarmLamp').className='lamp alarm'+(T.ALARM?' on':'');
+  document.getElementById('tags').innerHTML='<tr><th>Tag</th><th>Value</th></tr>'+
+    Object.entries(T).map(([k,v])=>`<tr><td>${k}</td><td>${typeof v==='number'?v.toFixed(1):v}</td></tr>`).join('');
+  document.getElementById('scanStats').textContent=
+    `scan ${scans} · mean ${(totalMs/scans).toFixed(3)} ms · max ${maxMs.toFixed(3)} ms · period 100 ms (demo)`;
+}
+setInterval(scan,100); scan();
+</script></body></html>
