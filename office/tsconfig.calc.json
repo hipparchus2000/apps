@@ -1,0 +1,1 @@
+{"compilerOptions":{"noEmit":true,"noImplicitAny":true,"strict":true},"extends":"./tsconfig.json","include":["src/globals.d.ts","src/calc.0.ts","src/calc.1.ts","src/calc.2.ts"]}

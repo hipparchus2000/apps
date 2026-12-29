@@ -76,7 +76,7 @@ function validImageSrc(src) {
 }
 
 /* ---------------- model ---------------- */
-function createTextElement(role, theme, text) {
+function createTextElement(role, theme, text?) {
   theme = theme || THEMES[0];
   const isTitle = role === 'title';
   return { id: uid('el'), type:'text', role: isTitle ? 'title' : 'body',
@@ -103,7 +103,7 @@ function normalizeAnim(raw) {
     order: clampNum(raw.order, 0, 999, 0),
     duration: clampNum(raw.duration, 0, 10000, 600) };
 }
-function createTableElement(theme, rows, cols) {
+function createTableElement(theme, rows?, cols?) {
   theme = theme || THEMES[0];
   rows = clampNum(rows, 1, 20, 3); cols = clampNum(cols, 1, 10, 3);
   const data = [];
@@ -160,7 +160,7 @@ function normalizeChartData(categories, series) {
                color: CHART_COLORS[0] });
   return { categories: cats, series: out };
 }
-function createChartElement(theme, chartType) {
+function createChartElement(theme, chartType?) {
   theme = theme || THEMES[0];
   const colors = CHART_COLORS.slice();
   // Theme accent leads unless it is too pale to read as a series.
@@ -268,7 +268,7 @@ function createSlide(theme, titleText, bodyText) {
   return { id: uid('slide'), name: '', background: null, notes: '',
     transition: null, elements: elements };
 }
-function createDeck(title) {
+function createDeck(title?) {
   const theme = THEMES[0];
   return { format:'jslides', version:1, title: title || 'Untitled presentation',
     theme: theme.id,
@@ -407,7 +407,7 @@ function markDirty() {
   }, 400);
 }
 function setStatus(msg) { statusMessage = msg || ''; updateChrome(); }
-function setDeck(d, msg) {
+function setDeck(d, msg?) {
   deck = normalizeDeck(d);
   currentSlide = 0; selectedId = null;
   undoStack = []; redoStack = [];
@@ -416,7 +416,7 @@ function setDeck(d, msg) {
 }
 
 /* Slide / element operations (all undoable, UI-safe in Node). */
-function addSlide(afterIndex) {
+function addSlide(afterIndex?) {
   pushUndo();
   const idx = afterIndex == null ? currentSlide : afterIndex;
   deck.slides.splice(idx + 1, 0, createSlide(themeById(deck.theme), 'New slide', '• Point'));
@@ -424,7 +424,7 @@ function addSlide(afterIndex) {
   markDirty(); renderAll();
   return current();
 }
-function duplicateSlide(index) {
+function duplicateSlide(index?) {
   const i = index == null ? currentSlide : index;
   if (!deck.slides[i]) return null;
   pushUndo();
@@ -436,7 +436,7 @@ function duplicateSlide(index) {
   markDirty(); renderAll();
   return copy;
 }
-function deleteSlide(index) {
+function deleteSlide(index?) {
   const i = index == null ? currentSlide : index;
   if (deck.slides.length <= 1 || !deck.slides[i]) return false;
   pushUndo();
@@ -615,7 +615,6 @@ function readZipDirectory(bytes) {
   for (let i = bytes.length - 22; i >= min; i--) {
     if (view.getUint32(i, true) === 0x06054b50) {
       if (i + 22 + view.getUint16(i + 20, true) === bytes.length) { eocd = i; break; }
-      if (eocd === -1) eocd = i;
     }
   }
   if (eocd < 0) throw new Error('Not a zip/ODP file (no end-of-central-directory record)');
@@ -627,7 +626,7 @@ function readZipDirectory(bytes) {
   for (let n = 0; n < count; n++) {
     if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
       throw new Error('Corrupt zip central directory');
-    const entry = {
+    const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
       flags: view.getUint16(off + 8, true), method: view.getUint16(off + 10, true),
       crc: view.getUint32(off + 16, true), compSize: view.getUint32(off + 20, true),
       uncompSize: view.getUint32(off + 24, true), localOffset: view.getUint32(off + 42, true)
@@ -638,6 +637,8 @@ function readZipDirectory(bytes) {
     if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
         entry.localOffset === 0xFFFFFFFF)
       throw new Error('ZIP64 ODP files are not supported');
+    if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+      throw new Error('Corrupt zip central directory (truncated entry)');
     entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
     if (entry.name.length > 1024)
       throw new Error('Corrupt zip central directory (entry name too long)');
@@ -647,6 +648,39 @@ function readZipDirectory(bytes) {
     off += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
+}
+async function inflateCappedEntry(comp: Uint8Array, cap: number) {
+  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+    throw new Error('browser cannot capped-inflate compressed entries');
+  /* Bound every chunk delivered to this code to 64 KiB and abort
+     before retaining output past the declared size. The transform
+     slices decompressor output; retained total never exceeds cap. */
+  const stream = new Blob([comp as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        for (let i = 0; i < chunk.length; i += 65536)
+          controller.enqueue(chunk.subarray(i, i + 65536));
+      }
+    }));
+  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    if (res.value.length > 65536 || total + res.value.length > cap) {
+      await reader.cancel();
+      throw new Error('expands beyond its declared size');
+    }
+    total += res.value.length;
+    chunks.push(res.value);
+  }
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+  return data;
 }
 async function extractZipEntry(bytes, entry) {
   if (entry.flags & 1) throw new Error('Encrypted ODP entries are not supported');
@@ -666,30 +700,7 @@ async function extractZipEntry(bytes, entry) {
     if (typeof DecompressionStream === 'undefined')
       throw new Error('This browser cannot inflate compressed ODP entries (no DecompressionStream)');
     try {
-      /* Capped inflate: abort as soon as output passes the
-         declared size, so a zip bomb that lies about its
-         uncompressed size never expands fully in memory. */
-      const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      if (stream.getReader) {
-        const reader = stream.getReader();
-        const chunks = [];
-        let total = 0;
-        for (;;) {
-          const res = await reader.read();
-          if (res.done) break;
-          total += res.value.length;
-          if (total > entry.uncompSize) {
-            await reader.cancel();
-            throw new Error('expands beyond its declared size');
-          }
-          chunks.push(res.value);
-        }
-        data = new Uint8Array(total);
-        let pos = 0;
-        for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
-      } else {
-        data = new Uint8Array(await new Response(stream).arrayBuffer());
-      }
+      data = await inflateCappedEntry(comp, entry.uncompSize);
     } catch (e) {
       throw new Error('Could not inflate ODP entry ' + entry.name + ': ' + ((e && e.message) || e));
     }
@@ -817,10 +828,10 @@ function xmlAttrOf(node, local) {
     if (k === local || k.split(':').pop() === local) return node.attrs[k];
   return null;
 }
-function xmlChildEls(node, local) {
+function xmlChildEls(node, local?) {
   return (node ? node.children : []).filter(c => c.tag && (local == null || c.local === local));
 }
-function xmlFindAll(node, local, out) {
+function xmlFindAll(node, local, out?) {
   out = out || [];
   if (!node || !node.tag) return out;
   if (node.local === local) out.push(node);
@@ -1319,7 +1330,7 @@ function collectStyles(rootNode, map) {
   }
   return map;
 }
-function resolveStyle(map, name, seen) {
+function resolveStyle(map, name, seen?) {
   const merged = { graphic:{}, paragraph:{}, text:{}, drawingPage:{}, chart:{} };
   seen = seen || new Set();
   const chain = [];
@@ -2052,7 +2063,7 @@ function buildPPTXEntries(d) {
   const charts = [];       // {path, xml}
   const notesParts = [];   // {path, xml, slideIndex}
   const slideParts = [];   // {xml, rels:[{id,type,target}]}
-  const extsUsed = new Set();
+  const extsUsed = new Set<string>();
 
   function backgroundXML(slide) {
     if (slide.background)
@@ -2961,7 +2972,7 @@ async function parsePPTX(bytes) {
     catch (e) { skip('unreadable slide part ' + slidePart); continue; }
     if (!root) { skip('oversized slide part ' + slidePart); continue; }
     const slideRels = await relsFor(slidePart);
-    const slide = { id: uid('slide'), name: '', background: null,
+    const slide: { _pptxIds?: Map<any, any>; background: any; elements: any[]; id: string; name: string; notes: string; transition: any } = { id: uid('slide'), name: '', background: null,
       notes: '', transition: null, elements: [] };
     const bg = pptxFindAll(root, 'bg')[0];
     if (bg) {
@@ -3080,7 +3091,7 @@ async function parsePPTX(bytes) {
    ============================================================ */
 const hasDOM = typeof document !== 'undefined' && !!document.getElementById;
 let svgSeq = 0;
-function el(tag, className, text) {
+function el(tag, className?, text?) {
   const n = document.createElement(tag);
   if (className) n.className = className;
   if (text != null) n.textContent = text;
@@ -3105,14 +3116,14 @@ function renderChartSVG(node) {
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', node.title || 'Chart');
-  function mk(tag, attrs, text) {
+  function mk(tag, attrs, text?) {
     const n = document.createElementNS(NS, tag);
     for (const k of Object.keys(attrs || {})) n.setAttribute(k, attrs[k]);
     if (text != null) n.textContent = text;
     svg.appendChild(n);
     return n;
   }
-  function label(x, y, text, anchor, size, bold, fill) {
+  function label(x, y, text, anchor, size?, bold?, fill?) {
     return mk('text', { x: x, y: y, 'text-anchor': anchor || 'middle',
       'font-size': size || fs, 'font-family': 'sans-serif',
       'font-weight': bold ? 'bold' : 'normal',
@@ -3354,7 +3365,7 @@ function renderElement(node, interactive, scale, animState) {
   }
   return wrap;
 }
-function renderSlideSurface(slide, interactive, scale, animState) {
+function renderSlideSurface(slide, interactive, scale?, animState?) {
   const surface = el('div', 'slide-surface');
   surface.style.background = slideBackgroundCSS(slide, themeById(deck.theme));
   for (const node of slide.elements)
@@ -3369,8 +3380,8 @@ function updateChrome() {
   if (counter) counter.textContent = 'Slide ' + (currentSlide + 1) + ' of ' + deck.slides.length;
   const msg = document.getElementById('statusMsg');
   if (msg) msg.textContent = statusMessage;
-  const undoBtn = document.getElementById('btnUndo');
-  const redoBtn = document.getElementById('btnRedo');
+  const undoBtn: LenaControl = document.getElementById('btnUndo') as LenaControl;
+  const redoBtn: LenaControl = document.getElementById('btnRedo') as LenaControl;
   if (undoBtn) undoBtn.disabled = !undoStack.length;
   if (redoBtn) redoBtn.disabled = !redoStack.length;
   document.title = (dirty ? '● ' : '') + deck.title + ' — Slides';
@@ -3401,12 +3412,12 @@ function renderAll() {
   holder.appendChild(surface);
   attachStageHandlers(surface);
   // notes + title + theme (don't clobber while typing)
-  const notes = document.getElementById('notesText');
+  const notes: LenaControl = document.getElementById('notesText') as LenaControl;
   if (document.activeElement !== notes) notes.value = current().notes;
-  const titleInput = document.getElementById('deckTitle');
+  const titleInput: LenaControl = document.getElementById('deckTitle') as LenaControl;
   if (document.activeElement !== titleInput) titleInput.value = deck.title;
-  document.getElementById('themeSelect').value = deck.theme;
-  const bg = document.getElementById('bgColor');
+  (document.getElementById('themeSelect') as LenaControl).value = deck.theme;
+  const bg: LenaControl = document.getElementById('bgColor') as LenaControl;
   bg.value = current().background || themeById(deck.theme).bg;
   renderProps();
   updateChrome();
@@ -3448,7 +3459,7 @@ function renderProps() {
     return;
   }
   function row() { const r = el('div', 'row'); panel.appendChild(r); return r; }
-  function button(parent, label, fn, active) {
+  function button(parent, label, fn, active?) {
     const b = el('button', active ? 'active' : null, label);
     b.addEventListener('click', fn);
     parent.appendChild(b);
@@ -3916,7 +3927,7 @@ function init() {
   on('btnPresent', 'click', startPresent);
   on('deckTitle', 'input', ev => { deck.title = ev.target.value; markDirty(); });
   let notesUndoPushed = false;
-  const notes = document.getElementById('notesText');
+  const notes: LenaControl = document.getElementById('notesText') as LenaControl;
   notes.addEventListener('focus', () => { notesUndoPushed = false; });
   notes.addEventListener('input', () => {
     if (!notesUndoPushed) { pushUndo(); notesUndoPushed = true; }
@@ -3925,7 +3936,7 @@ function init() {
   });
   document.getElementById('presentOverlay').addEventListener('click', () => presentStep(1));
   for (const [id, fn] of [['presentExit', () => stopPresent()],
-      ['presentPrev', () => presentStep(-1)], ['presentNext', () => presentStep(1)]]) {
+      ['presentPrev', () => presentStep(-1)], ['presentNext', () => presentStep(1)]] as [string, () => void][]) {
     const b = document.getElementById(id);
     if (b) b.addEventListener('click', ev => { ev.stopPropagation(); fn(); });
   }

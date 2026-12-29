@@ -45,7 +45,6 @@ let lastCopiedTSV = null;
 let isMouseDown = false;
 let dirty = false;           // changes not yet autosaved
 let autosaveTimer = null;
-let autosaveOK = true;
 let currentFileName = 'spreadsheet.ods';
 let undoStack = [];
 let redoStack = [];
@@ -229,7 +228,7 @@ function switchSheet(index) {
     if (index === activeSheetIndex) return;
     activateSheet(index);
 }
-function addSheet(name) {
+function addSheet(name?) {
     const sheetName = name === undefined ? nextSheetName() : String(name).trim();
     const problem = sheetNameProblem(sheetName, -1);
     if (problem) throw new Error(problem);
@@ -333,7 +332,7 @@ function renderSheetTabs() {
         tab.textContent = sheet.name;
         tab.title = sheet.name + ' — click to switch, double-click to rename, right-click for more';
         tab.draggable = true;
-        tab.dataset.sheetIndex = i;
+        tab.dataset.sheetIndex = String(i);
         tab.addEventListener('click', () => switchSheet(i));
         tab.addEventListener('dblclick', () => promptRenameSheet(i));
         tab.addEventListener('contextmenu', (e) => {
@@ -428,7 +427,7 @@ function trimNumber(n) {
    epoch), fraction = time of day. A date number format (yyyy-mm-dd
    etc.) is what makes a serial display as a date. */
 const DATE_EPOCH_MS = Date.UTC(1899, 11, 30);
-function dateToSerial(year, month, day, hour, minute, second) {
+function dateToSerial(year, month, day, hour?, minute?, second?) {
     return (Date.UTC(year, month - 1, day, hour || 0, minute || 0, second || 0) -
             DATE_EPOCH_MS) / 86400000;
 }
@@ -444,7 +443,7 @@ function isDateFormat(fmt) {
 }
 function formatDateSerial(serial, fmt) {
     const p = serialToParts(serial);
-    const pad = (v, n) => String(v).padStart(n || 2, '0');
+    const pad = (v, n?) => String(v).padStart(n || 2, '0');
     let out = '', i = 0, seenHour = false;
     while (i < fmt.length) {
         const rest = fmt.slice(i);
@@ -512,6 +511,7 @@ function displayToString(display, format) {
    Formula parser (recursive descent -> AST) and evaluator
    ============================================================ */
 class SheetError extends Error {
+  code: any;
     constructor(code) { super(code); this.code = code; }
 }
 function tokenizeFormula(src) {
@@ -756,7 +756,7 @@ function resolveNodeSheet(node) {
 
 /* Typed value of a cell: number | string | boolean | null (blank).
    Throws SheetError if the cell itself holds an error. */
-function cellTypedValue(ref, sheetIndex) {
+function cellTypedValue(ref, sheetIndex?) {
     const sheet = sheets[sheetIndex === undefined ? contextSheetIndex() : sheetIndex];
     if (!sheet) throw new SheetError('#REF!');
     const cell = sheet.cells[ref];
@@ -1410,12 +1410,13 @@ function evalNode(node) {
 
 /* Evaluate a formula body (without leading '='). Returns a typed value
    (number|string|boolean) or an error-code string. Never throws. */
-function evaluateFormula(formula, sheetIndex) {
+function evaluateFormula(formula, sheetIndex?) {
     const previous = evalSheetIndex;
     if (sheetIndex !== undefined) evalSheetIndex = sheetIndex;
     try {
         const ast = parseFormula(String(formula));
         const v = evalNode(ast);
+        if (typeof v === 'number' && !isFinite(v)) return '#VALUE!';
         return v === null ? 0 : v;
     } catch (e) {
         if (e instanceof SheetError) return e.code;
@@ -1711,8 +1712,8 @@ function redo() {
     setStatus('Redone');
 }
 function updateUndoButtons() {
-    const u = document.getElementById('btnUndo');
-    const r = document.getElementById('btnRedo');
+    const u: LenaControl = document.getElementById('btnUndo') as LenaControl;
+    const r: LenaControl = document.getElementById('btnRedo') as LenaControl;
     if (u) u.disabled = !undoStack.length;
     if (r) r.disabled = !redoStack.length;
 }
@@ -1922,7 +1923,7 @@ function loadStateData(data) {
     if (selectedCell) selectCell(selectedCell.row, selectedCell.col, false);
 }
 
-function sheetIsEmpty(sheet) {
+function sheetIsEmpty(sheet?) {
     const target = sheet || sheets[activeSheetIndex];
     syncActiveSheet();
     for (const ref in target.cells) if (target.cells[ref].value !== '') return false;
@@ -1943,10 +1944,7 @@ function autosave() {
     try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState()));
         dirty = false;
-        autosaveOK = true;
-    } catch (e) {
-        autosaveOK = false; // beforeunload will warn while dirty
-    }
+    } catch (e) { /* dirty stays true: beforeunload will warn */ }
 }
 function restoreAutosave() {
     if (TEST_MODE) return false;
@@ -1977,7 +1975,7 @@ function boundsOverlap(a, b) {
     return a.startRow <= b.endRow && b.startRow <= a.endRow &&
            a.startCol <= b.endCol && b.startCol <= a.endCol;
 }
-function mergeCells(bounds, sheet) {
+function mergeCells(bounds, sheet?) {
     sheet = sheetExtras(sheet || curSheet());
     const b = cleanBounds(bounds);
     if (!b || (b.startRow === b.endRow && b.startCol === b.endCol))
@@ -1987,7 +1985,7 @@ function mergeCells(bounds, sheet) {
     sheet.merges.push(b);
     return b;
 }
-function unmergeCells(bounds, sheet) {
+function unmergeCells(bounds, sheet?) {
     sheet = sheetExtras(sheet || curSheet());
     const before = sheet.merges.length;
     sheet.merges = sheet.merges.filter(m => !boundsOverlap(m, bounds));
@@ -1998,7 +1996,7 @@ function mergeAt(row, col, sheet) {
     return sheet.merges.find(m => row >= m.startRow && row <= m.endRow &&
                                   col >= m.startCol && col <= m.endCol) || null;
 }
-function setFreeze(rows, cols, sheet) {
+function setFreeze(rows, cols, sheet?) {
     sheet = sheetExtras(sheet || curSheet());
     sheet.freeze = { rows: Math.max(0, Math.min(ROWS - 1, rows | 0)),
                      cols: Math.max(0, Math.min(COLS - 1, cols | 0)) };
@@ -2057,7 +2055,7 @@ function dataBarFraction(rule, value, stats) {
     return Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
 }
 /* Colour-scale background / data-bar for one cell, or null. */
-function condVisualFor(row, col, value, sheet) {
+function condVisualFor(row, col, value, sheet?) {
     const extras = sheetExtras(sheet || curSheet());
     let visual = null;
     for (const rule of extras.condFormats) {
@@ -2094,7 +2092,7 @@ function condFormatMatches(rule, value) {
         default: return false;
     }
 }
-function condStyleFor(row, col, value, sheet) {
+function condStyleFor(row, col, value, sheet?) {
     sheet = sheetExtras(sheet || curSheet());
     let style = null;
     for (const rule of sheet.condFormats) {
@@ -2106,7 +2104,7 @@ function condStyleFor(row, col, value, sheet) {
     }
     return style;
 }
-function filterHiddenRows(sheet, sheetIndex) {
+function filterHiddenRows(sheet, sheetIndex?) {
     sheet = sheetExtras(sheet || curSheet());
     const hidden = new Set();
     if (!sheet.filter) return hidden;
@@ -2526,7 +2524,7 @@ function selectCell(row, col, shiftKey) {
             highlightedTds.push(td);
         }
     const refEl = document.getElementById('cellRef');
-    const bar = document.getElementById('formulaBar');
+    const bar: LenaControl = document.getElementById('formulaBar') as LenaControl;
     if (refEl) {
         refEl.textContent = selectedRange
             ? getCellRef(b.startRow, b.startCol) + ':' + getCellRef(b.endRow, b.endCol)
@@ -2598,15 +2596,15 @@ function syncToolbar() {
     setActive('btnAlignCenter', f.textAlign === 'center');
     setActive('btnAlignRight', f.textAlign === 'right');
     setActive('btnWrap', f.whiteSpace === 'normal');
-    const fontSel = document.getElementById('fontSelect');
+    const fontSel: LenaControl = document.getElementById('fontSelect') as LenaControl;
     if (fontSel && f.fontFamily) fontSel.value = f.fontFamily;
-    const sizeSel = document.getElementById('fontSizeSelect');
+    const sizeSel: LenaControl = document.getElementById('fontSizeSelect') as LenaControl;
     if (sizeSel && f.fontSize) sizeSel.value = f.fontSize;
-    const nfSel = document.getElementById('numberFormatSelect');
+    const nfSel: LenaControl = document.getElementById('numberFormatSelect') as LenaControl;
     if (nfSel) nfSel.value = f.numberFormat || '';
-    const tc = document.getElementById('textColor');
+    const tc: LenaControl = document.getElementById('textColor') as LenaControl;
     if (tc && /^#[0-9a-fA-F]{6}$/.test(f.color || '')) tc.value = f.color;
-    const bg = document.getElementById('bgColor');
+    const bg: LenaControl = document.getElementById('bgColor') as LenaControl;
     if (bg && /^#[0-9a-fA-F]{6}$/.test(f.backgroundColor || '')) bg.value = f.backgroundColor;
 }
 
@@ -2672,13 +2670,13 @@ function updateCellValue(row, col, value) {
     setCellRaw(row, col, value);
     recalculateAll();
     markDirty();
-    const bar = document.getElementById('formulaBar');
+    const bar: LenaControl = document.getElementById('formulaBar') as LenaControl;
     if (bar && selectedCell && selectedCell.row === row && selectedCell.col === col &&
         document.activeElement !== bar) bar.value = value;
 }
 let activeEditor = null; // {row,col,commit} — single tap/click elsewhere commits first
 function commitActiveEditor() { if (activeEditor) activeEditor.commit(0, 0, false); }
-function editCell(row, col, initialValue) {
+function editCell(row, col, initialValue?) {
     const td = cellTd(row, col);
     if (!td || td.querySelector('.cell-input')) return;
     selectCell(row, col, false);
@@ -2886,7 +2884,7 @@ function pasteTSV(text) {
 /* Paste: prefer fresh system-clipboard TSV (from Excel/Sheets/editor);
    fall back to the internal clipboard (which carries formatting and
    relative-reference adjustment). */
-async function pasteCell(textOverride) {
+async function pasteCell(textOverride?) {
     hideContextMenu();
     if (typeof textOverride === 'string') { pasteTSV(textOverride); return; }
     if (navigator.clipboard && navigator.clipboard.readText) {
@@ -3077,7 +3075,7 @@ function finishStructuralChange() {
 function openFind() {
     const bar = document.getElementById('findBar');
     if (bar) bar.classList.add('open');
-    const input = document.getElementById('findInput');
+    const input: LenaControl = document.getElementById('findInput') as LenaControl;
     if (input) { input.focus(); input.select(); }
 }
 function closeFind() {
@@ -3085,7 +3083,7 @@ function closeFind() {
     if (bar) bar.classList.remove('open');
 }
 function findMatches() {
-    const q = (document.getElementById('findInput') || {}).value || '';
+    const q = ((document.getElementById('findInput') || {}) as LenaControl).value || '';
     if (!q) return [];
     const needle = q.toLowerCase();
     const matches = [];
@@ -3121,8 +3119,8 @@ function replaceInCell(row, col, find, replacement) {
     return true;
 }
 function replaceOne() {
-    const find = (document.getElementById('findInput') || {}).value || '';
-    const replacement = (document.getElementById('replaceInput') || {}).value || '';
+    const find = ((document.getElementById('findInput') || {}) as LenaControl).value || '';
+    const replacement = ((document.getElementById('replaceInput') || {}) as LenaControl).value || '';
     if (!find || !selectedCell) return;
     pushUndo();
     if (!replaceInCell(selectedCell.row, selectedCell.col, find, replacement)) {
@@ -3135,8 +3133,8 @@ function replaceOne() {
     findNext();
 }
 function replaceAll() {
-    const find = (document.getElementById('findInput') || {}).value || '';
-    const replacement = (document.getElementById('replaceInput') || {}).value || '';
+    const find = ((document.getElementById('findInput') || {}) as LenaControl).value || '';
+    const replacement = ((document.getElementById('replaceInput') || {}) as LenaControl).value || '';
     if (!find) return;
     pushUndo();
     let count = 0;
@@ -3163,7 +3161,7 @@ function replaceAll() {
 /* ============================================================
    CSV import / export
    ============================================================ */
-function usedRange(sheetCells) {
+function usedRange(sheetCells?) {
     const grid = sheetCells || cells;
     let maxRow = -1, maxCol = -1;
     for (let r = 0; r < ROWS; r++)
@@ -3256,7 +3254,7 @@ function pickFile(accept, handler) {
     };
     input.click();
 }
-function confirmOverwrite(action, activeSheetOnly) {
+function confirmOverwrite(action, activeSheetOnly?) {
     if (activeSheetOnly ? sheetIsEmpty() : workbookIsEmpty()) return true;
     return confirm('The current ' + (activeSheetOnly ? 'sheet' : 'workbook') +
         ' has content. ' + action +
@@ -3727,7 +3725,7 @@ function odsNumberStyleXml(name, fmt) {
         (fmt.indexOf('£') !== -1 ? '<number:text>£</number:text>' : '') + num +
         '</number:number-style>';
 }
-function odsCellStyleXml(name, format, numStyleName, mapsXml) {
+function odsCellStyleXml(name, format, numStyleName, mapsXml?) {
     const f = format;
     const textProps = [], paraProps = [], cellProps = [];
     if (f.fontWeight === 'bold') textProps.push('fo:font-weight="bold"');
@@ -4253,7 +4251,6 @@ function readZipDirectory(bytes) {
     for (let i = bytes.length - 22; i >= min; i--) {
         if (view.getUint32(i, true) === 0x06054b50) {
             if (i + 22 + view.getUint16(i + 20, true) === bytes.length) { eocd = i; break; }
-            if (eocd === -1) eocd = i;
         }
     }
     if (eocd < 0) throw new Error('Not a zip/ODS file (no end-of-central-directory record)');
@@ -4266,7 +4263,7 @@ function readZipDirectory(bytes) {
     for (let n = 0; n < count; n++) {
         if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
             throw new Error('Corrupt zip central directory');
-        const entry = {
+        const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
             flags: view.getUint16(off + 8, true),
             method: view.getUint16(off + 10, true),
             crc: view.getUint32(off + 16, true),
@@ -4280,6 +4277,8 @@ function readZipDirectory(bytes) {
         if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODS files are not supported');
+        if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+            throw new Error('Corrupt zip central directory (truncated entry)');
         entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         if (entry.name.length > 1024)
             throw new Error('Corrupt zip central directory (entry name too long)');
@@ -4289,6 +4288,39 @@ function readZipDirectory(bytes) {
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+async function inflateCappedEntry(comp: Uint8Array, cap: number) {
+  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+    throw new Error('browser cannot capped-inflate compressed entries');
+  /* Bound every chunk delivered to this code to 64 KiB and abort
+     before retaining output past the declared size. The transform
+     slices decompressor output; retained total never exceeds cap. */
+  const stream = new Blob([comp as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        for (let i = 0; i < chunk.length; i += 65536)
+          controller.enqueue(chunk.subarray(i, i + 65536));
+      }
+    }));
+  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    if (res.value.length > 65536 || total + res.value.length > cap) {
+      await reader.cancel();
+      throw new Error('expands beyond its declared size');
+    }
+    total += res.value.length;
+    chunks.push(res.value);
+  }
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+  return data;
 }
 async function extractZipEntry(bytes, entry) {
     if (entry.flags & 1) throw new Error('Encrypted ODS entries are not supported');
@@ -4310,31 +4342,7 @@ async function extractZipEntry(bytes, entry) {
             throw new Error('This browser cannot inflate compressed ODS entries ' +
                 '(no DecompressionStream) — try a current Chrome, Edge, Firefox or Safari');
         try {
-            /* Capped inflate: abort as soon as output passes the
-               declared size, so a zip bomb that lies about its
-               uncompressed size never expands fully in memory. */
-            const stream = new Blob([comp]).stream()
-                .pipeThrough(new DecompressionStream('deflate-raw'));
-            if (stream.getReader) {
-                const reader = stream.getReader();
-                const chunks = [];
-                let total = 0;
-                for (;;) {
-                    const res = await reader.read();
-                    if (res.done) break;
-                    total += res.value.length;
-                    if (total > entry.uncompSize) {
-                        await reader.cancel();
-                        throw new Error('expands beyond its declared size');
-                    }
-                    chunks.push(res.value);
-                }
-                data = new Uint8Array(total);
-                let pos = 0;
-                for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
-            } else {
-                data = new Uint8Array(await new Response(stream).arrayBuffer());
-            }
+            data = await inflateCappedEntry(comp, entry.uncompSize);
         } catch (e) {
             throw new Error('Could not inflate ODS entry ' + entry.name + ': ' +
                 ((e && e.message) || e));
@@ -4359,7 +4367,7 @@ function odsAttr(el, local) {
     }
     return null;
 }
-function odsEls(root, local) {
+function odsEls(root: Element | Document, local: string): Element[] {
     if (root.getElementsByTagNameNS)
         return Array.from(root.getElementsByTagNameNS('*', local));
     return Array.from(root.getElementsByTagName(local));
@@ -4367,9 +4375,9 @@ function odsEls(root, local) {
 function odsLocalName(el) {
     return el.localName || String(el.tagName || '').split(':').pop();
 }
-function odsChildEls(el, local) {
-    return Array.from(el.childNodes).filter(n =>
-        n.nodeType === 1 && (local === undefined || odsLocalName(n) === local));
+function odsChildEls(el: Element, local?: string): Element[] {
+    return Array.from(el.childNodes).filter((n): n is Element =>
+        n.nodeType === 1 && (local === undefined || odsLocalName(n as Element) === local));
 }
 function odsLengthToPx(s) {
     if (!s) return null;
@@ -4379,7 +4387,7 @@ function odsLengthToPx(s) {
     return parseFloat(m[1]) * factor;
 }
 function odsFormatFromStyleEl(st) {
-    const f = {};
+    const f: { backgroundColor?: any; color?: any; fontFamily?: any; fontSize?: string; fontStyle?: string; fontWeight?: string; textAlign?: string; textDecoration?: string | number; whiteSpace?: string } = {};
     const tp = odsChildEls(st, 'text-properties')[0];
     if (tp) {
         const weight = odsAttr(tp, 'font-weight');
@@ -4447,7 +4455,7 @@ function odsNumberFormatFromStyleEl(st, tag) {
     let symbol = '';
     odsEls(st, 'currency-symbol').forEach(t => { symbol += t.textContent.trim(); });
     let texts = '';
-    odsChildEls(st, 'text').forEach(t => { texts += t.textContent; });
+    odsChildEls(st, 'text').forEach((t: LenaControl) => { texts += t.textContent; });
     if (!symbol && texts.indexOf('£') !== -1) symbol = '£';
     const pct = tag === 'percentage-style' || texts.indexOf('%') !== -1;
     if (symbol && symbol !== '£') return null; // app number formats only know £
@@ -4486,7 +4494,7 @@ function collectODSStyles(doc, cellStyles, numberStyles, columnStyles) {
 }
 function odsParagraphText(p) {
     let out = '';
-    const walk = (node) => {
+    const walk = (node: Node) => {
         for (const child of Array.from(node.childNodes)) {
             if (child.nodeType === 3) out += child.nodeValue;
             else if (child.nodeType === 1) {
@@ -4637,7 +4645,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
     if (!tables.length) throw new Error('ODS file contains no table');
     let truncated = false, untranslated = 0, chartCount = 0;
     const sheetsOut = [];
-    const resolveStyle = (name, seen) => {
+    const resolveStyle = (name, seen?) => {
         // -> {format, numberFormat} following parent-style-name chains.
         if (!name || !cellStyles.has(name) || (seen && seen.has(name)))
             return { format: {}, numberFormat: null };
@@ -4983,7 +4991,7 @@ function xlsxSheetName(name, used) {
     let n = String(name || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').trim() || 'Sheet';
     n = n.slice(0, 31);
     let base = n, k = 2;
-    while (used.has(n.toLowerCase())) { n = (base.slice(0, 28) + ' ' + k++); }
+    while (used.has(n.toLowerCase())) { const suffix = ' ' + k++; n = base.slice(0, 31 - suffix.length) + suffix; }
     used.add(n.toLowerCase());
     return n;
 }
@@ -4996,8 +5004,8 @@ function xlsxCleanText(s, cap) {
     if (cap && out.length > cap) out = out.slice(0, cap);
     return out;
 }
-function xlsxEsc(s, cap) { return xmlEscape(xlsxCleanText(s, cap)); }
-function xlsxEscAttr(s, cap) { return xmlAttr(xlsxCleanText(s, cap)); }
+function xlsxEsc(s, cap?) { return xmlEscape(xlsxCleanText(s, cap)); }
+function xlsxEscAttr(s, cap?) { return xmlAttr(xlsxCleanText(s, cap)); }
 const XLSX_NAMED_COLORS = { black: '#000000', white: '#ffffff',
     red: '#ff0000', green: '#008000', blue: '#0000ff', yellow: '#ffff00',
     orange: '#ffa500', purple: '#800080', grey: '#808080', gray: '#808080',
@@ -5270,7 +5278,7 @@ function buildXLSXEntries() {
     const dxfIds = new Map();
     const fontSpecFor = (format) => {
         const f = format || {};
-        const spec = { name: xlsxFontName(f.fontFamily) || 'Calibri',
+        const spec: { b?: boolean; color?: any; i?: boolean; name: string; strike?: boolean; sz: number; u?: boolean } = { name: xlsxFontName(f.fontFamily) || 'Calibri',
                        sz: 11 };
         if (f.fontSize) {
             const raw = parseFloat(f.fontSize);
@@ -5325,7 +5333,7 @@ function buildXLSXEntries() {
     };
     const xfIdFor = (format) => {
         const f = format || {};
-        const align = {};
+        const align: { horizontal?: any; wrapText?: boolean } = {};
         if (['left', 'center', 'right'].indexOf(f.textAlign) !== -1)
             align.horizontal = f.textAlign;
         if (f.whiteSpace === 'normal') align.wrapText = true;
@@ -5343,7 +5351,7 @@ function buildXLSXEntries() {
     };
     const dxfIdFor = (style) => {
         const s = style || {};
-        const dxf = {};
+        const dxf: { b?: boolean; bg?: any; color?: any } = {};
         if (s.fontWeight === 'bold') dxf.b = true;
         const color = xlsxColorHex(s.color);
         if (color) dxf.color = color;
@@ -5818,7 +5826,7 @@ function xlsxAttr(tag, name) {
    Non-greedy, so same-name nesting is not supported; the parts we
    parse (fonts, xfs, cfRules, series...) do not nest same-name. */
 const xlsxElsCache = new Map();
-function xlsxEls(xml, local, limit) {
+function xlsxEls(xml, local, limit?) {
     if (!xml) return [];
     let re = xlsxElsCache.get(local);
     if (!re) {
@@ -5961,7 +5969,7 @@ function xlsxParseStyles(stylesXml) {
         if (isFinite(id) && fmt) numFmts[id] = fmt;
     }
     const parseFont = (inner) => {
-        const font = { b: xlsxChildFlag(inner, 'b'),
+        const font: { b: boolean; color?: string; i: boolean; name?: string; strike: boolean; sz?: number; u: boolean } = { b: xlsxChildFlag(inner, 'b'),
                        i: xlsxChildFlag(inner, 'i'),
                        u: xlsxChildFlag(inner, 'u'),
                        strike: xlsxChildFlag(inner, 'strike') };
@@ -6007,7 +6015,7 @@ function xlsxParseStyles(stylesXml) {
     const styleXfs = parseXfs('cellStyleXfs');
     const cellXfs = parseXfs('cellXfs');
     const fontFormat = (font, isDefaultIndex) => {
-        const format = {};
+        const format: { color?: any; fontFamily?: any; fontSize?: string; fontStyle?: string; fontWeight?: string; textDecoration?: string } = {};
         if (!font) return format;
         if (font.b) format.fontWeight = 'bold';
         if (font.i) format.fontStyle = 'italic';
@@ -6028,7 +6036,7 @@ function xlsxParseStyles(stylesXml) {
     };
     const xfFormat = (xf, depth) => {
         if (!xf) return {};
-        let format = {};
+        let format: { backgroundColor?: any; numberFormat?: any; textAlign?: string; whiteSpace?: string } = {};
         if (depth === 0 && isFinite(xf.xfId) && xf.xfId > 0 &&
             styleXfs[xf.xfId])
             format = xfFormat(styleXfs[xf.xfId], 1);
@@ -6066,7 +6074,7 @@ function xlsxParseStyles(stylesXml) {
         xlsxSection(stylesXml, 'dxfs') || '', 'dxf',
         XLSX_CAPS.styleParts + 1), 'dxfs')
         .map(el => {
-            const style = {};
+            const style: { backgroundColor?: string; color?: string; fontWeight?: string } = {};
             const font = xlsxEls(el.inner, 'font')[0];
             if (font) {
                 if (xlsxChildFlag(font.inner, 'b'))
@@ -6483,7 +6491,7 @@ async function parseXLSX(buffer) {
                 stats.truncated = true;
                 continue;
             }
-            let format = {};
+            let format: { numberFormat?: any } = {};
             const styleIndex = xlsxAttr(attrs, 's');
             if (styleIndex !== null) {
                 const parsed = styles.formatForXf(
@@ -6860,7 +6868,7 @@ function printSheet() { window.print(); }
 /* Parse "A1:B5", "Sheet2!A1:B5" or "'My Sheet'!A1:B5" (also a
    single cell). sheetList defaults to the live workbook; sheetIndex
    is -1 when the named sheet is not in it (syntax still valid). */
-function parseRangeString(range, sheetList, defaultSheetIndex) {
+function parseRangeString(range, sheetList?, defaultSheetIndex?) {
     if (typeof range !== 'string') return null;
     let s = range.trim();
     let sheetName = null;
@@ -6910,7 +6918,7 @@ function normalizeRangeString(range) {
     const end = getCellRef(bounds.endRow, bounds.endCol);
     return prefix + (start === end ? start : start + ':' + end);
 }
-function getChartData(range, categoriesRange, ownerSheetIndex) {
+function getChartData(range, categoriesRange?, ownerSheetIndex?) {
     const b = parseRangeString(range, null, ownerSheetIndex);
     if (!b || b.sheetIndex === -1)
         throw new Error('Invalid range format (use e.g. A1:B5 or Sheet2!A1:B5)');
@@ -6960,12 +6968,12 @@ function chartAutoRange() {
 }
 function showChartModal() {
     const b = chartAutoRange();
-    document.getElementById('chartRange').value = b
+    (document.getElementById('chartRange') as LenaControl).value = b
         ? getCellRef(b.startRow, b.startCol) +
           (b.startRow !== b.endRow || b.startCol !== b.endCol
               ? ':' + getCellRef(b.endRow, b.endCol) : '')
         : '';
-    document.getElementById('chartTitle').value = '';
+    (document.getElementById('chartTitle') as LenaControl).value = '';
     document.getElementById('chartModal').style.display = 'flex';
     setTimeout(() => document.getElementById('chartRange').focus(), 50);
 }
@@ -6973,9 +6981,9 @@ function closeChartModal() {
     document.getElementById('chartModal').style.display = 'none';
 }
 function insertChart() {
-    const type = document.getElementById('chartType').value;
-    const range = normalizeRangeString(document.getElementById('chartRange').value);
-    const title = document.getElementById('chartTitle').value.trim();
+    const type = (document.getElementById('chartType') as LenaControl).value;
+    const range = normalizeRangeString((document.getElementById('chartRange') as LenaControl).value);
+    const title = (document.getElementById('chartTitle') as LenaControl).value.trim();
     if (!range) { setStatus('Chart: specify a data range, e.g. A1:B5'); return; }
     try {
         getChartData(range); // validate before adding
@@ -7288,7 +7296,7 @@ function init() {
     for (let c = 0; c < COLS; c++) {
         const col = document.createElement('col');
         colElCache.push(col);
-        col.dataset.col = c;
+        col.dataset.col = String(c);
         col.style.width = colWidths[c] + 'px';
         colgroup.appendChild(col);
     }
@@ -7302,13 +7310,13 @@ function init() {
     headerRow.appendChild(corner);
     for (let c = 0; c < COLS; c++) {
         const th = document.createElement('th');
-        th.dataset.col = c;
+        th.dataset.col = String(c);
         th.title = 'Select column ' + String.fromCharCode(65 + c) +
                    ' (drag edge to resize, double-click to auto-fit)';
         th.textContent = String.fromCharCode(65 + c);
         const handle = document.createElement('span');
         handle.className = 'col-resize';
-        handle.dataset.col = c;
+        handle.dataset.col = String(c);
         th.appendChild(handle);
         headerRow.appendChild(th);
     }
@@ -7321,14 +7329,14 @@ function init() {
         const tr = document.createElement('tr');
         const rowHeader = document.createElement('td');
         rowHeader.className = 'row-header';
-        rowHeader.dataset.rowHeader = r;
+        rowHeader.dataset.rowHeader = String(r);
         rowHeader.title = 'Select row ' + (r + 1);
-        rowHeader.textContent = r + 1;
+        rowHeader.textContent = String(r + 1);
         tr.appendChild(rowHeader);
         for (let c = 0; c < COLS; c++) {
-            const td = document.createElement('td');
-            td.dataset.row = r;
-            td.dataset.col = c;
+            const td: LenaControl = document.createElement('td') as unknown as LenaControl;
+            td.dataset.row = String(r);
+            td.dataset.col = String(c);
             const div = document.createElement('div');
             div.className = 'cell-display';
             td.appendChild(div);
@@ -7344,21 +7352,21 @@ function init() {
     let dragAnchor = null, dragMoved = false, downAt = 0, downCell = null;
     table.style.touchAction = 'pan-x pan-y';
     table.addEventListener('pointerdown', (e) => {
-        const handle = e.target.closest('.col-resize');
+        const handle = (e.target as LenaControl).closest('.col-resize') as LenaControl;
         if (handle) { startColResize(e, parseInt(handle.dataset.col, 10)); return; }
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        const th = e.target.closest('th[data-col]');
+        const th = (e.target as LenaControl).closest('th[data-col]') as LenaControl;
         if (th) { commitActiveEditor(); selectWholeColumn(parseInt(th.dataset.col, 10)); e.preventDefault(); return; }
-        if (e.target.closest('th.corner')) {
+        if ((e.target as LenaControl).closest('th.corner')) {
             commitActiveEditor();
             selectionStart = { row: 0, col: 0 };
             selectCell(ROWS - 1, COLS - 1, true);
             selectedCell = { row: 0, col: 0 };
             e.preventDefault(); return;
         }
-        const rowHeader = e.target.closest('td[data-row-header]');
+        const rowHeader = (e.target as LenaControl).closest('td[data-row-header]') as LenaControl;
         if (rowHeader) { commitActiveEditor(); selectWholeRow(parseInt(rowHeader.dataset.rowHeader, 10)); e.preventDefault(); return; }
-        const td = e.target.closest('td[data-row]');
+        const td = (e.target as LenaControl).closest('td[data-row]') as LenaControl;
         if (td) {
             const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
             if (activeEditor && (activeEditor.row !== row || activeEditor.col !== col))
@@ -7376,7 +7384,7 @@ function init() {
     table.addEventListener('pointermove', (e) => {
         if (!isMouseDown || !dragAnchor) return;
         const el = document.elementFromPoint(e.clientX, e.clientY);
-        const td = el && el.closest ? el.closest('td[data-row]') : null;
+        const td: LenaControl = (el && el.closest ? el.closest('td[data-row]') : null as LenaControl);
         if (td) {
             const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
             if (row !== downCell.row || col !== downCell.col) dragMoved = true;
@@ -7399,7 +7407,7 @@ function init() {
     table.addEventListener('pointercancel', endPointer);
     document.addEventListener('mouseup', () => { isMouseDown = false; });
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.context-menu')) {
+        if (!(e.target as LenaControl).closest('.context-menu')) {
             hideContextMenu();
             hideSheetTabMenu();
         }
@@ -7408,7 +7416,7 @@ function init() {
         .addEventListener('scroll', () => { hideContextMenu(); hideSheetTabMenu(); });
 
     /* --- formula bar --- */
-    const bar = document.getElementById('formulaBar');
+    const bar: LenaControl = document.getElementById('formulaBar') as LenaControl;
     bar.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter' && selectedCell) {
@@ -7427,7 +7435,7 @@ function init() {
         document.getElementById(id).addEventListener('keydown', (e) => {
             e.stopPropagation();
             if (e.key === 'Enter') { e.preventDefault(); findNext(); }
-            else if (e.key === 'Escape') { closeFind(); e.target.blur(); }
+            else if (e.key === 'Escape') { closeFind(); (e.target as LenaControl).blur(); }
         });
     });
 

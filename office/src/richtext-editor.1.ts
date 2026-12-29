@@ -306,7 +306,7 @@
         function defaultBibliography() {
             return { style: 'author-year', scope: 'cited', entries: [] };
         }
-        function cleanBibField(value, max) {
+        function cleanBibField(value, max?) {
             return String(value == null ? '' : value)
                 .replace(/\s+/g, ' ').trim().slice(0, max || 1000);
         }
@@ -361,7 +361,7 @@
         function normaliseBibliographyEntry(input, takenIds, takenKeys) {
             if (!input || typeof input !== 'object') return null;
             takenIds = takenIds || {}; takenKeys = takenKeys || {};
-            var entry = {};
+            var entry: { author?: any; doi?: any; editor?: any; id?: any; key?: any; pages?: any; title?: any; type?: any; year?: any } = {};
             BIBLIOGRAPHY_FIELDS.forEach(function (field) {
                 entry[field] = cleanBibField(input[field],
                     field === 'note' ? 2000 : 1000);
@@ -744,7 +744,7 @@
                 if (/^(string|preamble|comment)$/.test(type)) continue;
                 var comma = body.indexOf(',');
                 if (comma === -1) continue;
-                var raw = { key: body.slice(0, comma).trim(), type: type };
+                var raw: { accessed?: string; container?: string; issue?: string; key: string; place?: string; publisher?: string; type: string } = { key: body.slice(0, comma).trim(), type: type };
                 var rest = body.slice(comma + 1), j = 0;
                 while (j < rest.length) {
                     var fm = /^\s*([A-Za-z][A-Za-z0-9_-]*)\s*=\s*/
@@ -824,7 +824,7 @@
             });
             var added = 0, skipped = 0;
             (incoming || []).forEach(function (raw) {
-                var probe = normaliseBibliographyEntry(raw, {}, {});
+                var probe: { author?: string; doi?: string; key?: any; title?: any } = normaliseBibliographyEntry(raw, {}, {});
                 if (!probe) { skipped++; return; }
                 if (seen['key:' + probe.key.toLowerCase()] ||
                     (probe.doi && seen['doi:' + probe.doi.toLowerCase()]) ||
@@ -2591,13 +2591,18 @@
             } catch (err) {
                 source = new Response(bytes).body;
             }
-            var stream = source.pipeThrough(new DecompressionStream('deflate-raw'));
+            if (typeof TransformStream === 'undefined') {
+                return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
+            }
+            var stream = source.pipeThrough(new DecompressionStream('deflate-raw'))
+                .pipeThrough(new TransformStream({
+                    transform: function (chunk, controller) {
+                        for (var i = 0; i < chunk.length; i += 65536)
+                            controller.enqueue(chunk.subarray(i, i + 65536));
+                    }
+                }));
             if (!stream.getReader) {
-                return new Response(stream).arrayBuffer().then(function (buf) {
-                    if (buf.byteLength > maxBytes)
-                        throw new Error('Zip entry expands beyond its declared size');
-                    return new Uint8Array(buf);
-                });
+                return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
             }
             var reader = stream.getReader();
             var chunks = [], total = 0;
@@ -2608,11 +2613,11 @@
                         chunks.forEach(function (ch) { out.set(ch, pos); pos += ch.length; });
                         return out;
                     }
-                    total += res.value.length;
-                    if (total > maxBytes) {
+                    if (res.value.length > 65536 || total + res.value.length > maxBytes) {
                         reader.cancel();
                         throw new Error('Zip entry expands beyond its declared size');
                     }
+                    total += res.value.length;
                     chunks.push(res.value);
                     return step();
                 });
@@ -2671,6 +2676,9 @@
                 var extraLen = u16(pos + 30);
                 var commentLen = u16(pos + 32);
                 var localOffset = u32(pos + 42);
+                if (pos + 46 + nameLen + extraLen + commentLen > bytes.length) {
+                    return Promise.reject(new Error('Corrupt ODT file (truncated zip directory entry)'));
+                }
                 var name = decodeUTF8(bytes.subarray(pos + 46, pos + 46 + nameLen));
                 if (flags & 1) {
                     return Promise.reject(new Error('Encrypted ODT files are not supported'));
@@ -3164,8 +3172,8 @@
             function encodeOdfText(text, preserve) {
                 return odfEncodeText(text, preserve);
             }
-            function deriveFmt(fmt, el) {
-                var next = {};
+            function deriveFmt(fmt: LenaFmt, el: Element): LenaFmt {
+                var next: LenaFmt = {};
                 Object.keys(fmt).forEach(function (k) { next[k] = fmt[k]; });
                 var tag = el.tagName;
                 if (tag === 'B' || tag === 'STRONG') next.bold = true;
@@ -3187,7 +3195,7 @@
                         next.sizePt = [8, 10, 12, 14, 18, 24, 36][size - 1];
                     }
                 }
-                var style = parseStyleAttr(el);
+                var style: { color?: any } = parseStyleAttr(el);
                 if (style.color) next.color = normaliseColour(style.color) || next.color;
                 if (style['background-color']) {
                     next.bg = normaliseColour(style['background-color']) || next.bg;
@@ -3314,7 +3322,7 @@
                     }
                     if (tag === 'BR') { out += '<text:line-break/>'; return; }
                     if (tag === 'IMG') { out += pictureXml(child); return; }
-                    var childFmt = deriveFmt(fmt, child);
+                    var childFmt: LenaFmt = deriveFmt(fmt, child);
                     if (tag === 'A') {
                         var href = child.getAttribute('href') || '';
                         if (!childFmt.color) childFmt.color = '#0563c1';
@@ -3348,7 +3356,7 @@
                     : opts.pre ? 'Preformatted_20_Text'
                     : opts.quote ? 'Quotations' : 'Text_20_Body';
                 var styleName = paraStyleName(parent, paraProps, '');
-                var fmt = {};
+                var fmt: LenaFmt = {};
                 if (opts.baseFmt) {
                     Object.keys(opts.baseFmt).forEach(function (k) { fmt[k] = opts.baseFmt[k]; });
                 }
@@ -3398,7 +3406,7 @@
                 var first = true;
                 Array.prototype.forEach.call(list.children, function (li) {
                     if (li.tagName !== 'LI') return;
-                    var itemOpts = { quote: opts && opts.quote };
+                    var itemOpts: { baseFmt?: any; prefix?: string; quote: any } = { quote: opts && opts.quote };
                     if (checklist) {
                         var checked = li.classList.contains('checked');
                         itemOpts.prefix = (checked ? '☑ ' : '☐ ');
@@ -3847,7 +3855,7 @@
                     if (!name) return;
                     var props = odfChildren(el, 'page-layout-properties')[0];
                     if (!props) return;
-                    var layout = { name: name, margins: {} };
+                    var layout: { heightMm?: number; margins: any; name: any; orientation?: any; widthMm?: number } = { name: name, margins: {} };
                     layout.widthMm = odfLengthToMm(odfAttr(props, 'page-width'));
                     layout.heightMm = odfLengthToMm(odfAttr(props, 'page-height'));
                     layout.orientation = odfAttr(props, 'print-orientation');
@@ -3982,7 +3990,7 @@
             return { pageSetup: normalisePageSetup(setup), notes: notes };
         }
         function odfTextPropsToFmt(props, includeFontAndSize) {
-            var fmt = {};
+            var fmt: { bg?: any; bold?: boolean; color?: any; font?: any; italic?: boolean; sizePt?: number; strike?: boolean; sub?: boolean; sup?: boolean; underline?: boolean } = {};
             var weight = props['fo:font-weight'];
             if (weight && (/bold/i.test(weight) || parseInt(weight, 10) >= 600)) fmt.bold = true;
             if (props['fo:font-style'] && /italic|oblique/i.test(props['fo:font-style'])) fmt.italic = true;
@@ -4131,7 +4139,7 @@
                         ? value.slice(prefix.length) : '';
                 }
                 function registerBibEntry(raw) {
-                    var probe = normaliseBibliographyEntry(raw, {}, {});
+                    var probe: { doi?: string; key?: any } = normaliseBibliographyEntry(raw, {}, {});
                     if (!probe) return null;
                     var existing = null;
                     bibImported.entries.forEach(function (e) {
@@ -4284,7 +4292,7 @@
                     skipped.images++;
                     return alt ? escapeHTML('[Image: ' + alt + ']') : '';
                 }
-                function inlineFromOdf(node, inLink) {
+                function inlineFromOdf(node, inLink?) {
                     var out = '';
                     Array.prototype.forEach.call(node.childNodes, function (child) {
                         if (child.nodeType === 3) { out += escapeHTML(child.nodeValue); return; }
@@ -4299,7 +4307,7 @@
                             out += '<br>';
                         } else if (local === 'span') {
                             var resolved = resolveOdfStyle(styles, odfAttr(child, 'style-name'));
-                            var spanFmt = odfTextPropsToFmt(resolved.text, true);
+                            var spanFmt: { color?: string; underline?: any } = odfTextPropsToFmt(resolved.text, true);
                             if (inLink) {
                                 if (spanFmt.color === '#0563c1') delete spanFmt.color;
                                 delete spanFmt.underline;
@@ -4308,7 +4316,7 @@
                         } else if (local === 'a') {
                             var href = odfAttr(child, 'href') || '';
                             var linkStyle = resolveOdfStyle(styles, odfAttr(child, 'style-name'));
-                            var linkFmt = odfTextPropsToFmt(linkStyle.text, true);
+                            var linkFmt: { color?: string; underline?: any } = odfTextPropsToFmt(linkStyle.text, true);
                             // The editor styles links itself; drop the usual
                             // ODF link colour/underline if that's all it is.
                             if (linkFmt.color === '#0563c1') delete linkFmt.color;
@@ -4409,7 +4417,7 @@
                     };
                 }
                 function paraInnerHtml(el, info) {
-                    var fmt = odfTextPropsToFmt(info.resolved.text, false);
+                    var fmt: { bg?: any; bold?: any; color?: any; font?: any; sizePt?: any } = odfTextPropsToFmt(info.resolved.text, false);
                     if (info.heading) { delete fmt.bold; delete fmt.sizePt; }
                     if (info.quote) delete fmt.color;
                     if (info.pre) { delete fmt.font; delete fmt.bg; }
@@ -4988,7 +4996,7 @@
             setLink(null);
             return out.replace(/<w:hyperlink[^>]*><\/w:hyperlink>/g, '');
         }
-        function docxParagraph(inner, style, bullet, ctx, align) {
+        function docxParagraph(inner, style, bullet, ctx, align?) {
             var pPr = '';
             if (style) pPr += '<w:pStyle w:val="' + style + '"/>';
             if (align) pPr += '<w:jc w:val="' +
@@ -5006,7 +5014,7 @@
             while ((m = re.exec(srcHtml)) !== null) {
                 var alignM = (m[2] || '').match(
                     /text-align\s*:\s*(left|center|right|justify)/i);
-                var block = { tag: m[1].toLowerCase(), inner: m[3],
+                var block: { align: any; inner: any; listType?: string; tag: string } = { tag: m[1].toLowerCase(), inner: m[3],
                               align: alignM ? alignM[1].toLowerCase() : null };
                 if (block.tag === 'li') {
                     /* Nearest enclosing list tag before this item
@@ -5506,7 +5514,7 @@
                 if (counts[key] > 128) return key;
             return null;
         }
-        function docxCheckXmlSafe(xml, partName, skipBalance) {
+        function docxCheckXmlSafe(xml, partName, skipBalance?) {
             // Entities are never expanded by this parser, but a
             // DOCTYPE with ENTITY/SYSTEM/PUBLIC is an XXE attempt
             // (or a file no Word would write): reject it outright.
@@ -5799,7 +5807,7 @@
         });
         // Keep the editor selection when toolbar buttons are clicked.
         document.querySelector('.toolbar').addEventListener('mousedown', function (e) {
-            if (e.target.closest('button')) e.preventDefault();
+            if ((e.target as LenaControl).closest('button')) e.preventDefault();
         });
         // Capture selection before touch focus moves to a toolbar control.
         document.querySelector('.toolbar').addEventListener('pointerdown', function () {
@@ -5823,7 +5831,7 @@
                 if (['fontSelect','sizeSelect','styleSelect'].indexOf(document.activeElement.id) !== -1) return;
                 var font = String(document.queryCommandValue('fontName') || '')
                     .replace(/['"]/g, '').split(',')[0].trim();
-                var fontSelect = document.getElementById('fontSelect');
+                var fontSelect: LenaControl = document.getElementById('fontSelect') as LenaControl;
                 var match = Array.prototype.find.call(fontSelect.options, function (o) {
                     return o.value && o.value.split(',')[0].replace(/['"]/g,'').trim().toLowerCase() === font.toLowerCase();
                 });
@@ -5831,12 +5839,12 @@
                 var size = String(document.queryCommandValue('fontSize') || '');
                 var legacySizes = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'};
                 if (legacySizes[size]) size = legacySizes[size];
-                var sizeSelect = document.getElementById('sizeSelect');
+                var sizeSelect: LenaControl = document.getElementById('sizeSelect') as LenaControl;
                 sizeSelect.value = Array.prototype.some.call(sizeSelect.options, function (o) {
                     return o.value === size;
                 }) ? size : '';
                 var block = String(document.queryCommandValue('formatBlock') || '').toLowerCase();
-                var styleSelect = document.getElementById('styleSelect');
+                var styleSelect: LenaControl = document.getElementById('styleSelect') as LenaControl;
                 if (['h1', 'h2', 'h3', 'blockquote', 'pre'].indexOf(block) !== -1) {
                     styleSelect.value = block;
                 } else {
@@ -5846,13 +5854,13 @@
         }
 
         /* ================= Formatting ================= */
-        function exec(command, value) {
+        function exec(command, value?) {
             var ok = false;
             try { ok = document.execCommand(command, false, value == null ? null : value); }
             catch (err) { ok = false; }
             return ok;
         }
-        function formatText(command, value) {
+        function formatText(command, value?) {
             if ((command === 'fontName' || command === 'fontSize') && !value) return;
             restoreSelection();
             if (command === 'fontName' || command === 'fontSize') {
@@ -5891,7 +5899,7 @@
             sel = window.getSelection();
             if (sel && sel.rangeCount) {
                 var range = sel.getRangeAt(0);
-                var scope = range.commonAncestorContainer;
+                var scope: any = range.commonAncestorContainer;
                 if (scope.nodeType === 3) scope = scope.parentNode;
                 Array.prototype.slice.call(scope.querySelectorAll('span,font')).forEach(function (el) {
                     if (range.intersectsNode(el) && el.parentNode) {
@@ -5978,10 +5986,10 @@
                 ins.setAttribute('data-date', nowIso());
                 ins.textContent = e.data;
                 // Merge with a directly preceding insertion.
-                var prev = range.startContainer.nodeType === 3 &&
+                var prev: any = (range.startContainer.nodeType === 3 &&
                     range.startOffset === 0
                     ? range.startContainer.previousSibling
-                    : null;
+                    : null as LenaControl);
                 if (prev && prev.nodeType === 1 && prev.tagName === 'INS') {
                     prev.textContent += e.data;
                     range.setStartAfter(prev);
@@ -5994,7 +6002,7 @@
                 saveSelection(); markDirty();
             } else if ((e.inputType === 'deleteContentBackward' ||
                         e.inputType === 'deleteContentForward') && range.collapsed) {
-                var node = range.startContainer;
+                var node: any = range.startContainer;
                 if (node.nodeType !== 3) return;
                 var offset = range.startOffset;
                 var idx = e.inputType === 'deleteContentBackward' ? offset - 1 : offset;
@@ -6082,7 +6090,7 @@
             alert(lines.join('\n'));
         }
         editor.addEventListener('click', function (e) {
-            var c = e.target.closest ? e.target.closest('.comment') : null;
+            var c = (e.target as LenaControl).closest ? (e.target as LenaControl).closest('.comment') : null;
             if (!c) return;
             var thread = parseCommentReplies(c.getAttribute('data-replies'))
                 .map(function (r) {
@@ -6131,21 +6139,21 @@
         }
         function fillBibliographyForm(entry) {
             Object.keys(BIB_FORM_FIELDS).forEach(function (id) {
-                document.getElementById(id).value =
+                (document.getElementById(id) as LenaControl).value =
                     entry ? (entry[BIB_FORM_FIELDS[id]] || '') : '';
             });
-            if (!entry) document.getElementById('bibType').value = 'book';
+            if (!entry) (document.getElementById('bibType') as LenaControl).value = 'book';
         }
         function bibliographyFormEntry() {
             var entry = { id: editingBibliographyId || '' };
             Object.keys(BIB_FORM_FIELDS).forEach(function (id) {
                 entry[BIB_FORM_FIELDS[id]] =
-                    document.getElementById(id).value.trim();
+                    (document.getElementById(id) as LenaControl).value.trim();
             });
             return entry;
         }
         function bibliographyFormIsDirty() {
-            var form = bibliographyFormEntry();
+            var form: { id?: string; author?: string; editor?: any; title?: any } = bibliographyFormEntry();
             var current = editingBibliographyId
                 ? bibliographyEntryById(bibliography)[editingBibliographyId]
                 : null;
@@ -6158,11 +6166,11 @@
             });
         }
         function renderBibliographyModal() {
-            document.getElementById('bibliographyStyle').value =
+            (document.getElementById('bibliographyStyle') as LenaControl).value =
                 bibliography.style;
-            document.getElementById('bibliographyScope').value =
+            (document.getElementById('bibliographyScope') as LenaControl).value =
                 bibliography.scope;
-            var list = document.getElementById('bibliographyList');
+            var list: LenaControl = document.getElementById('bibliographyList') as LenaControl;
             list.innerHTML = '';
             bibliography.entries.slice().sort(bibCompareEntries)
                 .forEach(function (entry) {
@@ -6198,14 +6206,14 @@
         }
         function selectBibliographyEntry() {
             editingBibliographyId =
-                document.getElementById('bibliographyList').value || null;
+                (document.getElementById('bibliographyList') as LenaControl).value || null;
             fillBibliographyForm(editingBibliographyId
                 ? bibliographyEntryById(bibliography)[editingBibliographyId]
                 : null);
         }
         function newBibliographyEntry() {
             editingBibliographyId = null;
-            document.getElementById('bibliographyList').value = '';
+            (document.getElementById('bibliographyList') as LenaControl).value = '';
             fillBibliographyForm(null);
             document.getElementById('bibAuthor').focus();
         }
@@ -6216,7 +6224,7 @@
         // Save the form into the model. Returns the entry or null (with a
         // status message) when the form has nothing usable.
         function saveBibliographyForm() {
-            var form = bibliographyFormEntry();
+            var form: { id?: string; author?: any; editor?: any; title?: any } = bibliographyFormEntry();
             if (!form.author && !form.title && !form.editor) {
                 setStatus('Enter at least an author or a title for the entry');
                 return null;
@@ -6275,9 +6283,9 @@
         }
         function bibliographyStyleChanged() {
             bibliography.style =
-                document.getElementById('bibliographyStyle').value;
+                (document.getElementById('bibliographyStyle') as LenaControl).value;
             bibliography.scope =
-                document.getElementById('bibliographyScope').value;
+                (document.getElementById('bibliographyScope') as LenaControl).value;
             bibliography = normaliseBibliography(bibliography);
             refreshBibliographyDocument();
             markDirty();
@@ -6390,7 +6398,7 @@
         }
         // Clicking a citation opens its entry for editing.
         editor.addEventListener('click', function (e) {
-            var cite = e.target.closest ? e.target.closest('.citation') : null;
+            var cite = (e.target as LenaControl).closest ? (e.target as LenaControl).closest('.citation') : null;
             if (!cite) return;
             var id = cite.getAttribute('data-cite');
             if (id && bibliographyEntryById(bibliography)[id]) {
@@ -6402,7 +6410,7 @@
         function toggleChecklist() {
             restoreSelection();
             var sel = window.getSelection();
-            var node = sel.anchorNode;
+            var node: LenaControl = sel.anchorNode as LenaControl;
             var li = node && node.nodeType === 1 ? node.closest('li')
                 : node && node.parentElement ? node.parentElement.closest('li') : null;
             if (li && li.parentElement && li.parentElement.classList.contains('checklist')) {
@@ -6431,7 +6439,7 @@
             insertHTMLAtCaret('<ul class="checklist"><li><span class="check-box" contenteditable="false">☐</span>Task</li></ul><p><br></p>');
         }
         editor.addEventListener('click', function (e) {
-            var box = e.target.closest ? e.target.closest('.check-box') : null;
+            var box = (e.target as LenaControl).closest ? (e.target as LenaControl).closest('.check-box') : null;
             if (box) {
                 var li = box.closest('li');
                 if (li) {
@@ -6609,7 +6617,7 @@
             modal.classList.add('active');
             var focusable = modal.querySelectorAll('input, textarea, button:not([style*="display:none"]), select');
             setTimeout(function () {
-                var target = modal.querySelector('input') || focusable[0];
+                var target: LenaControl = (modal.querySelector('input') || focusable[0]) as LenaControl;
                 if (target) target.focus();
                 if (target && target.select && target.id !== 'filenameInput') target.select();
             }, 30);
@@ -6630,17 +6638,17 @@
             modal.addEventListener('click', function (e) {
                 if (e.target === modal) closeModal();
             });
-            modal.addEventListener('keydown', function (e) {
+            modal.addEventListener('keydown', function (e: { ctrlKey?: any; key?: any; metaKey?: any; preventDefault?: any; shiftKey?: any; target?: any }) {
                 if ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 's') {
                     e.preventDefault();
-                    var saveBtn = modal.querySelector('.btn-primary');
+                    var saveBtn: LenaControl = modal.querySelector('.btn-primary') as LenaControl;
                     if (saveBtn) saveBtn.click();
                     return;
                 }
                 if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
-                if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+                if (e.key === 'Enter' && (e.target as LenaControl).tagName === 'INPUT') {
                     e.preventDefault();
-                    var primary = modal.querySelector('.btn-primary, .btn-danger');
+                    var primary: LenaControl = modal.querySelector('.btn-primary, .btn-danger') as LenaControl;
                     if (primary) primary.click();
                     return;
                 }
@@ -6709,10 +6717,10 @@
             editor.focus();
         }
         function saveDocument() {
-            document.getElementById('filenameInput').value = baseName(currentFileName) + '.odt';
+            (document.getElementById('filenameInput') as LenaControl).value = baseName(currentFileName) + '.odt';
             openModal('saveModal');
             setTimeout(function () {
-                var input = document.getElementById('filenameInput');
+                var input: LenaControl = document.getElementById('filenameInput') as LenaControl;
                 input.focus();
                 var lastDot = input.value.lastIndexOf('.');
                 if (lastDot > 0) input.setSelectionRange(0, lastDot);
@@ -6720,7 +6728,7 @@
             }, 60);
         }
         function confirmSave() {
-            var filename = document.getElementById('filenameInput').value.trim();
+            var filename = (document.getElementById('filenameInput') as LenaControl).value.trim();
             if (!filename) { setStatus('Please enter a filename'); return; }
             filename = baseName(filename) + '.odt'; // native format is OpenDocument
             currentFileName = filename;
@@ -6786,7 +6794,7 @@
                     alert('PDF export failed: ' + err.message);
                 }
             } else if (format === 'jdoc') {
-                document.getElementById('filenameInput').value = base + '.odt';
+                (document.getElementById('filenameInput') as LenaControl).value = base + '.odt';
                 confirmSave();
             } else if (format === 'docx') {
                 try {
@@ -6893,7 +6901,7 @@
             var sel = window.getSelection();
             var node = sel && sel.anchorNode;
             if (!node && savedRange) node = savedRange.startContainer;
-            var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+            var el: any = (node && node.nodeType === 1 ? node : node && node.parentElement);
             var a = el && el.closest ? el.closest('a') : null;
             return a && editor.contains(a) ? a : null;
         }
@@ -6905,8 +6913,8 @@
                 ? sel.toString()
                 : (savedRange && !savedRange.collapsed ? savedRange.toString() : '');
             document.getElementById('linkTitle').textContent = anchor ? 'Edit Link' : 'Insert Link';
-            document.getElementById('linkUrlInput').value = anchor ? (anchor.getAttribute('href') || '') : '';
-            document.getElementById('linkTextInput').value = anchor ? anchor.textContent : selectedText;
+            (document.getElementById('linkUrlInput') as LenaControl).value = anchor ? (anchor.getAttribute('href') || '') : '';
+            (document.getElementById('linkTextInput') as LenaControl).value = anchor ? anchor.textContent : selectedText;
             document.getElementById('removeLinkButton').style.display = anchor ? '' : 'none';
             openModal('linkModal');
         }
@@ -6918,8 +6926,8 @@
             return 'https://' + url;
         }
         function confirmLink() {
-            var url = normaliseLinkUrl(document.getElementById('linkUrlInput').value);
-            var text = document.getElementById('linkTextInput').value.trim();
+            var url = normaliseLinkUrl((document.getElementById('linkUrlInput') as LenaControl).value);
+            var text = (document.getElementById('linkTextInput') as LenaControl).value.trim();
             if (!url || !isSafeUrl(url, false)) {
                 setStatus('Please enter a valid URL (http, https, mailto, tel or relative)');
                 document.getElementById('linkUrlInput').focus();
@@ -6966,8 +6974,8 @@
             openModal('tableModal');
         }
         function confirmTable() {
-            var rows = Math.max(1, Math.min(50, parseInt(document.getElementById('tableRowsInput').value, 10) || 0));
-            var cols = Math.max(1, Math.min(12, parseInt(document.getElementById('tableColsInput').value, 10) || 0));
+            var rows = Math.max(1, Math.min(50, parseInt((document.getElementById('tableRowsInput') as LenaControl).value, 10) || 0));
+            var cols = Math.max(1, Math.min(12, parseInt((document.getElementById('tableColsInput') as LenaControl).value, 10) || 0));
             if (!rows || !cols) { setStatus('Enter rows and columns for the table'); return; }
             var html = '<table><thead><tr>';
             for (var c = 0; c < cols; c++) html += '<th>Header ' + (c + 1) + '</th>';
@@ -7026,7 +7034,7 @@
             img.onerror = function () {
                 setStatus('Could not read that image (HEIC/HEIF may need converting to JPEG)');
             };
-            img.src = imgReader.result;
+            img.src = imgReader.result as string;
             };
             imgReader.readAsDataURL(blob);
         }
@@ -7040,10 +7048,10 @@
             var sel = window.getSelection();
             var selected = sel && !sel.isCollapsed && editor.contains(sel.anchorNode)
                 ? sel.toString() : '';
-            var input = document.getElementById('findInput');
+            var input: LenaControl = document.getElementById('findInput') as LenaControl;
             if (selected && selected.indexOf('\n') === -1) input.value = selected;
             runFind(true);
-            var target = focusReplace ? document.getElementById('replaceInput') : input;
+            var target: LenaControl = (focusReplace ? document.getElementById('replaceInput') as LenaControl : input);
             target.focus();
             target.select();
         }
@@ -7060,8 +7068,8 @@
             }
         }
         function collectFindMatches() {
-            var query = document.getElementById('findInput').value;
-            var matchCase = document.getElementById('findCase').checked;
+            var query = (document.getElementById('findInput') as LenaControl).value;
+            var matchCase = (document.getElementById('findCase') as LenaControl).checked;
             findMatches = [];
             if (!query) return;
             var walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
@@ -7084,7 +7092,7 @@
         function renderFindHighlights() {
             clearFindHighlights();
             var countEl = document.getElementById('findCount');
-            if (!document.getElementById('findInput').value) { countEl.textContent = ''; return; }
+            if (!(document.getElementById('findInput') as LenaControl).value) { countEl.textContent = ''; return; }
             if (!findMatches.length) { countEl.textContent = 'No matches'; return; }
             countEl.textContent = (findIndex + 1) + ' of ' + findMatches.length +
                 (findMatches.length === 1 ? ' match' : ' matches');
@@ -7123,7 +7131,7 @@
         function replaceOne() {
             if (findIndex < 0 || !findMatches[findIndex]) { runFind(true); return; }
             var m = findMatches[findIndex];
-            var replacement = document.getElementById('replaceInput').value;
+            var replacement = (document.getElementById('replaceInput') as LenaControl).value;
             m.node.nodeValue = m.node.nodeValue.slice(0, m.start) + replacement +
                 m.node.nodeValue.slice(m.end);
             markDirty(); // re-runs find via markDirty
@@ -7134,7 +7142,7 @@
         function replaceAll() {
             collectFindMatches();
             if (!findMatches.length) { setStatus('Nothing to replace'); return; }
-            var replacement = document.getElementById('replaceInput').value;
+            var replacement = (document.getElementById('replaceInput') as LenaControl).value;
             var count = findMatches.length;
             // Reverse order so earlier offsets in the same text node stay valid.
             for (var i = findMatches.length - 1; i >= 0; i--) {
@@ -7169,7 +7177,7 @@
             document.getElementById('pageSetupStyle').textContent =
                 printCssForPageSetup(pageSetup);
             [['headerPreview', pageSetup.header],
-             ['footerPreview', pageSetup.footer]].forEach(function (pair) {
+             ['footerPreview', pageSetup.footer]].forEach(function (pair: [string, { text: string; align: string }]) {
                 var el = document.getElementById(pair[0]);
                 el.textContent = pair[1].text;
                 el.style.textAlign = pair[1].align;
@@ -7199,32 +7207,32 @@
         }
         function toggleFirstPageFields() {
             document.getElementById('firstPageFields').style.display =
-                document.getElementById('differentFirstPageCheckbox').checked ? '' : 'none';
+                (document.getElementById('differentFirstPageCheckbox') as LenaControl).checked ? '' : 'none';
         }
         function openPageSetup() {
             var setup = normalisePageSetup(pageSetup);
-            document.getElementById('pageSizeSelect').value = setup.layout.size;
-            document.getElementById('pageOrientationSelect').value =
+            (document.getElementById('pageSizeSelect') as LenaControl).value = setup.layout.size;
+            (document.getElementById('pageOrientationSelect') as LenaControl).value =
                 setup.layout.orientation;
-            document.getElementById('marginTopInput').value = setup.layout.margins.top;
-            document.getElementById('marginBottomInput').value =
-                setup.layout.margins.bottom;
-            document.getElementById('marginLeftInput').value = setup.layout.margins.left;
-            document.getElementById('marginRightInput').value =
-                setup.layout.margins.right;
-            document.getElementById('headerTextInput').value = setup.header.text;
-            document.getElementById('headerAlignSelect').value = setup.header.align;
-            document.getElementById('footerTextInput').value = setup.footer.text;
-            document.getElementById('footerAlignSelect').value = setup.footer.align;
-            document.getElementById('differentFirstPageCheckbox').checked =
+            (document.getElementById('marginTopInput') as LenaControl).value = String(setup.layout.margins.top);
+            (document.getElementById('marginBottomInput') as LenaControl).value =
+                String(setup.layout.margins.bottom);
+            (document.getElementById('marginLeftInput') as LenaControl).value = String(setup.layout.margins.left);
+            (document.getElementById('marginRightInput') as LenaControl).value =
+                String(setup.layout.margins.right);
+            (document.getElementById('headerTextInput') as LenaControl).value = setup.header.text;
+            (document.getElementById('headerAlignSelect') as LenaControl).value = setup.header.align;
+            (document.getElementById('footerTextInput') as LenaControl).value = setup.footer.text;
+            (document.getElementById('footerAlignSelect') as LenaControl).value = setup.footer.align;
+            (document.getElementById('differentFirstPageCheckbox') as LenaControl).checked =
                 setup.differentFirstPage;
-            document.getElementById('firstHeaderTextInput').value =
+            (document.getElementById('firstHeaderTextInput') as LenaControl).value =
                 setup.firstHeader.text;
-            document.getElementById('firstHeaderAlignSelect').value =
+            (document.getElementById('firstHeaderAlignSelect') as LenaControl).value =
                 setup.firstHeader.align;
-            document.getElementById('firstFooterTextInput').value =
+            (document.getElementById('firstFooterTextInput') as LenaControl).value =
                 setup.firstFooter.text;
-            document.getElementById('firstFooterAlignSelect').value =
+            (document.getElementById('firstFooterAlignSelect') as LenaControl).value =
                 setup.firstFooter.align;
             toggleFirstPageFields();
             lastHeaderFooterField = document.getElementById('footerTextInput');
@@ -7233,27 +7241,27 @@
         function confirmPageSetup() {
             pageSetup = normalisePageSetup({
                 layout: {
-                    size: document.getElementById('pageSizeSelect').value,
-                    orientation: document.getElementById('pageOrientationSelect').value,
+                    size: (document.getElementById('pageSizeSelect') as LenaControl).value,
+                    orientation: (document.getElementById('pageOrientationSelect') as LenaControl).value,
                     margins: {
-                        top: Number(document.getElementById('marginTopInput').value),
-                        bottom: Number(document.getElementById('marginBottomInput').value),
-                        left: Number(document.getElementById('marginLeftInput').value),
-                        right: Number(document.getElementById('marginRightInput').value)
+                        top: Number((document.getElementById('marginTopInput') as LenaControl).value),
+                        bottom: Number((document.getElementById('marginBottomInput') as LenaControl).value),
+                        left: Number((document.getElementById('marginLeftInput') as LenaControl).value),
+                        right: Number((document.getElementById('marginRightInput') as LenaControl).value)
                     }
                 },
-                header: { text: document.getElementById('headerTextInput').value,
-                          align: document.getElementById('headerAlignSelect').value },
-                footer: { text: document.getElementById('footerTextInput').value,
-                          align: document.getElementById('footerAlignSelect').value },
+                header: { text: (document.getElementById('headerTextInput') as LenaControl).value,
+                          align: (document.getElementById('headerAlignSelect') as LenaControl).value },
+                footer: { text: (document.getElementById('footerTextInput') as LenaControl).value,
+                          align: (document.getElementById('footerAlignSelect') as LenaControl).value },
                 differentFirstPage:
-                    document.getElementById('differentFirstPageCheckbox').checked,
+                    (document.getElementById('differentFirstPageCheckbox') as LenaControl).checked,
                 firstHeader: {
-                    text: document.getElementById('firstHeaderTextInput').value,
-                    align: document.getElementById('firstHeaderAlignSelect').value },
+                    text: (document.getElementById('firstHeaderTextInput') as LenaControl).value,
+                    align: (document.getElementById('firstHeaderAlignSelect') as LenaControl).value },
                 firstFooter: {
-                    text: document.getElementById('firstFooterTextInput').value,
-                    align: document.getElementById('firstFooterAlignSelect').value }
+                    text: (document.getElementById('firstFooterTextInput') as LenaControl).value,
+                    align: (document.getElementById('firstFooterAlignSelect') as LenaControl).value }
             });
             applyPageSetup();
             closeModal();
@@ -7294,7 +7302,7 @@
         /* ================= Keyboard shortcuts ================= */
         document.addEventListener('keydown', function (e) {
             if (anyModalOpen()) return; // modal handles its own keys
-            var target = e.target;
+            var target: LenaControl = e.target as LenaControl;
             var inField = target && (target.tagName === 'INPUT' ||
                 target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
             var mod = e.ctrlKey || e.metaKey;
@@ -7315,7 +7323,7 @@
                 if (e.key === 'Enter' && editor.contains(target)) {
                     var sel = window.getSelection();
                     var node = sel && sel.anchorNode;
-                    var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+                    var el: any = (node && node.nodeType === 1 ? node : node && node.parentElement);
                     var li = el && el.closest ? el.closest('ul.checklist > li') : null;
                     if (li) {
                         e.preventDefault();
