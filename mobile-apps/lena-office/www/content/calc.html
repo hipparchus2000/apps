@@ -494,7 +494,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -548,8 +548,6 @@ let pendingValue = null;
 let waitingForOperand = false;
 let statisticalData = [];
 let parenthesesLevel = 0;
-let operationStack = [];
-let valueStack = [];
 let lastResult = null;
 let isLCD = false;
 let displayMode = 'normal'; // normal, sci, eng
@@ -700,8 +698,8 @@ function renderButtons() {
             button.style.opacity = '0.3';
         }
         // Disable digits >= base in programmer mode
-        if (currentMode === 'programmer' && !isNaN(btn.action)) {
-            const digit = parseInt(btn.action);
+        if (currentMode === 'programmer' && !isNaN(Number(btn.action))) {
+            const digit = parseInt(btn.action, 10);
             if (digit >= numberBase) {
                 button.disabled = true;
                 button.style.opacity = '0.3';
@@ -745,7 +743,7 @@ function handleButton(action) {
         return;
     }
     // Handle number and hex digit input
-    if (!isNaN(action) || 'ABCDEF'.includes(action)) {
+    if (!isNaN(Number(action)) || 'ABCDEF'.includes(action)) {
         inputDigit(action);
         secondFunction = false;
         updateModeIndicators();
@@ -956,8 +954,6 @@ function clearAll() {
     pendingOperation = null;
     pendingValue = null;
     waitingForOperand = false;
-    operationStack = [];
-    valueStack = [];
     parenthesesLevel = 0;
     statisticalData = [];
     displayMode = 'normal';
@@ -1181,7 +1177,7 @@ function recallMemory() {
     waitingForOperand = true;
 }
 function selectMemoryRegister(register) {
-    const index = parseInt(register.charAt(1));
+    const index = parseInt(register.charAt(1), 10);
     if (secondFunction) {
         currentMemoryIndex = index + 4;
     }
@@ -1236,7 +1232,7 @@ function handleEE() {
 }
 function handleFIX() {
     // Get current display value as decimal places
-    const decimals = parseInt(display);
+    const decimals = parseInt(display, 10);
     if (!isNaN(decimals) && decimals >= 0 && decimals <= 9) {
         fixedDecimals = decimals;
         displayMode = 'fixed';

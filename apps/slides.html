@@ -369,7 +369,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -1119,8 +1119,6 @@ function readZipDirectory(bytes) {
                 eocd = i;
                 break;
             }
-            if (eocd === -1)
-                eocd = i;
         }
     }
     if (eocd < 0)
@@ -1145,6 +1143,8 @@ function readZipDirectory(bytes) {
         if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODP files are not supported');
+        if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+            throw new Error('Corrupt zip central directory (truncated entry)');
         entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         if (entry.name.length > 1024)
             throw new Error('Corrupt zip central directory (entry name too long)');
@@ -1154,6 +1154,44 @@ function readZipDirectory(bytes) {
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+async function inflateCappedEntry(comp, cap) {
+    if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+        throw new Error('browser cannot capped-inflate compressed entries');
+    /* Bound every chunk delivered to this code to 64 KiB and abort
+       before retaining output past the declared size. The transform
+       slices decompressor output; retained total never exceeds cap. */
+    const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            for (let i = 0; i < chunk.length; i += 65536)
+                controller.enqueue(chunk.subarray(i, i + 65536));
+        }
+    }));
+    if (!stream.getReader)
+        throw new Error('browser cannot capped-inflate compressed entries');
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+        const res = await reader.read();
+        if (res.done)
+            break;
+        if (res.value.length > 65536 || total + res.value.length > cap) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+        }
+        total += res.value.length;
+        chunks.push(res.value);
+    }
+    const data = new Uint8Array(total);
+    let pos = 0;
+    for (const ch of chunks) {
+        data.set(ch, pos);
+        pos += ch.length;
+    }
+    return data;
 }
 async function extractZipEntry(bytes, entry) {
     if (entry.flags & 1)
@@ -1176,35 +1214,7 @@ async function extractZipEntry(bytes, entry) {
         if (typeof DecompressionStream === 'undefined')
             throw new Error('This browser cannot inflate compressed ODP entries (no DecompressionStream)');
         try {
-            /* Capped inflate: abort as soon as output passes the
-               declared size, so a zip bomb that lies about its
-               uncompressed size never expands fully in memory. */
-            const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-            if (stream.getReader) {
-                const reader = stream.getReader();
-                const chunks = [];
-                let total = 0;
-                for (;;) {
-                    const res = await reader.read();
-                    if (res.done)
-                        break;
-                    total += res.value.length;
-                    if (total > entry.uncompSize) {
-                        await reader.cancel();
-                        throw new Error('expands beyond its declared size');
-                    }
-                    chunks.push(res.value);
-                }
-                data = new Uint8Array(total);
-                let pos = 0;
-                for (const ch of chunks) {
-                    data.set(ch, pos);
-                    pos += ch.length;
-                }
-            }
-            else {
-                data = new Uint8Array(await new Response(stream).arrayBuffer());
-            }
+            data = await inflateCappedEntry(comp, entry.uncompSize);
         }
         catch (e) {
             throw new Error('Could not inflate ODP entry ' + entry.name + ': ' + ((e && e.message) || e));

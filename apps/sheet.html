@@ -428,7 +428,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -645,7 +645,6 @@ let lastCopiedTSV = null;
 let isMouseDown = false;
 let dirty = false; // changes not yet autosaved
 let autosaveTimer = null;
-let autosaveOK = true;
 let currentFileName = 'spreadsheet.ods';
 let undoStack = [];
 let redoStack = [];
@@ -961,7 +960,7 @@ function renderSheetTabs() {
         tab.textContent = sheet.name;
         tab.title = sheet.name + ' — click to switch, double-click to rename, right-click for more';
         tab.draggable = true;
-        tab.dataset.sheetIndex = i;
+        tab.dataset.sheetIndex = String(i);
         tab.addEventListener('click', () => switchSheet(i));
         tab.addEventListener('dblclick', () => promptRenameSheet(i));
         tab.addEventListener('contextmenu', (e) => {
@@ -2419,6 +2418,8 @@ function evaluateFormula(formula, sheetIndex) {
     try {
         const ast = parseFormula(String(formula));
         const v = evalNode(ast);
+        if (typeof v === 'number' && !isFinite(v))
+            return '#VALUE!';
         return v === null ? 0 : v;
     }
     catch (e) {
@@ -3005,11 +3006,8 @@ function autosave() {
     try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState()));
         dirty = false;
-        autosaveOK = true;
     }
-    catch (e) {
-        autosaveOK = false; // beforeunload will warn while dirty
-    }
+    catch (e) { /* dirty stays true: beforeunload will warn */ }
 }
 function restoreAutosave() {
     if (TEST_MODE)
@@ -5755,8 +5753,6 @@ function readZipDirectory(bytes) {
                 eocd = i;
                 break;
             }
-            if (eocd === -1)
-                eocd = i;
         }
     }
     if (eocd < 0)
@@ -5784,6 +5780,8 @@ function readZipDirectory(bytes) {
         if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODS files are not supported');
+        if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+            throw new Error('Corrupt zip central directory (truncated entry)');
         entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         if (entry.name.length > 1024)
             throw new Error('Corrupt zip central directory (entry name too long)');
@@ -5793,6 +5791,44 @@ function readZipDirectory(bytes) {
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+async function inflateCappedEntry(comp, cap) {
+    if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+        throw new Error('browser cannot capped-inflate compressed entries');
+    /* Bound every chunk delivered to this code to 64 KiB and abort
+       before retaining output past the declared size. The transform
+       slices decompressor output; retained total never exceeds cap. */
+    const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            for (let i = 0; i < chunk.length; i += 65536)
+                controller.enqueue(chunk.subarray(i, i + 65536));
+        }
+    }));
+    if (!stream.getReader)
+        throw new Error('browser cannot capped-inflate compressed entries');
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+        const res = await reader.read();
+        if (res.done)
+            break;
+        if (res.value.length > 65536 || total + res.value.length > cap) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+        }
+        total += res.value.length;
+        chunks.push(res.value);
+    }
+    const data = new Uint8Array(total);
+    let pos = 0;
+    for (const ch of chunks) {
+        data.set(ch, pos);
+        pos += ch.length;
+    }
+    return data;
 }
 async function extractZipEntry(bytes, entry) {
     if (entry.flags & 1)
@@ -5816,36 +5852,7 @@ async function extractZipEntry(bytes, entry) {
             throw new Error('This browser cannot inflate compressed ODS entries ' +
                 '(no DecompressionStream) — try a current Chrome, Edge, Firefox or Safari');
         try {
-            /* Capped inflate: abort as soon as output passes the
-               declared size, so a zip bomb that lies about its
-               uncompressed size never expands fully in memory. */
-            const stream = new Blob([comp]).stream()
-                .pipeThrough(new DecompressionStream('deflate-raw'));
-            if (stream.getReader) {
-                const reader = stream.getReader();
-                const chunks = [];
-                let total = 0;
-                for (;;) {
-                    const res = await reader.read();
-                    if (res.done)
-                        break;
-                    total += res.value.length;
-                    if (total > entry.uncompSize) {
-                        await reader.cancel();
-                        throw new Error('expands beyond its declared size');
-                    }
-                    chunks.push(res.value);
-                }
-                data = new Uint8Array(total);
-                let pos = 0;
-                for (const ch of chunks) {
-                    data.set(ch, pos);
-                    pos += ch.length;
-                }
-            }
-            else {
-                data = new Uint8Array(await new Response(stream).arrayBuffer());
-            }
+            data = await inflateCappedEntry(comp, entry.uncompSize);
         }
         catch (e) {
             throw new Error('Could not inflate ODS entry ' + entry.name + ': ' +
@@ -5882,7 +5889,7 @@ function odsLocalName(el) {
     return el.localName || String(el.tagName || '').split(':').pop();
 }
 function odsChildEls(el, local) {
-    return Array.from(el.childNodes).filter(n => n.nodeType === 1 && (local === undefined || odsLocalName(n) === local));
+    return Array.from(el.childNodes).filter((n) => n.nodeType === 1 && (local === undefined || odsLocalName(n) === local));
 }
 function odsLengthToPx(s) {
     if (!s)
@@ -5982,7 +5989,7 @@ function odsNumberFormatFromStyleEl(st, tag) {
     let symbol = '';
     odsEls(st, 'currency-symbol').forEach(t => { symbol += t.textContent.trim(); });
     let texts = '';
-    odsChildEls(st, 'text').forEach(t => { texts += t.textContent; });
+    odsChildEls(st, 'text').forEach((t) => { texts += t.textContent; });
     if (!symbol && texts.indexOf('£') !== -1)
         symbol = '£';
     const pct = tag === 'percentage-style' || texts.indexOf('%') !== -1;
@@ -6603,7 +6610,8 @@ function xlsxSheetName(name, used) {
     n = n.slice(0, 31);
     let base = n, k = 2;
     while (used.has(n.toLowerCase())) {
-        n = (base.slice(0, 28) + ' ' + k++);
+        const suffix = ' ' + k++;
+        n = base.slice(0, 31 - suffix.length) + suffix;
     }
     used.add(n.toLowerCase());
     return n;
@@ -9068,7 +9076,7 @@ function init() {
     for (let c = 0; c < COLS; c++) {
         const col = document.createElement('col');
         colElCache.push(col);
-        col.dataset.col = c;
+        col.dataset.col = String(c);
         col.style.width = colWidths[c] + 'px';
         colgroup.appendChild(col);
     }
@@ -9081,13 +9089,13 @@ function init() {
     headerRow.appendChild(corner);
     for (let c = 0; c < COLS; c++) {
         const th = document.createElement('th');
-        th.dataset.col = c;
+        th.dataset.col = String(c);
         th.title = 'Select column ' + String.fromCharCode(65 + c) +
             ' (drag edge to resize, double-click to auto-fit)';
         th.textContent = String.fromCharCode(65 + c);
         const handle = document.createElement('span');
         handle.className = 'col-resize';
-        handle.dataset.col = c;
+        handle.dataset.col = String(c);
         th.appendChild(handle);
         headerRow.appendChild(th);
     }
@@ -9099,14 +9107,14 @@ function init() {
         const tr = document.createElement('tr');
         const rowHeader = document.createElement('td');
         rowHeader.className = 'row-header';
-        rowHeader.dataset.rowHeader = r;
+        rowHeader.dataset.rowHeader = String(r);
         rowHeader.title = 'Select row ' + (r + 1);
-        rowHeader.textContent = r + 1;
+        rowHeader.textContent = String(r + 1);
         tr.appendChild(rowHeader);
         for (let c = 0; c < COLS; c++) {
             const td = document.createElement('td');
-            td.dataset.row = r;
-            td.dataset.col = c;
+            td.dataset.row = String(r);
+            td.dataset.col = String(c);
             const div = document.createElement('div');
             div.className = 'cell-display';
             td.appendChild(div);
@@ -9177,7 +9185,7 @@ function init() {
         if (!isMouseDown || !dragAnchor)
             return;
         const el = document.elementFromPoint(e.clientX, e.clientY);
-        const td = el && el.closest ? el.closest('td[data-row]') : null;
+        const td = (el && el.closest ? el.closest('td[data-row]') : null);
         if (td) {
             const row = parseInt(td.dataset.row, 10), col = parseInt(td.dataset.col, 10);
             if (row !== downCell.row || col !== downCell.col)
