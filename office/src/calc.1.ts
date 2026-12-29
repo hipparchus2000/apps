@@ -853,6 +853,12 @@
         updateDisplay();
         updateModeIndicators();
 
+        // Template onclick handlers: referenced here so the
+        // linter sees the use the HTML template makes of them.
+        window.setMode = setMode;
+        window.setAngleMode = setAngleMode;
+        window.toggleDisplay = toggleDisplay;
+
         // Register service worker for PWA functionality
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

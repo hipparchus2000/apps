@@ -14,15 +14,94 @@ const TEST_MODE = /[?&]test\b/.test(location.search || '');
 const SVGNS = 'http://www.w3.org/2000/svg';
 let nextId = 1;
 function uid() { return 's' + (nextId++); }
-function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function num(v, d?) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
-function round2(v) { return Math.round(v * 100) / 100; }
+function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)); }
+function num(v: unknown, d?: number): number {
+  const n = parseFloat(v as string); return isFinite(n) ? n : (d || 0); }
+function round2(v: number) { return Math.round(v * 100) / 100; }
+
+/* ---- types (strict-typing pass, 29 Dec 2026; type-only) ---- */
+interface DrawPoint { x: number; y: number }
+interface DrawBox { x: number; y: number; w: number; h: number }
+interface ChartDatum { label: string; value: number }
+interface DrawShape {
+  id: string; type: string; x: number; y: number; w: number; h: number;
+  rotation: number; fill: string; stroke: string; strokeWidth: number;
+  opacity: number; text: string; fontSize: number; fontColor: string;
+  rx: number; flipX: boolean; flipY: boolean; groupId: string | null;
+  fromId: string | null; toId: string | null;
+  fromPoint: DrawPoint | null; toPoint: DrawPoint | null;
+  fromGlue: string | null; toGlue: string | null;
+  preset: string; src: string; chartType: string; chartTitle: string;
+  chartData: ChartDatum[]; d: string; points: string; closed?: boolean;
+}
+type ShapeProps = Partial<DrawShape>;
+interface DrawPage { id: string; name: string; shapes: DrawShape[] }
+interface GluePoint extends DrawPoint { glue: string }
+interface GlueHighlight {
+  shapeId: string; glue: string; x: number; y: number;
+}
+interface DrawGuide { axis: string; at: number }
+interface DrawDefaults {
+  fill: string; stroke: string; strokeWidth: number; opacity: number;
+  fontSize: number;
+}
+type DrawPrimitive =
+  | { kind: 'rect' | 'ellipse'; x: number; y: number; w: number;
+      h: number; fill: string; stroke: string; strokeWidth: number }
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number;
+      fill?: string; stroke: string; strokeWidth: number }
+  | { kind: 'path'; d: string; fill: string; stroke: string;
+      strokeWidth: number }
+  | { kind: 'polygon'; points: string; fill?: string; stroke?: string;
+      strokeWidth?: number }
+  | { kind: 'text'; x: number; y: number; text: string;
+      fontSize: number; fill: string; anchor?: string };
+interface DrawFile {
+  format?: unknown; shapes?: unknown; pages?: unknown;
+  pageIndex?: unknown;
+  snap?: { enabled?: unknown; grid?: unknown; threshold?: unknown } | null;
+}
+type DragState =
+  | { kind: 'rotate' | 'resize'; handle: string; start: DrawPoint;
+      origBox: DrawBox; orig: DrawShape[]; centre: DrawPoint;
+      startAngle: number; moved: boolean }
+  | { kind: 'endpoint'; shape: DrawShape; which: string; moved: boolean }
+  | { kind: 'move'; start: DrawPoint; last: DrawPoint;
+      orig: DrawShape[]; moved: boolean }
+  | { kind: 'freehand'; shape: DrawShape; points: DrawPoint[];
+      moved: boolean }
+  | { kind: 'connector' | 'draw'; shape: DrawShape; start: DrawPoint;
+      moved: boolean };
+interface ZipEntryInput {
+  name: string; data: string | Uint8Array<ArrayBuffer>;
+  method?: number; compData?: Uint8Array<ArrayBuffer>;
+}
+interface ZipDirEntry {
+  name: string; flags: number; method: number; crc: number;
+  compSize: number; uncompSize: number; localOffset: number;
+}
+interface OdgImage {
+  name: string; src: string; mime: string;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+interface OdgStyle {
+  parent: string | null; graphic: Record<string, string>;
+  text: Record<string, string>; para: Record<string, string>;
+}
+type SvgProps = ShapeProps & { _tx?: number; _ty?: number };
+/* Message text of a caught value (see math editor's errorText). */
+function errorText(e: unknown): string {
+  const m = e && typeof e === 'object'
+    ? (e as { message?: unknown }).message : undefined;
+  return String(m || e);
+}
 
 // shapes is installed by Object.defineProperty below (current page's shapes).
-const state: { pages: { id: string; name: string; shapes: any[] }[]; pageIndex: number;
-  glueHighlight: any; selection: string[]; tool: string; zoom: number; fileName: string;
-  defaults: { fill: string; stroke: string; strokeWidth: number; opacity: number; fontSize: number };
-  snap: { enabled: boolean; grid: number; threshold: number }; guides: any[]; shapes?: any[] } = {
+const state: { pages: DrawPage[]; pageIndex: number;
+  glueHighlight: GlueHighlight | null; selection: string[]; tool: string;
+  zoom: number; fileName: string; defaults: DrawDefaults;
+  snap: { enabled: boolean; grid: number; threshold: number };
+  guides: DrawGuide[]; shapes: DrawShape[] } = {
   pages: [{ id: 'p1', name: 'Page 1', shapes: [] }],
   pageIndex: 0,
   glueHighlight: null,   // {shapeId, glue, x, y} while connecting
@@ -32,14 +111,16 @@ const state: { pages: { id: string; name: string; shapes: any[] }[]; pageIndex: 
   fileName: 'drawing',
   defaults: { fill:'#aed6f1', stroke:'#1a5276', strokeWidth:2, opacity:1, fontSize:20 },
   snap: { enabled:true, grid:20, threshold:8 },
-  guides: []
+  guides: [],
+  shapes: [] // replaced by the accessor below before any use
 };
 /* state.shapes always means the current page's shapes (z-order:
    first = back, last = front), so all pre-pages code keeps
    working unchanged. */
 Object.defineProperty(state, 'shapes', {
   get: function () { return state.pages[state.pageIndex].shapes; },
-  set: function (v) { state.pages[state.pageIndex].shapes = v; }
+  set: function (v: DrawShape[]) {
+    state.pages[state.pageIndex].shapes = v; }
 });
 function currentPage() { return state.pages[state.pageIndex]; }
 const SHAPE_TYPES = ['rect','rrect','ellipse','line','arrow','text','connector','path','polygon','preset','image','chart'];
@@ -51,8 +132,8 @@ const PRESET_NAMES = ['star','triangle','diamond','pentagon','hexagon','octagon'
 const CHART_TYPES = ['bar','line','pie'];
 const CHART_COLORS = ['#3498db','#e74c3c','#27ae60','#f39c12','#8e44ad','#16a085','#d35400','#2c3e50'];
 
-function makeShape(type, props) {
-  const s = Object.assign({
+function makeShape(type: string, props: ShapeProps): DrawShape {
+  const s: DrawShape = Object.assign({
     id: uid(), type: type, x: 100, y: 100, w: 160, h: 100, rotation: 0,
     fill: state.defaults.fill, stroke: state.defaults.stroke,
     strokeWidth: state.defaults.strokeWidth, opacity: state.defaults.opacity,
@@ -72,17 +153,17 @@ function makeShape(type, props) {
   if ((type === 'image' || type === 'chart') && (!props || props.fill === undefined)) s.fill = 'none';
   return s;
 }
-function shapeById(id, shapes?) {
+function shapeById(id: string, shapes?: DrawShape[] | number): DrawShape | null {
   // NB: also called via .map(shapeById), where arg 2 is the index
   const list = Array.isArray(shapes) ? shapes : state.shapes;
   for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
   return null;
 }
-function selectedShapes() { return state.selection.map(shapeById).filter(Boolean); }
+function selectedShapes(): DrawShape[] { return state.selection.map(shapeById).filter((s): s is DrawShape => !!s); }
 
 /* ---------- geometry ---------- */
-function centre(s) { return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; }
-function lineEndpoints(s, shapes?) {
+function centre(s: DrawShape): DrawPoint { return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; }
+function lineEndpoints(s: DrawShape, shapes?: DrawShape[]): { p1: DrawPoint; p2: DrawPoint } {
   if (s.type === 'connector') return connectorEndpoints(s, shapes);
   return {
     p1: { x: s.flipX ? s.x + s.w : s.x,     y: s.flipY ? s.y + s.h : s.y },
@@ -91,12 +172,12 @@ function lineEndpoints(s, shapes?) {
 }
 /* Point on a shape's bbox edge towards `towards` (centre if the
    other centre is inside). Good enough for rect/ellipse alike. */
-function edgePoint(s, towards) {
+function edgePoint(s: DrawShape, towards: DrawPoint): DrawPoint {
   const c = centre(s);
   const dx = towards.x - c.x, dy = towards.y - c.y;
   if (dx === 0 && dy === 0) return c;
   const hw = Math.max(Math.abs(s.w) / 2, 0.001), hh = Math.max(Math.abs(s.h) / 2, 0.001);
-  let t;
+  let t: number;
   if (s.type === 'ellipse') {
     t = 1 / Math.sqrt((dx * dx) / (hw * hw) + (dy * dy) / (hh * hh));
   } else {
@@ -110,7 +191,7 @@ function edgePoint(s, towards) {
    the shape. A connector end stored with a glue name sticks to
    exactly that point as the shape moves/resizes/rotates; ends
    without glue keep the old edge-towards-other-shape behaviour. */
-function gluePoints(s) {
+function gluePoints(s: DrawShape): GluePoint[] {
   const c = centre(s);
   const raw = [
     { glue: 'n', x: c.x, y: s.y }, { glue: 'e', x: s.x + s.w, y: c.y },
@@ -123,16 +204,16 @@ function gluePoints(s) {
     return { glue: pt.glue, x: r.x, y: r.y };
   });
 }
-function gluePoint(s, glue) {
+function gluePoint(s: DrawShape, glue: string): GluePoint | null {
   const pts = gluePoints(s);
   for (let i = 0; i < pts.length; i++) if (pts[i].glue === glue) return pts[i];
   return null;
 }
 /* Nearest glue point to p within threshold px (topmost shape
    first), or null. excludeId skips the connector being drawn. */
-function findGlueSnap(p, excludeId, threshold?) {
+function findGlueSnap(p: DrawPoint, excludeId: string | null, threshold?: number): GlueHighlight | null {
   const th = threshold === undefined ? 16 : threshold;
-  let best = null, bestDist = th;
+  let best: GlueHighlight | null = null, bestDist = th;
   for (let i = state.shapes.length - 1; i >= 0; i--) {
     const s = state.shapes[i];
     if (s.id === excludeId || s.type === 'connector' ||
@@ -148,7 +229,7 @@ function findGlueSnap(p, excludeId, threshold?) {
   }
   return best;
 }
-function connectorEndpoints(s, shapes?) {
+function connectorEndpoints(s: DrawShape, shapes?: DrawShape[]): { p1: DrawPoint; p2: DrawPoint } {
   const a = s.fromId ? shapeById(s.fromId, shapes) : null;
   const b = s.toId ? shapeById(s.toId, shapes) : null;
   const aC = a ? centre(a) : (s.fromPoint || { x: s.x, y: s.y });
@@ -160,7 +241,7 @@ function connectorEndpoints(s, shapes?) {
     p2: gb ? { x: gb.x, y: gb.y } : (b ? edgePoint(b, aC) : bC)
   };
 }
-function syncConnector(s, shapes?) {
+function syncConnector(s: DrawShape, shapes?: DrawShape[]) {
   if (s.type !== 'connector') return;
   const e = connectorEndpoints(s, shapes);
   s.x = Math.min(e.p1.x, e.p2.x); s.y = Math.min(e.p1.y, e.p2.y);
@@ -172,7 +253,7 @@ function syncAllConnectors() {
     pg.shapes.forEach(function (s) { syncConnector(s, pg.shapes); });
   });
 }
-function bboxOf(shapes) {
+function bboxOf(shapes: DrawShape[]): DrawBox | null {
   if (!shapes.length) return null;
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   for (const s of shapes) {
@@ -185,14 +266,15 @@ function bboxOf(shapes) {
 /* ---------- preset shapes, images, charts ---------- */
 /* Preset outline as polygon points inside the shape bbox, so
    resizing/rotation/text/glue all work like any other shape. */
-function presetPoints(s) {
-  const x = s.x, y = s.y, w = s.w, h = s.h, cx = x + w / 2, cy = y + h / 2;
-  function P(fx, fy) { return [round2(x + fx * w), round2(y + fy * h)]; }
-  function poly(list) {
+function presetPoints(s: DrawShape): string {
+  const x = s.x, y = s.y, w = s.w, h = s.h;
+  function P(fx: number, fy: number) {
+    return [round2(x + fx * w), round2(y + fy * h)]; }
+  function poly(list: number[][]) {
     return list.map(function (q) { return P(q[0], q[1]).join(','); }).join(' ');
   }
-  function regular(n, rot?) {
-    const out = [];
+  function regular(n: number, rot?: number) {
+    const out: number[][] = [];
     for (let i = 0; i < n; i++) {
       const a = (rot === undefined ? -Math.PI / 2 : rot) + i * 2 * Math.PI / n;
       out.push([0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
@@ -236,7 +318,7 @@ function presetPoints(s) {
       return poly(pts);
     }
     case 'heart': {
-      const pts = [];
+      const pts: number[][] = [];
       for (let i = 0; i < 24; i++) {
         const t = i * 2 * Math.PI / 24;
         const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -247,7 +329,7 @@ function presetPoints(s) {
       return poly(pts);
     }
     case 'star': default: {
-      const pts = [];
+      const pts: number[][] = [];
       for (let i = 0; i < 10; i++) {
         const a = -Math.PI / 2 + i * Math.PI / 5;
         const r = i % 2 === 0 ? 0.5 : 0.21;
@@ -259,43 +341,61 @@ function presetPoints(s) {
 }
 /* flow-process / flow-terminator / flow-connector render as
    rect / rounded rect / ellipse rather than polygons. */
-function presetKind(s) {
+function presetKind(s: DrawShape) {
   if (s.preset === 'flow-process') return 'rect';
   if (s.preset === 'flow-terminator') return 'rrect';
   if (s.preset === 'flow-connector') return 'ellipse';
   return 'polygon';
 }
-function insertPreset(name, props) {
+function insertPreset(name: string, props: ShapeProps) {
   const preset = PRESET_NAMES.indexOf(name) !== -1 ? name : 'star';
   const s = addShape('preset', Object.assign(
     { preset: preset, x: 420, y: 300, w: 200, h: 160 }, props || {}));
   state.selection = [s.id];
   return s;
 }
-function insertImage(src, w, h, props) {
+/* Image src guard (fastts src sink audit, 29 Dec 2026): shape srcs
+   come from loaded .jdraw files, ODG/SVG imports and the image picker,
+   and reach an SVG <image> href. Allow raster/SVG data: URIs (base64,
+   as FileReader and the ODG picture table produce), blob:, http(s):,
+   and scheme-less relative references; drop javascript:/vbscript:,
+   data:text/html and every other scheme to ''. */
+function sanitizeImageSrc(src: unknown): string {
+  if (typeof src !== 'string' || !src) return '';
+  const cleaned = src.replace(/[\u0000-\u0020\u007f]/g, '');
+  if (/^data:image\/(png|jpeg|gif|webp|bmp|avif|svg\+xml);base64,/i.test(cleaned))
+    return src;
+  if (/^(blob:|https?:)/i.test(cleaned)) return src;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) return src; // relative reference
+  return '';
+}
+function insertImage(src: string, w: unknown, h: unknown, props: ShapeProps) {
   const s = addShape('image', Object.assign({
-    src: String(src || ''), x: 360, y: 220,
+    src: sanitizeImageSrc(src), x: 360, y: 220,
     w: Math.max(10, num(w, 320)), h: Math.max(10, num(h, 240)),
     stroke: 'none'
   }, props || {}));
   state.selection = [s.id];
   return s;
 }
-function cleanChartData(data) {
-  const out = [];
+function cleanChartData(data: unknown): ChartDatum[] {
+  const out: ChartDatum[] = [];
   if (Array.isArray(data)) {
-    data.forEach(function (d, i) {
-      if (d && typeof d === 'object')
-        out.push({ label: String(d.label === undefined ? 'Item ' + (i + 1) : d.label),
-                   value: num(d.value) });
+    data.forEach(function (d: unknown, i: number) {
+      if (d && typeof d === 'object') {
+        const o = d as { label?: unknown; value?: unknown };
+        out.push({ label: String(o.label === undefined
+                       ? 'Item ' + (i + 1) : o.label),
+                   value: num(o.value) });
+      }
       else if (d !== null && d !== undefined)
         out.push({ label: 'Item ' + (i + 1), value: num(d) });
     });
   }
   return out.length ? out : [{ label: 'Item 1', value: 1 }];
 }
-function parseChartData(text) {
-  const out = [];
+function parseChartData(text: string) {
+  const out: ChartDatum[] = [];
   String(text || '').split('\n').forEach(function (line) {
     const t = line.trim();
     if (!t) return;
@@ -308,12 +408,12 @@ function parseChartData(text) {
   });
   return cleanChartData(out);
 }
-function formatChartData(data) {
+function formatChartData(data: unknown) {
   return cleanChartData(data).map(function (d) {
     return d.label + ', ' + d.value;
   }).join('\n');
 }
-function insertChart(chartType, data, props?) {
+function insertChart(chartType: string, data: unknown, props?: ShapeProps) {
   const s = addShape('chart', Object.assign({
     chartType: CHART_TYPES.indexOf(chartType) !== -1 ? chartType : 'bar',
     chartData: cleanChartData(data), chartTitle: 'Chart',
@@ -325,9 +425,9 @@ function insertChart(chartType, data, props?) {
 /* A chart as plain drawing primitives (rect/line/ellipse/path/
    polygon/text, absolute coords). SVG rendering and ODG export
    both consume this, so a chart exports as real shapes. */
-function chartPrimitives(s) {
+function chartPrimitives(s: DrawShape): DrawPrimitive[] {
   const data = cleanChartData(s.chartData);
-  const prims = [];
+  const prims: DrawPrimitive[] = [];
   const x = s.x, y = s.y, w = s.w, h = s.h;
   prims.push({ kind: 'rect', x: x, y: y, w: w, h: h,
     fill: (s.fill && s.fill !== 'none') ? s.fill : '#ffffff',
@@ -371,7 +471,7 @@ function chartPrimitives(s) {
     return prims;
   }
   if (maxV === minV) maxV = minV + 1;
-  function Y(v) { return bottom - (v - minV) / (maxV - minV) * (bottom - top); }
+  function Y(v: number) { return bottom - (v - minV) / (maxV - minV) * (bottom - top); }
   const zeroY = Y(0);
   // gridlines + axis labels (min / 0 / max)
   [minV, 0, maxV].forEach(function (v) {
@@ -426,7 +526,7 @@ function chartPrimitives(s) {
 /* Snap targets on one axis: grid lines, page edges/centre, and
    other shapes' edges/centres. Shape/page targets win over grid
    when both are within threshold (LibreOffice Draw behaviour). */
-function snapTargets(axis, excludeIds) {
+function snapTargets(axis: string, excludeIds: string[]): number[] {
   const excl = new Set(expandGroup(excludeIds || []));
   const targets = axis === 'x' ? [0, PAGE_W / 2, PAGE_W] : [0, PAGE_H / 2, PAGE_H];
   for (const s of state.shapes) {
@@ -436,10 +536,10 @@ function snapTargets(axis, excludeIds) {
   }
   return targets;
 }
-function snapAxis(value, axis, excludeIds) {
+function snapAxis(value: number, axis: string, excludeIds: string[]): number {
   if (!state.snap.enabled) return value;
   const th = state.snap.threshold;
-  let best = null, bestDist = th + 1;
+  let best: number | null = null, bestDist = th + 1;
   for (const t of snapTargets(axis, excludeIds)) {
     const d = Math.abs(t - value);
     if (d <= th && d < bestDist) { best = t; bestDist = d; }
@@ -452,17 +552,17 @@ function snapAxis(value, axis, excludeIds) {
   }
   return value;
 }
-function snapPoint(p, excludeIds) {
+function snapPoint(p: DrawPoint, excludeIds: string[]) {
   return { x: snapAxis(p.x, 'x', excludeIds), y: snapAxis(p.y, 'y', excludeIds) };
 }
 /* Snap with guide lines: which target each axis snapped to
    (shape/page targets only — grid snaps get no guide, matching
    LibreOffice Draw). Guides render as magenta lines while
    dragging (state.guides, drawn in render()). */
-function snapAxisGuide(value, axis, excludeIds) {
+function snapAxisGuide(value: number, axis: string, excludeIds: string[]) {
   if (!state.snap.enabled) return { value, guide: null };
   const th = state.snap.threshold;
-  let best = null, bestDist = th + 1;
+  let best: number | null = null, bestDist = th + 1;
   for (const t of snapTargets(axis, excludeIds)) {
     const d = Math.abs(t - value);
     if (d <= th && d < bestDist) { best = t; bestDist = d; }
@@ -470,22 +570,22 @@ function snapAxisGuide(value, axis, excludeIds) {
   if (best !== null) return { value: best, guide: best };
   return { value: snapAxis(value, axis, excludeIds), guide: null };
 }
-function snapPointWithGuides(p, excludeIds) {
+function snapPointWithGuides(p: DrawPoint, excludeIds: string[]) {
   const gx = snapAxisGuide(p.x, 'x', excludeIds);
   const gy = snapAxisGuide(p.y, 'y', excludeIds);
-  const guides = [];
+  const guides: DrawGuide[] = [];
   if (gx.guide !== null) guides.push({ axis: 'x', at: gx.guide });
   if (gy.guide !== null) guides.push({ axis: 'y', at: gy.guide });
   return { x: gx.value, y: gy.value, guides };
 }
 /* Adjust a move delta so the moving bbox's left/centre/right (and
    top/centre/bottom) snap; smallest adjustment within threshold. */
-function snapMoveDelta(ids, dx, dy) {
+function snapMoveDelta(ids: string[], dx: number, dy: number) {
   if (!state.snap.enabled) return { dx, dy };
-  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+  const shapes = expandGroup(ids).map(shapeById).filter((s): s is DrawShape => !!s);
   const bb = bboxOf(shapes);
   if (!bb) return { dx, dy };
-  const adjust = (edges, delta, axis) => {
+  const adjust = (edges: number[], delta: number, axis: string) => {
     let best = 0, bestDist = state.snap.threshold + 1;
     for (const e of edges) {
       const snapped = snapAxis(e + delta, axis, ids);
@@ -501,9 +601,9 @@ function snapMoveDelta(ids, dx, dy) {
 }
 /* Freehand points -> smooth path (Catmull-Rom spline as cubic
    beziers, the usual Draw/Illustrator pencil smoothing). */
-function freehandPathData(points) {
+function freehandPathData(points: DrawPoint[]) {
   if (!points.length) return '';
-  const pt = p => round2(p.x) + ' ' + round2(p.y);
+  const pt = (p: DrawPoint) => round2(p.x) + ' ' + round2(p.y);
   if (points.length === 1) return 'M ' + pt(points[0]) + ' L ' + pt(points[0]);
   if (points.length === 2) return 'M ' + pt(points[0]) + ' L ' + pt(points[1]);
   let d = 'M ' + pt(points[0]);
@@ -516,7 +616,7 @@ function freehandPathData(points) {
   }
   return d;
 }
-function freehandProps(points) {
+function freehandProps(points: DrawPoint[]) {
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(1, Math.max(...xs) - x),
@@ -525,14 +625,14 @@ function freehandProps(points) {
 /* Douglas-Peucker simplification: drop points within
    `tolerance` px of the line between their neighbours, so a
    shaky hand-drawn stroke becomes a clean path. */
-function simplifyPoints(points, tolerance?) {
+function simplifyPoints(points: DrawPoint[], tolerance?: number): DrawPoint[] {
   if (points.length < 3) return points.slice();
   const tol = tolerance === undefined ? 1.5 : tolerance;
   const keep = new Array(points.length).fill(false);
   keep[0] = keep[points.length - 1] = true;
-  const stack = [[0, points.length - 1]];
+  const stack: [number, number][] = [[0, points.length - 1]];
   while (stack.length) {
-    const [a, b] = stack.pop();
+    const [a, b] = stack.pop() as [number, number];
     let maxDist = 0, maxIndex = -1;
     for (let i = a + 1; i < b; i++) {
       const d = distToSegment(points[i], points[a], points[b]);
@@ -545,11 +645,12 @@ function simplifyPoints(points, tolerance?) {
   }
   return points.filter((_, i) => keep[i]);
 }
-function makeFreehandShape(points, options?) {
+function makeFreehandShape(points: DrawPoint[], options?: { simplify?: boolean; tolerance?: number; close?: boolean }) {
   options = options || {};
   const simplified = options.simplify === false
     ? points : simplifyPoints(points, options.tolerance);
-  const props: { closed?: boolean; d?: string } = freehandProps(simplified);
+  const props: ReturnType<typeof freehandProps> &
+    { closed?: boolean } = freehandProps(simplified);
   if (options.close && simplified.length > 2) {
     props.d += ' Z';
     props.closed = true;
@@ -559,12 +660,12 @@ function makeFreehandShape(points, options?) {
     strokeWidth: Math.max(2, state.defaults.strokeWidth)
   }));
 }
-function rotatePoint(p, c, deg) {
+function rotatePoint(p: DrawPoint, c: DrawPoint, deg: number): DrawPoint {
   const r = deg * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
   const dx = p.x - c.x, dy = p.y - c.y;
   return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
 }
-function hitTest(p) {
+function hitTest(p: DrawPoint): DrawShape | null {
   for (let i = state.shapes.length - 1; i >= 0; i--) {
     const s = state.shapes[i];
     let q = p;
@@ -584,7 +685,7 @@ function hitTest(p) {
   }
   return null;
 }
-function distToSegment(p, a, b) {
+function distToSegment(p: DrawPoint, a: DrawPoint, b: DrawPoint) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
   let t = len2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
@@ -594,7 +695,7 @@ function distToSegment(p, a, b) {
 }
 
 /* ---------- mutations (core logic, UI-independent) ---------- */
-function addShape(type, props) {
+function addShape(type: string, props: ShapeProps): DrawShape {
   const s = makeShape(type, props);
   state.shapes.push(s);
   syncConnector(s);
@@ -609,7 +710,7 @@ function expandGroup(ids: string[]): string[] {
   }
   return Array.from(out);
 }
-function select(ids, additive) {
+function select(ids: string[], additive: boolean) {
   let list = expandGroup(ids);
   if (additive) {
     const cur = new Set(state.selection);
@@ -622,7 +723,7 @@ function select(ids, additive) {
   }
   render();
 }
-function moveShapes(ids, dx, dy) {
+function moveShapes(ids: string[], dx: number, dy: number) {
   for (const id of expandGroup(ids)) {
     const s = shapeById(id); if (!s) continue;
     if (s.type === 'connector') {
@@ -633,7 +734,7 @@ function moveShapes(ids, dx, dy) {
   }
   syncAllConnectors();
 }
-function resizeShape(s, newBox) {
+function resizeShape(s: DrawShape, newBox: DrawBox) {
   // Scale a single shape into newBox (w/h kept >= 1).
   const old = { x: s.x, y: s.y, w: s.w || 1, h: s.h || 1 };
   s.x = newBox.x; s.y = newBox.y;
@@ -642,7 +743,7 @@ function resizeShape(s, newBox) {
   if (s.type === 'polygon' && s.points) s.points = scalePoints(s.points, old, s);
   syncAllConnectors();
 }
-function scaleShapesToBox(ids, oldBox, newBox) {
+function scaleShapesToBox(ids: string[], oldBox: DrawBox, newBox: DrawBox) {
   const sx = oldBox.w ? newBox.w / oldBox.w : 1;
   const sy = oldBox.h ? newBox.h / oldBox.h : 1;
   for (const id of expandGroup(ids)) {
@@ -666,10 +767,10 @@ function scaleShapesToBox(ids, oldBox, newBox) {
   }
   syncAllConnectors();
 }
-function rotateShapes(ids, deltaDeg) {
-  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+function rotateShapes(ids: string[], deltaDeg: number) {
+  const shapes = expandGroup(ids).map(shapeById).filter((s): s is DrawShape => !!s);
   if (!shapes.length) return;
-  const bb = bboxOf(shapes);
+  const bb = bboxOf(shapes) as DrawBox;
   const c = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
   for (const s of shapes) {
     if (shapes.length > 1) {
@@ -684,12 +785,12 @@ function rotateShapes(ids, deltaDeg) {
   }
   syncAllConnectors();
 }
-function setRotation(ids, deg) {
-  const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+function setRotation(ids: string[], deg: number) {
+  const shapes = expandGroup(ids).map(shapeById).filter((s): s is DrawShape => !!s);
   if (shapes.length === 1) { shapes[0].rotation = ((deg % 360) + 360) % 360; syncAllConnectors(); }
   else if (shapes.length) rotateShapes(ids, deg - num(shapes[0].rotation));
 }
-function deleteShapes(ids) {
+function deleteShapes(ids: string[]) {
   const kill = new Set(expandGroup(ids));
   state.shapes = state.shapes.filter(s => !kill.has(s.id));
   // Detach connectors that pointed at deleted shapes: keep the
@@ -706,14 +807,16 @@ function deleteShapes(ids) {
 /* Deep-copy a list of shapes with fresh ids; connector ends and
    groups that pointed inside the list are remapped (glue names
    ride along), ends pointing outside keep their target. */
-function cloneShapes(src, dx, dy) {
-  const idMap = new Map(), groupMap = new Map(), copies = [];
+function cloneShapes(src: DrawShape[], dx: number, dy: number): DrawShape[] {
+  const idMap = new Map<string, string>();
+  const groupMap = new Map<string, string>();
+  const copies: DrawShape[] = [];
   for (const sh of src) {
-    const c = JSON.parse(JSON.stringify(sh));
+    const c = JSON.parse(JSON.stringify(sh)) as DrawShape;
     c.id = uid(); idMap.set(sh.id, c.id);
     if (c.groupId) {
       if (!groupMap.has(c.groupId)) groupMap.set(c.groupId, 'g' + uid());
-      c.groupId = groupMap.get(c.groupId);
+      c.groupId = groupMap.get(c.groupId) as string;
     }
     c.x += dx; c.y += dy;
     if (c.fromPoint) c.fromPoint = { x: c.fromPoint.x + dx, y: c.fromPoint.y + dy };
@@ -727,13 +830,14 @@ function cloneShapes(src, dx, dy) {
     copies.push(c);
   }
   for (const c of copies) {
-    if (c.fromId && idMap.has(c.fromId)) c.fromId = idMap.get(c.fromId);
-    if (c.toId && idMap.has(c.toId)) c.toId = idMap.get(c.toId);
+    if (c.fromId && idMap.has(c.fromId))
+      c.fromId = idMap.get(c.fromId) as string;
+    if (c.toId && idMap.has(c.toId)) c.toId = idMap.get(c.toId) as string;
   }
   return copies;
 }
-function duplicateShapes(ids) {
-  const src = expandGroup(ids).map(shapeById).filter(Boolean);
+function duplicateShapes(ids: string[]) {
+  const src = expandGroup(ids).map(shapeById).filter((s): s is DrawShape => !!s);
   const copies = cloneShapes(src, 24, 24);
   copies.forEach(function (c) { state.shapes.push(c); });
   syncAllConnectors();
@@ -742,18 +846,18 @@ function duplicateShapes(ids) {
 }
 /* ---------- pages ---------- */
 let nextPageId = 2;
-function addPage(name?) {
-  const pg = { id: 'p' + (nextPageId++),
+function addPage(name?: string): DrawPage {
+  const pg: DrawPage = { id: 'p' + (nextPageId++),
     name: String(name || 'Page ' + (state.pages.length + 1)), shapes: [] };
   state.pages.splice(state.pageIndex + 1, 0, pg);
   state.pageIndex++;
   state.selection = [];
   return pg;
 }
-function duplicatePage(index?) {
+function duplicatePage(index?: number): DrawPage | null {
   const src = state.pages[index === undefined ? state.pageIndex : index];
   if (!src) return null;
-  const pg = { id: 'p' + (nextPageId++), name: src.name + ' copy',
+  const pg: DrawPage = { id: 'p' + (nextPageId++), name: src.name + ' copy',
     shapes: cloneShapes(src.shapes, 0, 0) };
   state.pages.splice(state.pages.indexOf(src) + 1, 0, pg);
   state.pageIndex = state.pages.indexOf(pg);
@@ -761,7 +865,7 @@ function duplicatePage(index?) {
   syncAllConnectors();
   return pg;
 }
-function deletePage(index?) {
+function deletePage(index?: number) {
   if (state.pages.length <= 1) return false;
   const i = index === undefined ? state.pageIndex : index;
   if (i < 0 || i >= state.pages.length) return false;
@@ -770,13 +874,13 @@ function deletePage(index?) {
   state.selection = [];
   return true;
 }
-function renamePage(index, name) {
+function renamePage(index: number, name: string) {
   const pg = state.pages[index === undefined ? state.pageIndex : index];
   if (!pg || !String(name || '').trim()) return false;
   pg.name = String(name).trim();
   return true;
 }
-function switchPage(index) {
+function switchPage(index: number) {
   if (index < 0 || index >= state.pages.length) return false;
   state.pageIndex = index;
   state.selection = [];
@@ -785,7 +889,7 @@ function switchPage(index) {
   return true;
 }
 /* mode: 'front' | 'back' | 'forward' | 'backward' */
-function zOrder(ids, mode) {
+function zOrder(ids: string[], mode: string) {
   const sel = new Set(expandGroup(ids));
   const arr = state.shapes;
   if (mode === 'front' || mode === 'back') {
@@ -803,7 +907,7 @@ function zOrder(ids, mode) {
   }
   syncAllConnectors();
 }
-function groupShapes(ids) {
+function groupShapes(ids: string[]) {
   const list = expandGroup(ids);
   if (list.length < 2) return null;
   const gid = 'g' + uid();
@@ -811,10 +915,10 @@ function groupShapes(ids) {
   state.selection = list;
   return gid;
 }
-function ungroupShapes(ids) {
+function ungroupShapes(ids: string[]) {
   expandGroup(ids).forEach(id => { const s = shapeById(id); if (s) s.groupId = null; });
 }
-function scalePathData(d, oldBox, newBox) {
+function scalePathData(d: string, oldBox: DrawBox, newBox: DrawBox) {
   const sx = oldBox.w ? newBox.w / oldBox.w : 1;
   const sy = oldBox.h ? newBox.h / oldBox.h : 1;
   // Scale absolute coordinate pairs; relative commands are left
@@ -826,11 +930,11 @@ function scalePathData(d, oldBox, newBox) {
                              : newBox.y + (v - oldBox.y) * sy));
   });
 }
-function scalePoints(points, oldBox, newBox) {
+function scalePoints(points: string, oldBox: DrawBox, newBox: DrawBox) {
   const sx = oldBox.w ? newBox.w / oldBox.w : 1;
   const sy = oldBox.h ? newBox.h / oldBox.h : 1;
   const nums = String(points).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
-  const out = [];
+  const out: string[] = [];
   for (let i = 0; i + 1 < nums.length; i += 2) {
     out.push(round2(newBox.x + (parseFloat(nums[i]) - oldBox.x) * sx) + ',' +
              round2(newBox.y + (parseFloat(nums[i + 1]) - oldBox.y) * sy));
@@ -852,22 +956,24 @@ function serialize() {
     shapes: JSON.parse(JSON.stringify(state.shapes))
   };
 }
-function parseShapes(rawShapes) {
-  const shapes = [];
-  for (const raw of rawShapes || []) {
-    if (!raw || SHAPE_TYPES.indexOf(raw.type) === -1) continue;
-    const s = makeShape(raw.type, {});
-    for (const k of Object.keys(s)) if (raw[k] !== undefined) s[k] = raw[k];
+function parseShapes(rawShapes: unknown): DrawShape[] {
+  const shapes: DrawShape[] = [];
+  const list = (rawShapes || []) as Iterable<Record<string, unknown>>;
+  for (const raw of list) {
+    if (!raw || SHAPE_TYPES.indexOf(raw.type as string) === -1) continue;
+    const s = makeShape(raw.type as string, {});
+    const bag = s as unknown as Record<string, unknown>;
+    for (const k of Object.keys(s)) if (raw[k] !== undefined) bag[k] = raw[k];
     s.id = String(raw.id || uid());
     s.x = num(s.x); s.y = num(s.y); s.w = Math.max(0, num(s.w)); s.h = Math.max(0, num(s.h));
     s.rotation = num(s.rotation); s.opacity = clamp(num(s.opacity, 1), 0, 1);
     s.strokeWidth = Math.max(0, num(s.strokeWidth, 2));
     s.fontSize = clamp(num(s.fontSize, 20), 4, 400);
     s.text = String(s.text || '');
-    if (GLUE_NAMES.indexOf(s.fromGlue) === -1) s.fromGlue = null;
-    if (GLUE_NAMES.indexOf(s.toGlue) === -1) s.toGlue = null;
+    if (GLUE_NAMES.indexOf(s.fromGlue as string) === -1) s.fromGlue = null;
+    if (GLUE_NAMES.indexOf(s.toGlue as string) === -1) s.toGlue = null;
     if (PRESET_NAMES.indexOf(s.preset) === -1) s.preset = 'star';
-    s.src = typeof s.src === 'string' ? s.src : '';
+    s.src = sanitizeImageSrc(s.src);
     if (CHART_TYPES.indexOf(s.chartType) === -1) s.chartType = 'bar';
     s.chartTitle = String(s.chartTitle || '');
     s.chartData = cleanChartData(s.chartData);
@@ -877,13 +983,15 @@ function parseShapes(rawShapes) {
   }
   return shapes;
 }
-function deserialize(data) {
+function deserialize(data: DrawFile): number {
   if (!data || data.format !== 'jdraw' ||
       (!Array.isArray(data.shapes) && !Array.isArray(data.pages)))
     throw new Error('Not a .jdraw file');
   let total = 0;
   if (Array.isArray(data.pages) && data.pages.length) { // v2
-    state.pages = data.pages.map(function (pg, i) {
+    state.pages = data.pages.map(function (
+        pg: { id?: unknown; name?: unknown; shapes?: unknown } | null,
+        i: number) {
       const shapes = parseShapes(pg && pg.shapes);
       total += shapes.length;
       const id = String((pg && pg.id) || 'p' + (i + 1));
@@ -913,7 +1021,7 @@ function deserialize(data) {
 }
 
 /* ---------- undo / redo + autosave ---------- */
-let undoStack = [], undoIndex = -1;
+let undoStack: string[] = [], undoIndex = -1;
 function snapshot() { return JSON.stringify(serialize()); }
 function recordHistory() {
   const snap = snapshot();
@@ -924,7 +1032,7 @@ function recordHistory() {
   undoIndex = undoStack.length - 1;
   autosave(); updateUndoButtons();
 }
-function restoreSnapshot(snap) {
+function restoreSnapshot(snap: string) {
   const sel = state.selection.slice();
   deserialize(JSON.parse(snap));
   state.selection = sel.filter(id => shapeById(id));
@@ -932,12 +1040,12 @@ function restoreSnapshot(snap) {
 }
 function undo() { if (undoIndex > 0) { undoIndex--; restoreSnapshot(undoStack[undoIndex]); } }
 function redo() { if (undoIndex < undoStack.length - 1) { undoIndex++; restoreSnapshot(undoStack[undoIndex]); } }
-let autosaveTimer = null;
+let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 function autosave() {
   if (TEST_MODE) return;
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
-    try { localStorage.setItem(AUTOSAVE_KEY, snapshot()); } catch (e) { /* full/blocked */ }
+    try { localStorage.setItem(AUTOSAVE_KEY, snapshot()); } catch (_e) { /* full/blocked */ }
   }, 250);
 }
 function restoreAutosave() {
@@ -945,19 +1053,19 @@ function restoreAutosave() {
     const raw = localStorage.getItem(AUTOSAVE_KEY);
     if (!raw) return false;
     return deserialize(JSON.parse(raw)) > 0;
-  } catch (e) { return false; }
+  } catch (_e) { return false; }
 }
 /* ---------- rendering ---------- */
 const $ = (id: string): LenaControl => document.getElementById(id) as LenaControl;
 const svgEl = $('canvas');
-function el(name, attrs, parent) {
+function el(name: string, attrs: Record<string, string | number>, parent: Element | null): SVGElement {
   const n = document.createElementNS(SVGNS, name);
-  for (const k in (attrs || {})) n.setAttribute(k, attrs[k]);
+  for (const k in (attrs || {})) n.setAttribute(k, String(attrs[k]));
   if (parent) parent.appendChild(n);
-  return n;
+  return n as SVGElement;
 }
-function shapeLabel(s) {
-  const names = { rect:'Rectangle', rrect:'Rounded rect', ellipse:'Ellipse',
+function shapeLabel(s: DrawShape) {
+  const names: Record<string, string> = { rect:'Rectangle', rrect:'Rounded rect', ellipse:'Ellipse',
     line:'Line', arrow:'Arrow', text:'Text', connector:'Connector',
     path:'Path', polygon:'Polygon', preset:'Preset', image:'Image', chart:'Chart' };
   const extra = s.type === 'preset' ? ' (' + s.preset + ')'
@@ -966,14 +1074,14 @@ function shapeLabel(s) {
          (s.text ? ': ' + s.text.split('\n')[0] : '') +
          (s.groupId ? ' (group)' : '');
 }
-function applyStyle(node, s) {
+function applyStyle(node: Element, s: DrawShape) {
   node.setAttribute('fill', s.fill || 'none');
   node.setAttribute('stroke', s.stroke || 'none');
-  node.setAttribute('stroke-width', s.strokeWidth);
-  if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+  node.setAttribute('stroke-width', String(s.strokeWidth));
+  if (s.opacity !== 1) node.setAttribute('opacity', String(s.opacity));
 }
-function renderPrimitive(parent, pr) {
-  let node = null;
+function renderPrimitive(parent: Element, pr: DrawPrimitive): Element | null {
+  let node: Element | null = null;
   if (pr.kind === 'rect') {
     node = el('rect', { x: round2(pr.x), y: round2(pr.y),
       width: round2(pr.w), height: round2(pr.h) }, parent);
@@ -999,18 +1107,19 @@ function renderPrimitive(parent, pr) {
   if (node) {
     node.setAttribute('fill', pr.fill || 'none');
     node.setAttribute('stroke', pr.stroke || 'none');
-    node.setAttribute('stroke-width', pr.strokeWidth === undefined ? 1 : pr.strokeWidth);
+    node.setAttribute('stroke-width',
+      String(pr.strokeWidth === undefined ? 1 : pr.strokeWidth));
   }
   return node;
 }
-function renderShape(parent, s, forExport) {
+function renderShape(parent: Element, s: DrawShape, forExport: boolean) {
   const g = el('g', {}, parent);
   if (s.rotation) {
     const c = centre(s);
     g.setAttribute('transform', 'rotate(' + round2(s.rotation) + ' ' +
                    round2(c.x) + ' ' + round2(c.y) + ')');
   }
-  let node = null;
+  let node: SVGElement | null = null;
   if (s.type === 'rect' || s.type === 'rrect' || s.type === 'text') {
     node = el('rect', { x: round2(s.x), y: round2(s.y), width: round2(s.w),
       height: round2(s.h), rx: s.type === 'rrect' ? round2(Math.min(s.rx || 18, s.w/2, s.h/2)) : 0 }, g);
@@ -1026,8 +1135,8 @@ function renderShape(parent, s, forExport) {
     node = el('line', { x1: round2(e.p1.x), y1: round2(e.p1.y),
       x2: round2(e.p2.x), y2: round2(e.p2.y), 'stroke-linecap': 'round' }, g);
     node.setAttribute('stroke', s.stroke || 'none');
-    node.setAttribute('stroke-width', s.strokeWidth);
-    if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+    node.setAttribute('stroke-width', String(s.strokeWidth));
+    if (s.opacity !== 1) node.setAttribute('opacity', String(s.opacity));
     if (s.type === 'arrow') node.setAttribute('marker-end', 'url(#arrowHead)');
     if (s.type === 'connector') node.setAttribute('marker-end', 'url(#arrowHead)');
   } else if (s.type === 'path') {
@@ -1057,8 +1166,8 @@ function renderShape(parent, s, forExport) {
     node.setAttribute('href', s.src || '');
     try {
       node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', s.src || '');
-    } catch (e) { /* plain href suffices */ }
-    if (s.opacity !== 1) node.setAttribute('opacity', s.opacity);
+    } catch (_e) { /* plain href suffices */ }
+    if (s.opacity !== 1) node.setAttribute('opacity', String(s.opacity));
     if (!forExport && s.stroke && s.stroke !== 'none') {
       const frame = el('rect', { x: round2(s.x), y: round2(s.y),
         width: round2(s.w), height: round2(s.h), fill: 'none',
@@ -1069,7 +1178,7 @@ function renderShape(parent, s, forExport) {
     node = el('rect', { x: round2(s.x), y: round2(s.y),
       width: round2(s.w), height: round2(s.h), fill: 'none', stroke: 'none' }, g);
     chartPrimitives(s).forEach(function (pr) { renderPrimitive(g, pr); });
-    if (s.opacity !== 1) g.setAttribute('opacity', s.opacity);
+    if (s.opacity !== 1) g.setAttribute('opacity', String(s.opacity));
   }
   if (node && !forExport) node.dataset.id = s.id;
   if (s.text && s.type !== 'line' && s.type !== 'arrow' && s.type !== 'connector' &&
@@ -1080,7 +1189,7 @@ function renderShape(parent, s, forExport) {
     const t = el('text', { x: round2(s.x + s.w / 2), y: round2(startY),
       'text-anchor': 'middle', 'font-size': s.fontSize,
       'font-family': 'sans-serif', fill: s.fontColor || '#000000' }, g);
-    if (s.opacity !== 1) t.setAttribute('opacity', s.opacity);
+    if (s.opacity !== 1) t.setAttribute('opacity', String(s.opacity));
     lines.forEach((line, i) => {
       const ts = el('tspan', { x: round2(s.x + s.w / 2),
         dy: i === 0 ? 0 : round2(lh) }, t);
@@ -1090,7 +1199,7 @@ function renderShape(parent, s, forExport) {
   }
   return g;
 }
-function arrowDefs(parent) {
+function arrowDefs(parent: Element) {
   const defs = el('defs', {}, parent);
   const marker = el('marker', { id: 'arrowHead', viewBox: '0 0 10 10',
     refX: 9, refY: 5, markerWidth: 7, markerHeight: 7,
@@ -1123,10 +1232,11 @@ function render() {
         'stroke-dasharray': '6 4' }, svgEl);
   }
   if (state.glueHighlight) {
-    const host = shapeById(state.glueHighlight.shapeId);
+    const gh = state.glueHighlight;
+    const host = shapeById(gh.shapeId);
     if (host) {
       gluePoints(host).forEach(function (pt) {
-        const hot = pt.glue === state.glueHighlight.glue;
+        const hot = pt.glue === gh.glue;
         el('circle', { cx: round2(pt.x), cy: round2(pt.y),
           r: hot ? 8 / state.zoom : 5 / state.zoom,
           'class': hot ? 'glue hot' : 'glue' }, svgEl);
@@ -1142,7 +1252,7 @@ function render() {
 function renderSelection() {
   const shapes = selectedShapes();
   if (!shapes.length) return;
-  const bb = bboxOf(shapes);
+  const bb = bboxOf(shapes) as DrawBox;
   const single = shapes.length === 1 ? shapes[0] : null;
   const g = el('g', {}, svgEl);
   if (single && single.rotation) {
@@ -1152,7 +1262,7 @@ function renderSelection() {
   }
   el('rect', { x: bb.x, y: bb.y, width: bb.w, height: bb.h, 'class': 'selbox' }, g);
   const hs = 9 / state.zoom;
-  const pts = {
+  const pts: Record<string, number[]> = {
     nw:[bb.x,bb.y], n:[bb.x+bb.w/2,bb.y], ne:[bb.x+bb.w,bb.y],
     e:[bb.x+bb.w,bb.y+bb.h/2], se:[bb.x+bb.w,bb.y+bb.h],
     s:[bb.x+bb.w/2,bb.y+bb.h], sw:[bb.x,bb.y+bb.h], w:[bb.x,bb.y+bb.h/2]
@@ -1206,7 +1316,7 @@ function renderPageTabs() {
   });
   const sep = document.createElement('span'); sep.className = 'sep';
   box.appendChild(sep);
-  [['+ Page', function () { addPage(); recordHistory(); render(); }],
+  ([['+ Page', function () { addPage(); recordHistory(); render(); }],
    ['Duplicate page', function () { duplicatePage(); recordHistory(); render(); }],
    ['Rename page', function () { renamePageUI(state.pageIndex); }],
    ['Delete page', function () {
@@ -1214,20 +1324,20 @@ function renderPageTabs() {
       if (window.confirm('Delete page "' + currentPage().name + '"?')) {
         deletePage(); recordHistory(); render();
       }
-    }]].forEach(function (pair: [string, () => void]) {
+    }]] as [string, () => void][]).forEach(function (pair) {
     const b = document.createElement('button');
     b.textContent = pair[0];
     b.addEventListener('click', pair[1]);
     box.appendChild(b);
   });
 }
-function renamePageUI(i) {
+function renamePageUI(i: number) {
   const pg = state.pages[i];
   if (!pg) return;
   const name = window.prompt ? window.prompt('Page name:', pg.name) : null;
   if (name && renamePage(i, name)) { recordHistory(); render(); }
 }
-function setStatus(msg) { const n = $('status'); if (n) n.textContent = msg; }
+function setStatus(msg: string) { const n = $('status'); if (n) n.textContent = msg; }
 function updateUndoButtons() {
   const u = $('btnUndo'), r = $('btnRedo');
   if (u) u.disabled = undoIndex <= 0;
@@ -1240,15 +1350,16 @@ function applyZoom() {
   $('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
 }
 /* ---------- pointer interaction ---------- */
-function svgPoint(ev) {
+function svgPoint(ev: { clientX: number; clientY: number }): DrawPoint {
   const r = svgEl.getBoundingClientRect();
   return { x: (ev.clientX - r.left) * PAGE_W / r.width,
            y: (ev.clientY - r.top) * PAGE_H / r.height };
 }
-let drag = null; // {kind, start, origBox, origShapes, shape, handle, moved}
-function setTool(tool) {
+let drag: DragState | null = null;
+function setTool(tool: string) {
   state.tool = tool;
-  document.querySelectorAll('#tools button').forEach((b: LenaControl) =>
+  (document.querySelectorAll('#tools button') as NodeListOf<LenaControl>)
+    .forEach((b) =>
     b.classList.toggle('active', b.dataset.tool === tool));
   svgEl.style.cursor = tool === 'select' ? 'default' : 'crosshair';
 }
@@ -1261,13 +1372,13 @@ svgEl.addEventListener('pointerdown', (ev) => {
   const handle = ev.target && (ev.target as LenaControl).dataset ? (ev.target as LenaControl).dataset.handle : null;
   if (handle && state.selection.length) {
     const shapes = selectedShapes();
+    const selBox = bboxOf(shapes) as DrawBox;
     drag = { kind: handle === 'rotate' ? 'rotate' : 'resize', handle,
-      start: p, origBox: bboxOf(shapes),
+      start: p, origBox: selBox,
       orig: JSON.parse(JSON.stringify(state.shapes)),
-      centre: (() => { const b = bboxOf(shapes);
-        return { x: b.x + b.w/2, y: b.y + b.h/2 }; })(),
-      startAngle: Math.atan2(p.y - (bboxOf(shapes).y + bboxOf(shapes).h/2),
-                             p.x - (bboxOf(shapes).x + bboxOf(shapes).w/2)),
+      centre: { x: selBox.x + selBox.w / 2, y: selBox.y + selBox.h / 2 },
+      startAngle: Math.atan2(p.y - (selBox.y + selBox.h / 2),
+                             p.x - (selBox.x + selBox.w / 2)),
       moved: false };
     return;
   }
@@ -1277,7 +1388,7 @@ svgEl.addEventListener('pointerdown', (ev) => {
       const c = state.shapes[i];
       if (c.type !== 'connector' || state.selection.indexOf(c.id) === -1) continue;
       const e = connectorEndpoints(c);
-      const ends = [['from', e.p1], ['to', e.p2]];
+      const ends: [string, DrawPoint][] = [['from', e.p1], ['to', e.p2]];
       for (let j = 0; j < 2; j++) {
         if (Math.hypot(p.x - ends[j][1].x, p.y - ends[j][1].y) <= 12) {
           state.selection = [c.id];
@@ -1332,7 +1443,7 @@ svgEl.addEventListener('pointerdown', (ev) => {
   }
   // shape-drawing tools (start point snapped)
   const sp = snapPoint(p, []);
-  const drawProps: { h: number; preset?: string; w: number; x: any; y: any } = { x: sp.x, y: sp.y, w: 1, h: 1 };
+  const drawProps: ShapeProps = { x: sp.x, y: sp.y, w: 1, h: 1 };
   if (state.tool === 'preset') drawProps.preset = $('presetSelect').value;
   const s = addShape(state.tool, drawProps);
   state.selection = [s.id];
@@ -1384,15 +1495,17 @@ svgEl.addEventListener('pointermove', (ev) => {
     const glue = findGlueSnap(p, s.id);
     const hit = glue ? shapeById(glue.shapeId) : hitTest(p);
     state.glueHighlight = glue;
+    const ends = s as unknown as
+      Record<string, string | DrawPoint | null>;
     if (hit && hit.id !== s.id &&
         (drag.kind === 'endpoint' || hit.id !== s.fromId || glue)) {
-      s[which + 'Id'] = hit.id;
-      s[which + 'Glue'] = glue ? glue.glue : null;
-      s[which + 'Point'] = null;
+      ends[which + 'Id'] = hit.id;
+      ends[which + 'Glue'] = glue ? glue.glue : null;
+      ends[which + 'Point'] = null;
     } else {
-      s[which + 'Id'] = null;
-      s[which + 'Glue'] = null;
-      s[which + 'Point'] = { x: p.x, y: p.y };
+      ends[which + 'Id'] = null;
+      ends[which + 'Glue'] = null;
+      ends[which + 'Point'] = { x: p.x, y: p.y };
     }
     syncConnector(s); render();
   } else if (drag.kind === 'resize') {
@@ -1488,8 +1601,8 @@ svgEl.addEventListener('dblclick', (ev) => {
   }
 });
 /* inline text editor overlay */
-let editingId = null;
-function showTextEdit(s) {
+let editingId: string | null = null;
+function showTextEdit(s: DrawShape) {
   const ta = $('textEdit');
   editingId = s.id;
   ta.value = s.text || '';
@@ -1502,7 +1615,7 @@ function showTextEdit(s) {
   ta.style.textAlign = 'center';
   ta.focus(); ta.select();
 }
-function hideTextEdit(commit) {
+function hideTextEdit(commit: boolean) {
   const ta = $('textEdit');
   if (ta.style.display !== 'block') return;
   ta.style.display = 'none';
@@ -1522,7 +1635,9 @@ $('textEdit').addEventListener('keydown', (ev) => {
 function syncProps() {
   const shapes = selectedShapes();
   const s = shapes[0];
-  const set = (id, v) => { const n = $(id); if (n && document.activeElement !== n) n.value = v; };
+  const set = (id: string, v: string | number) => {
+    const n = $(id);
+    if (n && document.activeElement !== n) n.value = String(v); };
   if (s) {
     if (/^#[0-9a-f]{6}$/i.test(s.fill || '')) set('propFill', s.fill);
     if (/^#[0-9a-f]{6}$/i.test(s.stroke || '')) set('propStroke', s.stroke);
@@ -1539,7 +1654,7 @@ function syncProps() {
     }
   }
 }
-function applyProp(fn) {
+function applyProp(fn: (s: DrawShape | DrawDefaults) => void) {
   const shapes = selectedShapes();
   if (shapes.length) { shapes.forEach(fn); recordHistory(); render(); }
   else fn(state.defaults); // no selection: change defaults for new shapes
@@ -1597,13 +1712,13 @@ $('btnInsertChart').addEventListener('click', () => {
 });
 $('btnInsertImage').addEventListener('click', () => $('imageInput').click());
 $('imageInput').addEventListener('change', (ev) => {
-  const file = (ev.target as LenaControl).files[0];
+  const file = ((ev.target as LenaControl).files as FileList)[0];
   (ev.target as LenaControl).value = '';
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
     const src = String(reader.result || '');
-    const place = (w, h) => {
+    const place = (w: number, h: number) => {
       const scale = Math.min(1, 520 / Math.max(1, w), 400 / Math.max(1, h));
       const iw = Math.max(20, Math.round(w * scale));
       const ih = Math.max(20, Math.round(h * scale));
@@ -1617,16 +1732,17 @@ $('imageInput').addEventListener('change', (ev) => {
       img.onload = () => place(img.naturalWidth || img.width || 320,
                                img.naturalHeight || img.height || 240);
       img.onerror = () => place(320, 240);
-      img.src = src;
+      img.src = sanitizeImageSrc(src);
     } else place(320, 240);
   };
   reader.onerror = () => setStatus('Could not read ' + file.name + '.');
   reader.readAsDataURL(file);
 });
 /* ---------- toolbar / keyboard ---------- */
-document.querySelectorAll('#tools button').forEach((b: LenaControl) =>
-  b.addEventListener('click', () => setTool(b.dataset.tool)));
-function act(fn) { return () => { fn(); recordHistory(); render(); }; }
+(document.querySelectorAll('#tools button') as NodeListOf<LenaControl>)
+    .forEach((b) =>
+  b.addEventListener('click', () => setTool(b.dataset.tool as string)));
+function act(fn: () => void) { return () => { fn(); recordHistory(); render(); }; }
 $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
 $('btnDelete').addEventListener('click', act(() => deleteShapes(state.selection)));
@@ -1677,7 +1793,9 @@ document.addEventListener('keydown', (ev) => {
   else if (ev.key.indexOf('Arrow') === 0 && state.selection.length) {
     ev.preventDefault();
     const step = ev.shiftKey ? 10 : 1;
-    const d = { ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step] }[ev.key];
+    const d = ({ ArrowLeft:[-step,0], ArrowRight:[step,0],
+      ArrowUp:[0,-step], ArrowDown:[0,step] } as
+      Record<string, number[]>)[ev.key];
     moveShapes(state.selection, d[0], d[1]); recordHistory(); render();
   }
   else if (ev.key === 'Escape') { select([], false); setTool('select'); }
@@ -1688,10 +1806,10 @@ document.addEventListener('keydown', (ev) => {
    with stored fallback; reader via central directory +
    DecompressionStream inflate.
    ============================================================ */
-function xmlEscape(s) {
+function xmlEscape(s: unknown) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-function xmlAttr(s) { return xmlEscape(s).replace(/"/g, '&quot;'); }
+function xmlAttr(s: unknown) { return xmlEscape(s).replace(/"/g, '&quot;'); }
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -1701,14 +1819,16 @@ const CRC_TABLE = (() => {
   }
   return t;
 })();
-function crc32(bytes) {
+function crc32(bytes: Uint8Array) {
   let c = 0xFFFFFFFF;
   for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
-function zipEntries(entries) {
+function zipEntries(entries: ZipEntryInput[]): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder();
-  const chunks = [], central = [];
+  const chunks: Uint8Array[] = [];
+  const central: { name: Uint8Array; crc: number; method: number;
+    compSize: number; size: number; offset: number }[] = [];
   let offset = 0;
   const now = new Date();
   const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
@@ -1718,7 +1838,8 @@ function zipEntries(entries) {
     const name = enc.encode(entry.name);
     const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
     const method = entry.method || 0;
-    const compData = method === 8 ? entry.compData : data;
+    const compData = method === 8
+      ? entry.compData as Uint8Array<ArrayBuffer> : data;
     const crc = crc32(data);
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
@@ -1766,16 +1887,16 @@ function zipEntries(entries) {
   for (const chunk of chunks) { out.set(chunk, pos); pos += chunk.length; }
   return out;
 }
-async function deflateRaw(bytes) {
+async function deflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof CompressionStream === 'undefined')
     throw new Error('CompressionStream is not available');
   const stream = new Blob([bytes]).stream()
       .pipeThrough(new CompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-async function zipDeflate(entries) {
+async function zipDeflate(entries: ZipEntryInput[]) {
   const enc = new TextEncoder();
-  const prepared = [];
+  const prepared: ZipEntryInput[] = [];
   for (const entry of entries) {
     const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
     if (entry.name === 'mimetype') {
@@ -1785,13 +1906,13 @@ async function zipDeflate(entries) {
     try {
       const compData = await deflateRaw(data);
       prepared.push({ name: entry.name, data, method: 8, compData });
-    } catch (e) {
+    } catch (_e) {
       prepared.push({ name: entry.name, data, method: 0 });
     }
   }
   return zipEntries(prepared);
 }
-function readZipDirectory(bytes) {
+function readZipDirectory(bytes: Uint8Array): Map<string, ZipDirEntry> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   const min = Math.max(0, bytes.length - 22 - 65536);
@@ -1806,11 +1927,12 @@ function readZipDirectory(bytes) {
   if (count === 0xFFFF || off === 0xFFFFFFFF)
     throw new Error('ZIP64 files are not supported');
   const dec = new TextDecoder();
-  const entries = new Map();
+  const entries = new Map<string, ZipDirEntry>();
   for (let n = 0; n < count; n++) {
     if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
       throw new Error('Corrupt zip central directory');
-    const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
+    const entry: ZipDirEntry = {
+      name: '',
       flags: view.getUint16(off + 8, true),
       method: view.getUint16(off + 10, true),
       crc: view.getUint32(off + 16, true),
@@ -1832,7 +1954,7 @@ function readZipDirectory(bytes) {
   }
   return entries;
 }
-async function inflateCappedEntry(comp: Uint8Array, cap: number) {
+async function inflateCappedEntry(comp: Uint8Array, cap: number): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
     throw new Error('browser cannot capped-inflate compressed entries');
   /* Bound every chunk delivered to this code to 64 KiB and abort
@@ -1840,7 +1962,7 @@ async function inflateCappedEntry(comp: Uint8Array, cap: number) {
      slices decompressor output; retained total never exceeds cap. */
   const stream = new Blob([comp as BlobPart]).stream()
     .pipeThrough(new DecompressionStream('deflate-raw'))
-    .pipeThrough(new TransformStream({
+    .pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         for (let i = 0; i < chunk.length; i += 65536)
           controller.enqueue(chunk.subarray(i, i + 65536));
@@ -1848,7 +1970,7 @@ async function inflateCappedEntry(comp: Uint8Array, cap: number) {
     }));
   if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
   const reader = stream.getReader();
-  const chunks = [];
+  const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
     const res = await reader.read();
@@ -1865,7 +1987,7 @@ async function inflateCappedEntry(comp: Uint8Array, cap: number) {
   for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
   return data;
 }
-async function extractZipEntry(bytes, entry) {
+async function extractZipEntry(bytes: Uint8Array<ArrayBuffer>, entry: ZipDirEntry): Promise<Uint8Array<ArrayBuffer>> {
   if (entry.flags & 1) throw new Error('Encrypted zip entries are not supported');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const off = entry.localOffset;
@@ -1877,7 +1999,7 @@ async function extractZipEntry(bytes, entry) {
   const comp = bytes.subarray(start, start + entry.compSize);
   if (comp.length !== entry.compSize)
     throw new Error('Truncated zip entry ' + entry.name);
-  let data;
+  let data: Uint8Array<ArrayBuffer>;
   if (entry.method === 0) {
     data = new Uint8Array(comp);
   } else if (entry.method === 8) {
@@ -1900,8 +2022,8 @@ async function extractZipEntry(bytes, entry) {
    rotate(-θ) translate(R(θ)·(x,y)) form (see buildOdgContent).
    ============================================================ */
 const ODG_MIMETYPE = 'application/vnd.oasis.opendocument.graphics';
-function pxToCm(v) { return (v * 2.54 / 96).toFixed(3) + 'cm'; }
-function odgTextParas(s, styleName) {
+function pxToCm(v: number) { return (v * 2.54 / 96).toFixed(3) + 'cm'; }
+function odgTextParas(s: { text?: string }, styleName: string) {
   if (!s.text) return '<text:p/>';
   return String(s.text).split('\n').map(line =>
     '<text:p><text:span text:style-name="' + styleName + '">' +
@@ -1910,11 +2032,11 @@ function odgTextParas(s, styleName) {
 /* Images embedded in ODG as Pictures/imageN.ext (deduped by
    dataURL). Non-dataURL sources (e.g. from SVG import) keep
    their href and are not embedded. */
-function dataUrlParts(src) {
+function dataUrlParts(src: string): { mime: string; bytes: Uint8Array<ArrayBuffer> } | null {
   const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(src || ''));
   if (!m) return null;
   const mime = m[1] || 'application/octet-stream';
-  let bytes;
+  let bytes: Uint8Array<ArrayBuffer>;
   if (m[2]) {
     const bin = atob(m[3].replace(/\s/g, ''));
     bytes = new Uint8Array(bin.length);
@@ -1924,15 +2046,16 @@ function dataUrlParts(src) {
   }
   return { mime: mime, bytes: bytes };
 }
-function bytesToDataUrl(bytes, mime) {
+function bytesToDataUrl(bytes: Uint8Array, mime: string) {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 8192)
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return 'data:' + mime + ';base64,' + btoa(bin);
 }
 function collectOdgImages() {
-  const bySrc = new Map(), list = [];
-  const exts = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
+  const bySrc = new Map<string, OdgImage>();
+  const list: OdgImage[] = [];
+  const exts: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
     'image/svg+xml': 'svg', 'image/webp': 'webp', 'image/bmp': 'bmp' };
   state.pages.forEach(function (pg) {
     pg.shapes.forEach(function (sh) {
@@ -1950,12 +2073,15 @@ function collectOdgImages() {
   return { list: list, bySrc: bySrc };
 }
 function buildOdgContent() {
-  const styles = [], pagesXml = [];
+  const styles: string[] = [], pagesXml: string[] = [];
   let n = 0;
   const images = collectOdgImages();
   styles.push('<style:style style:name="dp1" style:family="drawing-page">' +
     '<style:drawing-page-properties draw:background-size="border"/></style:style>');
-  function styleFor(fill, stroke, strokeWidth, opacity, fontSize, fontColor, marker) {
+  function styleFor(fill: string | undefined, stroke: string | undefined,
+      strokeWidth: number | undefined, opacity: number | undefined,
+      fontSize: number | undefined, fontColor: string | undefined,
+      marker: boolean) {
     n++;
     const gName = 'gr' + n, tName = 'tx' + n;
     const fillXml = fill && fill !== 'none'
@@ -1981,7 +2107,7 @@ function buildOdgContent() {
       xmlAttr(fontColor || '#000000') + '"/></style:style>');
     return { g: gName, t: tName };
   }
-  function boxXml(sh) {
+  function boxXml(sh: DrawShape) {
     /* LibreOffice's canonical rotated form (see git history):
        rotate(-theta) translate(T), T = visual top-left. */
     if (sh.rotation) {
@@ -1996,10 +2122,12 @@ function buildOdgContent() {
       '" svg:width="' + pxToCm(Math.max(1, sh.w)) +
       '" svg:height="' + pxToCm(Math.max(1, sh.h)) + '"';
   }
-  function primXml(pr, opacity) {
-    const st = styleFor(pr.kind === 'text' ? 'none' : pr.fill,
-                        pr.kind === 'text' ? 'none' : pr.stroke,
-                        pr.strokeWidth, opacity, pr.fontSize, pr.fill, false);
+  function primXml(pr: DrawPrimitive, opacity: number) {
+    const st = pr.kind === 'text'
+      ? styleFor('none', 'none', undefined, opacity, pr.fontSize,
+                 pr.fill, false)
+      : styleFor(pr.fill, pr.stroke, pr.strokeWidth, opacity,
+                 undefined, pr.fill, false);
     const common = 'draw:style-name="' + st.g + '" draw:layer="layout"';
     if (pr.kind === 'rect')
       return '<draw:rect ' + common + ' svg:x="' + pxToCm(pr.x) + '" svg:y="' +
@@ -2015,9 +2143,9 @@ function buildOdgContent() {
         pxToCm(pr.y2) + '"/>';
     if (pr.kind === 'path') {
       // bbox from M/L endpoints only (arc flags/radii would skew it)
-      const xs = [], ys = [];
+      const xs: number[] = [], ys: number[] = [];
       const re = /[ML]\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/g;
-      let mm;
+      let mm: RegExpExecArray | null;
       while ((mm = re.exec(String(pr.d)))) {
         xs.push(parseFloat(mm[1])); ys.push(parseFloat(mm[2]));
       }
@@ -2050,7 +2178,7 @@ function buildOdgContent() {
     return '';
   }
   state.pages.forEach(function (pg) {
-    const body = [];
+    const body: string[] = [];
     for (const sh of pg.shapes) {
       const st = styleFor(sh.fill, sh.stroke, sh.strokeWidth, sh.opacity,
         sh.fontSize, sh.fontColor,
@@ -2073,7 +2201,7 @@ function buildOdgContent() {
       } else if (sh.type === 'preset' || sh.type === 'polygon') {
         const ptsStr = sh.type === 'preset' ? presetPoints(sh) : (sh.points || '');
         const nums = String(ptsStr).match(/-?\d*\.?\d+/g) || [];
-        const pts = [];
+        const pts: string[] = [];
         for (let i = 0; i + 1 < nums.length; i += 2)
           pts.push(pxToCm(parseFloat(nums[i])) + ' ' + pxToCm(parseFloat(nums[i + 1])));
         body.push('<draw:polygon ' + common + box +
@@ -2133,7 +2261,7 @@ function buildOdgContent() {
     '<office:body><office:drawing>' + pagesXml.join('') +
     '</office:drawing></office:body></office:document-content>';
 }
-function shiftPathData(d, dx, dy) {
+function shiftPathData(d: string, dx: number, dy: number) {
   let idx = 0;
   return String(d || '').replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (m) => {
     const v = parseFloat(m);
@@ -2188,7 +2316,7 @@ async function exportOdgBytes() {
     'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.2">' +
     '<office:meta><meta:generator>Draw (single-file HTML app)</meta:generator></office:meta>' +
     '</office:document-meta>';
-  const entries = [
+  const entries: ZipEntryInput[] = [
     { name: 'mimetype', data: ODG_MIMETYPE },
     { name: 'content.xml', data: buildOdgContent() },
     { name: 'styles.xml', data: buildOdgStyles() },
@@ -2206,8 +2334,10 @@ async function exportOdgBytes() {
    first draw:page. Groups become groupId groups; unknown
    elements are counted and reported as skipped.
    ============================================================ */
-function localName(el: Node & { localName?: string; tagName?: string }) { return el.localName || String(el.tagName || '').split(':').pop(); }
-function attr(el, name) {
+function localName(el: Node & { localName?: string; tagName?: string }): string {
+  return el.localName || String(el.tagName || '').split(':').pop() as string;
+}
+function attr(el: Element | null, name: string): string | null {
   if (!el || !el.attributes) return null;
   for (let i = 0; i < el.attributes.length; i++) {
     const a = el.attributes[i];
@@ -2225,18 +2355,20 @@ function elsByLocal(root: Element | Document, name: string): Element[] {
     return Array.from(root.getElementsByTagNameNS('*', name));
   return Array.from(root.getElementsByTagName(name));
 }
-function lengthToPx(s) {
+function lengthToPx(s: string | null | undefined): number | null {
   if (s === null || s === undefined) return null;
   const m = String(s).trim().match(/^([+-]?[\d.]+)\s*(cm|mm|in|pt|pc|px)?$/);
   if (!m) return null;
-  const factor = { cm: 96/2.54, mm: 96/25.4, in: 96, pt: 96/72, pc: 16, px: 1 }[m[2] || 'px'];
+  const factor = ({ cm: 96/2.54, mm: 96/25.4, in: 96, pt: 96/72,
+    pc: 16, px: 1 } as Record<string, number>)[m[2] || 'px'];
   return parseFloat(m[1]) * factor;
 }
-function collectStyles(doc, map) {
+function collectStyles(doc: Document, map: Map<string, OdgStyle>): Map<string, OdgStyle> {
   for (const st of elsByLocal(doc, 'style')) {
     const name = attr(st, 'name');
     if (!name) continue;
-    const entry = { parent: attr(st, 'parent-style-name'), graphic: {}, text: {}, para: {} };
+    const entry: OdgStyle = { parent: attr(st, 'parent-style-name'),
+      graphic: {}, text: {}, para: {} };
     for (const child of childEls(st)) {
       const ln = localName(child);
       const bag = ln === 'graphic-properties' ? entry.graphic
@@ -2245,26 +2377,30 @@ function collectStyles(doc, map) {
       if (!bag) continue;
       for (let i = 0; i < child.attributes.length; i++) {
         const a = child.attributes[i];
-        bag[a.localName || a.name.split(':').pop()] = a.value;
+        bag[a.localName || a.name.split(':').pop() as string] = a.value;
       }
     }
     map.set(name, entry);
   }
   return map;
 }
-function resolveStyle(map, name) {
-  const out = { graphic: {}, text: {}, para: {} };
-  const chain = [];
+function resolveStyle(map: Map<string, OdgStyle>, name: string | null): { graphic: Record<string, string>; text: Record<string, string>; para: Record<string, string> } {
+  const out: { graphic: Record<string, string>;
+    text: Record<string, string>; para: Record<string, string> } =
+    { graphic: {}, text: {}, para: {} };
+  const chain: OdgStyle[] = [];
   let cur = name, guard = 0;
   while (cur && map.has(cur) && guard++ < 20) {
-    chain.unshift(map.get(cur));
-    cur = map.get(cur).parent;
+    const entry = map.get(cur) as OdgStyle;
+    chain.unshift(entry);
+    cur = entry.parent;
   }
   for (const e of chain)
-    for (const bag of ['graphic', 'text', 'para']) Object.assign(out[bag], e[bag]);
+    for (const bag of ['graphic', 'text', 'para'] as const)
+      Object.assign(out[bag], e[bag]);
   return out;
 }
-function odgTextOf(el) {
+function odgTextOf(el: Element) {
   const paras = elsByLocal(el, 'p');
   if (!paras.length) return '';
   return paras.map(p => {
@@ -2274,7 +2410,8 @@ function odgTextOf(el) {
         if (n.nodeType === 3) t += n.nodeValue;
         else if (n.nodeType === 1) {
           const ln = localName(n);
-          if (ln === 's') t += ' '.repeat(parseInt(attr(n, 'c') || '1', 10) || 1);
+          if (ln === 's') t += ' '.repeat(
+            parseInt(attr(n as Element, 'c') || '1', 10) || 1);
           else if (ln === 'tab') t += '\t';
           else if (ln === 'line-break') t += '\n';
           else walk(n);
@@ -2284,7 +2421,7 @@ function odgTextOf(el) {
     return t;
   }).join('\n').replace(/\n+$/, '');
 }
-function parseTransform(s) {
+function parseTransform(s: string | null) {
   // Returns {rotateDeg, tx, ty, sx, sy} — translate in px.
   const out = { rotateDeg: 0, tx: 0, ty: 0, sx: 1, sy: 1 };
   if (!s) return out;
@@ -2306,7 +2443,7 @@ function parseTransform(s) {
   }
   return out;
 }
-async function importOdgBytes(bytes) {
+async function importOdgBytes(bytes: Uint8Array<ArrayBuffer>) {
   const dir = readZipDirectory(bytes);
   const contentEntry = dir.get('content.xml');
   if (!contentEntry) throw new Error('No content.xml in ODG file');
@@ -2324,30 +2461,32 @@ async function importOdgBytes(bytes) {
       // content.xml styles win: only add names not already present
       const extra = collectStyles(sdoc, new Map());
       extra.forEach((v, k) => { if (!styleMap.has(k)) styleMap.set(k, v); });
-    } catch (e) { /* styles.xml optional */ }
+    } catch (_e) { /* styles.xml optional */ }
   }
   const pages = elsByLocal(doc, 'page');
   if (!pages.length) throw new Error('No draw:page in ODG file');
-  const skipped = [];
-  let shapes = [];
+  const skipped: string[] = [];
+  let shapes: DrawShape[] = [];
   // embedded pictures -> dataURLs, keyed by zip path
-  const pictureData = new Map();
-  const mimeByExt = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  const pictureData = new Map<string, string>();
+  const mimeByExt: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
     gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', bmp: 'image/bmp' };
   for (const entry of dir.values()) {
     if (!/^(Pictures|media)\//i.test(entry.name)) continue;
     try {
       const picBytes = await extractZipEntry(bytes, entry);
-      const ext = entry.name.split('.').pop().toLowerCase();
+      const ext = (entry.name.split('.').pop() as string).toLowerCase();
       pictureData.set(entry.name,
         bytesToDataUrl(picBytes, mimeByExt[ext] || 'application/octet-stream'));
-    } catch (e) { skipped.push('picture ' + entry.name + ' (' + e.message + ')'); }
+    } catch (e) {
+      skipped.push('picture ' + entry.name + ' (' + errorText(e) + ')'); }
   }
   let groupCounter = 0;
-  function styleProps(el) {
+  function styleProps(el: Element): ShapeProps &
+      { _markerEnd?: string | null } {
     const st = resolveStyle(styleMap, attr(el, 'style-name'));
     const g = st.graphic, t = st.text;
-    const props: { _markerEnd?: any; fill?: string; fontColor?: any; fontSize?: number; opacity?: number; stroke?: string; strokeWidth?: number } = {};
+    const props: ShapeProps & { _markerEnd?: string | null } = {};
     if (g['fill'] === 'none') props.fill = 'none';
     else if (g['fill-color']) props.fill = g['fill-color'];
     if (g['stroke'] === 'none') props.stroke = 'none';
@@ -2362,7 +2501,8 @@ async function importOdgBytes(bytes) {
     props._markerEnd = g['marker-end'] || null;
     return props;
   }
-  function boxOf(el, tr) {
+  function boxOf(el: Element,
+      tr: ReturnType<typeof parseTransform>): DrawBox {
     let x = lengthToPx(attr(el, 'x')), y = lengthToPx(attr(el, 'y'));
     let w = lengthToPx(attr(el, 'width')) || 0;
     let h = lengthToPx(attr(el, 'height')) || 0;
@@ -2383,9 +2523,10 @@ async function importOdgBytes(bytes) {
     }
     return { x: round2(x), y: round2(y), w: round2(Math.abs(w)), h: round2(Math.abs(h)) };
   }
-  function addFrom(el, type, extra, groupId) {
+  function addFrom(el: Element, type: string, extra: ShapeProps,
+      groupId: string | null) {
     const tr = parseTransform(attr(el, 'transform'));
-    const props: { _markerEnd?: any } = styleProps(el);
+    const props = styleProps(el);
     const markerEnd = props._markerEnd; delete props._markerEnd;
     const s = makeShape(type, Object.assign({}, props, extra || {}));
     if (markerEnd && type === 'line') s.type = 'arrow';
@@ -2394,7 +2535,7 @@ async function importOdgBytes(bytes) {
     shapes.push(s);
     return s;
   }
-  function walk(el, groupId) {
+  function walk(el: Element, groupId: string | null) {
     for (const child of childEls(el)) {
       const ln = localName(child);
       const tr = parseTransform(attr(child, 'transform'));
@@ -2430,9 +2571,9 @@ async function importOdgBytes(bytes) {
         const imageEl = ln === 'image' ? child : childEls(child, 'image')[0];
         if (imageEl) {
           const href = attr(imageEl, 'href') || '';
-          const src = pictureData.get(href) || pictureData.get(
-            href.replace(/^\.\//, '')) ||
-            (/^data:/.test(href) ? href : '');
+          const src = sanitizeImageSrc(pictureData.get(href) ||
+            pictureData.get(href.replace(/^\.\//, '')) ||
+            (/^data:/.test(href) ? href : ''));
           if (src) {
             addFrom(child, 'image',
               Object.assign(boxOf(child, tr), { src: src, fill: 'none' }), groupId);
@@ -2482,7 +2623,7 @@ async function importOdgBytes(bytes) {
             [/flowchart.*delay|delay/i, 'flow-delay'],
             [/flowchart/i, 'flow-process']
           ];
-          let preset = null;
+          let preset: string | null = null;
           for (let i = 0; i < presetMap.length; i++)
             if (presetMap[i][0].test(gtype)) { preset = presetMap[i][1]; break; }
           if (preset) {
@@ -2495,13 +2636,14 @@ async function importOdgBytes(bytes) {
         }
       } else if (ln === 'polygon' || ln === 'polyline') {
         const raw = attr(child, 'points') || '';
-        const pts = [];
+        const pts: number[] = [];
         raw.split(/[\s,]+/).filter(Boolean).forEach(tok => {
           const v = lengthToPx(tok);
           if (v !== null) pts.push(round2(v));
         });
-        const pairs = [];
-        for (let i = 0; i + 1 < pts.length; i += 2) pairs.push(pts[i] + ',' + pts[i + 1]);
+        const pairs: string[] = [];
+        for (let i = 0; i + 1 < pts.length; i += 2)
+          pairs.push(pts[i] + ',' + pts[i + 1]);
         const box = boxOf(child, tr);
         if (!box.w && pts.length) {
           box.x = Math.min.apply(null, pts.filter((_, i) => i % 2 === 0));
@@ -2557,25 +2699,25 @@ function exportSvgString() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     new XMLSerializer().serializeToString(holder) + '\n';
 }
-function parseStyleAttr(s) {
-  const out = {};
+function parseStyleAttr(s: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
   String(s || '').split(';').forEach(part => {
     const i = part.indexOf(':');
     if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
   });
   return out;
 }
-function svgPaint(el, style, name) {
+function svgPaint(el: Element, style: Record<string, string>, name: string) {
   const v = style[name] !== undefined ? style[name] : el.getAttribute(name);
   return v === null || v === undefined ? undefined : v;
 }
-function importSvgString(text) {
+function importSvgString(text: string) {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   if (elsByLocal(doc, 'parsererror').length) throw new Error('Not valid SVG/XML');
   const root = doc.documentElement;
   if (!root || localName(root) !== 'svg') throw new Error('No <svg> root element');
-  const skipped = [];
-  const shapes = [];
+  const skipped: string[] = [];
+  const shapes: DrawShape[] = [];
   // viewBox scaling into page coords
   let scaleX = 1, scaleY = 1, offX = 0, offY = 0;
   const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(parseFloat);
@@ -2591,11 +2733,11 @@ function importSvgString(text) {
       scaleX = scaleY = 1; offX = -vb[0]; offY = -vb[1];
     }
   }
-  function X(v) { return round2(num(v) * scaleX + offX); }
-  function Y(v) { return round2(num(v) * scaleY + offY); }
-  function W(v) { return round2(Math.abs(num(v)) * scaleX); }
-  function H(v) { return round2(Math.abs(num(v)) * scaleY); }
-  function commonProps(el, inherited) {
+  function X(v: unknown) { return round2(num(v) * scaleX + offX); }
+  function Y(v: unknown) { return round2(num(v) * scaleY + offY); }
+  function W(v: unknown) { return round2(Math.abs(num(v)) * scaleX); }
+  function H(v: unknown) { return round2(Math.abs(num(v)) * scaleY); }
+  function commonProps(el: Element, inherited: SvgProps): SvgProps {
     const style = parseStyleAttr(el.getAttribute('style'));
     const p = Object.assign({}, inherited);
     const fill = svgPaint(el, style, 'fill');
@@ -2616,7 +2758,8 @@ function importSvgString(text) {
     if (tra) { p._tx = num(tra[1]) * scaleX; p._ty = num(tra[2]) * scaleY; }
     return p;
   }
-  function push(type, el, props, groupId) {
+  function push(type: string, _el: Element, props: SvgProps,
+      groupId: string | null) {
     const tx = props._tx || 0, ty = props._ty || 0;
     delete props._tx; delete props._ty;
     props.x = round2((props.x || 0) + tx);
@@ -2626,7 +2769,8 @@ function importSvgString(text) {
     shapes.push(s);
     return s;
   }
-  function walk(el, inherited, groupId) {
+  function walk(el: Element, inherited: SvgProps,
+      groupId: string | null) {
     for (const child of childEls(el)) {
       const ln = localName(child);
       const p = commonProps(child, inherited);
@@ -2662,7 +2806,7 @@ function importSvgString(text) {
       } else if (ln === 'polyline' || ln === 'polygon') {
         const nums = (child.getAttribute('points') || '')
           .match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
-        const pairs = [], xs = [], ys = [];
+        const pairs: string[] = [], xs: number[] = [], ys: number[] = [];
         for (let i = 0; i + 1 < nums.length; i += 2) {
           const px = X(nums[i]), py = Y(nums[i + 1]);
           pairs.push(px + ',' + py); xs.push(px); ys.push(py);
@@ -2699,11 +2843,11 @@ function importSvgString(text) {
         push('image', child, Object.assign(p, {
           x: X(child.getAttribute('x')), y: Y(child.getAttribute('y')),
           w: W(child.getAttribute('width')), h: H(child.getAttribute('height')),
-          src: href, fill: 'none'
+          src: sanitizeImageSrc(href), fill: 'none'
         }), groupId);
       } else if (ln === 'text') {
         const tspans = childEls(child, 'tspan');
-        let txt;
+        let txt: string;
         if (tspans.length) txt = tspans.map(t => t.textContent).join('\n');
         else txt = child.textContent || '';
         const fs = p.fontSize || 20;
@@ -2718,7 +2862,7 @@ function importSvgString(text) {
         // Text centred inside the previous shape belongs to it
         // (that is how this app exports shape text).
         const cxT = X(child.getAttribute('x')), cyT = Y(child.getAttribute('y'));
-        let host = null;
+        let host: DrawShape | null = null;
         for (let hi = shapes.length - 1; hi >= 0; hi--) {
           const cand = shapes[hi];
           if (cand.type !== 'text' && cand.type !== 'line' &&
@@ -2751,7 +2895,7 @@ function importSvgString(text) {
   return { count: shapes.length, skipped };
 }
 /* ---------- file save / open ---------- */
-function download(name, blob) {
+function download(name: string, blob: Blob) {
   if (window.LenaOfficeDownload && LenaOfficeDownload(name, blob)) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2767,7 +2911,7 @@ function saveNative() {
     ' page(s), ' + state.pages.reduce((n, pg) => n + pg.shapes.length, 0) +
     ' shapes).');
 }
-$('btnSave').addEventListener('click', async () => { try { const bytes = await exportOdgBytes(); download(state.fileName + '.odg', new Blob([bytes], { type: ODG_MIMETYPE })); setStatus('Saved ' + state.fileName + '.odg'); } catch (e) { setStatus('ODG save failed: ' + e.message); } });
+$('btnSave').addEventListener('click', async () => { try { const bytes = await exportOdgBytes(); download(state.fileName + '.odg', new Blob([bytes], { type: ODG_MIMETYPE })); setStatus('Saved ' + state.fileName + '.odg'); } catch (e) { setStatus('ODG save failed: ' + errorText(e)); } });
 $('btnExportSvg').addEventListener('click', () => {
   download(state.fileName + '.svg',
     new Blob([exportSvgString()], { type: 'image/svg+xml' }));
@@ -2776,13 +2920,13 @@ $('btnExportSvg').addEventListener('click', () => {
 var _eo=$('btnExportOdg'); if(_eo)_eo.addEventListener('click', saveNative);
 $('btnOpen').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', async (ev) => {
-  const file = (ev.target as LenaControl).files[0];
+  const file = ((ev.target as LenaControl).files as FileList)[0];
   (ev.target as LenaControl).value = '';
   if (!file) return;
   try {
     const lower = file.name.toLowerCase();
     state.fileName = file.name.replace(/\.[^.]+$/, '') || 'drawing';
-    let report;
+    let report: { count: number; skipped: string[] };
     if (lower.endsWith('.odg')) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       report = await importOdgBytes(bytes);
@@ -2798,7 +2942,7 @@ $('fileInput').addEventListener('change', async (ev) => {
       (report.skipped.length
         ? '; skipped/degraded: ' + report.skipped.join(', ') : '') + '.');
   } catch (e) {
-    setStatus('Could not open ' + file.name + ': ' + e.message);
+    setStatus('Could not open ' + file.name + ': ' + errorText(e));
   }
 });
 /* ---------- init ---------- */

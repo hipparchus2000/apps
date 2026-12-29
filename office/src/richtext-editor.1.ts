@@ -2,7 +2,184 @@
         'use strict';
         /* ================= Pure helpers (also exposed for tests) ================= */
 
-        function escapeHTML(s) {
+        // Domain types (type-only, nothing emitted). Untrusted input
+        // (files, drafts, BibTeX) enters as unknown / field bags and is
+        // normalised into these shapes before use.
+        interface CommentReply { author?: string; date?: string; text: string }
+        interface Heading { level: number; text: string; id: string }
+        interface BibEntry {
+            id: string; key: string; type: string; author: string;
+            editor: string; title: string; container: string;
+            publisher: string; place: string; year: string; volume: string;
+            issue: string; pages: string; edition: string; url: string;
+            doi: string; isbn: string; accessed: string; note: string;
+            [field: string]: string;
+        }
+        interface Bibliography {
+            style: string; scope: string; entries: BibEntry[];
+        }
+        interface BibFormatOpts {
+            style?: string; number?: number; yearSuffix?: string;
+        }
+        interface HeaderFooter { text: string; align: string }
+        interface PageMargins {
+            top: number; bottom: number; left: number; right: number;
+            [side: string]: number;
+        }
+        interface PageLayout {
+            size: string; orientation: string; margins: PageMargins;
+        }
+        interface PageSetup {
+            layout: PageLayout; header: HeaderFooter; footer: HeaderFooter;
+            differentFirstPage: boolean;
+            firstHeader: HeaderFooter; firstFooter: HeaderFooter;
+        }
+        interface LoadedDocument {
+            html: string; pageSetup: PageSetup; bibliography: Bibliography;
+            bibTeXOnly?: boolean;
+        }
+        interface PdfFmt {
+            bold?: boolean; italic?: boolean; code?: boolean;
+            underline?: boolean; strike?: boolean;
+            color?: number[] | null; size: number; leading?: number;
+        }
+        interface PdfNode {
+            tag: string; text?: string;
+            attrs: Record<string, string>; children: PdfNode[];
+        }
+        interface PdfRun { text?: string; br?: boolean; img?: PdfNode; fmt: PdfFmt }
+        interface PdfTableCell {
+            runs: PdfRun[]; header: boolean; colspan: number;
+            _lines?: PdfLine[];
+        }
+        interface PdfTableRow { cells: PdfTableCell[]; header: boolean }
+        interface PdfParaBlock {
+            type: 'para'; runs: PdfRun[]; size: number; leading: number;
+            align: string; indent: number; bullet: string;
+            spaceBefore: number; spaceAfter: number; keepNext: boolean;
+        }
+        type PdfBlock = PdfParaBlock
+            | { type: 'pre'; lines: string[]; indent: number }
+            | { type: 'image'; node: PdfNode }
+            | { type: 'table'; rows: PdfTableRow[]; indent: number }
+            | { type: 'hr'; indent: number };
+        interface PdfLineItem {
+            text: string; fmt: PdfFmt; gap: number; width: number;
+        }
+        interface PdfLine { items: PdfLineItem[]; width: number }
+        interface PdfSegment {
+            text: string; fmt: PdfFmt; width: number; x?: number;
+        }
+        interface PdfImageInfo {
+            width: number; height: number; bits: number;
+            stream: Uint8Array; filter: string; colorSpace: string;
+            decode: string;
+        }
+        interface PdfSetup {
+            size: string; orientation: string; margins: PageMargins;
+            header: HeaderFooter; footer: HeaderFooter;
+            differentFirstPage: boolean;
+            firstHeader: HeaderFooter; firstFooter: HeaderFooter;
+        }
+        interface PdfLayoutResult {
+            pages: string[][]; images: PdfImageInfo[];
+            pageW: number; pageH: number;
+        }
+        interface ZipEntryInput { name: string; data: string | Uint8Array }
+        interface ZipEntryPrepared {
+            name: string; data: Uint8Array; method: number;
+            compressed: Uint8Array;
+        }
+        interface ZipContents {
+            order: string[]; files: Record<string, Uint8Array>;
+        }
+        interface ZipCentralEntry {
+            name: string; method: number; crc: number; compSize: number;
+            size: number; localOffset: number;
+        }
+        interface OdtPicture {
+            name: string; data: Uint8Array; mediaType: string;
+        }
+        interface OdtTracked {
+            id: string; kind: string; author: string; date: string;
+            deletedHtml: string;
+        }
+        interface OdtExportCtx {
+            fonts: Record<string, number>;
+            textStyles: Record<string, string>; textStyleXml: string[];
+            paraStyles: Record<string, string>; paraStyleXml: string[];
+            listStyleXml: string[]; tableStyleXml: string[];
+            cellStyles: Record<string, string>; cellStyleXml: string[];
+            pictures: OdtPicture[];
+            counters: { T: number; P: number; L: number; Table: number;
+                        Cell: number; Image: number };
+            tracked: OdtTracked[]; commentSeq: number;
+        }
+        interface OdtBlockOpts {
+            quote?: boolean; baseFmt?: LenaFmt; prefix?: string;
+            pre?: boolean;
+        }
+        interface OdfStyleEntry {
+            name: string; family?: string; parent?: string;
+            display?: string; masterPage?: string;
+            text: Record<string, string>; para: Record<string, string>;
+            cell: Record<string, string>;
+        }
+        interface OdfResolvedStyle {
+            text: Record<string, string>; para: Record<string, string>;
+            cell: Record<string, string>; names: string[];
+        }
+        interface OdfListLevel {
+            ordered: boolean; format?: string; bullet?: string;
+        }
+        type OdfStyles = Record<string, OdfStyleEntry>;
+        type OdfListStyles = Record<string, Record<number, OdfListLevel>>;
+        interface OdfPageLayout {
+            name: string; widthMm: number | null; heightMm: number | null;
+            orientation: string | null;
+            margins: Record<string, number | null>;
+        }
+        interface OdfMasterPage {
+            name: string; display: string; pageLayoutName: string | null;
+            next: string | null; header: Element | null;
+            footer: Element | null; headerFirst: Element | null;
+            footerFirst: Element | null; headerLeft: Element | null;
+            footerLeft: Element | null;
+        }
+        interface OdfAnnotation {
+            author: string; date: string; replies: CommentReply[];
+            text: string;
+        }
+        interface OdfChangeRegion {
+            kind: string; author: string; date: string; deletedText: string;
+        }
+        interface DocxImageSize { width: number; height: number }
+        interface DocxRel {
+            id: string; type: string; target: string; external: boolean;
+        }
+        interface DocxExportCtx {
+            nextRel: number; rels: DocxRel[]; media: ZipEntryInput[];
+            imageExts: Record<string, number>; imageCount: number;
+            mediaCount: number; imageBytes: number;
+            linkIds: Record<string, string>; linkCount: number;
+        }
+        interface DocxRunState {
+            b: number; i: number; u: number; s: number;
+            [key: string]: number;
+        }
+        interface DocxImportCtx {
+            zip: ZipContents;
+            rels: Record<string, { type: string; target: string;
+                                   external: boolean }>;
+            imageCount: number; imageBytes: number; linkCount: number;
+            numFmts: Record<string, string>;
+            skipped: { images: number; svg: number;
+                       externalImages: number; links: number;
+                       styles: number; numbering: number;
+                       tableCells: number; textBoxes: number };
+        }
+
+        function escapeHTML(s: unknown) {
             return String(s == null ? '' : s)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -10,13 +187,13 @@
 
         // True if a URL is safe to keep in href/src. Strips whitespace/control
         // characters first so "java\tscript:" style smuggling is caught.
-        function isSafeUrl(url, isImage) {
+        function isSafeUrl(url: unknown, isImage?: boolean) {
             if (typeof url !== 'string') return false;
             var cleaned = url.replace(/[\u0000-\u0020\u007f]/g, '');
             if (!cleaned) return false;
             if (/^(javascript|vbscript|livescript|mocha):/i.test(cleaned)) return false;
             if (/^data:/i.test(cleaned)) {
-                return !!isImage && /^data:image\/(png|jpe?g|gif|webp);/i.test(cleaned);
+                return !!isImage && /^data:image\/(png|jpe?g|gif|webp|bmp|avif);/i.test(cleaned);
             }
             var scheme = cleaned.match(/^([a-z][a-z0-9+.-]*):/i);
             if (!scheme) return true; // relative URL, fragment, query
@@ -24,33 +201,40 @@
             return allowed.indexOf(scheme[1].toLowerCase()) !== -1;
         }
 
-        var ALLOWED_TAGS = {
+        // Image src sink guard: only URLs isSafeUrl accepts for images
+        // (raster data:, http/https, relative); anything else becomes
+        // '' so the img error path runs instead of loading it.
+        function sanitizeImageSrc(src: unknown): string {
+            return isSafeUrl(src, true) ? String(src) : '';
+        }
+
+        var ALLOWED_TAGS: Record<string, number> = {
             P:1, DIV:1, BR:1, SPAN:1, B:1, STRONG:1, I:1, EM:1, U:1, S:1, STRIKE:1,
             SUB:1, SUP:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1, BLOCKQUOTE:1, PRE:1,
             CODE:1, UL:1, OL:1, LI:1, A:1, IMG:1, TABLE:1, THEAD:1, TBODY:1, INS:1, DEL:1,
             TFOOT:1, TR:1, TD:1, TH:1, HR:1, FONT:1, MARK:1, SMALL:1
         };
         // Dropped together with their contents.
-        var DROP_TAGS = {
+        var DROP_TAGS: Record<string, number> = {
             SCRIPT:1, STYLE:1, IFRAME:1, OBJECT:1, EMBED:1, FORM:1, INPUT:1,
             BUTTON:1, TEXTAREA:1, SELECT:1, LINK:1, META:1, TITLE:1, NOSCRIPT:1,
             SVG:1, MATH:1, VIDEO:1, AUDIO:1, SOURCE:1, CANVAS:1, FRAME:1,
             FRAMESET:1, BASE:1, APPLET:1, TEMPLATE:1
         };
-        var ALLOWED_CLASSES = { 'checklist':1, 'checked':1, 'check-box':1,
+        var ALLOWED_CLASSES: Record<string, number> = { 'checklist':1, 'checked':1, 'check-box':1,
             'track-ins':1, 'track-del':1, 'comment':1,
             'toc':1, 'toc-title':1, 'toc-1':1, 'toc-2':1, 'toc-3':1,
             'citation':1, 'bibliography':1, 'bibliography-title':1,
             'bibliography-entry':1, 'bibliography-empty':1 };
-        var ALLOWED_STYLE_PROPS = {
+        var ALLOWED_STYLE_PROPS: Record<string, number> = {
             'color':1, 'background-color':1, 'font-family':1, 'font-size':1,
             'font-weight':1, 'font-style':1, 'text-decoration':1,
             'text-decoration-line':1, 'text-align':1, 'margin-left':1,
             'vertical-align':1
         };
 
-        function sanitiseStyle(style) {
-            var out = [];
+        function sanitiseStyle(style: unknown) {
+            var out: string[] = [];
             String(style).split(';').forEach(function (decl) {
                 var idx = decl.indexOf(':');
                 if (idx === -1) return;
@@ -63,9 +247,9 @@
             return out.join('; ');
         }
 
-        function sanitiseAttributes(el) {
+        function sanitiseAttributes(el: Element) {
             var tag = el.tagName.toUpperCase();
-            Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+            Array.prototype.slice.call(el.attributes).forEach(function (attr: Attr) {
                 var name = attr.name.toLowerCase();
                 var value = attr.value;
                 var keep = false;
@@ -101,7 +285,8 @@
                             name === 'data-replies')) {
                     keep = value.length <= (name === 'data-replies' ? 8000 : 2000);
                 } else if (name === 'id' && /^(H[1-6]|DIV)$/.test(tag)) {
-                    keep = /^toc-[\w-]+$/.test(value) || value === 'bibliography';
+                    keep = value === 'toc' || /^toc-[\w-]+$/.test(value) ||
+                        value === 'bibliography';
                 } else if (tag === 'SPAN' && name === 'data-cite') {
                     keep = /^[A-Za-z0-9_-]{1,80}$/.test(value);
                 } else if (tag === 'SPAN' && name === 'title') {
@@ -124,11 +309,12 @@
         }
 
         // Allowlist-walk a DOM subtree in place.
-        function sanitiseNode(node) {
-            Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+        function sanitiseNode(node: Node) {
+            Array.prototype.slice.call(node.childNodes).forEach(function (child: ChildNode) {
                 if (child.nodeType === 8) { child.remove(); return; } // comments
                 if (child.nodeType !== 1) return;
-                var tag = child.tagName.toUpperCase();
+                var el = child as Element;
+                var tag = el.tagName.toUpperCase();
                 if (DROP_TAGS[tag]) { child.remove(); return; }
                 sanitiseNode(child);
                 if (!ALLOWED_TAGS[tag]) {
@@ -137,18 +323,18 @@
                     child.remove();
                     return;
                 }
-                sanitiseAttributes(child);
+                sanitiseAttributes(el);
             });
             return node;
         }
 
-        function sanitizeHTML(html) {
+        function sanitizeHTML(html: unknown) {
             var doc = new DOMParser().parseFromString(String(html == null ? '' : html), 'text/html');
             sanitiseNode(doc.body);
             return doc.body.innerHTML;
         }
 
-        function countStats(text) {
+        function countStats(text: unknown) {
             var trimmed = String(text == null ? '' : text).trim();
             var words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
             var chars = trimmed.length;
@@ -164,23 +350,23 @@
         }
 
         /* ---- Tracked changes, comments, TOC (pure string helpers) ---- */
-        function acceptTrackedChanges(html) {
+        function acceptTrackedChanges(html: unknown) {
             return String(html)
                 .replace(/<del\b[^>]*>[\s\S]*?<\/del>/gi, '')
                 .replace(/<ins\b[^>]*>([\s\S]*?)<\/ins>/gi, '$1');
         }
-        function rejectTrackedChanges(html) {
+        function rejectTrackedChanges(html: unknown) {
             return String(html)
                 .replace(/<ins\b[^>]*>[\s\S]*?<\/ins>/gi, '')
                 .replace(/<del\b[^>]*>([\s\S]*?)<\/del>/gi, '$1');
         }
         /* One-by-one review: resolve only the first tracked change
            in document order, leaving the rest marked. */
-        function countTrackedChanges(html) {
+        function countTrackedChanges(html: unknown) {
             var m = String(html).match(/<(ins|del)\b[^>]*>/gi);
             return m ? m.length : 0;
         }
-        function resolveNextTrackedChange(html, accept) {
+        function resolveNextTrackedChange(html: unknown, accept: boolean) {
             var src = String(html);
             var re = /<(ins|del)\b[^>]*>([\s\S]*?)<\/\1>/i;
             var m = re.exec(src);
@@ -197,15 +383,16 @@
         }
         /* Comment replies thread: data-replies holds a JSON array
            of {author, date, text} on the comment span. */
-        function parseCommentReplies(attr) {
+        function parseCommentReplies(attr: string | null | undefined): CommentReply[] {
             try {
-                var v = JSON.parse(attr || '[]');
-                return Array.isArray(v) ? v.filter(function (r) {
-                    return r && typeof r.text === 'string';
+                var v: unknown = JSON.parse(attr || '[]');
+                return Array.isArray(v) ? v.filter(function (r): r is CommentReply {
+                    return !!r && typeof r === 'object' &&
+                        typeof (r as CommentReply).text === 'string';
                 }) : [];
-            } catch (e) { return []; }
+            } catch { return []; }
         }
-        function addCommentReply(html, index, reply) {
+        function addCommentReply(html: unknown, index: number, reply: CommentReply) {
             var src = String(html);
             var re = /<span\b[^>]*class="[^"]*\bcomment\b[^"]*"[^>]*>/gi;
             var m, i = 0;
@@ -229,12 +416,12 @@
             }
             return src;
         }
-        function stripComments(html) {
+        function stripComments(html: unknown) {
             return String(html).replace(
                 /<span\b[^>]*class="[^"]*\bcomment\b[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '$1');
         }
-        function extractHeadings(html) {
-            var out = [], m;
+        function extractHeadings(html: unknown): Heading[] {
+            var out: Heading[] = [], m: RegExpExecArray | null;
             var re = /<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>/gi;
             while ((m = re.exec(String(html))) !== null) {
                 var text = m[3].replace(/<[^>]+>/g, '')
@@ -245,7 +432,7 @@
             }
             return out;
         }
-        function buildTocHTML(headings) {
+        function buildTocHTML(headings: Heading[]) {
             var items = headings.filter(function (h) { return h.level <= 3; })
                 .map(function (h) {
                     return '<p class="toc-' + h.level + '"><a href="#' + h.id + '">' +
@@ -256,11 +443,11 @@
         }
         /* Assign toc-h-N ids to headings (in order) and insert or
            replace the TOC block at the top of the document. */
-        function upsertTOC(html) {
+        function upsertTOC(html: unknown) {
             var headings = extractHeadings(html);
             var i = 0;
             var withIds = String(html).replace(/<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>/gi,
-                function (whole, level, attrs, inner) {
+                function (whole: string, level: string, attrs: string, inner: string) {
                     var text = inner.replace(/<[^>]+>/g, '').trim();
                     if (!text) return whole;
                     i++;
@@ -292,9 +479,9 @@
            follow first-citation order (uncited entries, when scope is
            'all', follow alphabetically). Same author+year works get
            2020a/2020b suffixes. */
-        var BIBLIOGRAPHY_TYPES = { book:1, article:1, chapter:1,
+        var BIBLIOGRAPHY_TYPES: Record<string, number> = { book:1, article:1, chapter:1,
             conference:1, report:1, thesis:1, web:1, misc:1 };
-        var BIBLIOGRAPHY_TYPE_ALIASES = { inbook:'chapter',
+        var BIBLIOGRAPHY_TYPE_ALIASES: Record<string, string> = { inbook:'chapter',
             incollection:'chapter', inproceedings:'conference',
             proceedings:'conference', techreport:'report',
             phdthesis:'thesis', mastersthesis:'thesis', www:'web',
@@ -303,26 +490,26 @@
         var BIBLIOGRAPHY_FIELDS = ['author', 'editor', 'title', 'container',
             'publisher', 'place', 'year', 'volume', 'issue', 'pages',
             'edition', 'url', 'doi', 'isbn', 'accessed', 'note'];
-        function defaultBibliography() {
+        function defaultBibliography(): Bibliography {
             return { style: 'author-year', scope: 'cited', entries: [] };
         }
-        function cleanBibField(value, max?) {
+        function cleanBibField(value: unknown, max?: number) {
             return String(value == null ? '' : value)
                 .replace(/\s+/g, ' ').trim().slice(0, max || 1000);
         }
-        function bibAuthors(author) {
+        function bibAuthors(author: unknown) {
             return cleanBibField(author).split(/\s+and\s+|;/i)
                 .map(function (a) { return a.trim(); })
                 .filter(function (a) { return a; });
         }
-        function bibSurname(name) {
+        function bibSurname(name: unknown) {
             var clean = cleanBibField(name).replace(/[{}]/g, '');
             if (!clean) return '';
             if (clean.indexOf(',') !== -1) return clean.split(',')[0].trim();
             var parts = clean.split(/\s+/);
             return parts[parts.length - 1];
         }
-        function bibAuthorLabel(entry) {
+        function bibAuthorLabel(entry: BibEntry) {
             var authors = bibAuthors(entry.author || entry.editor);
             if (!authors.length) {
                 var title = cleanBibField(entry.title);
@@ -334,7 +521,7 @@
             if (names.length === 2) return names[0] + ' & ' + names[1];
             return names[0] + ' et al.';
         }
-        function bibGeneratedKey(entry) {
+        function bibGeneratedKey(entry: BibEntry) {
             var base = bibSurname(bibAuthors(entry.author || entry.editor)[0] || '')
                 .replace(/[^A-Za-z0-9]/g, '');
             if (!base) {
@@ -344,9 +531,9 @@
             var year = String(entry.year || '').match(/\d{4}/);
             return base + (year ? year[0] : '');
         }
-        function uniqueBibValue(base, taken, isKey) {
+        function uniqueBibValue(base: string, taken: Record<string, number>, isKey: boolean) {
             var value = base, n = 1;
-            function clash(v) { return taken[isKey ? v.toLowerCase() : v]; }
+            function clash(v: string) { return taken[isKey ? v.toLowerCase() : v]; }
             while (clash(value)) {
                 n++;
                 value = base + (isKey && n <= 27
@@ -358,10 +545,17 @@
         // Validate one entry; takenIds/takenKeys (objects) are updated so a
         // whole list can be normalised with unique ids and keys. Returns
         // null for an entry with nothing worth keeping.
-        function normaliseBibliographyEntry(input, takenIds, takenKeys) {
+        function normaliseBibliographyEntry(
+            input: Record<string, unknown> | null | undefined,
+            takenIds?: Record<string, number>,
+            takenKeys?: Record<string, number>): BibEntry | null {
             if (!input || typeof input !== 'object') return null;
             takenIds = takenIds || {}; takenKeys = takenKeys || {};
-            var entry: { author?: any; doi?: any; editor?: any; id?: any; key?: any; pages?: any; title?: any; type?: any; year?: any } = {};
+            var entry: BibEntry = { id: '', key: '', type: '', author: '',
+                editor: '', title: '', container: '', publisher: '',
+                place: '', year: '', volume: '', issue: '', pages: '',
+                edition: '', url: '', doi: '', isbn: '', accessed: '',
+                note: '' };
             BIBLIOGRAPHY_FIELDS.forEach(function (field) {
                 entry[field] = cleanBibField(input[field],
                     field === 'note' ? 2000 : 1000);
@@ -385,57 +579,65 @@
             }
             entry.id = uniqueBibValue(id, takenIds, false);
             // Stable field order for readable .jdoc files.
-            var out = { id: entry.id, key: entry.key, type: entry.type };
-            BIBLIOGRAPHY_FIELDS.forEach(function (field) {
-                out[field] = entry[field];
-            });
-            return out;
+            return { id: entry.id, key: entry.key, type: entry.type,
+                author: entry.author, editor: entry.editor,
+                title: entry.title, container: entry.container,
+                publisher: entry.publisher, place: entry.place,
+                year: entry.year, volume: entry.volume, issue: entry.issue,
+                pages: entry.pages, edition: entry.edition, url: entry.url,
+                doi: entry.doi, isbn: entry.isbn, accessed: entry.accessed,
+                note: entry.note };
         }
-        function normaliseBibliography(input) {
+        function normaliseBibliography(input: unknown): Bibliography {
             var out = defaultBibliography();
             if (!input || typeof input !== 'object') return out;
-            if (input.style === 'numbered' || input.style === 'author-year') {
-                out.style = input.style;
+            var bag = input as { style?: unknown; scope?: unknown;
+                                 entries?: unknown };
+            if (bag.style === 'numbered' || bag.style === 'author-year') {
+                out.style = bag.style;
             }
-            if (input.scope === 'all' || input.scope === 'cited') {
-                out.scope = input.scope;
+            if (bag.scope === 'all' || bag.scope === 'cited') {
+                out.scope = bag.scope;
             }
-            var takenIds = {}, takenKeys = {};
-            (Array.isArray(input.entries) ? input.entries : [])
+            var takenIds: Record<string, number> = {},
+                takenKeys: Record<string, number> = {};
+            (Array.isArray(bag.entries) ? bag.entries : [])
                 .slice(0, 500).forEach(function (raw) {
-                    var entry = normaliseBibliographyEntry(raw,
-                                                           takenIds, takenKeys);
+                    var entry = normaliseBibliographyEntry(
+                        raw as Record<string, unknown> | null,
+                        takenIds, takenKeys);
                     if (entry) out.entries.push(entry);
                 });
             return out;
         }
-        function bibliographyEntryById(bib) {
-            var map = {};
+        function bibliographyEntryById(bib: Bibliography) {
+            var map: Record<string, BibEntry> = {};
             bib.entries.forEach(function (e) { map[e.id] = e; });
             return map;
         }
         // Entry ids cited in the document, in first-citation order.
-        function citedBibliographyIds(html) {
-            var out = [], seen = {}, m;
+        function citedBibliographyIds(html: unknown) {
+            var out: string[] = [], seen: Record<string, number> = {},
+                m: RegExpExecArray | null;
             var re = /data-cite="([A-Za-z0-9_-]+)"/g;
             while ((m = re.exec(String(html))) !== null) {
                 if (!seen[m[1]]) { seen[m[1]] = 1; out.push(m[1]); }
             }
             return out;
         }
-        function bibSortKey(entry) {
+        function bibSortKey(entry: BibEntry) {
             return (bibSurname(bibAuthors(entry.author || entry.editor)[0] || '')
                     || entry.title || entry.key).toLowerCase() + '|' +
                 (entry.year || '9999') + '|' + entry.title.toLowerCase();
         }
-        function bibCompareEntries(a, b) {
+        function bibCompareEntries(a: BibEntry, b: BibEntry) {
             var ka = bibSortKey(a), kb = bibSortKey(b);
             return ka < kb ? -1 : ka > kb ? 1 : 0;
         }
         // Entries for the bibliography section, in display order, each
         // {entry, number} where number is the citation number (numbered
         // style; uncited entries continue after the cited ones).
-        function bibliographyListEntries(bib, html) {
+        function bibliographyListEntries(bib: Bibliography, html: unknown) {
             bib = normaliseBibliography(bib);
             var byId = bibliographyEntryById(bib);
             var cited = citedBibliographyIds(html || '')
@@ -444,7 +646,7 @@
             if (bib.style === 'numbered') {
                 selected = cited.map(function (id) { return byId[id]; });
                 if (bib.scope === 'all') {
-                    var citedSet = {};
+                    var citedSet: Record<string, number> = {};
                     cited.forEach(function (id) { citedSet[id] = 1; });
                     selected = selected.concat(bib.entries
                         .filter(function (e) { return !citedSet[e.id]; })
@@ -460,14 +662,14 @@
             });
         }
         // 2020a/2020b suffixes for works sharing author label + year.
-        function bibYearSuffixes(bib) {
-            var groups = {};
+        function bibYearSuffixes(bib: Bibliography) {
+            var groups: Record<string, BibEntry[]> = {};
             bib.entries.forEach(function (entry) {
                 var group = bibAuthorLabel(entry).toLowerCase() + '|' +
                     (entry.year || '');
                 (groups[group] = groups[group] || []).push(entry);
             });
-            var suffixes = {};
+            var suffixes: Record<string, string> = {};
             Object.keys(groups).forEach(function (group) {
                 var entries = groups[group];
                 if (entries.length < 2) return;
@@ -478,22 +680,22 @@
             });
             return suffixes;
         }
-        function bibCitationCore(entry, suffix) {
+        function bibCitationCore(entry: BibEntry, suffix?: string) {
             return bibAuthorLabel(entry) + ', ' +
                 (entry.year || 'n.d.') + (suffix || '');
         }
-        function bibCitationLabel(entry, bib, number, suffix) {
+        function bibCitationLabel(entry: BibEntry, bib: Bibliography, number?: number, suffix?: string) {
             return bib.style === 'numbered' ? '[' + number + ']'
                 : '(' + bibCitationCore(entry, suffix) + ')';
         }
-        function bibSentence(parts) {
+        function bibSentence(parts: string[]) {
             var text = parts.filter(function (p) { return p; }).join(' ');
             if (text && !/[.!?]$/.test(text)) text += '.';
             return text;
         }
         // Formatted reference as HTML (title/container italicised, URL and
         // DOI linked when safe). opts: {style, number, yearSuffix}.
-        function formatBibliographyEntryHTML(entry, opts) {
+        function formatBibliographyEntryHTML(entry: BibEntry, opts?: BibFormatOpts) {
             opts = opts || {};
             var year = '(' + (entry.year || 'n.d.') +
                 (opts.yearSuffix || '') + ')';
@@ -548,7 +750,8 @@
                 ? 'Accessed ' + escapeHTML(entry.accessed) : '';
             var isbn = entry.isbn ? 'ISBN ' + escapeHTML(entry.isbn) : '';
             var body = bibSentence([
-                author ? escapeHTML(author) + ' ' + year + '.' : year + '.',
+                author ? escapeHTML(author) + ' ' + escapeHTML(year) + '.'
+                    : escapeHTML(year) + '.',
                 title ? bibSentence([title]) : '',
                 container ? bibSentence([container]) : '',
                 publisher ? bibSentence([publisher]) : '',
@@ -560,14 +763,14 @@
             return (opts.style === 'numbered'
                 ? '[' + opts.number + '] ' : '') + body;
         }
-        function formatBibliographyEntry(entry, opts) {
+        function formatBibliographyEntry(entry: BibEntry, opts?: BibFormatOpts) {
             return formatBibliographyEntryHTML(entry, opts)
                 .replace(/<[^>]+>/g, '')
                 .replace(/&amp;/g, '&').replace(/&lt;/g, '<')
                 .replace(/&gt;/g, '>').replace(/&quot;/g, '"')
                 .replace(/&#39;/g, "'");
         }
-        function buildBibliographyHTML(bib, html) {
+        function buildBibliographyHTML(bib: Bibliography, html: unknown) {
             bib = normaliseBibliography(bib);
             var suffixes = bibYearSuffixes(bib);
             var items = bibliographyListEntries(bib, html).map(function (item) {
@@ -595,17 +798,17 @@
         // Regenerate citation labels and (if present) the bibliography
         // section from the model. Citations whose entry was deleted keep
         // their existing label text.
-        function refreshBibliographyHTML(html, bib) {
+        function refreshBibliographyHTML(html: unknown, bib: Bibliography) {
             bib = normaliseBibliography(bib);
             var byId = bibliographyEntryById(bib);
             var suffixes = bibYearSuffixes(bib);
-            var numbers = {};
+            var numbers: Record<string, number> = {};
             citedBibliographyIds(html).forEach(function (id, i) {
                 numbers[id] = i + 1;
             });
             var out = String(html).replace(
                 /<span\b([^>]*\bclass="[^"]*\bcitation\b[^"]*"[^>]*)>([\s\S]*?)<\/span>/gi,
-                function (whole, attrs, inner) {
+                function (whole: string, attrs: string, _inner: string) {
                     var m = /data-cite="([A-Za-z0-9_-]+)"/.exec(attrs);
                     var entry = m && byId[m[1]];
                     if (!entry) return whole;
@@ -621,12 +824,12 @@
         }
         // Insert the bibliography section at the end of the document, or
         // update it in place if one already exists.
-        function upsertBibliography(html, bib) {
+        function upsertBibliography(html: unknown, bib: Bibliography) {
             var out = refreshBibliographyHTML(html, bib);
             if (BIBLIOGRAPHY_DIV_RE.test(out)) return out;
             return out + buildBibliographyHTML(bib, out);
         }
-        function citationHTML(entry, bib, number, suffix) {
+        function citationHTML(entry: BibEntry, bib: Bibliography, number?: number, suffix?: string) {
             return '<span class="citation" data-cite="' +
                 escapeHTML(entry.id) + '" title="' + escapeHTML(entry.key) +
                 '" contenteditable="false">' + escapeHTML(
@@ -635,7 +838,7 @@
         // Best-effort model from document HTML alone (exports called
         // without the model, e.g. older .jdoc content): entries come from
         // the generated section's paragraphs as plain-text titles.
-        function deriveBibliographyFromHTML(html) {
+        function deriveBibliographyFromHTML(html: unknown) {
             var src = String(html || '');
             var bib = defaultBibliography();
             var div = /<div\b[^>]*class="[^"]*\bbibliography\b[^"]*"[^>]*>/i
@@ -648,7 +851,9 @@
                     bib.scope = 'all';
                 }
             }
-            var takenIds = {}, takenKeys = {}, m;
+            var takenIds: Record<string, number> = {},
+                takenKeys: Record<string, number> = {},
+                m: RegExpExecArray | null;
             var re = /<p\b[^>]*data-cite-entry="([A-Za-z0-9_-]+)"[^>]*>([\s\S]*?)<\/p>/gi;
             while ((m = re.exec(src)) !== null) {
                 var text = m[2].replace(/<[^>]+>/g, '')
@@ -672,20 +877,20 @@
         }
 
         /* ---- BibTeX import / export ---- */
-        var BIBTEX_TYPE_OUT = { book:'book', article:'article',
+        var BIBTEX_TYPE_OUT: Record<string, string> = { book:'book', article:'article',
             chapter:'incollection', conference:'inproceedings',
             report:'techreport', thesis:'phdthesis', web:'online',
             misc:'misc' };
-        function bibtexEscape(value) {
+        function bibtexEscape(value: unknown) {
             return String(value).replace(/\\/g, '\\textbackslash{}')
                 .replace(/([&%$#_{}])/g, '\\$1')
                 .replace(/\u2013/g, '--').replace(/\u2014/g, '---');
         }
-        function bibliographyToBibTeX(bib) {
+        function bibliographyToBibTeX(bib: Bibliography) {
             bib = normaliseBibliography(bib);
             return bib.entries.map(function (entry) {
-                var fields = [];
-                function add(name, value) {
+                var fields: string[] = [];
+                function add(name: string, value: string) {
                     if (value) fields.push('  ' + name + ' = {' +
                         bibtexEscape(value) + '}');
                 }
@@ -710,7 +915,7 @@
                     '{' + entry.key + ',\n' + fields.join(',\n') + '\n}';
             }).join('\n\n') + (bib.entries.length ? '\n' : '');
         }
-        function bibtexUnescape(value) {
+        function bibtexUnescape(value: unknown) {
             return String(value)
                 .replace(/\\textbackslash\{\}/g, '\\')
                 .replace(/\\([&%$#_{}])/g, '$1')
@@ -721,9 +926,10 @@
         // Parse BibTeX (brace- or quote-delimited values, nested braces,
         // bare numbers; @string/@preamble/@comment are skipped).
         // Returns normalised entries (unique ids/keys).
-        function parseBibTeX(text) {
+        function parseBibTeX(text: unknown) {
             var src = String(text || '');
-            var entries = [], takenIds = {}, takenKeys = {};
+            var entries: BibEntry[] = [], takenIds: Record<string, number> = {},
+                takenKeys: Record<string, number> = {};
             var pos = 0;
             while (pos < src.length) {
                 var at = src.indexOf('@', pos);
@@ -744,7 +950,7 @@
                 if (/^(string|preamble|comment)$/.test(type)) continue;
                 var comma = body.indexOf(',');
                 if (comma === -1) continue;
-                var raw: { accessed?: string; container?: string; issue?: string; key: string; place?: string; publisher?: string; type: string } = { key: body.slice(0, comma).trim(), type: type };
+                var raw: Record<string, string> = { key: body.slice(0, comma).trim(), type: type };
                 var rest = body.slice(comma + 1), j = 0;
                 while (j < rest.length) {
                     var fm = /^\s*([A-Za-z][A-Za-z0-9_-]*)\s*=\s*/
@@ -814,9 +1020,9 @@
         }
         // Merge imported entries into a bibliography, skipping ones that
         // are already there (same key, DOI, or author+title).
-        function mergeBibliographyEntries(bib, incoming) {
+        function mergeBibliographyEntries(bib: Bibliography, incoming: BibEntry[] | null | undefined) {
             var out = normaliseBibliography(bib);
-            var seen = {};
+            var seen: Record<string, number> = {};
             out.entries.forEach(function (e) {
                 seen['key:' + e.key.toLowerCase()] = 1;
                 if (e.doi) seen['doi:' + e.doi.toLowerCase()] = 1;
@@ -824,7 +1030,7 @@
             });
             var added = 0, skipped = 0;
             (incoming || []).forEach(function (raw) {
-                var probe: { author?: string; doi?: string; key?: any; title?: any } = normaliseBibliographyEntry(raw, {}, {});
+                var probe = normaliseBibliographyEntry(raw, {}, {});
                 if (!probe) { skipped++; return; }
                 if (seen['key:' + probe.key.toLowerCase()] ||
                     (probe.doi && seen['doi:' + probe.doi.toLowerCase()]) ||
@@ -845,25 +1051,26 @@
         }
 
         /* ---- HTML -> plain text ---- */
-        function nodeToText(node) {
+        function nodeToText(node: Node): string {
             var out = '';
-            Array.prototype.forEach.call(node.childNodes, function (child) {
-                if (child.nodeType === 3) { out += child.nodeValue; return; }
+            Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
+                if (child.nodeType === 3) { out += child.nodeValue || ''; return; }
                 if (child.nodeType !== 1) return;
-                var tag = child.tagName;
+                var el = child as Element;
+                var tag = el.tagName;
                 if (tag === 'BR') { out += '\n'; return; }
                 if (tag === 'HR') { out += '\n---\n'; return; }
-                if (tag === 'IMG') { out += child.getAttribute('alt') ? '[Image: ' + child.getAttribute('alt') + ']' : '[Image]'; return; }
+                if (tag === 'IMG') { out += el.getAttribute('alt') ? '[Image: ' + el.getAttribute('alt') + ']' : '[Image]'; return; }
                 if (tag === 'LI') {
-                    var box = child.querySelector(':scope > .check-box');
-                    var prefix = box ? (child.classList.contains('checked') ? '[x] ' : '[ ] ') : '- ';
+                    var box = el.querySelector(':scope > .check-box');
+                    var prefix = box ? (el.classList.contains('checked') ? '[x] ' : '[ ] ') : '- ';
                     out += prefix + nodeToText(child).replace(/^[☐☑]\s*/, '').trim() + '\n';
                     return;
                 }
                 if (tag === 'TR') {
-                    var cells = Array.prototype.map.call(child.children, function (c) {
+                    var cells = Array.prototype.map.call(el.children, function (c: Element) {
                         return nodeToText(c).trim();
-                    });
+                    }) as string[];
                     out += cells.join('\t') + '\n';
                     return;
                 }
@@ -874,46 +1081,47 @@
                     out += inner;
                 }
                 if (tag === 'A') {
-                    var href = child.getAttribute('href');
+                    var href = el.getAttribute('href');
                     if (href && href !== inner.trim()) out += ' (' + href + ')';
                 }
             });
             return out;
         }
-        function htmlToText(html) {
+        function htmlToText(html: unknown) {
             var doc = new DOMParser().parseFromString(sanitizeHTML(html), 'text/html');
             return nodeToText(doc.body).replace(/\n{3,}/g, '\n\n').trim() + '\n';
         }
 
         /* ---- HTML -> Markdown ---- */
-        function escapeMarkdownText(s) {
+        function escapeMarkdownText(s: string) {
             return s.replace(/([\\`*_[\]])/g, '\\$1');
         }
-        function inlineToMarkdown(node) {
+        function inlineToMarkdown(node: Node): string {
             var out = '';
-            Array.prototype.forEach.call(node.childNodes, function (child) {
-                if (child.nodeType === 3) { out += escapeMarkdownText(child.nodeValue); return; }
+            Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
+                if (child.nodeType === 3) { out += escapeMarkdownText(child.nodeValue || ''); return; }
                 if (child.nodeType !== 1) return;
-                var tag = child.tagName;
+                var el = child as Element;
+                var tag = el.tagName;
                 if (tag === 'BR') { out += '  \n'; return; }
                 if (tag === 'IMG') {
-                    out += '![' + escapeMarkdownText(child.getAttribute('alt') || '') + '](' +
-                        (child.getAttribute('src') || '').replace(/ /g, '%20') + ')';
+                    out += '![' + escapeMarkdownText(el.getAttribute('alt') || '') + '](' +
+                        (el.getAttribute('src') || '').replace(/ /g, '%20') + ')';
                     return;
                 }
-                if (child.classList && child.classList.contains('check-box')) return;
+                if (el.classList && el.classList.contains('check-box')) return;
                 var inner = inlineToMarkdown(child);
                 switch (tag) {
                     case 'B': case 'STRONG': out += inner.trim() ? '**' + inner + '**' : inner; break;
                     case 'I': case 'EM': out += inner.trim() ? '*' + inner + '*' : inner; break;
                     case 'S': case 'STRIKE': out += inner.trim() ? '~~' + inner + '~~' : inner; break;
-                    case 'CODE': out += '`' + child.textContent.replace(/`/g, '\\`') + '`'; break;
+                    case 'CODE': out += '`' + (el.textContent || '').replace(/`/g, '\\`') + '`'; break;
                     case 'U': out += '<u>' + inner + '</u>'; break;
                     case 'SUB': out += '<sub>' + inner + '</sub>'; break;
                     case 'SUP': out += '<sup>' + inner + '</sup>'; break;
                     case 'MARK': out += '<mark>' + inner + '</mark>'; break;
                     case 'A': {
-                        var href = (child.getAttribute('href') || '').replace(/ /g, '%20');
+                        var href = (el.getAttribute('href') || '').replace(/ /g, '%20');
                         out += href ? '[' + (inner || href) + '](' + href + ')' : inner;
                         break;
                     }
@@ -922,23 +1130,23 @@
             });
             return out;
         }
-        function listToMarkdown(list, indent) {
+        function listToMarkdown(list: Element, indent: string): string {
             var ordered = list.tagName === 'OL';
             var checklist = list.classList.contains('checklist');
             var start = parseInt(list.getAttribute('start') || '1', 10) || 1;
-            var lines = [];
-            Array.prototype.forEach.call(list.children, function (li, i) {
+            var lines: string[] = [];
+            Array.prototype.forEach.call(list.children, function (li: Element, i: number) {
                 if (li.tagName !== 'LI') return;
                 var marker = checklist
                     ? '- [' + (li.classList.contains('checked') ? 'x' : ' ') + '] '
                     : ordered ? (start + i) + '. ' : '- ';
                 // Inline content excluding nested lists.
-                var clone = li.cloneNode(true);
+                var clone = li.cloneNode(true) as Element;
                 Array.prototype.slice.call(clone.querySelectorAll(':scope > ul, :scope > ol'))
-                    .forEach(function (n) { n.remove(); });
+                    .forEach(function (n: Element) { n.remove(); });
                 var text = inlineToMarkdown(clone).replace(/^[☐☑]\s*/, '').trim();
                 lines.push(indent + marker + text);
-                Array.prototype.forEach.call(li.children, function (sub) {
+                Array.prototype.forEach.call(li.children, function (sub: Element) {
                     if (sub.tagName === 'UL' || sub.tagName === 'OL') {
                         lines.push(listToMarkdown(sub, indent + '  '));
                     }
@@ -946,33 +1154,34 @@
             });
             return lines.join('\n');
         }
-        function tableToMarkdown(table) {
-            var rows = Array.prototype.slice.call(table.querySelectorAll('tr'));
+        function tableToMarkdown(table: Element): string {
+            var rows: Element[] = Array.prototype.slice.call(table.querySelectorAll('tr'));
             if (!rows.length) return '';
-            function cells(row) {
-                return Array.prototype.map.call(row.children, function (c) {
+            function cells(row: Element): string[] {
+                return Array.prototype.map.call(row.children, function (c: Element) {
                     return inlineToMarkdown(c).trim().replace(/\|/g, '\\|').replace(/\n/g, ' ');
-                });
+                }) as string[];
             }
             var header = cells(rows[0]);
             var lines = ['| ' + header.join(' | ') + ' |',
                          '| ' + header.map(function () { return '---'; }).join(' | ') + ' |'];
-            rows.slice(1).forEach(function (row) {
+            rows.slice(1).forEach(function (row: Element) {
                 var c = cells(row);
                 while (c.length < header.length) c.push('');
                 lines.push('| ' + c.slice(0, header.length).join(' | ') + ' |');
             });
             return lines.join('\n');
         }
-        function blockToMarkdown(node) {
-            var blocks = [];
-            Array.prototype.forEach.call(node.childNodes, function (child) {
+        function blockToMarkdown(node: Node): string {
+            var blocks: string[] = [];
+            Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
                 if (child.nodeType === 3) {
-                    if (child.nodeValue.trim()) blocks.push(escapeMarkdownText(child.nodeValue.trim()));
+                    if ((child.nodeValue || '').trim()) blocks.push(escapeMarkdownText((child.nodeValue || '').trim()));
                     return;
                 }
                 if (child.nodeType !== 1) return;
-                var tag = child.tagName;
+                var el = child as Element;
+                var tag = el.tagName;
                 if (tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'H4' || tag === 'H5' || tag === 'H6') {
                     blocks.push(new Array(Number(tag[1]) + 1).join('#') + ' ' + inlineToMarkdown(child).trim());
                 } else if (tag === 'HR') {
@@ -981,14 +1190,14 @@
                     var inner = blockToMarkdown(child) || inlineToMarkdown(child).trim();
                     blocks.push(inner.split('\n').map(function (l) { return '> ' + l; }).join('\n'));
                 } else if (tag === 'PRE') {
-                    blocks.push('```\n' + child.textContent.replace(/\n$/, '') + '\n```');
+                    blocks.push('```\n' + (el.textContent || '').replace(/\n$/, '') + '\n```');
                 } else if (tag === 'UL' || tag === 'OL') {
-                    blocks.push(listToMarkdown(child, ''));
+                    blocks.push(listToMarkdown(el, ''));
                 } else if (tag === 'TABLE') {
-                    blocks.push(tableToMarkdown(child));
+                    blocks.push(tableToMarkdown(el));
                 } else if (tag === 'P' || tag === 'DIV') {
                     // A div may itself contain blocks.
-                    var hasBlock = child.querySelector('p,div,h1,h2,h3,ul,ol,table,blockquote,pre,hr');
+                    var hasBlock = el.querySelector('p,div,h1,h2,h3,ul,ol,table,blockquote,pre,hr');
                     if (hasBlock) blocks.push(blockToMarkdown(child));
                     else {
                         var t = inlineToMarkdown(child).trim();
@@ -1001,14 +1210,14 @@
             });
             return blocks.filter(function (b) { return b && b.trim(); }).join('\n\n');
         }
-        function htmlToMarkdown(html) {
+        function htmlToMarkdown(html: unknown) {
             var doc = new DOMParser().parseFromString(sanitizeHTML(html), 'text/html');
             var md = blockToMarkdown(doc.body);
             return md ? md + '\n' : '';
         }
 
         /* ---- Plain text / Markdown -> HTML ---- */
-        function textToHTML(text) {
+        function textToHTML(text: unknown) {
             return String(text == null ? '' : text).replace(/\r\n?/g, '\n')
                 .split(/\n{2,}/)
                 .filter(function (p) { return p.trim(); })
@@ -1016,19 +1225,19 @@
                     return '<p>' + escapeHTML(p.trim()).replace(/\n/g, '<br>') + '</p>';
                 }).join('');
         }
-        function inlineMarkdownToHTML(s) {
-            var codeSpans = [];
+        function inlineMarkdownToHTML(s: string): string {
+            var codeSpans: string[] = [];
             s = escapeHTML(s);
-            s = s.replace(/`([^`]+)`/g, function (m, code) {
+            s = s.replace(/`([^`]+)`/g, function (_m: string, code: string) {
                 codeSpans.push('<code>' + code + '</code>');
                 return '\u0001' + (codeSpans.length - 1) + '\u0001';
             });
-            s = s.replace(/!\[([^\]]*)\]\(((?:[^()\s]|\([^)]*\))+)\)/g, function (m, alt, src) {
+            s = s.replace(/!\[([^\]]*)\]\(((?:[^()\s]|\([^)]*\))+)\)/g, function (_m: string, alt: string, src: string) {
                 src = src.replace(/&amp;/g, '&');
                 return isSafeUrl(src, true)
                     ? '<img src="' + escapeHTML(src) + '" alt="' + alt + '">' : alt;
             });
-            s = s.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^)]*\))+)\)/g, function (m, text, href) {
+            s = s.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^)]*\))+)\)/g, function (_m: string, text: string, href: string) {
                 href = href.replace(/&amp;/g, '&');
                 return isSafeUrl(href, false)
                     ? '<a href="' + escapeHTML(href) + '">' + text + '</a>' : text;
@@ -1038,22 +1247,22 @@
                  .replace(/~~([^~]+)~~/g, '<s>$1</s>')
                  .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
                  .replace(/(^|[^A-Za-z0-9])_([^_\n]+)_/g, '$1<em>$2</em>');
-            s = s.replace(/\u0001(\d+)\u0001/g, function (m, i) { return codeSpans[Number(i)]; });
+            s = s.replace(/\u0001(\d+)\u0001/g, function (_m: string, i: string) { return codeSpans[Number(i)]; });
             return s;
         }
-        function markdownToHTML(md) {
+        function markdownToHTML(md: unknown): string {
             var lines = String(md == null ? '' : md).replace(/\r\n?/g, '\n').split('\n');
-            var out = [];
+            var out: string[] = [];
             var i = 0;
-            function isBlockStart(line) {
+            function isBlockStart(line: string) {
                 return /^(#{1,6}\s|>\s?|[-*+]\s|\d+[.)]\s|```|\s*([-*_])(\s*\2){2,}\s*$)/.test(line);
             }
             while (i < lines.length) {
                 var line = lines[i];
                 if (!line.trim()) { i++; continue; }
-                var m;
+                var m: RegExpMatchArray | null;
                 if (/^```/.test(line)) {
-                    var buf = []; i++;
+                    var buf: string[] = []; i++;
                     while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
                     i++;
                     out.push('<pre>' + escapeHTML(buf.join('\n')) + '</pre>');
@@ -1064,13 +1273,13 @@
                 } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
                     out.push('<hr>'); i++;
                 } else if (/^>\s?/.test(line)) {
-                    var quote = [];
+                    var quote: string[] = [];
                     while (i < lines.length && /^>\s?/.test(lines[i])) {
                         quote.push(lines[i].replace(/^>\s?/, '')); i++;
                     }
                     out.push('<blockquote>' + markdownToHTML(quote.join('\n')) + '</blockquote>');
                 } else if (/^\s*[-*+]\s+\[[ xX]\]\s+/.test(line)) {
-                    var items = [];
+                    var items: string[] = [];
                     while (i < lines.length && (m = lines[i].match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/))) {
                         var checked = m[1].toLowerCase() === 'x';
                         items.push('<li' + (checked ? ' class="checked"' : '') +
@@ -1081,26 +1290,26 @@
                     }
                     out.push('<ul class="checklist">' + items.join('') + '</ul>');
                 } else if (/^\s*[-*+]\s+/.test(line)) {
-                    var ul = [];
+                    var ul: string[] = [];
                     while (i < lines.length && (m = lines[i].match(/^\s*[-*+]\s+(.*)$/)) &&
                            !/^\s*[-*+]\s+\[[ xX]\]/.test(lines[i])) {
                         ul.push('<li>' + inlineMarkdownToHTML(m[1]) + '</li>'); i++;
                     }
                     out.push('<ul>' + ul.join('') + '</ul>');
                 } else if (/^\s*\d+[.)]\s+/.test(line)) {
-                    var ol = [];
+                    var ol: string[] = [];
                     while (i < lines.length && (m = lines[i].match(/^\s*\d+[.)]\s+(.*)$/))) {
                         ol.push('<li>' + inlineMarkdownToHTML(m[1]) + '</li>'); i++;
                     }
                     out.push('<ol>' + ol.join('') + '</ol>');
                 } else if (line.indexOf('|') !== -1 && i + 1 < lines.length &&
                            /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].indexOf('-') !== -1) {
-                    function splitRow(r) {
+                    function splitRow(r: string) {
                         return r.trim().replace(/^\||\|$/g, '').split('|')
                             .map(function (c) { return c.trim(); });
                     }
                     var head = splitRow(line); i += 2;
-                    var bodyRows = [];
+                    var bodyRows: string[][] = [];
                     while (i < lines.length && lines[i].indexOf('|') !== -1 && lines[i].trim()) {
                         bodyRows.push(splitRow(lines[i])); i++;
                     }
@@ -1108,12 +1317,12 @@
                         head.map(function (c) { return '<th>' + inlineMarkdownToHTML(c) + '</th>'; }).join('') +
                         '</tr></thead><tbody>' +
                         bodyRows.map(function (r) {
-                            return '<tr>' + head.map(function (_, j) {
+                            return '<tr>' + head.map(function (_cell: string, j: number) {
                                 return '<td>' + inlineMarkdownToHTML(r[j] || '') + '</td>';
                             }).join('') + '</tr>';
                         }).join('') + '</tbody></table>');
                 } else {
-                    var para = [line.trim()]; i++;
+                    var para: string[] = [line.trim()]; i++;
                     while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
                         para.push(lines[i].trim()); i++;
                     }
@@ -1129,13 +1338,13 @@
              header:{text,align}, footer:{text,align},
              differentFirstPage, firstHeader:{text,align}, firstFooter:{text,align} }
            Header/footer text may contain {page} and {pages} field tokens. */
-        var PAGE_SIZES_MM = {
+        var PAGE_SIZES_MM: Record<string, { width: number; height: number }> = {
             A4: { width: 210, height: 297 },
             A5: { width: 148, height: 210 },
             Letter: { width: 215.9, height: 279.4 },
             Legal: { width: 215.9, height: 355.6 }
         };
-        function defaultPageSetup() {
+        function defaultPageSetup(): PageSetup {
             return {
                 layout: { size: 'A4', orientation: 'portrait',
                           margins: { top: 20, bottom: 20, left: 15, right: 15 } },
@@ -1146,30 +1355,38 @@
                 firstFooter: { text: '', align: 'center' }
             };
         }
-        function pageDimensionsMm(layout) {
+        function pageDimensionsMm(layout: PageLayout) {
             var size = PAGE_SIZES_MM[layout.size] || PAGE_SIZES_MM.A4;
             return layout.orientation === 'landscape'
                 ? { width: size.height, height: size.width }
                 : { width: size.width, height: size.height };
         }
-        function normaliseHeaderFooter(value, fallback) {
-            var align = value && String(value.align || '').toLowerCase();
+        function normaliseHeaderFooter(value: unknown,
+                                       fallback: HeaderFooter): HeaderFooter {
+            var bag = (value && typeof value === 'object')
+                ? value as { align?: unknown; text?: unknown } : null;
+            var align = bag ? String(bag.align || '').toLowerCase() : '';
             if (align === 'centre') align = 'center';
             if (align !== 'left' && align !== 'center' && align !== 'right') {
                 align = fallback.align;
             }
-            var text = value && typeof value.text === 'string'
-                ? value.text.replace(/\r\n?/g, ' ').replace(/\n/g, ' ').slice(0, 500)
+            var text = bag && typeof bag.text === 'string'
+                ? bag.text.replace(/\r\n?/g, ' ').replace(/\n/g, ' ').slice(0, 500)
                 : fallback.text;
             return { text: text, align: align };
         }
         // Validate/clamp any page-setup-shaped input (file, draft, ODT import,
         // settings dialog) into a complete, safe model. Margins are clamped
         // so at least 20mm of content width/height always remains.
-        function normalisePageSetup(input) {
+        function normalisePageSetup(input: unknown): PageSetup {
             var out = defaultPageSetup();
             if (!input || typeof input !== 'object') return out;
-            var layout = input.layout && typeof input.layout === 'object' ? input.layout : {};
+            var bag = input as { layout?: unknown; header?: unknown;
+                footer?: unknown; differentFirstPage?: unknown;
+                firstHeader?: unknown; firstFooter?: unknown };
+            var layout = (bag.layout && typeof bag.layout === 'object'
+                ? bag.layout : {}) as { size?: unknown;
+                    orientation?: unknown; margins?: unknown };
             Object.keys(PAGE_SIZES_MM).forEach(function (name) {
                 if (String(layout.size || '').toLowerCase() === name.toLowerCase()) {
                     out.layout.size = name;
@@ -1179,10 +1396,13 @@
                 out.layout.orientation = layout.orientation;
             }
             var dims = pageDimensionsMm(out.layout);
-            var margins = layout.margins && typeof layout.margins === 'object'
-                ? layout.margins : {};
-            [['top', dims.height], ['bottom', dims.height],
-             ['left', dims.width], ['right', dims.width]].forEach(function (pair) {
+            var margins = (layout.margins &&
+                typeof layout.margins === 'object'
+                ? layout.margins : {}) as Record<string, unknown>;
+            var sides: [string, number][] =
+                [['top', dims.height], ['bottom', dims.height],
+                 ['left', dims.width], ['right', dims.width]];
+            sides.forEach(function (pair) {
                 var value = Number(margins[pair[0]]);
                 if (isFinite(value)) {
                     var max = Math.max(0, pair[1] / 2 - 10);
@@ -1190,18 +1410,18 @@
                         Math.round(Math.min(max, Math.max(0, value)) * 10) / 10;
                 }
             });
-            out.header = normaliseHeaderFooter(input.header, out.header);
-            out.footer = normaliseHeaderFooter(input.footer, out.footer);
-            out.differentFirstPage = input.differentFirstPage === true;
-            out.firstHeader = normaliseHeaderFooter(input.firstHeader, out.firstHeader);
-            out.firstFooter = normaliseHeaderFooter(input.firstFooter, out.firstFooter);
+            out.header = normaliseHeaderFooter(bag.header, out.header);
+            out.footer = normaliseHeaderFooter(bag.footer, out.footer);
+            out.differentFirstPage = bag.differentFirstPage === true;
+            out.firstHeader = normaliseHeaderFooter(bag.firstHeader, out.firstHeader);
+            out.firstFooter = normaliseHeaderFooter(bag.firstFooter, out.firstFooter);
             return out;
         }
         // CSS content value for a header/footer: quoted text interleaved with
         // counter(page) / counter(pages) for the {page} / {pages} tokens.
-        function headerFooterCssContent(text) {
+        function headerFooterCssContent(text: unknown) {
             var parts = String(text || '').split(/(\{page\}|\{pages\})/);
-            var out = [];
+            var out: string[] = [];
             parts.forEach(function (part) {
                 if (part === '{page}') out.push('counter(page)');
                 else if (part === '{pages}') out.push('counter(pages)');
@@ -1216,15 +1436,17 @@
         // margin boxes. Browsers without margin-box support (older Firefox/
         // Safari) still get the size and margins; the header/footer text is
         // then left to the browser's own print header/footer.
-        function printCssForPageSetup(input) {
+        function printCssForPageSetup(input: unknown) {
             var setup = normalisePageSetup(input);
             var dims = pageDimensionsMm(setup.layout);
             var m = setup.layout.margins;
-            function boxes(header, footer, overrideAll) {
-                var map = { 'top-left': 'none', 'top-center': 'none', 'top-right': 'none',
-                            'bottom-left': 'none', 'bottom-center': 'none',
-                            'bottom-right': 'none' };
-                var used = {};
+            function boxes(header: HeaderFooter, footer: HeaderFooter,
+                           overrideAll: boolean) {
+                var map: Record<string, string> =
+                    { 'top-left': 'none', 'top-center': 'none', 'top-right': 'none',
+                      'bottom-left': 'none', 'bottom-center': 'none',
+                      'bottom-right': 'none' };
+                var used: Record<string, boolean> = {};
                 if (header.text.trim()) {
                     map['top-' + header.align] = headerFooterCssContent(header.text);
                     used['top-' + header.align] = true;
@@ -1260,13 +1482,17 @@
         // document's header/footer/entries never leak into an import.
         // A .bib file is flagged bibTeXOnly: its entries merge into the
         // current document instead of replacing it.
-        function parseDocumentFile(filename, text) {
+        function parseDocumentFile(filename: unknown, text: string): LoadedDocument {
             var ext = (String(filename).split('.').pop() || '').toLowerCase();
             if (ext === 'jdoc' || ext === 'json') {
-                var data = JSON.parse(text); // throws on invalid JSON
-                if (!data || typeof data !== 'object' || typeof data.content !== 'string') {
+                var parsed: unknown = JSON.parse(text); // throws on invalid JSON
+                if (!parsed || typeof parsed !== 'object' ||
+                    typeof (parsed as { content?: unknown }).content !== 'string') {
                     throw new Error('Document file has no string "content" field');
                 }
+                var data = parsed as { content: string; format?: unknown;
+                    version?: unknown; bibliography?: unknown;
+                    pageSetup?: unknown };
                 // .jdoc files carry a format marker; legacy .json saves have
                 // none (version was the string '1.0'). Reject other formats.
                 // v1 has no pageSetup; v2 adds layout/header/footer;
@@ -1314,7 +1540,7 @@
             throw new Error('Unsupported file type: .' + ext);
         }
         // Back-compat wrapper: sanitised HTML only.
-        function parseLoadedDocument(filename, text) {
+        function parseLoadedDocument(filename: unknown, text: string) {
             return parseDocumentFile(filename, text).html;
         }
 
@@ -1335,24 +1561,24 @@
            in LenaOS's browser and under Node for tests
            (tests/pdf_export.py extracts this marked section). */
         /*PDF-EXPORT-BEGIN*/
-        var PDF_PAGE_MM = { A4: [210, 297], A5: [148, 210],
+        var PDF_PAGE_MM: Record<string, number[]> = { A4: [210, 297], A5: [148, 210],
                             Letter: [215.9, 279.4], Legal: [215.9, 355.6] };
         // Times advance widths (1/1000 em), ASCII 32..126, for
         // regular/bold/italic/bold-italic. Liberation Serif metrics
         // (metric-compatible with Times) extracted 15 Dec 2026.
-        var PDF_WIDTHS = {
+        var PDF_WIDTHS: Record<string, number[]> = {
             r: [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444, 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500, 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541], b: [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500, 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520], i: [250, 333, 420, 500, 500, 833, 778, 214, 333, 333, 500, 675, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 675, 675, 675, 500, 920, 611, 611, 667, 722, 611, 611, 722, 722, 333, 444, 667, 556, 833, 667, 722, 611, 722, 611, 500, 556, 722, 611, 833, 611, 556, 556, 389, 278, 389, 422, 500, 333, 500, 500, 444, 500, 444, 278, 500, 500, 278, 278, 444, 278, 722, 500, 500, 500, 500, 389, 389, 278, 500, 444, 667, 444, 444, 389, 400, 275, 400, 541], bi: [250, 389, 555, 500, 500, 833, 778, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 832, 667, 667, 667, 722, 667, 667, 722, 778, 389, 500, 667, 611, 889, 722, 722, 611, 722, 667, 556, 611, 722, 667, 889, 667, 611, 611, 333, 278, 333, 570, 500, 333, 500, 500, 444, 500, 444, 333, 500, 556, 278, 278, 500, 278, 778, 556, 500, 500, 500, 389, 389, 278, 556, 444, 667, 500, 444, 389, 348, 220, 348, 570]
         };
-        var PDF_WIDTHS_X = {
+        var PDF_WIDTHS_X: Record<string, Record<number, number>> = {
             r: {160: 250, 163: 500, 169: 760, 174: 760, 176: 400, 183: 333, 215: 564, 223: 500, 224: 444, 225: 444, 226: 444, 228: 444, 231: 444, 232: 444, 233: 444, 234: 444, 241: 500, 246: 500, 247: 549, 252: 500, 8211: 500, 8212: 1000, 8216: 333, 8217: 333, 8220: 444, 8221: 444, 8226: 350, 8230: 1000, 8364: 500}, b: {160: 250, 163: 500, 169: 747, 174: 747, 176: 400, 183: 333, 215: 570, 223: 556, 224: 500, 225: 500, 226: 500, 228: 500, 231: 444, 232: 444, 233: 444, 234: 444, 241: 556, 246: 500, 247: 549, 252: 556, 8211: 500, 8212: 1000, 8216: 333, 8217: 333, 8220: 500, 8221: 500, 8226: 350, 8230: 1000, 8364: 500}, i: {160: 250, 163: 500, 169: 760, 174: 760, 176: 400, 183: 250, 215: 675, 223: 500, 224: 500, 225: 500, 226: 500, 228: 500, 231: 444, 232: 444, 233: 444, 234: 444, 241: 500, 246: 500, 247: 549, 252: 500, 8211: 500, 8212: 889, 8216: 333, 8217: 333, 8220: 556, 8221: 556, 8226: 350, 8230: 889, 8364: 500}, bi: {160: 250, 163: 500, 169: 747, 174: 747, 176: 400, 183: 250, 215: 570, 223: 500, 224: 500, 225: 500, 226: 500, 228: 500, 231: 444, 232: 444, 233: 444, 234: 444, 241: 556, 246: 500, 247: 549, 252: 556, 8211: 500, 8212: 1000, 8216: 333, 8217: 333, 8220: 500, 8221: 500, 8226: 350, 8230: 1000, 8364: 500}
         };
-        var PDF_WINANSI = { 8364: 0x80, 8218: 0x82, 402: 0x83, 8222: 0x84,
+        var PDF_WINANSI: Record<number, number> = { 8364: 0x80, 8218: 0x82, 402: 0x83, 8222: 0x84,
             8230: 0x85, 8224: 0x86, 8225: 0x87, 710: 0x88, 8240: 0x89,
             352: 0x8A, 8249: 0x8B, 338: 0x8C, 381: 0x8E, 8216: 0x91,
             8217: 0x92, 8220: 0x93, 8221: 0x94, 8226: 0x95, 8211: 0x96,
             8212: 0x97, 732: 0x98, 8482: 0x99, 353: 0x9A, 8250: 0x9B,
             339: 0x9C, 382: 0x9E, 376: 0x9F };
-        var PDF_TRANSLIT = { 0x2500: '-', 0x2502: '|', 0x251C: '+',
+        var PDF_TRANSLIT: Record<number, string> = { 0x2500: '-', 0x2502: '|', 0x251C: '+',
             0x2524: '+', 0x250C: '+', 0x2510: '+', 0x2514: '+', 0x2518: '+',
             0x252C: '+', 0x2534: '+', 0x253C: '+', 0x2550: '=', 0x2551: '|',
             0x2192: '->', 0x2190: '<-', 0x2194: '<->', 0x21D2: '=>',
@@ -1360,7 +1586,7 @@
             0x2713: '[x]', 0x2714: '[x]', 0x2717: '[ ]', 0x2610: '[ ]',
             0x2611: '[x]', 0x00D7: '\u00d7', 0x2212: '-', 0x2010: '-',
             0x2011: '-', 0x00AD: '', 0x200B: '', 0xFEFF: '' };
-        function pdfCleanText(text) {
+        function pdfCleanText(text: string) {
             var out = '';
             for (var i = 0; i < text.length; i++) {
                 var cp = text.charCodeAt(i);
@@ -1382,12 +1608,12 @@
             }
             return out;
         }
-        function pdfFontKey(fmt) {
+        function pdfFontKey(fmt: PdfFmt): string {
             if (fmt.code) return fmt.bold ? 'cb' : 'c';
             return fmt.bold ? (fmt.italic ? 'bi' : 'b')
                             : (fmt.italic ? 'i' : 'r');
         }
-        function pdfTextWidth(text, fmt, size) {
+        function pdfTextWidth(text: string, fmt: PdfFmt, size: number) {
             var key = pdfFontKey(fmt);
             if (key === 'c' || key === 'cb') return text.length * 0.6 * size;
             var table = PDF_WIDTHS[key], extra = PDF_WIDTHS_X[key], w = 0;
@@ -1398,7 +1624,7 @@
             }
             return w * size / 1000;
         }
-        function pdfEscapeString(text) {
+        function pdfEscapeString(text: string) {
             var out = '';
             for (var i = 0; i < text.length; i++) {
                 var cp = text.charCodeAt(i);
@@ -1415,7 +1641,7 @@
             return out;
         }
         /* -- tiny HTML parser for the editor's subset -- */
-        var PDF_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"',
+        var PDF_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"',
             apos: "'", nbsp: '\u00a0', mdash: '\u2014', ndash: '\u2013',
             hellip: '\u2026', lsquo: '\u2018', rsquo: '\u2019',
             ldquo: '\u201c', rdquo: '\u201d', bull: '\u2022',
@@ -1423,9 +1649,9 @@
             deg: '\u00b0', times: '\u00d7', divide: '\u00f7',
             pound: '\u00a3', euro: '\u20ac', laquo: '\u00ab',
             raquo: '\u00bb', eacute: '\u00e9', egrave: '\u00e8' };
-        function pdfDecodeEntities(text) {
+        function pdfDecodeEntities(text: unknown) {
             return String(text).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g,
-                function (whole, body) {
+                function (whole: string, body: string) {
                     if (body[0] === '#') {
                         var cp = body[1] === 'x' || body[1] === 'X'
                             ? parseInt(body.slice(2), 16)
@@ -1437,18 +1663,19 @@
                         ? PDF_ENTITIES[body] : whole;
                 });
         }
-        function pdfParseHtml(html) {
-            var root = { tag: '#root', attrs: {}, children: [] };
-            var stack = [root];
-            var voidTags = { img: 1, br: 1, hr: 1, meta: 1, link: 1,
-                             input: 1, col: 1 };
+        function pdfParseHtml(html: unknown): PdfNode {
+            var root: PdfNode = { tag: '#root', attrs: {}, children: [] };
+            var stack: PdfNode[] = [root];
+            var voidTags: Record<string, number> =
+                { img: 1, br: 1, hr: 1, meta: 1, link: 1, input: 1, col: 1 };
             var re = /<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+/g;
-            var m;
+            var m: RegExpExecArray | null;
             while ((m = re.exec(String(html || ''))) !== null) {
                 var tok = m[0];
                 if (tok[0] !== '<') {
                     stack[stack.length - 1].children.push(
-                        { tag: '#text', text: pdfDecodeEntities(tok) });
+                        { tag: '#text', text: pdfDecodeEntities(tok),
+                          attrs: {}, children: [] });
                     continue;
                 }
                 if (tok[1] === '!') continue;
@@ -1463,9 +1690,9 @@
                 var open = /^<\s*([a-zA-Z0-9]+)([\s\S]*?)\/?>$/.exec(tok);
                 if (!open) continue;
                 var tag = open[1].toLowerCase();
-                var attrs = {};
+                var attrs: Record<string, string> = {};
                 var attrRe = /([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
-                var am;
+                var am: RegExpExecArray | null;
                 while ((am = attrRe.exec(open[2])) !== null) {
                     attrs[am[1].toLowerCase()] = pdfDecodeEntities(
                         am[2] !== undefined ? am[2]
@@ -1488,14 +1715,14 @@
                         stack.pop();
                     }
                 }
-                var node = { tag: tag, attrs: attrs, children: [] };
+                var node: PdfNode = { tag: tag, attrs: attrs, children: [] };
                 stack[stack.length - 1].children.push(node);
                 if (!voidTags[tag] && !/\/>$/.test(tok)) stack.push(node);
             }
             return root;
         }
-        function pdfParseStyle(style) {
-            var out = {};
+        function pdfParseStyle(style: string | undefined): Record<string, string> {
+            var out: Record<string, string> = {};
             String(style || '').split(';').forEach(function (decl) {
                 var at = decl.indexOf(':');
                 if (at > 0) {
@@ -1505,7 +1732,7 @@
             });
             return out;
         }
-        function pdfStyleSize(style, fallback) {
+        function pdfStyleSize(style: Record<string, string>, fallback: number) {
             var v = style['font-size'];
             if (!v) return fallback;
             var n = parseFloat(v);
@@ -1515,7 +1742,7 @@
             else if (/%$/.test(v)) n = fallback * n / 100;
             return Math.min(72, Math.max(6, n));
         }
-        function pdfStyleColor(style) {
+        function pdfStyleColor(style: Record<string, string>): number[] | null {
             var v = style.color;
             if (!v) return null;
             var m = /^#([0-9a-f]{6})$/.exec(v) || /^#([0-9a-f]{3})$/.exec(v);
@@ -1531,13 +1758,13 @@
             return null;
         }
         /* -- flatten the tree into layout blocks -- */
-        function pdfBase64Decode(text) {
-            var table = {};
+        function pdfBase64Decode(text: string) {
+            var table: Record<string, number> = {};
             var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' +
                         'abcdefghijklmnopqrstuvwxyz0123456789+/';
             for (var i = 0; i < chars.length; i++) table[chars[i]] = i;
             var clean = String(text).replace(/[^A-Za-z0-9+/=]/g, '');
-            var bytes = [];
+            var bytes: number[] = [];
             for (var j = 0; j < clean.length; j += 4) {
                 var a = table[clean[j]], b = table[clean[j + 1]];
                 var c = clean[j + 2] === '=' ? 0 : table[clean[j + 2]];
@@ -1555,7 +1782,7 @@
         }
         // Image XObject description, or null (placeholder) when the
         // encoding cannot be embedded without a decoder.
-        function pdfImageInfo(src) {
+        function pdfImageInfo(src: string | undefined): PdfImageInfo | null {
             var m = /^data:image\/(png|jpe?g);base64,([\s\S]+)$/i
                 .exec(String(src || ''));
             if (!m) return null;
@@ -1589,7 +1816,7 @@
                 return null;
             }
             var width = 0, height = 0, depth = 0, colour = -1, interlace = 1;
-            var idat = [], pos = 8;
+            var idat: Uint8Array[] = [], pos = 8;
             while (pos + 12 <= data.length) {
                 var len = (data[pos] << 24 | data[pos + 1] << 16 |
                            data[pos + 2] << 8 | data[pos + 3]) >>> 0;
@@ -1620,17 +1847,18 @@
                          colours + ' /BitsPerComponent 8 /Columns ' +
                          width + ' >>' };
         }
-        function pdfFlatten(root) {
-            var blocks = [];
-            var HEADINGS = { h1: 22, h2: 16, h3: 13.5, h4: 12, h5: 11, h6: 10.5 };
-            function inlineRuns(node, fmt, runs) {
+        function pdfFlatten(root: PdfNode): PdfBlock[] {
+            var blocks: PdfBlock[] = [];
+            var HEADINGS: Record<string, number> =
+                { h1: 22, h2: 16, h3: 13.5, h4: 12, h5: 11, h6: 10.5 };
+            function inlineRuns(node: PdfNode, fmt: PdfFmt, runs: PdfRun[]): PdfRun[] {
                 node.children.forEach(function (child) {
                     if (child.tag === '#text') {
-                        runs.push({ text: pdfCleanText(child.text), fmt: fmt });
+                        runs.push({ text: pdfCleanText(child.text || ''), fmt: fmt });
                         return;
                     }
                     var style = pdfParseStyle(child.attrs.style);
-                    var next = { bold: fmt.bold, italic: fmt.italic,
+                    var next: PdfFmt = { bold: fmt.bold, italic: fmt.italic,
                                  code: fmt.code, underline: fmt.underline,
                                  strike: fmt.strike, size: fmt.size,
                                  color: fmt.color, leading: fmt.leading };
@@ -1664,10 +1892,13 @@
                 });
                 return runs;
             }
-            function runsText(runs) {
+            function runsText(runs: PdfRun[]) {
                 return runs.map(function (r) { return r.text || ''; }).join('');
             }
-            function emitPara(node, fmt, opts) {
+            function emitPara(node: PdfNode, fmt: PdfFmt,
+                              opts?: { align?: string; indent?: number;
+                                  bullet?: string; spaceBefore?: number;
+                                  spaceAfter?: number; keepNext?: boolean }) {
                 opts = opts || {};
                 var runs = inlineRuns(node, fmt, []);
                 // An image alone (or among images) is its own block.
@@ -1675,19 +1906,19 @@
                 if (images.length &&
                     !runsText(runs).trim()) {
                     images.forEach(function (r) {
-                        blocks.push({ type: 'image', node: r.img });
+                        if (r.img) blocks.push({ type: 'image', node: r.img });
                     });
                     return;
                 }
                 runs = runs.filter(function (r) { return !r.img; });
                 images.forEach(function (r) {
-                    blocks.push({ type: 'image', node: r.img });
+                    if (r.img) blocks.push({ type: 'image', node: r.img });
                 });
                 if (!runsText(runs).trim() &&
                     !runs.some(function (r) { return r.br; })) return;
                 var style = pdfParseStyle(node.attrs.style);
                 blocks.push({ type: 'para', runs: runs,
-                    size: fmt.size, leading: fmt.leading,
+                    size: fmt.size, leading: fmt.leading || 1.45,
                     align: opts.align || style['text-align'] || 'left',
                     indent: opts.indent || 0, bullet: opts.bullet || '',
                     spaceBefore: opts.spaceBefore || 0,
@@ -1695,8 +1926,8 @@
                         ? opts.spaceAfter : fmt.size * 0.55,
                     keepNext: !!opts.keepNext });
             }
-            function walk(node, fmt, indent) {
-                var inline = { tag: '#inline', attrs: {}, children: [] };
+            function walk(node: PdfNode, fmt: PdfFmt, indent: number) {
+                var inline: PdfNode = { tag: '#inline', attrs: {}, children: [] };
                 function flush() {
                     if (inline.children.length) {
                         emitPara(inline, fmt, { indent: indent });
@@ -1709,7 +1940,7 @@
                         return;
                     }
                     var style = pdfParseStyle(child.attrs.style);
-                    var next = { bold: fmt.bold, italic: fmt.italic,
+                    var next: PdfFmt = { bold: fmt.bold, italic: fmt.italic,
                                  code: fmt.code, underline: fmt.underline,
                                  strike: fmt.strike, color: fmt.color,
                                  size: pdfStyleSize(style, fmt.size),
@@ -1723,7 +1954,7 @@
                     if (colour) next.color = colour;
                     if (HEADINGS[child.tag]) {
                         flush();
-                        var hfmt = { bold: true, italic: next.italic,
+                        var hfmt: PdfFmt = { bold: true, italic: next.italic,
                             code: false, underline: false, strike: false,
                             color: next.color,
                             size: pdfStyleSize(style, HEADINGS[child.tag]),
@@ -1738,9 +1969,9 @@
                     } else if (child.tag === 'pre') {
                         flush();
                         var text = '';
-                        (function collect(n) {
+                        (function collect(n: PdfNode) {
                             n.children.forEach(function (c) {
-                                if (c.tag === '#text') text += c.text;
+                                if (c.tag === '#text') text += c.text || '';
                                 else if (c.tag === 'br') text += '\n';
                                 else collect(c);
                             });
@@ -1771,20 +2002,20 @@
                             var sublists = li.children.filter(function (c) {
                                 return c.tag === 'ul' || c.tag === 'ol';
                             });
-                            var own = { tag: 'li', attrs: li.attrs,
+                            var own: PdfNode = { tag: 'li', attrs: li.attrs,
                                 children: li.children.filter(function (c) {
                                     return c.tag !== 'ul' && c.tag !== 'ol';
                                 }) };
                             emitPara(own, next, { indent: indent + 18,
                                 bullet: bullet, spaceAfter: next.size * 0.3 });
                             sublists.forEach(function (sub) {
-                                walk({ children: [sub] }, next, indent + 18);
+                                walk({ tag: '#root', attrs: {}, children: [sub] }, next, indent + 18);
                             });
                         });
                     } else if (child.tag === 'table') {
                         flush();
-                        var rows = [];
-                        (function collectRows(n, inHead) {
+                        var rows: PdfTableRow[] = [];
+                        (function collectRows(n: PdfNode, inHead: boolean) {
                             n.children.forEach(function (c) {
                                 if (c.tag === 'tr') {
                                     var cells = c.children.filter(function (x) {
@@ -1843,8 +2074,10 @@
             return blocks;
         }
         /* Wrap runs into lines of positioned segments. */
-        function pdfWrapRuns(runs, width, baseSize) {
-            var words = []; // {text, fmt, spaceBefore}
+        function pdfWrapRuns(runs: PdfRun[], width: number,
+                             baseSize: number): PdfLine[] {
+            var words: { text?: string; br?: boolean; fmt: PdfFmt;
+                         trailingSpace?: boolean }[] = [];
             runs.forEach(function (run) {
                 if (run.br) { words.push({ br: true, fmt: run.fmt }); return; }
                 var parts = String(run.text || '').split(/(\s+)/);
@@ -1859,8 +2092,8 @@
                     }
                 });
             });
-            var lines = [], line = [], lineWidth = 0;
-            function spaceWidth(fmt) {
+            var lines: PdfLine[] = [], line: PdfLineItem[] = [], lineWidth = 0;
+            function spaceWidth(fmt: PdfFmt) {
                 return pdfTextWidth(' ', fmt, fmt.size || baseSize);
             }
             function pushLine() {
@@ -1870,14 +2103,15 @@
             words.forEach(function (word) {
                 if (word.br) { pushLine(); return; }
                 var size = word.fmt.size || baseSize;
-                var w = pdfTextWidth(word.text, word.fmt, size);
+                var wordText = word.text || '';
+                var w = pdfTextWidth(wordText, word.fmt, size);
                 var gap = line.length ? spaceWidth(word.fmt) : 0;
                 if (line.length && lineWidth + gap + w > width) {
                     pushLine(); gap = 0;
                 }
                 if (w > width) {
                     // Split an over-long word by characters.
-                    var rest = word.text;
+                    var rest = wordText;
                     while (rest) {
                         var room = width - lineWidth - gap;
                         var take = 0, tw = 0;
@@ -1896,14 +2130,14 @@
                     }
                     return;
                 }
-                line.push({ text: word.text, fmt: word.fmt, gap: gap, width: w });
+                line.push({ text: wordText, fmt: word.fmt, gap: gap, width: w });
                 lineWidth += gap + w;
             });
             if (line.length || !lines.length) pushLine();
             return lines;
         }
-        function pdfNormaliseSetup(input) {
-            var out = { size: 'A4', orientation: 'portrait',
+        function pdfNormaliseSetup(input: unknown): PdfSetup {
+            var out: PdfSetup = { size: 'A4', orientation: 'portrait',
                         margins: { top: 20, bottom: 20, left: 15, right: 15 },
                         header: { text: '', align: 'center' },
                         footer: { text: 'Page {page} of {pages}', align: 'center' },
@@ -1911,39 +2145,47 @@
                         firstHeader: { text: '', align: 'center' },
                         firstFooter: { text: '', align: 'center' } };
             if (!input || typeof input !== 'object') return out;
-            var layout = input.layout || {};
+            var bag = input as { layout?: unknown; header?: unknown;
+                footer?: unknown; differentFirstPage?: unknown;
+                firstHeader?: unknown; firstFooter?: unknown };
+            var layout = (bag.layout && typeof bag.layout === 'object'
+                ? bag.layout : {}) as { size?: unknown;
+                    orientation?: unknown; margins?: unknown };
             Object.keys(PDF_PAGE_MM).forEach(function (name) {
                 if (String(layout.size || '').toLowerCase() ===
                     name.toLowerCase()) out.size = name;
             });
             if (layout.orientation === 'landscape') out.orientation = 'landscape';
-            var margins = layout.margins || {};
+            var margins = (layout.margins && typeof layout.margins === 'object'
+                ? layout.margins : {}) as Record<string, unknown>;
             ['top', 'bottom', 'left', 'right'].forEach(function (side) {
                 var v = Number(margins[side]);
                 if (isFinite(v)) out.margins[side] = Math.min(60, Math.max(5, v));
             });
-            function hf(value, fallback) {
-                if (!value || typeof value.text !== 'string') return fallback;
-                var align = String(value.align || '').toLowerCase();
+            function hf(value: unknown, fallback: HeaderFooter): HeaderFooter {
+                var v = (value && typeof value === 'object')
+                    ? value as { text?: unknown; align?: unknown } : null;
+                if (!v || typeof v.text !== 'string') return fallback;
+                var align = String(v.align || '').toLowerCase();
                 if (align === 'centre') align = 'center';
-                return { text: value.text.slice(0, 500),
+                return { text: v.text.slice(0, 500),
                          align: /^(left|center|right)$/.test(align)
                              ? align : fallback.align };
             }
-            out.header = hf(input.header, out.header);
-            out.footer = hf(input.footer, out.footer);
-            out.differentFirstPage = input.differentFirstPage === true;
-            out.firstHeader = hf(input.firstHeader, out.firstHeader);
-            out.firstFooter = hf(input.firstFooter, out.firstFooter);
+            out.header = hf(bag.header, out.header);
+            out.footer = hf(bag.footer, out.footer);
+            out.differentFirstPage = bag.differentFirstPage === true;
+            out.firstHeader = hf(bag.firstHeader, out.firstHeader);
+            out.firstFooter = hf(bag.firstFooter, out.firstFooter);
             return out;
         }
-        var PDF_FONT_NAMES = { r: 'F1', b: 'F2', i: 'F3', bi: 'F4',
+        var PDF_FONT_NAMES: Record<string, string> = { r: 'F1', b: 'F2', i: 'F3', bi: 'F4',
                                c: 'F5', cb: 'F6' };
-        function pdfNum(n) {
+        function pdfNum(n: number) {
             return String(Math.round(n * 100) / 100);
         }
         /* Layout blocks into pages of content-stream operators. */
-        function pdfLayout(blocks, setup) {
+        function pdfLayout(blocks: PdfBlock[], setup: PdfSetup): PdfLayoutResult {
             var dims = PDF_PAGE_MM[setup.size];
             var pageWmm = setup.orientation === 'landscape' ? dims[1] : dims[0];
             var pageHmm = setup.orientation === 'landscape' ? dims[0] : dims[1];
@@ -1954,14 +2196,15 @@
             var top = setup.margins.top * mm;
             var bottom = pageH - setup.margins.bottom * mm;
             var contentW = right - left;
-            var pages = [[]], images = [];
+            var pages: string[][] = [[]], images: PdfImageInfo[] = [];
             var y = top; // cursor, points from the top of the page
             function ops() { return pages[pages.length - 1]; }
             function newPage() { pages.push([]); y = top; }
-            function ensure(height) {
+            function ensure(height: number) {
                 if (y > top && y + height > bottom) newPage();
             }
-            function textOp(x, baselineFromTop, segments) {
+            function textOp(x: number, baselineFromTop: number,
+                        segments: Omit<PdfSegment, 'x'>[]) {
                 var out = '';
                 segments.forEach(function (seg) {
                     var colour = seg.fmt.color
@@ -1984,15 +2227,15 @@
                 });
                 ops().push(out);
             }
-            function drawLine(line, x, width, align, baselineFromTop) {
+            function drawLine(line: PdfLine, x: number, width: number, align: string, baselineFromTop: number) {
                 var startX = x;
                 if (align === 'center') startX = x + (width - line.width) / 2;
                 else if (align === 'right') startX = x + width - line.width;
                 // Merge adjacent same-format words (with their space)
                 // into one Tj so text extraction sees whole runs.
-                var segments = [], cursor = startX;
+                var segments: PdfSegment[] = [], cursor = startX;
                 line.items.forEach(function (item, index) {
-                    var fmt = { bold: item.fmt.bold, italic: item.fmt.italic,
+                    var fmt: PdfFmt = { bold: item.fmt.bold, italic: item.fmt.italic,
                                 code: item.fmt.code,
                                 underline: item.fmt.underline,
                                 strike: item.fmt.strike,
@@ -2019,10 +2262,10 @@
                     }
                 });
                 segments.forEach(function (seg) {
-                    textOp(seg.x, baselineFromTop, [seg]);
+                    textOp(seg.x || 0, baselineFromTop, [seg]);
                 });
             }
-            function layoutPara(block) {
+            function layoutPara(block: PdfParaBlock) {
                 var x = left + block.indent + (block.bullet ? 24 : 0);
                 var width = contentW - block.indent - (block.bullet ? 24 : 0);
                 var lines = pdfWrapRuns(block.runs, width, block.size);
@@ -2048,7 +2291,7 @@
                 });
                 y += block.spaceAfter || 0;
             }
-            function layoutPre(block) {
+            function layoutPre(block: { type: 'pre'; lines: string[]; indent: number }) {
                 var longest = block.lines.reduce(function (n, l) {
                     return Math.max(n, l.length);
                 }, 1);
@@ -2075,7 +2318,7 @@
                 });
                 y += 6;
             }
-            function layoutImage(block) {
+            function layoutImage(block: { type: 'image'; node: PdfNode }) {
                 var info = pdfImageInfo(block.node.attrs.src);
                 var alt = pdfCleanText(block.node.attrs.alt || 'Image');
                 if (!info) {
@@ -2109,7 +2352,7 @@
                     ' cm /Im' + index + ' Do Q\n');
                 y += h + 8;
             }
-            function layoutTable(block) {
+            function layoutTable(block: { type: 'table'; rows: PdfTableRow[]; indent: number }) {
                 var cols = block.rows.reduce(function (n, row) {
                     return Math.max(n, row.cells.reduce(function (m, c) {
                         return m + c.colspan;
@@ -2117,7 +2360,7 @@
                 }, 1);
                 var width = contentW - block.indent;
                 // Column widths by longest cell content, bounded.
-                var weights = [];
+                var weights: number[] = [];
                 for (var i = 0; i < cols; i++) weights.push(1);
                 block.rows.forEach(function (row) {
                     var col = 0;
@@ -2142,7 +2385,7 @@
                 var headerRows = block.rows.filter(function (r) {
                     return r.header;
                 });
-                function rowHeight(row) {
+                function rowHeight(row: PdfTableRow) {
                     var maxLines = 1;
                     var col = 0;
                     row.cells.forEach(function (cell) {
@@ -2154,7 +2397,7 @@
                     });
                     return maxLines * 13.5 + 7;
                 }
-                function drawRow(row, height) {
+                function drawRow(row: PdfTableRow, height: number) {
                     var x = left + block.indent;
                     var col = 0;
                     row.cells.forEach(function (cell) {
@@ -2170,7 +2413,7 @@
                         ops().push('0.55 g 0.6 w ' + pdfNum(x) + ' ' +
                             pdfNum(ry) + ' ' + pdfNum(w) + ' ' +
                             pdfNum(height) + ' re S\n0 g\n');
-                        cell._lines.forEach(function (line, li) {
+                        (cell._lines || []).forEach(function (line, li) {
                             drawLine(line, x + 5, w - 10, 'left',
                                      y + 13 + li * 13.5);
                         });
@@ -2211,17 +2454,18 @@
             // Headers/footers last, when the page count is known.
             pages.forEach(function (pageOps, index) {
                 var first = index === 0 && setup.differentFirstPage;
-                [['header', first ? setup.firstHeader : setup.header,
-                  Math.max(24, top - 16)],
-                 ['footer', first ? setup.firstFooter : setup.footer,
-                  pageH - Math.max(24, setup.margins.bottom * mm - 16)]]
-                .forEach(function (pair) {
+                var hfPairs: [string, HeaderFooter, number][] =
+                    [['header', first ? setup.firstHeader : setup.header,
+                      Math.max(24, top - 16)],
+                     ['footer', first ? setup.firstFooter : setup.footer,
+                      pageH - Math.max(24, setup.margins.bottom * mm - 16)]];
+                hfPairs.forEach(function (pair) {
                     var hf = pair[1];
                     if (!hf.text.trim()) return;
                     var text = pdfCleanText(hf.text
                         .replace(/\{page\}/g, String(index + 1))
                         .replace(/\{pages\}/g, String(pages.length)));
-                    var fmt = { bold: false, italic: false, code: false,
+                    var fmt: PdfFmt = { bold: false, italic: false, code: false,
                                 size: 9, color: [0.27, 0.27, 0.27] };
                     var w = pdfTextWidth(text, fmt, 9);
                     var x = hf.align === 'left' ? left
@@ -2239,13 +2483,13 @@
         }
         /* Assemble the PDF file (xref table, no compression of the
            text streams; images keep their own compression). */
-        function pdfAssemble(layout, title) {
-            var objects = []; // Uint8Array or latin1 string per object
-            function addObject(body) {
+        function pdfAssemble(layout: PdfLayoutResult, title: string) {
+            var objects: (string | Uint8Array | null)[] = [];
+            function addObject(body: string | Uint8Array | null) {
                 objects.push(body);
                 return objects.length; // 1-based object number
             }
-            function streamObject(dict, bytes) {
+            function streamObject(dict: string, bytes: Uint8Array) {
                 var head = '<< ' + dict + ' /Length ' + bytes.length +
                            ' >>\nstream\n';
                 var tail = '\nendstream';
@@ -2261,10 +2505,12 @@
                 }
                 return addObject(out);
             }
-            var fontIds = {};
-            [['r', 'Times-Roman'], ['b', 'Times-Bold'],
-             ['i', 'Times-Italic'], ['bi', 'Times-BoldItalic'],
-             ['c', 'Courier'], ['cb', 'Courier-Bold']].forEach(function (f) {
+            var fontIds: Record<string, number> = {};
+            var fontDefs: [string, string][] =
+                [['r', 'Times-Roman'], ['b', 'Times-Bold'],
+                 ['i', 'Times-Italic'], ['bi', 'Times-BoldItalic'],
+                 ['c', 'Courier'], ['cb', 'Courier-Bold']];
+            fontDefs.forEach(function (f) {
                 fontIds[f[0]] = addObject('<< /Type /Font /Subtype /Type1 ' +
                     '/BaseFont /' + f[1] + ' /Encoding /WinAnsiEncoding >>');
             });
@@ -2305,7 +2551,7 @@
             var catalogId = addObject('<< /Type /Catalog /Pages ' +
                                       pagesId + ' 0 R >>');
             var now = new Date();
-            function pad(n) { return ('0' + n).slice(-2); }
+            function pad(n: number) { return ('0' + n).slice(-2); }
             var stamp = 'D:' + now.getFullYear() + pad(now.getMonth() + 1) +
                 pad(now.getDate()) + pad(now.getHours()) +
                 pad(now.getMinutes()) + pad(now.getSeconds());
@@ -2314,9 +2560,9 @@
                 ') /Producer (LenaOS Writer native PDF exporter) ' +
                 '/Creator (LenaOS Writer) /CreationDate (' + stamp +
                 ') /ModDate (' + stamp + ') >>');
-            var chunks = [], offsets = [0], length = 0;
-            function push(bytes) { chunks.push(bytes); length += bytes.length; }
-            function pushText(text) {
+            var chunks: Uint8Array[] = [], offsets: number[] = [0], length = 0;
+            function push(bytes: Uint8Array) { chunks.push(bytes); length += bytes.length; }
+            function pushText(text: string) {
                 var bytes = new Uint8Array(text.length);
                 for (var i = 0; i < text.length; i++) {
                     bytes[i] = text.charCodeAt(i) & 0xFF;
@@ -2328,7 +2574,7 @@
                 offsets.push(length);
                 pushText((index + 1) + ' 0 obj\n');
                 if (typeof body === 'string') pushText(body);
-                else push(body);
+                else if (body) push(body);
                 pushText('\nendobj\n');
             });
             var xrefAt = length;
@@ -2348,21 +2594,27 @@
             });
             return out;
         }
-        function pdfExportHtml(html, pageSetup, title) {
+        function pdfExportHtml(html: unknown, pageSetup: unknown,
+                               title?: string) {
             var setup = pdfNormaliseSetup(pageSetup);
             var blocks = pdfFlatten(pdfParseHtml(html));
             if (!title) {
-                var heading = blocks.filter(function (b) {
-                    return b.type === 'para' && b.keepNext;
-                })[0];
+                var heading = blocks.filter(
+                    function (b): b is PdfParaBlock {
+                        return b.type === 'para' && b.keepNext;
+                    })[0];
                 title = heading ? heading.runs.map(function (r) {
                     return r.text || '';
                 }).join('').trim() : 'Document';
             }
             return pdfAssemble(pdfLayout(blocks, setup), title);
         }
-        function pdfExportJdoc(jdoc, title) {
-            var data = typeof jdoc === 'string' ? JSON.parse(jdoc) : jdoc;
+        function pdfExportJdoc(jdoc: unknown, title?: string) {
+            var parsed: unknown = typeof jdoc === 'string'
+                ? JSON.parse(jdoc) : jdoc;
+            var data = (parsed && typeof parsed === 'object')
+                ? parsed as { content?: unknown; pageSetup?: unknown }
+                : null;
             if (!data || typeof data.content !== 'string') {
                 throw new Error('Document file has no string "content" field');
             }
@@ -2382,25 +2634,27 @@
            horizontal rule, alignment/indent and embedded raster images. */
         var ODT_MIME = 'application/vnd.oasis.opendocument.text';
 
-        var CRC_TABLE = null;
-        function crc32(bytes) {
-            if (!CRC_TABLE) {
-                CRC_TABLE = [];
+        var CRC_TABLE: number[] | null = null;
+        function crc32(bytes: Uint8Array) {
+            var table = CRC_TABLE;
+            if (!table) {
+                table = [];
                 for (var n = 0; n < 256; n++) {
                     var c = n;
                     for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-                    CRC_TABLE[n] = c >>> 0;
+                    table[n] = c >>> 0;
                 }
+                CRC_TABLE = table;
             }
             var crc = 0xFFFFFFFF;
             for (var i = 0; i < bytes.length; i++) {
-                crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+                crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
             }
             return (crc ^ 0xFFFFFFFF) >>> 0;
         }
-        function encodeUTF8(str) {
-            var out = [];
-            str = String(str);
+        function encodeUTF8(input: unknown) {
+            var out: number[] = [];
+            var str = String(input);
             for (var i = 0; i < str.length; i++) {
                 var cp = str.charCodeAt(i);
                 if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < str.length) {
@@ -2420,17 +2674,17 @@
             }
             return new Uint8Array(out);
         }
-        function decodeUTF8(bytes) {
+        function decodeUTF8(bytes: Uint8Array) {
             // TextDecoder where available: the hand loop below is
             // per-character string concatenation, which takes
             // seconds on a multi-MB part (crafted or legitimate).
             if (typeof TextDecoder !== 'undefined')
                 return new TextDecoder('utf-8').decode(bytes);
-            var parts = [], out = '';
+            var parts: string[] = [], out = '';
             var i = 0;
             while (i < bytes.length) {
                 var b = bytes[i];
-                var cp, len;
+                var cp = 0, len = 1;
                 if (b < 0x80) { cp = b; len = 1; }
                 else if ((b & 0xE0) === 0xC0) { cp = b & 0x1F; len = 2; }
                 else if ((b & 0xF0) === 0xE0) { cp = b & 0x0F; len = 3; }
@@ -2459,49 +2713,49 @@
             // Strip a UTF-8 BOM if present.
             return joined.charCodeAt(0) === 0xFEFF ? joined.slice(1) : joined;
         }
-        function bytesToBase64(bytes) {
+        function bytesToBase64(bytes: Uint8Array) {
             var binary = '';
             for (var i = 0; i < bytes.length; i += 0x8000) {
-                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+                binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
             }
             return btoa(binary);
         }
-        function base64ToBytes(b64) {
+        function base64ToBytes(b64: unknown) {
             var binary = atob(String(b64).replace(/\s/g, ''));
             var bytes = new Uint8Array(binary.length);
             for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
             return bytes;
         }
 
-        function zipEntryData(entry) {
+        function zipEntryData(entry: ZipEntryInput): Uint8Array {
             return typeof entry.data === 'string' ? encodeUTF8(entry.data) : entry.data;
         }
         // Zip from prepared entries: [{name, data, method, compressed}].
         // CRC and uncompressed size always describe `data`; the stored bytes
         // are `compressed` (identical to data for method 0 / stored).
-        function zipBuild(entries) {
-            var chunks = [];
-            var central = [];
+        function zipBuild(entries: ZipEntryPrepared[]) {
+            var chunks: Uint8Array[] = [];
+            var central: Uint8Array[] = [];
             var offset = 0;
             var now = new Date();
             var dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
                 ((Math.floor(now.getSeconds() / 2)) & 31);
             var dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) |
                 (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
-            function u16(v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }
-            function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+            function u16(v: number): number[] { return [v & 0xFF, (v >>> 8) & 0xFF]; }
+            function u32(v: number): number[] { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
             entries.forEach(function (entry) {
                 var nameBytes = encodeUTF8(entry.name);
                 var data = entry.data;
                 var compressed = entry.compressed || data;
                 var method = entry.method || 0;
                 var crc = crc32(data);
-                var local = new Uint8Array([].concat(
+                var local = new Uint8Array(([] as number[]).concat(
                     u32(0x04034b50), u16(20), u16(0x0800), u16(method), u16(dosTime), u16(dosDate),
                     u32(crc), u32(compressed.length), u32(data.length),
                     u16(nameBytes.length), u16(0)));
                 chunks.push(local, nameBytes, compressed);
-                central.push(new Uint8Array([].concat(
+                central.push(new Uint8Array(([] as number[]).concat(
                     u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(method),
                     u16(dosTime), u16(dosDate), u32(crc), u32(compressed.length),
                     u32(data.length),
@@ -2510,7 +2764,7 @@
                 offset += local.length + nameBytes.length + compressed.length;
             });
             var centralSize = central.reduce(function (sum, c) { return sum + c.length; }, 0);
-            var end = new Uint8Array([].concat(
+            var end = new Uint8Array(([] as number[]).concat(
                 u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length),
                 u32(centralSize), u32(offset), u16(0)));
             var total = offset + centralSize + end.length;
@@ -2523,20 +2777,22 @@
             return out;
         }
         // Stored (uncompressed) zip. entries: [{name, data:Uint8Array|string}]
-        function zipStore(entries) {
+        function zipStore(entries: ZipEntryInput[]) {
             return zipBuild(entries.map(function (entry) {
                 var data = zipEntryData(entry);
                 return { name: entry.name, data: data, method: 0, compressed: data };
             }));
         }
-        function deflateRaw(bytes) {
-            var source;
+        function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
+            var source: ReadableStream<Uint8Array>;
             try {
-                source = new Blob([bytes]).stream();
-            } catch (err) {
-                source = new Response(bytes).body;
+                source = new Blob([bytes as BlobPart]).stream();
+            } catch {
+                source = new Response(bytes as BodyInit).body as
+                    ReadableStream<Uint8Array>;
             }
-            var stream = source.pipeThrough(new CompressionStream('deflate-raw'));
+            var stream = source.pipeThrough(new CompressionStream('deflate-raw') as
+                TransformStream<Uint8Array, Uint8Array>);
             return new Response(stream).arrayBuffer().then(function (buf) {
                 return new Uint8Array(buf);
             });
@@ -2547,7 +2803,7 @@
         // do not shrink (already-compressed images) stay stored. Any failure
         // — no CompressionStream, unsupported format — falls back to a fully
         // stored zip rather than failing the export. Resolves to Uint8Array.
-        function zipDeflate(entries) {
+        function zipDeflate(entries: ZipEntryInput[]): Promise<Uint8Array> {
             var ordered = entries.slice();
             var mimeIndex = -1;
             ordered.forEach(function (entry, i) {
@@ -2578,24 +2834,27 @@
         // uncompressed size (zip bomb) is aborted as soon as the
         // output passes the declared size, instead of expanding the
         // whole payload into memory before the size check.
-        function inflateRaw(bytes, maxBytes) {
+        function inflateRaw(bytes: Uint8Array,
+                            maxBytes: number): Promise<Uint8Array> {
             if (typeof DecompressionStream === 'undefined') {
                 return Promise.reject(new Error(
                     'This browser cannot inflate compressed ODT entries ' +
                     '(no DecompressionStream). Try a current Chrome/Edge/Firefox/Safari, ' +
                     'or re-save the document uncompressed.'));
             }
-            var source;
+            var source: ReadableStream<Uint8Array>;
             try {
-                source = new Blob([bytes]).stream();
-            } catch (err) {
-                source = new Response(bytes).body;
+                source = new Blob([bytes as BlobPart]).stream();
+            } catch {
+                source = new Response(bytes as BodyInit).body as
+                    ReadableStream<Uint8Array>;
             }
             if (typeof TransformStream === 'undefined') {
                 return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
             }
-            var stream = source.pipeThrough(new DecompressionStream('deflate-raw'))
-                .pipeThrough(new TransformStream({
+            var stream = source.pipeThrough(new DecompressionStream('deflate-raw') as
+                TransformStream<Uint8Array, Uint8Array>)
+                .pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
                     transform: function (chunk, controller) {
                         for (var i = 0; i < chunk.length; i += 65536)
                             controller.enqueue(chunk.subarray(i, i + 65536));
@@ -2605,20 +2864,22 @@
                 return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
             }
             var reader = stream.getReader();
-            var chunks = [], total = 0;
-            function step() {
+            var chunks: Uint8Array[] = [], total = 0;
+            function step(): Promise<Uint8Array> {
                 return reader.read().then(function (res) {
                     if (res.done) {
                         var out = new Uint8Array(total), pos = 0;
                         chunks.forEach(function (ch) { out.set(ch, pos); pos += ch.length; });
                         return out;
                     }
-                    if (res.value.length > 65536 || total + res.value.length > maxBytes) {
+                    var value = res.value;
+                    if (!value) return step();
+                    if (value.length > 65536 || total + value.length > maxBytes) {
                         reader.cancel();
                         throw new Error('Zip entry expands beyond its declared size');
                     }
-                    total += res.value.length;
-                    chunks.push(res.value);
+                    total += value.length;
+                    chunks.push(value);
                     return step();
                 });
             }
@@ -2631,15 +2892,16 @@
         // unsupported-method input. Entries are extracted one at a
         // time (bounded transient memory, deterministic duplicate
         // handling, no leaked unhandled rejections from parallel jobs).
-        function readZipEntries(buffer) {
-            var bytes;
+        function readZipEntries(buffer: unknown): Promise<ZipContents> {
+            var bytes: Uint8Array;
             try {
-                bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-            } catch (err) {
+                bytes = buffer instanceof Uint8Array ? buffer
+                    : new Uint8Array(buffer as ArrayBuffer);
+            } catch {
                 return Promise.reject(new Error('Not a valid ODT file (no data)'));
             }
-            function u16(off) { return bytes[off] | (bytes[off + 1] << 8); }
-            function u32(off) {
+            function u16(off: number) { return bytes[off] | (bytes[off + 1] << 8); }
+            function u32(off: number) {
                 return (bytes[off] | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) |
                     (bytes[off + 3] << 24)) >>> 0;
             }
@@ -2659,8 +2921,8 @@
             if (count > 4096) {
                 return Promise.reject(new Error('ODT file has too many zip entries (' + count + ')'));
             }
-            var entries = [];
-            var seen = Object.create(null);
+            var entries: ZipCentralEntry[] = [];
+            var seen: Record<string, boolean> = Object.create(null);
             var pos = cdOffset;
             var totalUncompressed = 0;
             for (var n = 0; n < count; n++) {
@@ -2701,8 +2963,8 @@
                                size: size, localOffset: localOffset });
                 pos += 46 + nameLen + extraLen + commentLen;
             }
-            var files = Object.create(null);
-            var chain = Promise.resolve();
+            var files: Record<string, Uint8Array> = Object.create(null);
+            var chain: Promise<void> = Promise.resolve();
             entries.filter(function (e) { return e.name.slice(-1) !== '/'; })
                 .forEach(function (entry) {
                     chain = chain.then(function () {
@@ -2715,7 +2977,7 @@
                         if (comp.length !== entry.compSize) {
                             throw new Error('Corrupt ODT file (truncated ' + entry.name + ')');
                         }
-                        var dataPromise;
+                        var dataPromise: Promise<Uint8Array>;
                         if (entry.method === 0) dataPromise = Promise.resolve(new Uint8Array(comp));
                         else if (entry.method === 8) dataPromise = inflateRaw(comp, entry.size);
                         else {
@@ -2740,12 +3002,12 @@
             });
         }
 
-        function escapeXML(s) { return escapeHTML(s); }
+        function escapeXML(s: unknown) { return escapeHTML(s); }
         // ODF collapses runs of spaces/tabs/newlines; spell them out.
-        function odfEncodeText(text, preserve) {
+        function odfEncodeText(input: unknown, preserve?: boolean) {
             var out = '';
             var i = 0;
-            text = String(text);
+            var text = String(input);
             if (!preserve) text = text.replace(/[\r\n]+/g, ' ');
             while (i < text.length) {
                 var ch = text[i];
@@ -2768,7 +3030,7 @@
         }
         // Header/footer text -> ODF inline XML, with {page}/{pages} tokens
         // becoming real page-number / page-count fields.
-        function headerFooterToOdf(text) {
+        function headerFooterToOdf(text: unknown) {
             return String(text || '').split(/(\{page\}|\{pages\})/).map(function (part) {
                 if (part === '{page}') {
                     return '<text:page-number text:select-page="current">1</text:page-number>';
@@ -2777,27 +3039,27 @@
                 return odfEncodeText(part, false);
             }).join('');
         }
-        function mmToCm(mm) {
+        function mmToCm(mm: number) {
             return (Math.round(mm * 100) / 1000).toFixed(3)
                 .replace(/0+$/, '').replace(/\.$/, '') + 'cm';
         }
         // styles.xml page layout + master page (with header/footer) for a
         // page setup. Returns {automatic, master} XML fragments.
-        function odtPageStylesXML(input) {
+        function odtPageStylesXML(input: unknown) {
             var setup = normalisePageSetup(input);
             var dims = pageDimensionsMm(setup.layout);
             var m = setup.layout.margins;
-            function alignAttr(hf) {
+            function alignAttr(hf: HeaderFooter) {
                 return hf.align === 'center' ? 'center'
                     : hf.align === 'right' ? 'end' : 'start';
             }
-            function paraStyle(name, hf) {
+            function paraStyle(name: string, hf: HeaderFooter) {
                 return '<style:style style:name="' + name + '" style:family="paragraph">' +
                     '<style:paragraph-properties fo:text-align="' + alignAttr(hf) + '"/>' +
                     '<style:text-properties fo:font-size="9pt" ' +
                     'style:font-name="Liberation Serif"/></style:style>';
             }
-            function hfElement(tag, hf, styleName, always) {
+            function hfElement(tag: string, hf: HeaderFooter, styleName: string, always: boolean) {
                 if (!always && !hf.text.trim()) return '';
                 return '<style:' + tag + '><text:p text:style-name="' + styleName + '">' +
                     headerFooterToOdf(hf.text) + '</text:p></style:' + tag + '>';
@@ -2847,14 +3109,14 @@
                 '</style:master-page>';
             return { automatic: automatic, master: master };
         }
-        var NAMED_COLOURS = {
+        var NAMED_COLOURS: Record<string, string> = {
             black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000',
             blue: '#0000ff', yellow: '#ffff00', orange: '#ffa500', purple: '#800080',
             grey: '#808080', gray: '#808080', silver: '#c0c0c0', maroon: '#800000',
             navy: '#000080', teal: '#008080', aqua: '#00ffff', fuchsia: '#ff00ff',
             lime: '#00ff00', olive: '#808000', brown: '#a52a2a', pink: '#ffc0cb'
         };
-        function normaliseColour(value) {
+        function normaliseColour(value: unknown): string | null {
             if (!value) return null;
             var v = String(value).trim().toLowerCase();
             if (NAMED_COLOURS[v]) return NAMED_COLOURS[v];
@@ -2874,9 +3136,9 @@
             }
             return null;
         }
-        function parseStyleAttr(el) {
-            var out = {};
-            var style = el.getAttribute && el.getAttribute('style');
+        function parseStyleAttr(el: Element): Record<string, string> {
+            var out: Record<string, string> = {};
+            var style = el.getAttribute('style');
             if (!style) return out;
             style.split(';').forEach(function (decl) {
                 var idx = decl.indexOf(':');
@@ -2886,7 +3148,7 @@
             return out;
         }
         // CSS length -> points (for font-size / margins), or null.
-        function cssLengthToPt(value) {
+        function cssLengthToPt(value: unknown): number | null {
             if (!value) return null;
             var m = String(value).trim().match(/^(-?[\d.]+)(pt|px|em|rem|%|cm|mm|in)?$/);
             if (!m) return null;
@@ -2902,7 +3164,7 @@
             }
             return null;
         }
-        function pt(value) {
+        function pt(value: number) {
             return (Math.round(value * 100) / 100) + 'pt';
         }
 
@@ -2952,7 +3214,7 @@
                 'style:text-underline-color="font-color"/></style:style>';
             return xml;
         }
-        function odtFontFaceDeclsXML(fonts) {
+        function odtFontFaceDeclsXML(fonts: Record<string, number>) {
             var xml = '<office:font-face-decls>' +
                 '<style:font-face style:name="Liberation Serif" svg:font-family="Liberation Serif" ' +
                 'style:font-family-generic="roman" style:font-pitch="variable"/>';
@@ -2980,16 +3242,16 @@
            custom1/custom2/custom3 (ODF has no DOI field; LibreOffice
            preserves the custom fields). Verified against LibreOffice
            headless conversion. */
-        var ODT_BIBLIOGRAPHY_TYPE = { book:'book', article:'article',
+        var ODT_BIBLIOGRAPHY_TYPE: Record<string, string> = { book:'book', article:'article',
             chapter:'incollection', conference:'inproceedings',
             report:'techreport', thesis:'phdthesis', web:'www',
             misc:'misc' };
-        function odtBibliographyMarkXML(entry, bib, label, core) {
+        function odtBibliographyMarkXML(entry: BibEntry, bib: Bibliography, label: string, core: string) {
             var attrs = ' text:identifier="' + escapeXML(
                     bib.style === 'numbered' ? entry.key : core) + '"' +
                 ' text:bibliography-type="' +
                     (ODT_BIBLIOGRAPHY_TYPE[entry.type] || 'misc') + '"';
-            function attr(name, value) {
+            function attr(name: string, value: string) {
                 if (value) attrs += ' text:' + name + '="' +
                     escapeXML(value) + '"';
             }
@@ -3013,7 +3275,7 @@
             return '<text:bibliography-mark' + attrs + '>' +
                 escapeXML(label) + '</text:bibliography-mark>';
         }
-        function odtBibliographyConfigurationXML(bib) {
+        function odtBibliographyConfigurationXML(bib: Bibliography) {
             return bib.style === 'numbered'
                 ? '<text:bibliography-configuration text:sort-by="position" ' +
                   'text:numbered-entries="true" text:prefix="[" text:suffix="]"/>'
@@ -3023,15 +3285,15 @@
         // Entry templates so LibreOffice can regenerate the index in
         // roughly our format if the user updates it there.
         function odtBibliographyTemplatesXML() {
-            function field(name) {
+            function field(name: string) {
                 return '<text:index-entry-bibliography ' +
                     'text:bibliography-data-field="' + name + '"/>';
             }
-            function span(text) {
+            function span(text: string) {
                 return '<text:index-entry-span>' + escapeXML(text) +
                     '</text:index-entry-span>';
             }
-            function template(type, parts) {
+            function template(type: string, parts: string[]) {
                 return '<text:bibliography-entry-template ' +
                     'text:bibliography-type="' + type + '" ' +
                     'text:style-name="Bibliography_20_1">' +
@@ -3062,7 +3324,7 @@
                 template('misc', head.concat([span('. '), field('publisher'),
                     span('. '), field('url'), span('.')]));
         }
-        function odtBibliographySectionXML(bib, html) {
+        function odtBibliographySectionXML(bib: Bibliography, html: unknown) {
             var suffixes = bibYearSuffixes(bib);
             var entries = bibliographyListEntries(bib, html)
                 .map(function (item) {
@@ -3087,9 +3349,11 @@
                 '</text:index-body></text:bibliography>';
         }
 
-        function buildOdtEntries(html, title, pageSetup, bibliography) {
+        function buildOdtEntries(html: unknown, title?: string,
+                                 pageSetup?: unknown,
+                                 bibliography?: Bibliography | null): ZipEntryInput[] {
             var doc = new DOMParser().parseFromString(sanitizeHTML(html), 'text/html');
-            var ctx = {
+            var ctx: OdtExportCtx = {
                 fonts: { 'Courier New': 1 },
                 textStyles: {}, textStyleXml: [],
                 paraStyles: {}, paraStyleXml: [],
@@ -3107,12 +3371,12 @@
             }
             var bibById = bibliographyEntryById(bib);
             var bibSuffixes = bibYearSuffixes(bib);
-            var bibNumbers = {};
+            var bibNumbers: Record<string, number> = {};
             citedBibliographyIds(html).forEach(function (id, i) {
                 bibNumbers[id] = i + 1;
             });
 
-            function textStyleName(fmt) {
+            function textStyleName(fmt: LenaFmt): string | null {
                 var props = '';
                 if (fmt.bold) props += ' fo:font-weight="bold"';
                 if (fmt.italic) props += ' fo:font-style="italic"';
@@ -3140,7 +3404,7 @@
                 }
                 return ctx.textStyles[props];
             }
-            function paraStyleName(parent, paraProps, textProps) {
+            function paraStyleName(parent: string, paraProps: string, textProps: string) {
                 var key = parent + '|' + paraProps + '|' + textProps;
                 if (!ctx.paraStyles[key]) {
                     var name = 'P' + (++ctx.counters.P);
@@ -3153,7 +3417,7 @@
                 }
                 return ctx.paraStyles[key];
             }
-            function cellStyleName(isHeader, bg) {
+            function cellStyleName(isHeader: boolean, bg: string | null) {
                 var key = (isHeader ? 'h' : 'd') + '|' + (bg || '');
                 if (!ctx.cellStyles[key]) {
                     var name = 'Cell' + (++ctx.counters.Cell);
@@ -3169,7 +3433,7 @@
                 return ctx.cellStyles[key];
             }
 
-            function encodeOdfText(text, preserve) {
+            function encodeOdfText(text: string, preserve?: boolean) {
                 return odfEncodeText(text, preserve);
             }
             function deriveFmt(fmt: LenaFmt, el: Element): LenaFmt {
@@ -3195,7 +3459,7 @@
                         next.sizePt = [8, 10, 12, 14, 18, 24, 36][size - 1];
                     }
                 }
-                var style: { color?: any } = parseStyleAttr(el);
+                var style = parseStyleAttr(el);
                 if (style.color) next.color = normaliseColour(style.color) || next.color;
                 if (style['background-color']) {
                     next.bg = normaliseColour(style['background-color']) || next.bg;
@@ -3220,14 +3484,14 @@
                 if (style['vertical-align'] === 'super') { next.sup = true; next.sub = false; }
                 return next;
             }
-            function pictureXml(img) {
+            function pictureXml(img: Element) {
                 var src = img.getAttribute('src') || '';
                 var alt = img.getAttribute('alt') || '';
                 var m = src.match(/^data:image\/(png|jpe?g|gif|webp);base64,([\s\S]+)$/i);
                 if (!m) return escapeXML(alt ? '[Image: ' + alt + ']' : '[Image]');
                 var ext = m[1].toLowerCase().replace('jpeg', 'jpg');
-                var bytes;
-                try { bytes = base64ToBytes(m[2]); } catch (err) {
+                var bytes: Uint8Array;
+                try { bytes = base64ToBytes(m[2]); } catch {
                     return escapeXML(alt ? '[Image: ' + alt + ']' : '[Image]');
                 }
                 var n = ++ctx.counters.Image;
@@ -3245,9 +3509,10 @@
                     (alt ? '<svg:title>' + escapeXML(alt) + '</svg:title>' : '') +
                     '</draw:frame>';
             }
-            function inlineToOdf(node, fmt) {
+            function inlineToOdf(node: { childNodes: ArrayLike<ChildNode> },
+                                 fmt: LenaFmt): string {
                 var out = '';
-                Array.prototype.forEach.call(node.childNodes, function (child) {
+                Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
                     if (child.nodeType === 3) {
                         if (!child.nodeValue) return;
                         var encoded = encodeOdfText(child.nodeValue, fmt.preserve);
@@ -3258,14 +3523,15 @@
                         return;
                     }
                     if (child.nodeType !== 1) return;
-                    if (child.classList && child.classList.contains('check-box')) return;
-                    var tag = child.tagName;
+                    var el = child as Element;
+                    if (el.classList && el.classList.contains('check-box')) return;
+                    var tag = el.tagName;
                     if (tag === 'INS' || tag === 'DEL') {
                         var cid = 'ct' + (ctx.tracked.length + 1);
                         ctx.tracked.push({ id: cid,
                             kind: tag === 'INS' ? 'insertion' : 'deletion',
-                            author: child.getAttribute('data-author') || 'Unknown',
-                            date: child.getAttribute('data-date') || '',
+                            author: el.getAttribute('data-author') || 'Unknown',
+                            date: el.getAttribute('data-date') || '',
                             deletedHtml: tag === 'DEL' ? inlineToOdf(child, fmt) : '' });
                         if (tag === 'INS')
                             out += '<text:change-start text:change-id="' + cid + '"/>' +
@@ -3275,9 +3541,9 @@
                             out += '<text:change text:change-id="' + cid + '"/>';
                         return;
                     }
-                    if (tag === 'SPAN' && child.classList &&
-                        child.classList.contains('citation')) {
-                        var citeId = child.getAttribute('data-cite') || '';
+                    if (tag === 'SPAN' && el.classList &&
+                        el.classList.contains('citation')) {
+                        var citeId = el.getAttribute('data-cite') || '';
                         var citeEntry = bibById[citeId];
                         if (citeEntry) {
                             out += odtBibliographyMarkXML(citeEntry, bib,
@@ -3292,26 +3558,26 @@
                             var orphan = normaliseBibliographyEntry({
                                 id: citeId || 'missing', key: citeId || 'missing',
                                 type: 'misc',
-                                title: child.textContent || citeId }, {}, {});
-                            out += odtBibliographyMarkXML(orphan, bib,
-                                child.textContent || '',
-                                (child.textContent || '')
+                                title: el.textContent || citeId }, {}, {});
+                            out += odtBibliographyMarkXML(orphan as BibEntry, bib,
+                                el.textContent || '',
+                                (el.textContent || '')
                                     .replace(/^\(|\)$/g, ''));
                         }
                         return;
                     }
-                    if (tag === 'SPAN' && child.classList &&
-                        child.classList.contains('comment')) {
+                    if (tag === 'SPAN' && el.classList &&
+                        el.classList.contains('comment')) {
                         var cname = 'comment' + (++ctx.commentSeq);
                         out += '<office:annotation-start office:name="' + cname + '"/>' +
                             inlineToOdf(child, fmt) +
                             '<office:annotation-end office:name="' + cname + '"/>' +
                             '<office:annotation office:name="' + cname + '">' +
-                            '<dc:creator>' + escapeXML(child.getAttribute('data-author') || 'Unknown') + '</dc:creator>' +
-                            (child.getAttribute('data-date')
-                                ? '<dc:date>' + escapeXML(child.getAttribute('data-date')) + '</dc:date>' : '') +
-                            '<text:p>' + escapeXML(child.getAttribute('data-comment') || '') + '</text:p>' +
-                            parseCommentReplies(child.getAttribute('data-replies'))
+                            '<dc:creator>' + escapeXML(el.getAttribute('data-author') || 'Unknown') + '</dc:creator>' +
+                            (el.getAttribute('data-date')
+                                ? '<dc:date>' + escapeXML(el.getAttribute('data-date')) + '</dc:date>' : '') +
+                            '<text:p>' + escapeXML(el.getAttribute('data-comment') || '') + '</text:p>' +
+                            parseCommentReplies(el.getAttribute('data-replies'))
                                 .map(function (r) {
                                     return '<text:p>\u21b3 ' +
                                         escapeXML(r.author || '') + ': ' +
@@ -3321,10 +3587,10 @@
                         return;
                     }
                     if (tag === 'BR') { out += '<text:line-break/>'; return; }
-                    if (tag === 'IMG') { out += pictureXml(child); return; }
-                    var childFmt: LenaFmt = deriveFmt(fmt, child);
+                    if (tag === 'IMG') { out += pictureXml(el); return; }
+                    var childFmt: LenaFmt = deriveFmt(fmt, el);
                     if (tag === 'A') {
-                        var href = child.getAttribute('href') || '';
+                        var href = el.getAttribute('href') || '';
                         if (!childFmt.color) childFmt.color = '#0563c1';
                         childFmt.underline = true;
                         var inner = inlineToOdf(child, childFmt);
@@ -3339,7 +3605,7 @@
                 return out;
             }
 
-            function paraToOdf(el, opts) {
+            function paraToOdf(el: Element, opts?: OdtBlockOpts) {
                 opts = opts || {};
                 var tag = el.tagName;
                 var heading = /^H[1-6]$/.test(tag) ? Number(tag[1]) : 0;
@@ -3357,14 +3623,15 @@
                     : opts.quote ? 'Quotations' : 'Text_20_Body';
                 var styleName = paraStyleName(parent, paraProps, '');
                 var fmt: LenaFmt = {};
-                if (opts.baseFmt) {
-                    Object.keys(opts.baseFmt).forEach(function (k) { fmt[k] = opts.baseFmt[k]; });
+                const baseFmt = opts.baseFmt;
+                if (baseFmt) {
+                    Object.keys(baseFmt).forEach(function (k) { fmt[k] = baseFmt[k]; });
                 }
                 fmt = deriveFmt(fmt, el);
                 if (opts.pre) fmt.preserve = true; // Preformatted Text style carries the font
                 var inner = (opts.prefix || '') + inlineToOdf(el, fmt);
                 if (heading) {
-                    var bid = el.getAttribute && el.getAttribute('id');
+                    var bid = el.getAttribute('id');
                     var bookmark = bid && /^toc-/.test(bid)
                         ? '<text:bookmark text:name="' + escapeXML(bid) + '"/>' : '';
                     return '<text:h text:outline-level="' + heading + '" text:style-name="' +
@@ -3375,7 +3642,7 @@
                     : '<text:p text:style-name="' + styleName + '"/>';
             }
 
-            function listStyleName(list, checklist) {
+            function listStyleName(list: Element, checklist: boolean) {
                 var name = 'L' + (++ctx.counters.L);
                 var ordered = list.tagName === 'OL';
                 var type = (list.getAttribute('type') || '1');
@@ -3398,15 +3665,15 @@
                 ctx.listStyleXml.push(xml + '</text:list-style>');
                 return name;
             }
-            function listToOdf(list, opts) {
+            function listToOdf(list: Element, opts?: OdtBlockOpts) {
                 var checklist = list.classList.contains('checklist');
                 var start = parseInt(list.getAttribute('start') || '1', 10);
                 if (isNaN(start)) start = 1;
                 var out = '<text:list text:style-name="' + listStyleName(list, checklist) + '">';
                 var first = true;
-                Array.prototype.forEach.call(list.children, function (li) {
+                Array.prototype.forEach.call(list.children, function (li: Element) {
                     if (li.tagName !== 'LI') return;
-                    var itemOpts: { baseFmt?: any; prefix?: string; quote: any } = { quote: opts && opts.quote };
+                    var itemOpts: OdtBlockOpts = { quote: opts ? opts.quote : undefined };
                     if (checklist) {
                         var checked = li.classList.contains('checked');
                         itemOpts.prefix = (checked ? '☑ ' : '☐ ');
@@ -3423,27 +3690,29 @@
                 return out + '</text:list>';
             }
 
-            function tableToOdf(table) {
-                var rows = Array.prototype.slice.call(table.querySelectorAll('tr'))
-                    .filter(function (row) { return row.closest('table') === table; });
+            function tableToOdf(table: Element) {
+                var rows: Element[] = Array.prototype.slice.call(table.querySelectorAll('tr'))
+                    .filter(function (row: Element) { return row.closest('table') === table; });
                 if (!rows.length) return '';
                 // Place cells on a grid so colspan/rowspan get the covered
                 // placeholder cells ODF requires.
-                var grid = [];
-                var entries = [];
+                var grid: boolean[][] = [];
+                var entries: Record<number, { cell?: Element; cs?: number;
+                    rs?: number; header?: boolean; covered?: boolean }>[] = [];
                 var colCount = 0;
                 rows.forEach(function (row, r) {
                     entries[r] = entries[r] || {};
                     grid[r] = grid[r] || [];
                     var c = 0;
-                    Array.prototype.forEach.call(row.children, function (cell) {
+                    Array.prototype.forEach.call(row.children, function (cell: Element) {
                         if (cell.tagName !== 'TD' && cell.tagName !== 'TH') return;
                         while (grid[r][c]) c++;
                         var cs = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10) || 1);
                         var rs = Math.max(1, parseInt(cell.getAttribute('rowspan') || '1', 10) || 1);
+                        var thead = cell.closest('thead');
                         entries[r][c] = { cell: cell, cs: cs, rs: rs,
                             header: cell.tagName === 'TH' ||
-                                !!(cell.closest('thead') && cell.closest('thead').closest('table') === table) };
+                                !!(thead && thead.closest('table') === table) };
                         for (var dr = 0; dr < rs; dr++) {
                             grid[r + dr] = grid[r + dr] || [];
                             entries[r + dr] = entries[r + dr] || {};
@@ -3460,7 +3729,7 @@
                 ctx.tableStyleXml.push('<style:style style:name="' + tableName +
                     '" style:family="table"><style:table-properties style:width="17cm" ' +
                     'table:align="margins"/></style:style>');
-                function rowXml(r) {
+                function rowXml(r: number) {
                     var out = '<table:table-row>';
                     for (var c = 0; c < colCount; c++) {
                         var entry = entries[r] && entries[r][c];
@@ -3470,14 +3739,14 @@
                         } else if (entry.covered) {
                             out += '<table:covered-table-cell/>';
                         } else {
-                            var bg = normaliseColour(parseStyleAttr(entry.cell)['background-color']);
-                            var content = blocksToOdf(entry.cell,
+                            var bg = normaliseColour(parseStyleAttr(entry.cell as Element)['background-color']);
+                            var content = blocksToOdf(entry.cell as Element,
                                 entry.header ? { baseFmt: { bold: true } } : {});
                             if (!content) content = '<text:p/>';
                             out += '<table:table-cell table:style-name="' +
-                                cellStyleName(entry.header, bg) + '"' +
-                                (entry.cs > 1 ? ' table:number-columns-spanned="' + entry.cs + '"' : '') +
-                                (entry.rs > 1 ? ' table:number-rows-spanned="' + entry.rs + '"' : '') +
+                                cellStyleName(entry.header || false, bg) + '"' +
+                                ((entry.cs || 1) > 1 ? ' table:number-columns-spanned="' + entry.cs + '"' : '') +
+                                ((entry.rs || 1) > 1 ? ' table:number-rows-spanned="' + entry.rs + '"' : '') +
                                 '>' + content + '</table:table-cell>';
                         }
                     }
@@ -3491,7 +3760,7 @@
                 while (r < rows.length) {
                     var rowEntries = entries[r] || {};
                     var cellsHere = Object.keys(rowEntries)
-                        .map(function (k) { return rowEntries[k]; })
+                        .map(function (k) { return rowEntries[Number(k)]; })
                         .filter(function (e) { return e.cell; });
                     if (cellsHere.length && cellsHere.every(function (e) { return e.header; })) {
                         headerRows += rowXml(r);
@@ -3503,13 +3772,14 @@
                 return out + '</table:table>';
             }
 
-            var BLOCK_TAGS = { P:1, DIV:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1,
-                BLOCKQUOTE:1, PRE:1, UL:1, OL:1, TABLE:1, HR:1 };
-            function blocksToOdf(node, opts) {
-                opts = opts || {};
+            var BLOCK_TAGS: Record<string, number> =
+                { P:1, DIV:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1,
+                  BLOCKQUOTE:1, PRE:1, UL:1, OL:1, TABLE:1, HR:1 };
+            function blocksToOdf(node: Node, opts?: OdtBlockOpts): string {
+                var blockOpts: OdtBlockOpts = opts || {};
                 var out = '';
-                var pendingInline = [];
-                var prefixPending = opts.prefix || '';
+                var pendingInline: ChildNode[] = [];
+                var prefixPending = blockOpts.prefix || '';
                 function flushInline() {
                     var hasContent = pendingInline.some(function (n) {
                         return n.nodeType === 1 || (n.nodeValue && n.nodeValue.trim());
@@ -3517,10 +3787,11 @@
                     if (hasContent) {
                         var holder = { childNodes: pendingInline };
                         var styleName = paraStyleName(
-                            opts.quote ? 'Quotations' : 'Text_20_Body', '', '');
-                        var fmt = {};
-                        if (opts.baseFmt) {
-                            Object.keys(opts.baseFmt).forEach(function (k) { fmt[k] = opts.baseFmt[k]; });
+                            blockOpts.quote ? 'Quotations' : 'Text_20_Body', '', '');
+                        var fmt: LenaFmt = {};
+                        const pendingBaseFmt = blockOpts.baseFmt;
+                        if (pendingBaseFmt) {
+                            Object.keys(pendingBaseFmt).forEach(function (k) { fmt[k] = pendingBaseFmt[k]; });
                         }
                         out += '<text:p text:style-name="' + styleName + '">' +
                             prefixPending + inlineToOdf(holder, fmt) + '</text:p>';
@@ -3528,13 +3799,14 @@
                     }
                     pendingInline = [];
                 }
-                Array.prototype.forEach.call(node.childNodes, function (child) {
+                Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
                     if (child.nodeType === 3) { pendingInline.push(child); return; }
                     if (child.nodeType !== 1) return;
-                    var tag = child.tagName;
+                    var el = child as Element;
+                    var tag = el.tagName;
                     if (!BLOCK_TAGS[tag]) { pendingInline.push(child); return; }
                     flushInline();
-                    var childOpts = { quote: opts.quote, baseFmt: opts.baseFmt,
+                    var childOpts = { quote: blockOpts.quote, baseFmt: blockOpts.baseFmt,
                                       prefix: prefixPending };
                     prefixPending = '';
                     if (tag === 'HR') {
@@ -3543,22 +3815,22 @@
                             'fo:margin-bottom="0.4cm"', '');
                         out += '<text:p text:style-name="' + hrStyle + '"/>';
                     } else if (tag === 'UL' || tag === 'OL') {
-                        out += listToOdf(child, childOpts);
+                        out += listToOdf(el, childOpts);
                     } else if (tag === 'TABLE') {
-                        out += tableToOdf(child);
+                        out += tableToOdf(el);
                     } else if (tag === 'BLOCKQUOTE') {
-                        var inner = blocksToOdf(child, { quote: true, baseFmt: opts.baseFmt });
-                        out += inner || paraToOdf(child, { quote: true, baseFmt: opts.baseFmt });
+                        var inner = blocksToOdf(el, { quote: true, baseFmt: blockOpts.baseFmt });
+                        out += inner || paraToOdf(el, { quote: true, baseFmt: blockOpts.baseFmt });
                     } else if (tag === 'PRE') {
-                        out += paraToOdf(child, { pre: true, baseFmt: opts.baseFmt,
+                        out += paraToOdf(el, { pre: true, baseFmt: blockOpts.baseFmt,
                                                   prefix: childOpts.prefix });
-                    } else if (tag === 'DIV' && child.classList &&
-                               child.classList.contains('bibliography')) {
+                    } else if (tag === 'DIV' && el.classList &&
+                               el.classList.contains('bibliography')) {
                         out += odtBibliographySectionXML(bib, html);
-                    } else if (tag === 'DIV' && child.classList &&
-                               child.classList.contains('toc')) {
+                    } else if (tag === 'DIV' && el.classList &&
+                               el.classList.contains('toc')) {
                         var entries = '';
-                        Array.prototype.forEach.call(child.querySelectorAll('p'), function (pp) {
+                        Array.prototype.forEach.call(el.querySelectorAll('p'), function (pp: Element) {
                             var a = pp.querySelector('a');
                             if (!a) return;
                             entries += '<text:p><text:a xlink:type="simple" xlink:href="' +
@@ -3571,10 +3843,10 @@
                             '<text:p>Contents</text:p></text:index-title>' +
                             entries + '</text:index-body></text:table-of-content>';
                     } else if (tag === 'DIV' &&
-                               child.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr')) {
-                        out += blocksToOdf(child, childOpts);
+                               el.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr')) {
+                        out += blocksToOdf(el, childOpts);
                     } else {
-                        out += paraToOdf(child, childOpts);
+                        out += paraToOdf(el, childOpts);
                     }
                 });
                 flushInline();
@@ -3657,7 +3929,7 @@
                         '" manifest:media-type="' + pic.mediaType + '"/>';
                 }).join('') +
                 '</manifest:manifest>';
-            var entries = [
+            var entries: ZipEntryInput[] = [
                 { name: 'mimetype', data: ODT_MIME },
                 { name: 'META-INF/manifest.xml', data: manifest },
                 { name: 'content.xml', data: contentXml },
@@ -3671,46 +3943,51 @@
         }
         // Synchronous stored-entry ODT (kept for callers/tests that need
         // bytes immediately); the Export menu uses the compressed variant.
-        function htmlToOdt(html, title, pageSetup, bibliography) {
+        function htmlToOdt(html: unknown, title?: string, pageSetup?: unknown,
+                           bibliography?: Bibliography | null) {
             return zipStore(buildOdtEntries(html, title, pageSetup, bibliography));
         }
         // Compressed ODT: deflated entries, mimetype stored first, stored
         // fallback when CompressionStream is unavailable. Promise<Uint8Array>.
-        function htmlToOdtCompressed(html, title, pageSetup, bibliography) {
+        function htmlToOdtCompressed(html: unknown, title?: string,
+                                         pageSetup?: unknown,
+                                         bibliography?: Bibliography | null) {
             return zipDeflate(buildOdtEntries(html, title, pageSetup, bibliography));
         }
 
         /* ---- ODT -> HTML ---- */
-        function odfLocal(el) { return (el.localName || el.tagName || '').toLowerCase(); }
-        function odfAttr(el, local) {
-            if (!el.attributes) return null;
+        function odfLocal(el: Element) { return (el.localName || el.tagName || '').toLowerCase(); }
+        function odfAttr(el: Element, local: string): string | null {
             for (var i = 0; i < el.attributes.length; i++) {
                 var attr = el.attributes[i];
                 if ((attr.localName || attr.name) === local) return attr.value;
             }
             return null;
         }
-        function odfChildren(el, local) {
-            return Array.prototype.filter.call(el.childNodes, function (child) {
-                return child.nodeType === 1 && odfLocal(child) === local;
-            });
+        function odfChildren(el: Element, local: string): Element[] {
+            return Array.prototype.filter.call(el.childNodes, function (child: ChildNode) {
+                return child.nodeType === 1 &&
+                    odfLocal(child as Element) === local;
+            }) as Element[];
         }
-        function odfDescendants(el, local) {
-            var out = [];
-            Array.prototype.forEach.call(el.childNodes, function (child) {
+        function odfDescendants(el: Node, local: string): Element[] {
+            var out: Element[] = [];
+            Array.prototype.forEach.call(el.childNodes, function (child: ChildNode) {
                 if (child.nodeType !== 1) return;
-                if (odfLocal(child) === local) out.push(child);
-                out = out.concat(odfDescendants(child, local));
+                var childEl = child as Element;
+                if (odfLocal(childEl) === local) out.push(childEl);
+                out = out.concat(odfDescendants(childEl, local));
             });
             return out;
         }
-        function parseOdfXml(bytes, label) {
+        function parseOdfXml(bytes: Uint8Array, label: string) {
             var doc = new DOMParser().parseFromString(decodeUTF8(bytes), 'text/xml');
             var errors = doc.getElementsByTagName('parsererror');
             if (errors.length) throw new Error('Invalid ' + label + ' in ODT file (XML parse error)');
             return doc;
         }
-        function collectOdfStyles(doc, styles, listStyles) {
+        function collectOdfStyles(doc: Document, styles: OdfStyles,
+                                  listStyles: OdfListStyles) {
             odfDescendants(doc.documentElement, 'style').forEach(function (el) {
                 var name = odfAttr(el, 'name');
                 if (!name) return;
@@ -3719,10 +3996,13 @@
                 entry.parent = odfAttr(el, 'parent-style-name') || entry.parent;
                 entry.display = odfAttr(el, 'display-name') || entry.display;
                 entry.masterPage = odfAttr(el, 'master-page-name') || entry.masterPage;
-                [['text-properties', 'text'], ['paragraph-properties', 'para'],
-                 ['table-cell-properties', 'cell']].forEach(function (pair) {
+                var propKinds: [string, 'text' | 'para' | 'cell'][] =
+                    [['text-properties', 'text'],
+                     ['paragraph-properties', 'para'],
+                     ['table-cell-properties', 'cell']];
+                propKinds.forEach(function (pair) {
                     odfChildren(el, pair[0]).forEach(function (propsEl) {
-                        Array.prototype.forEach.call(propsEl.attributes, function (attr) {
+                        Array.prototype.forEach.call(propsEl.attributes, function (attr: Attr) {
                             entry[pair[1]][attr.name] = attr.value;
                         });
                     });
@@ -3732,35 +4012,37 @@
             odfDescendants(doc.documentElement, 'list-style').forEach(function (el) {
                 var name = odfAttr(el, 'name');
                 if (!name) return;
-                var levels = {};
-                Array.prototype.forEach.call(el.childNodes, function (child) {
+                var levels: Record<number, OdfListLevel> = {};
+                Array.prototype.forEach.call(el.childNodes, function (child: ChildNode) {
                     if (child.nodeType !== 1) return;
-                    var local = odfLocal(child);
-                    var level = parseInt(odfAttr(child, 'level') || '1', 10) || 1;
+                    var childEl = child as Element;
+                    var local = odfLocal(childEl);
+                    var level = parseInt(odfAttr(childEl, 'level') || '1', 10) || 1;
                     if (local === 'list-level-style-number') {
                         levels[level] = { ordered: true,
-                            format: odfAttr(child, 'num-format') || '1' };
+                            format: odfAttr(childEl, 'num-format') || '1' };
                     } else if (local === 'list-level-style-bullet') {
                         levels[level] = { ordered: false,
-                            bullet: odfAttr(child, 'bullet-char') || '•' };
+                            bullet: odfAttr(childEl, 'bullet-char') || '•' };
                     }
                 });
                 listStyles[name] = levels;
             });
         }
         // Resolved (parent-merged) style + normalised name chain.
-        function resolveOdfStyle(styles, name) {
-            var chain = [];
-            var seen = {};
-            var current = name;
+        function resolveOdfStyle(styles: OdfStyles,
+                                 name: string | null | undefined): OdfResolvedStyle {
+            var chain: OdfStyleEntry[] = [];
+            var seen: Record<string, boolean> = {};
+            var current: string | undefined = name || undefined;
             while (current && styles[current] && !seen[current]) {
                 seen[current] = true;
                 chain.unshift(styles[current]);
                 current = styles[current].parent;
             }
-            var resolved = { text: {}, para: {}, cell: {}, names: [] };
+            var resolved: OdfResolvedStyle = { text: {}, para: {}, cell: {}, names: [] };
             chain.forEach(function (entry) {
-                ['text', 'para', 'cell'].forEach(function (kind) {
+                (['text', 'para', 'cell'] as const).forEach(function (kind) {
                     Object.keys(entry[kind]).forEach(function (k) {
                         resolved[kind][k] = entry[kind][k];
                     });
@@ -3773,7 +4055,7 @@
             }
             return resolved;
         }
-        function odfLengthToMm(value) {
+        function odfLengthToMm(value: unknown): number | null {
             if (!value) return null;
             var m = String(value).trim().match(/^(-?[\d.]+)(cm|mm|in|pt|pc|px)?$/);
             if (!m) return null;
@@ -3791,23 +4073,24 @@
         // Text of a header/footer paragraph, with page-number/page-count
         // fields turned back into {page}/{pages} tokens. Other fields
         // (date, title, chapter, ...) keep their cached display text.
-        function odfHeaderFooterParaText(node) {
+        function odfHeaderFooterParaText(node: Node): string {
             var out = '';
-            Array.prototype.forEach.call(node.childNodes, function (child) {
-                if (child.nodeType === 3) { out += child.nodeValue; return; }
+            Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
+                if (child.nodeType === 3) { out += child.nodeValue || ''; return; }
                 if (child.nodeType !== 1) return;
-                var local = odfLocal(child);
+                var el = child as Element;
+                var local = odfLocal(el);
                 if (local === 'page-number') out += '{page}';
                 else if (local === 'page-count') out += '{pages}';
                 else if (local === 's') {
-                    var count = parseInt(odfAttr(child, 'c') || '1', 10) || 1;
+                    var count = parseInt(odfAttr(el, 'c') || '1', 10) || 1;
                     out += new Array(count + 1).join(' ');
                 } else if (local === 'tab') out += '\t';
                 else if (local === 'line-break') out += ' ';
                 else if (/^(date|time|title|chapter|file-name|author-name|sender-.*|initial-creator|creation-date|creation-time|modification-date|modification-time|print-date|print-time|document-statistic|word-count|paragraph-count|character-count|table-count|image-count|object-count|page-variable-get|user-field-get|variable-get|sequence|bookmark|reference-get)$/.test(local)) {
-                    out += child.textContent || '';
+                    out += el.textContent || '';
                 } else {
-                    out += odfHeaderFooterParaText(child);
+                    out += odfHeaderFooterParaText(el);
                 }
             });
             return out;
@@ -3815,14 +4098,16 @@
         // One style:header/footer(-first/-left) element -> {text, align,
         // paragraphs}. Multiple paragraphs flatten to one line (the editor's
         // header/footer model is a single aligned line).
-        function odfHeaderFooterValue(el, styles, defaultAlign) {
+        function odfHeaderFooterValue(el: Element | null, styles: OdfStyles,
+                                      defaultAlign: string) {
             if (!el) return { text: '', align: defaultAlign, paragraphs: 0 };
-            var paras = Array.prototype.filter.call(el.childNodes, function (child) {
+            var paras = Array.prototype.filter.call(el.childNodes, function (child: ChildNode) {
                 return child.nodeType === 1 &&
-                    (odfLocal(child) === 'p' || odfLocal(child) === 'h');
-            });
+                    (odfLocal(child as Element) === 'p' ||
+                     odfLocal(child as Element) === 'h');
+            }) as Element[];
             if (!paras.length) paras = odfDescendants(el, 'p');
-            var texts = [];
+            var texts: string[] = [];
             var align = defaultAlign;
             paras.forEach(function (para) {
                 var text = odfHeaderFooterParaText(para).trim();
@@ -3844,10 +4129,11 @@
         // on the master page, and LibreOffice's separate "First Page" master
         // page whose style:next-style-name points at the regular master.
         // Returns {pageSetup, notes}.
-        function extractOdfPageSetup(docs, styles) {
-            var layouts = {};
-            var mastersByName = {};
-            var masterOrder = [];
+        function extractOdfPageSetup(docs: (Document | null)[],
+                                     styles: OdfStyles) {
+            var layouts: Record<string, OdfPageLayout> = {};
+            var mastersByName: Record<string, OdfMasterPage> = {};
+            var masterOrder: string[] = [];
             docs.forEach(function (doc) {
                 if (!doc || !doc.documentElement) return;
                 odfDescendants(doc.documentElement, 'page-layout').forEach(function (el) {
@@ -3855,7 +4141,8 @@
                     if (!name) return;
                     var props = odfChildren(el, 'page-layout-properties')[0];
                     if (!props) return;
-                    var layout: { heightMm?: number; margins: any; name: any; orientation?: any; widthMm?: number } = { name: name, margins: {} };
+                    var layout: OdfPageLayout = { name: name, widthMm: null,
+                        heightMm: null, orientation: null, margins: {} };
                     layout.widthMm = odfLengthToMm(odfAttr(props, 'page-width'));
                     layout.heightMm = odfLengthToMm(odfAttr(props, 'page-height'));
                     layout.orientation = odfAttr(props, 'print-orientation');
@@ -3885,7 +4172,7 @@
                 });
             });
             var masters = masterOrder.map(function (name) { return mastersByName[name]; });
-            var notes = [];
+            var notes: string[] = [];
             var setup = defaultPageSetup();
             // An imported document with no header/footer elements has none;
             // do not invent the editor's default page-number footer.
@@ -3896,58 +4183,67 @@
             if (!masters.length && !Object.keys(layouts).length) {
                 return { pageSetup: setup, notes: notes };
             }
-            var primary = null;
-            masters.forEach(function (master) {
-                if (!primary && /^(standard|default|html)$/i.test(master.name)) {
-                    primary = master;
+            var primary: OdfMasterPage | null = null;
+            for (var mi = 0; mi < masters.length; mi++) {
+                if (!primary &&
+                    /^(standard|default|html)$/i.test(masters[mi].name)) {
+                    primary = masters[mi];
                 }
-            });
+            }
             if (!primary) {
-                masters.forEach(function (master) {
-                    if (!primary && master.next && mastersByName[master.next] &&
-                        master.next !== master.name) {
-                        primary = mastersByName[master.next];
+                for (var mj = 0; mj < masters.length; mj++) {
+                    var nextName = masters[mj].next;
+                    if (!primary && nextName && mastersByName[nextName] &&
+                        nextName !== masters[mj].name) {
+                        primary = mastersByName[nextName];
                     }
-                });
+                }
             }
             if (!primary) {
                 primary = masters.filter(function (master) {
                     return !/first/i.test(master.name + ' ' + master.display);
                 })[0] || masters[0] || null;
             }
-            var firstMaster = null;
-            masters.forEach(function (master) {
-                if (primary && master !== primary && master.next === primary.name &&
-                    (!firstMaster || /first/i.test(master.name + ' ' + master.display))) {
-                    firstMaster = master;
+            var firstMaster: OdfMasterPage | null = null;
+            for (var mk = 0; mk < masters.length; mk++) {
+                if (primary && masters[mk] !== primary &&
+                    masters[mk].next === primary.name &&
+                    (!firstMaster ||
+                     /first/i.test(masters[mk].name + ' ' +
+                                   masters[mk].display))) {
+                    firstMaster = masters[mk];
                 }
-            });
-            var layout = (primary && layouts[primary.pageLayoutName]) ||
-                (firstMaster && layouts[firstMaster.pageLayoutName]) ||
+            }
+            var layout: OdfPageLayout | null =
+                (primary && primary.pageLayoutName
+                    ? layouts[primary.pageLayoutName] : undefined) ||
+                (firstMaster && firstMaster.pageLayoutName
+                    ? layouts[firstMaster.pageLayoutName] : undefined) ||
                 layouts[Object.keys(layouts)[0]] || null;
             if (layout && layout.widthMm && layout.heightMm) {
+                var checkedLayout = layout;
                 var landscape = layout.orientation === 'landscape' ||
                     (layout.orientation !== 'portrait' && layout.widthMm > layout.heightMm);
                 var portraitW = Math.min(layout.widthMm, layout.heightMm);
                 var portraitH = Math.max(layout.widthMm, layout.heightMm);
-                var best = null, bestDiff = Infinity;
+                var best: string | null = null, bestDiff = Infinity;
                 Object.keys(PAGE_SIZES_MM).forEach(function (name) {
                     var size = PAGE_SIZES_MM[name];
                     var diff = Math.abs(size.width - portraitW) +
                         Math.abs(size.height - portraitH);
                     if (diff < bestDiff) { bestDiff = diff; best = name; }
                 });
-                setup.layout.size = best;
+                setup.layout.size = best || setup.layout.size;
                 setup.layout.orientation = landscape ? 'landscape' : 'portrait';
                 if (bestDiff > 3) {
                     notes.push('page size ' + Math.round(layout.widthMm) + '×' +
                         Math.round(layout.heightMm) + 'mm approximated as ' + best);
                 }
                 ['top', 'bottom', 'left', 'right'].forEach(function (side) {
-                    if (layout.margins[side] !== null &&
-                        layout.margins[side] !== undefined) {
+                    var marginValue = checkedLayout.margins[side];
+                    if (marginValue !== null && marginValue !== undefined) {
                         setup.layout.margins[side] =
-                            Math.round(layout.margins[side] * 10) / 10;
+                            Math.round(marginValue * 10) / 10;
                     }
                 });
             }
@@ -3989,8 +4285,9 @@
             }
             return { pageSetup: normalisePageSetup(setup), notes: notes };
         }
-        function odfTextPropsToFmt(props, includeFontAndSize) {
-            var fmt: { bg?: any; bold?: boolean; color?: any; font?: any; italic?: boolean; sizePt?: number; strike?: boolean; sub?: boolean; sup?: boolean; underline?: boolean } = {};
+        function odfTextPropsToFmt(props: Record<string, string>,
+                                   includeFontAndSize: boolean): LenaFmt {
+            var fmt: LenaFmt = {};
             var weight = props['fo:font-weight'];
             if (weight && (/bold/i.test(weight) || parseInt(weight, 10) >= 600)) fmt.bold = true;
             if (props['fo:font-style'] && /italic|oblique/i.test(props['fo:font-style'])) fmt.italic = true;
@@ -4020,7 +4317,7 @@
             }
             return fmt;
         }
-        function fmtToHtml(html, fmt) {
+        function fmtToHtml(html: string, fmt: LenaFmt) {
             if (!html || !html.trim()) return html;
             var out = html;
             if (fmt.sub) out = '<sub>' + out + '</sub>';
@@ -4029,7 +4326,7 @@
             if (fmt.underline) out = '<u>' + out + '</u>';
             if (fmt.italic) out = '<em>' + out + '</em>';
             if (fmt.bold) out = '<strong>' + out + '</strong>';
-            var styleParts = [];
+            var styleParts: string[] = [];
             if (fmt.color) styleParts.push('color: ' + fmt.color);
             if (fmt.bg) styleParts.push('background-color: ' + fmt.bg);
             if (fmt.font) styleParts.push('font-family: ' + fmt.font);
@@ -4042,53 +4339,54 @@
 
         // Resolves to {html, notes:[strings], pageSetup, bibliography};
         // html is sanitised.
-        function odtToHtml(buffer) {
+        function odtToHtml(buffer: unknown) {
             return readZipEntries(buffer).then(function (zip) {
                 if (!zip.files['content.xml']) {
                     throw new Error('Not an ODT text document (no content.xml inside)');
                 }
-                var styles = {};
-                var listStyles = {};
-                var stylesDoc = null;
+                var styles: OdfStyles = {};
+                var listStyles: OdfListStyles = {};
+                var stylesDoc: Document | null = null;
                 if (zip.files['styles.xml']) {
                     try {
                         stylesDoc = parseOdfXml(zip.files['styles.xml'], 'styles.xml');
                         collectOdfStyles(stylesDoc, styles, listStyles);
-                    } catch (err) { /* styles are best-effort; content still converts */ }
+                    } catch { /* styles are best-effort; content still converts */ }
                 }
                 var contentDoc = parseOdfXml(zip.files['content.xml'], 'content.xml');
                 collectOdfStyles(contentDoc, styles, listStyles);
-                var textEl = null;
+                var textEl: Element | null = null;
                 odfDescendants(contentDoc.documentElement, 'text').forEach(function (el) {
-                    if (!textEl && el.parentNode && odfLocal(el.parentNode) === 'body') textEl = el;
+                    if (!textEl && el.parentNode &&
+                        odfLocal(el.parentNode as Element) === 'body') textEl = el;
                 });
                 if (!textEl) throw new Error('ODT file has no document body (office:text)');
 
                 var skipped = { images: 0, tracked: 0, notes: 0, annotations: 0,
                                 objects: 0, shapes: 0 };
                 // Tracked-change regions + annotations, by id/name.
-                var changeRegions = {};
+                var changeRegions: Record<string, OdfChangeRegion> = {};
                 odfDescendants(contentDoc, 'changed-region').forEach(function (region) {
                     var id = odfAttr(region, 'id');
                     var del = odfDescendants(region, 'deletion')[0];
                     var creator = odfDescendants(region, 'creator')[0];
                     var date = odfDescendants(region, 'date')[0];
-                    changeRegions[id] = {
+                    changeRegions[String(id)] = {
                         kind: del ? 'deletion' : 'insertion',
-                        author: creator ? creator.textContent : '',
-                        date: date ? date.textContent : '',
+                        author: creator ? creator.textContent || '' : '',
+                        date: date ? date.textContent || '' : '',
                         deletedText: del ? odfDescendants(del, 'p')
-                            .map(function (pp) { return pp.textContent; }).join(' ') : ''
+                            .map(function (pp) { return pp.textContent || ''; }).join(' ') : ''
                     };
                 });
-                var annotations = {};
+                var annotations: Record<string, OdfAnnotation> = {};
                 odfDescendants(contentDoc, 'annotation').forEach(function (ann) {
                     var creator = odfDescendants(ann, 'creator')[0];
                     var date = odfDescendants(ann, 'date')[0];
                     var paras = odfDescendants(ann, 'p')
-                        .map(function (pp) { return pp.textContent; });
-                    var replies = [];
-                    var bodyParas = [];
+                        .map(function (pp) { return pp.textContent || ''; });
+                    var replies: CommentReply[] = [];
+                    var bodyParas: string[] = [];
                     paras.forEach(function (para, pi) {
                         var rm = pi > 0 &&
                             /^\u21b3\s*([^:]*):\s*([\s\S]*)$/.exec(para);
@@ -4097,8 +4395,8 @@
                         else bodyParas.push(para);
                     });
                     annotations[odfAttr(ann, 'name') || ''] = {
-                        author: creator ? creator.textContent : '',
-                        date: date ? date.textContent : '',
+                        author: creator ? creator.textContent || '' : '',
+                        date: date ? date.textContent || '' : '',
                         replies: replies,
                         text: bodyParas.join('\n')
                     };
@@ -4111,7 +4409,7 @@
                 // text:bibliography-configuration when present.
                 var bibConfig = odfDescendants(contentDoc,
                     'bibliography-configuration')[0] || null;
-                var bibMetaModel = null;
+                var bibMetaModel: Bibliography | null = null;
                 if (zip.files['meta.xml']) {
                     try {
                         var metaDoc = parseOdfXml(zip.files['meta.xml'],
@@ -4121,39 +4419,47 @@
                                 if (odfAttr(el, 'name') ===
                                         'LenaOSBibliography') {
                                     bibMetaModel = normaliseBibliography(
-                                        JSON.parse(el.textContent));
+                                        JSON.parse(el.textContent || 'null'));
                                 }
                             });
-                    } catch (err) { bibMetaModel = null; }
+                    } catch { bibMetaModel = null; }
                 }
-                var bibImported = { entries: [], byMark: {},
-                                    sectionIds: [], hasSection: false };
-                var ODT_BIB_TYPE_IN = { book:'book', article:'article',
+                var bibImported: { entries: BibEntry[];
+                        byMark: Record<string, BibEntry>;
+                        sectionIds: string[]; hasSection: boolean } =
+                    { entries: [], byMark: {}, sectionIds: [],
+                      hasSection: false };
+                var ODT_BIB_TYPE_IN: Record<string, string> = { book:'book', article:'article',
                     incollection:'chapter', inbook:'chapter',
                     inproceedings:'conference', conference:'conference',
                     techreport:'report', phdthesis:'thesis',
                     mastersthesis:'thesis', www:'web', journal:'article' };
-                function bibCustomField(mark, name, prefix) {
+                function bibCustomField(mark: Element, name: string, prefix: string) {
                     var value = odfAttr(mark, name) || '';
                     return value.indexOf(prefix) === 0
                         ? value.slice(prefix.length) : '';
                 }
-                function registerBibEntry(raw) {
-                    var probe: { doi?: string; key?: any } = normaliseBibliographyEntry(raw, {}, {});
+                function registerBibEntry(raw: Record<string, unknown>): BibEntry | null {
+                    var probe = normaliseBibliographyEntry(raw, {}, {});
                     if (!probe) return null;
-                    var existing = null;
-                    bibImported.entries.forEach(function (e) {
-                        if (e.key.toLowerCase() === probe.key.toLowerCase() ||
-                            (probe.doi && e.doi &&
-                             e.doi.toLowerCase() === probe.doi.toLowerCase())) {
-                            existing = e;
+                    var existing: BibEntry | null = null;
+                    for (var ei = 0; ei < bibImported.entries.length; ei++) {
+                        var candidate = bibImported.entries[ei];
+                        if (candidate.key.toLowerCase() ===
+                                probe.key.toLowerCase() ||
+                            (probe.doi && candidate.doi &&
+                             candidate.doi.toLowerCase() ===
+                                 probe.doi.toLowerCase())) {
+                            existing = candidate;
                         }
-                    });
+                    }
                     if (existing) {
                         // Fill any fields the first sighting lacked.
+                        const foundEntry = existing;
+                        const probeEntry = probe;
                         BIBLIOGRAPHY_FIELDS.forEach(function (field) {
-                            if (!existing[field] && probe[field]) {
-                                existing[field] = probe[field];
+                            if (!foundEntry[field] && probeEntry[field]) {
+                                foundEntry[field] = probeEntry[field];
                             }
                         });
                         return existing;
@@ -4161,14 +4467,14 @@
                     bibImported.entries.push(probe);
                     return probe;
                 }
-                function bibEntryFromMark(mark) {
+                function bibEntryFromMark(mark: Element) {
                     var identifier = odfAttr(mark, 'identifier') || '';
                     var key = bibCustomField(mark, 'custom1', 'key:') ||
                         (/^[^\s,()[\]]+$/.test(identifier) ? identifier : '');
                     return registerBibEntry({
                         key: key,
                         type: ODT_BIB_TYPE_IN[odfAttr(mark,
-                            'bibliography-type')] || 'misc',
+                            'bibliography-type') || ''] || 'misc',
                         author: odfAttr(mark, 'author') || '',
                         editor: odfAttr(mark, 'editor') || '',
                         title: odfAttr(mark, 'title') || identifier,
@@ -4191,9 +4497,9 @@
                         note: odfAttr(mark, 'note') || ''
                     });
                 }
-                function bibSectionEntryMatch(paraText) {
+                function bibSectionEntryMatch(paraText: string): BibEntry | null {
                     var text = paraText.replace(/^\[\d+\]\s*/, '');
-                    var found = null;
+                    var found: BibEntry | null = null;
                     bibImported.entries.forEach(function (entry) {
                         if (found) return;
                         ['', 'a', 'b', 'c', 'd'].forEach(function (suffix) {
@@ -4210,12 +4516,12 @@
                     });
                     return found;
                 }
-                function bibliographyFromOdf(html) {
+                function bibliographyFromOdf(html: string) {
                     if (bibMetaModel) {
                         // Supplement with entries that have no citation
                         // mark (uncited ones); marks already collected
                         // win, so edits made in another editor stick.
-                        var knownKeys = {};
+                        var knownKeys: Record<string, number> = {};
                         bibImported.entries.forEach(function (e) {
                             knownKeys[e.key.toLowerCase()] = 1;
                         });
@@ -4231,19 +4537,20 @@
                     var real = bibImported.entries.filter(function (e) {
                         return e.author || e.year || e.container;
                     });
-                    var remap = {};
+                    var remap: Record<string, string> = {};
                     bibImported.entries = bibImported.entries
                         .filter(function (entry) {
                             if (entry.author || entry.year ||
                                 entry.container) return true;
-                            var match = null;
-                            real.forEach(function (other) {
+                            var match: BibEntry | null = null;
+                            for (var oi = 0; oi < real.length; oi++) {
+                                var other = real[oi];
                                 if (!match && other !== entry &&
                                     other.title &&
                                     entry.title.indexOf(other.title) !== -1) {
                                     match = other;
                                 }
-                            });
+                            }
                             if (match) remap[entry.id] = match.id;
                             return !match;
                         });
@@ -4270,17 +4577,20 @@
                         entries: bibImported.entries });
                 }
 
-                function imageHtml(frame) {
+                function imageHtml(frame: Element) {
                     var images = odfDescendants(frame, 'image');
                     var href = images.length ? odfAttr(images[0], 'href') : null;
                     var titleEls = odfDescendants(frame, 'title');
-                    var alt = titleEls.length ? titleEls[0].textContent.trim() : '';
+                    var alt = titleEls.length ? (titleEls[0].textContent || '').trim() : '';
                     if (href) {
                         var path = href.replace(/^\.\//, '');
                         var data = zip.files[path];
                         var ext = (path.split('.').pop() || '').toLowerCase();
-                        var mime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-                                     gif: 'image/gif', webp: 'image/webp' }[ext];
+                        var mimeMap: Record<string, string> =
+                            { png: 'image/png', jpg: 'image/jpeg',
+                              jpeg: 'image/jpeg', gif: 'image/gif',
+                              webp: 'image/webp' };
+                        var mime = mimeMap[ext];
                         if (data && mime && data.length <= 4 * 1024 * 1024) {
                             var widthCm = parseFloat(odfAttr(frame, 'width') || '');
                             var widthAttr = widthCm
@@ -4292,61 +4602,63 @@
                     skipped.images++;
                     return alt ? escapeHTML('[Image: ' + alt + ']') : '';
                 }
-                function inlineFromOdf(node, inLink?) {
+                function inlineFromOdf(node: Node, inLink?: boolean): string {
                     var out = '';
-                    Array.prototype.forEach.call(node.childNodes, function (child) {
+                    Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
                         if (child.nodeType === 3) { out += escapeHTML(child.nodeValue); return; }
                         if (child.nodeType !== 1) return;
-                        var local = odfLocal(child);
+                        var el = child as Element;
+                        var local = odfLocal(el);
                         if (local === 's') {
-                            var count = parseInt(odfAttr(child, 'c') || '1', 10) || 1;
+                            var count = parseInt(odfAttr(el, 'c') || '1', 10) || 1;
                             out += new Array(count + 1).join(' ');
                         } else if (local === 'tab') {
                             out += '\t';
                         } else if (local === 'line-break') {
                             out += '<br>';
                         } else if (local === 'span') {
-                            var resolved = resolveOdfStyle(styles, odfAttr(child, 'style-name'));
-                            var spanFmt: { color?: string; underline?: any } = odfTextPropsToFmt(resolved.text, true);
+                            var resolved = resolveOdfStyle(styles, odfAttr(el, 'style-name'));
+                            var spanFmt = odfTextPropsToFmt(resolved.text, true);
                             if (inLink) {
                                 if (spanFmt.color === '#0563c1') delete spanFmt.color;
                                 delete spanFmt.underline;
                             }
-                            out += fmtToHtml(inlineFromOdf(child, inLink), spanFmt);
+                            out += fmtToHtml(inlineFromOdf(el, inLink), spanFmt);
                         } else if (local === 'a') {
-                            var href = odfAttr(child, 'href') || '';
-                            var linkStyle = resolveOdfStyle(styles, odfAttr(child, 'style-name'));
-                            var linkFmt: { color?: string; underline?: any } = odfTextPropsToFmt(linkStyle.text, true);
+                            var href = odfAttr(el, 'href') || '';
+                            var linkStyle = resolveOdfStyle(styles, odfAttr(el, 'style-name'));
+                            var linkFmt = odfTextPropsToFmt(linkStyle.text, true);
                             // The editor styles links itself; drop the usual
                             // ODF link colour/underline if that's all it is.
                             if (linkFmt.color === '#0563c1') delete linkFmt.color;
                             delete linkFmt.underline;
-                            var inner = fmtToHtml(inlineFromOdf(child, true), linkFmt);
+                            var inner = fmtToHtml(inlineFromOdf(el, true), linkFmt);
                             out += href && isSafeUrl(href, false)
                                 ? '<a href="' + escapeHTML(href) + '">' + inner + '</a>'
                                 : inner;
                         } else if (local === 'frame') {
-                            var textBoxes = odfDescendants(child, 'text-box');
-                            if (textBoxes.length && !odfDescendants(child, 'image').length) {
+                            var textBoxes = odfDescendants(el, 'text-box');
+                            if (textBoxes.length && !odfDescendants(el, 'image').length) {
                                 out += blocksFromOdf(textBoxes[0]);
                             } else {
-                                out += imageHtml(child);
+                                out += imageHtml(el);
                             }
                         } else if (local === 'image') {
-                            out += imageHtml(child);
+                            out += imageHtml(el);
                         } else if (local === 'note') {
                             skipped.notes++;
                         } else if (local === 'annotation') {
                             // Range comments are wrapped by
                             // annotation-start/end; a lone annotation
                             // becomes a comment on a marker.
-                            if (!odfAttr(child, 'name'))
+                            if (!odfAttr(el, 'name'))
                                 out += '<span class="comment" data-comment="' +
-                                    escapeHTML(odfDescendants(child, 'p')
+                                    escapeHTML(odfDescendants(el, 'p')
                                         .map(function (pp) { return pp.textContent; }).join(' ')) +
                                     '">\u{1F4AC}</span>';
                         } else if (local === 'annotation-start') {
-                            var ann = annotations[odfAttr(child, 'name')] || {};
+                            var ann: Partial<OdfAnnotation> =
+                                annotations[odfAttr(el, 'name') || ''] || {};
                             out += '<span class="comment" data-author="' +
                                 escapeHTML(ann.author || '') + '" data-date="' +
                                 escapeHTML(ann.date || '') + '" data-comment="' +
@@ -4358,23 +4670,25 @@
                         } else if (local === 'annotation-end') {
                             out += '</span>';
                         } else if (local === 'change-start') {
-                            var reg = changeRegions[odfAttr(child, 'change-id')] || {};
+                            var reg: Partial<OdfChangeRegion> =
+                                changeRegions[odfAttr(el, 'change-id') || ''] || {};
                             out += '<ins class="track-ins" data-author="' +
                                 escapeHTML(reg.author || '') + '" data-date="' +
                                 escapeHTML(reg.date || '') + '">';
                         } else if (local === 'change-end') {
                             out += '</ins>';
                         } else if (local === 'change') {
-                            var reg2 = changeRegions[odfAttr(child, 'change-id')] || {};
+                            var reg2: Partial<OdfChangeRegion> =
+                                changeRegions[odfAttr(el, 'change-id') || ''] || {};
                             if (reg2.kind === 'deletion')
                                 out += '<del class="track-del" data-author="' +
                                     escapeHTML(reg2.author || '') + '" data-date="' +
                                     escapeHTML(reg2.date || '') + '">' +
                                     escapeHTML(reg2.deletedText || '') + '</del>';
                         } else if (local === 'bibliography-mark') {
-                            var bibEntry = bibEntryFromMark(child);
-                            var markText = child.textContent ||
-                                odfAttr(child, 'identifier') || '';
+                            var bibEntry = bibEntryFromMark(el);
+                            var markText = el.textContent ||
+                                odfAttr(el, 'identifier') || '';
                             out += bibEntry
                                 ? '<span class="citation" data-cite="' +
                                   escapeHTML(bibEntry.id) + '" title="' +
@@ -4390,12 +4704,12 @@
                         } else if (/^(bookmark|reference-mark|soft-page-break|sequence|ruby-text)/.test(local)) {
                             // Structural markers: no visible text of their own.
                         } else {
-                            out += inlineFromOdf(child, inLink);
+                            out += inlineFromOdf(el, inLink);
                         }
                     });
                     return out;
                 }
-                function paraInfo(el) {
+                function paraInfo(el: Element) {
                     var resolved = resolveOdfStyle(styles, odfAttr(el, 'style-name'));
                     var names = resolved.names.join(' | ');
                     var heading = 0;
@@ -4416,14 +4730,15 @@
                         names: names
                     };
                 }
-                function paraInnerHtml(el, info) {
-                    var fmt: { bg?: any; bold?: any; color?: any; font?: any; sizePt?: any } = odfTextPropsToFmt(info.resolved.text, false);
+                function paraInnerHtml(el: Element,
+                                       info: ReturnType<typeof paraInfo>) {
+                    var fmt = odfTextPropsToFmt(info.resolved.text, false);
                     if (info.heading) { delete fmt.bold; delete fmt.sizePt; }
                     if (info.quote) delete fmt.color;
                     if (info.pre) { delete fmt.font; delete fmt.bg; }
                     return fmtToHtml(inlineFromOdf(el), fmt);
                 }
-                function paraFromOdf(el) {
+                function paraFromOdf(el: Element) {
                     var info = paraInfo(el);
                     var inner = paraInnerHtml(el, info);
                     // An empty paragraph with only a bottom border is how a
@@ -4433,7 +4748,7 @@
                         return '<hr>';
                     }
                     if (info.pre) return '<pre>' + inner + '</pre>';
-                    var styleParts = [];
+                    var styleParts: string[] = [];
                     var align = (info.resolved.para['fo:text-align'] || '').toLowerCase();
                     if (align === 'center') styleParts.push('text-align: center');
                     else if (align === 'end' || align === 'right') styleParts.push('text-align: right');
@@ -4452,12 +4767,12 @@
                     var para = '<' + tag + styleAttr + '>' + inner + '</' + tag + '>';
                     return info.quote ? '<blockquote>' + para + '</blockquote>' : para;
                 }
-                function listFromOdf(el, level) {
-                    var levels = listStyles[odfAttr(el, 'style-name')] || {};
+                function listFromOdf(el: Element, level: number): string {
+                    var levels = listStyles[odfAttr(el, 'style-name') || ''] || {};
                     var levelDef = levels[level] || levels[1] || { ordered: false };
                     var items = odfChildren(el, 'list-item');
                     var checklist = items.some(function (li) {
-                        return /^[☐☑]/.test(li.textContent.trim());
+                        return /^[☐☑]/.test((li.textContent || '').trim());
                     });
                     var startValue = items.length
                         ? parseInt(odfAttr(items[0], 'start-value') || '', 10) : NaN;
@@ -4469,27 +4784,28 @@
                         (tag === 'ol' && levelDef.format && levelDef.format !== '1'
                             ? ' type="' + escapeHTML(levelDef.format) + '"' : '') + '>';
                     items.forEach(function (li) {
-                        var checked = /^☑/.test(li.textContent.trim());
+                        var checked = /^☑/.test((li.textContent || '').trim());
                         var content = '';
                         var firstPara = true;
-                        Array.prototype.forEach.call(li.childNodes, function (child) {
+                        Array.prototype.forEach.call(li.childNodes, function (child: ChildNode) {
                             if (child.nodeType !== 1) return;
-                            var local = odfLocal(child);
+                            var childEl = child as Element;
+                            var local = odfLocal(childEl);
                             if (local === 'p' || local === 'h') {
                                 if (firstPara) {
-                                    content += paraInnerHtml(child, paraInfo(child));
+                                    content += paraInnerHtml(childEl, paraInfo(childEl));
                                     firstPara = false;
                                 } else {
-                                    content += paraFromOdf(child);
+                                    content += paraFromOdf(childEl);
                                 }
                             } else if (local === 'list') {
-                                content += listFromOdf(child, level + 1);
+                                content += listFromOdf(childEl, level + 1);
                                 firstPara = false;
                             } else if (local === 'table') {
-                                content += tableFromOdf(child);
+                                content += tableFromOdf(childEl);
                                 firstPara = false;
                             } else {
-                                content += blocksFromOdf(child);
+                                content += blocksFromOdf(childEl);
                             }
                         });
                         if (checklist && tag === 'ul') {
@@ -4505,19 +4821,20 @@
                     });
                     return out + '</' + tag + '>';
                 }
-                function tableFromOdf(el) {
-                    var rows = [];
-                    Array.prototype.forEach.call(el.childNodes, function (child) {
+                function tableFromOdf(el: Element): string {
+                    var rows: { row: Element; header: boolean }[] = [];
+                    Array.prototype.forEach.call(el.childNodes, function (child: ChildNode) {
                         if (child.nodeType !== 1) return;
-                        var local = odfLocal(child);
+                        var childEl = child as Element;
+                        var local = odfLocal(childEl);
                         if (local === 'table-header-rows') {
-                            odfChildren(child, 'table-row').forEach(function (row) {
+                            odfChildren(childEl, 'table-row').forEach(function (row) {
                                 rows.push({ row: row, header: true });
                             });
                         } else if (local === 'table-row') {
-                            rows.push({ row: child, header: false });
+                            rows.push({ row: childEl, header: false });
                         } else if (local === 'table-rows') {
-                            odfChildren(child, 'table-row').forEach(function (row) {
+                            odfChildren(childEl, 'table-row').forEach(function (row) {
                                 rows.push({ row: row, header: false });
                             });
                         }
@@ -4529,8 +4846,9 @@
                         if (!entry.header && inHeader) { out += '</thead><tbody>'; inHeader = false; }
                         if (idx === 0 && !entry.header) out += '<tbody>';
                         out += '<tr>';
-                        Array.prototype.forEach.call(entry.row.childNodes, function (cell) {
-                            if (cell.nodeType !== 1) return;
+                        Array.prototype.forEach.call(entry.row.childNodes, function (cellNode: ChildNode) {
+                            if (cellNode.nodeType !== 1) return;
+                            var cell = cellNode as Element;
                             var local = odfLocal(cell);
                             if (local === 'covered-table-cell') return;
                             if (local !== 'table-cell') return;
@@ -4560,28 +4878,30 @@
                     else if (rows.length) out += '</tbody>';
                     return out + '</table>';
                 }
-                function blocksFromOdf(node) {
+                function blocksFromOdf(node: Node): string {
                     var out = '';
-                    Array.prototype.forEach.call(node.childNodes, function (child) {
+                    Array.prototype.forEach.call(node.childNodes, function (child: ChildNode) {
                         if (child.nodeType !== 1) return;
-                        var local = odfLocal(child);
+                        var el = child as Element;
+                        var local = odfLocal(el);
                         if (local === 'p' || local === 'h') {
-                            out += paraFromOdf(child);
+                            out += paraFromOdf(el);
                         } else if (local === 'list') {
-                            out += listFromOdf(child, 1);
+                            out += listFromOdf(el, 1);
                         } else if (local === 'table') {
-                            out += tableFromOdf(child);
+                            out += tableFromOdf(el);
                         } else if (local === 'tracked-changes') {
                             // Mapped to ins/del inline; not content itself.
                         } else if (local === 'bibliography') {
                             bibImported.hasSection = true;
                             var bibItems = '';
-                            var indexBodies = odfChildren(child, 'index-body');
+                            var indexBodies = odfChildren(el, 'index-body');
                             var bibRoot = indexBodies.length
-                                ? indexBodies[0] : child;
+                                ? indexBodies[0] : el;
                             Array.prototype.forEach.call(bibRoot.childNodes,
-                                function (para) {
-                                    if (para.nodeType !== 1) return;
+                                function (paraNode: ChildNode) {
+                                    if (paraNode.nodeType !== 1) return;
+                                    var para = paraNode as Element;
                                     var paraLocal = odfLocal(para);
                                     if (paraLocal !== 'p' && paraLocal !== 'h') {
                                         return;
@@ -4590,13 +4910,14 @@
                                         'bibliography-mark');
                                     var entry = marks.length
                                         ? bibEntryFromMark(marks[0]) : null;
-                                    var paraText = para.textContent.trim()
+                                    var paraText = (para.textContent || '').trim()
                                         .replace(/^\[\d+\]\s*/, '');
-                                    if (marks.length && marks[0].textContent &&
-                                        paraText.indexOf(
-                                            marks[0].textContent) === 0) {
+                                    var markLabel = marks.length
+                                        ? marks[0].textContent : null;
+                                    if (markLabel &&
+                                        paraText.indexOf(markLabel) === 0) {
                                         paraText = paraText.slice(
-                                            marks[0].textContent.length)
+                                            markLabel.length)
                                             .replace(/^[\s:.-]+/, '');
                                     }
                                     if (!entry && paraText) {
@@ -4622,7 +4943,7 @@
                                 bibItems + '</div>';
                         } else if (local === 'table-of-content') {
                             var tocEntries = '';
-                            odfDescendants(child, 'a').forEach(function (a) {
+                            odfDescendants(el, 'a').forEach(function (a) {
                                 tocEntries += '<p class="toc-1"><a href="' +
                                     escapeHTML(odfAttr(a, 'href') || '#') + '">' +
                                     escapeHTML(a.textContent) + '</a></p>';
@@ -4630,12 +4951,12 @@
                             out += '<div class="toc" id="toc" contenteditable="false">' +
                                 '<p class="toc-title">Contents</p>' + tocEntries + '</div>';
                         } else if (local === 'frame') {
-                            var img = imageHtml(child);
+                            var img = imageHtml(el);
                             if (img) out += '<p>' + img + '</p>';
                         } else if (local === 'section' || local === 'text-box' ||
                                    local === 'index-body' ||
                                    local === 'illustration-index' || local === 'user-index') {
-                            out += blocksFromOdf(child);
+                            out += blocksFromOdf(el);
                         } else if (local === 'forms' || local === 'sequence-decls' ||
                                    local === 'settings' ||
                                    local === 'bibliography-source' ||
@@ -4644,7 +4965,7 @@
                                    local === 'index-title-template') {
                             // Not document content.
                         } else if (/^(custom-shape|shape|line|rect|ellipse|path|polygon|polyline|connector|measure|caption|g)$/.test(local)) {
-                            var boxes = odfDescendants(child, 'text-box');
+                            var boxes = odfDescendants(el, 'text-box');
                             if (boxes.length) {
                                 boxes.forEach(function (box) { out += blocksFromOdf(box); });
                             } else {
@@ -4653,10 +4974,10 @@
                         } else {
                             // Unknown wrapper: convert any block children, else
                             // keep its inline text as a paragraph.
-                            var inner = blocksFromOdf(child);
+                            var inner = blocksFromOdf(el);
                             if (inner) out += inner;
                             else {
-                                var inline = inlineFromOdf(child);
+                                var inline = inlineFromOdf(el);
                                 if (inline.trim()) out += '<p>' + inline + '</p>';
                             }
                         }
@@ -4664,9 +4985,9 @@
                     return out;
                 }
 
-                var html = blocksFromOdf(textEl);
-                var notes = [];
-                function note(count, singular, plural) {
+                var html = blocksFromOdf(textEl as Element);
+                var notes: string[] = [];
+                function note(count: number, singular: string, plural: string) {
                     if (count) notes.push('skipped ' + count + ' ' + (count === 1 ? singular : plural));
                 }
                 note(skipped.images, 'image (unsupported or too large)', 'images (unsupported or too large)');
@@ -4718,15 +5039,15 @@
         var DOCX_MAX_URL_LENGTH = 4096;
         var DOCX_EMU_PER_PX = 9525; // 914400 EMU/inch at 96dpi
         var DOCX_REL_BASE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
-        function docxDecodeEntities(s) {
-            function chr(cp) {
+        function docxDecodeEntities(s: unknown) {
+            function chr(cp: number) {
                 return (cp > 0 && cp <= 0x10FFFF &&
                         !(cp >= 0xD800 && cp <= 0xDFFF))
                     ? String.fromCodePoint(cp) : '�';
             }
-            return String(s).replace(/&#x([0-9a-fA-F]+);/g, function (m, h) {
+            return String(s).replace(/&#x([0-9a-fA-F]+);/g, function (_m: string, h: string) {
                 return chr(parseInt(h, 16));
-            }).replace(/&#(\d+);/g, function (m, d) {
+            }).replace(/&#(\d+);/g, function (_m: string, d: string) {
                 return chr(parseInt(d, 10));
             }).replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"')
               .replace(/&apos;/g, "'").replace(/&lt;/g, '<')
@@ -4734,8 +5055,8 @@
         }
         // Attribute value from an HTML or XML tag string, entity-decoded,
         // or null. Handles double, single and unquoted values.
-        var docxAttrCache = Object.create(null);
-        function docxAttr(tag, name) {
+        var docxAttrCache: Record<string, RegExp> = Object.create(null);
+        function docxAttr(tag: string, name: string): string | null {
             var re = docxAttrCache[name] || (docxAttrCache[name] = new RegExp(
                 '(?:^|\\s)' + name.replace(/[:]/g, '\\:') +
                 '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i'));
@@ -4747,7 +5068,7 @@
         // Only http/https/mailto become .docx hyperlinks. Anything else
         // (javascript:, data:, file:, tel:, relative, fragment-only,
         // whitespace/control smuggling, overlong) keeps its text only.
-        function docxSafeLinkUrl(raw) {
+        function docxSafeLinkUrl(raw: unknown): string | null {
             if (typeof raw !== 'string') return null;
             var url = raw.trim();
             if (!url || url.length > DOCX_MAX_URL_LENGTH ||
@@ -4759,9 +5080,10 @@
         }
         // Intrinsic size from the image header, verifying the magic
         // bytes match the claimed type. ext: 'png' | 'jpg' | 'gif'.
-        function docxImageInfo(bytes, ext) {
-            function u16be(o) { return (bytes[o] << 8) | bytes[o + 1]; }
-            function u32be(o) {
+        function docxImageInfo(bytes: Uint8Array,
+                               ext: string): DocxImageSize | null {
+            function u16be(o: number) { return (bytes[o] << 8) | bytes[o + 1]; }
+            function u32be(o: number) {
                 return ((bytes[o] << 24) | (bytes[o + 1] << 16) |
                         (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
             }
@@ -4786,7 +5108,7 @@
             if (ext === 'jpg') {
                 if (bytes.length < 4 || bytes[0] !== 0xFF ||
                         bytes[1] !== 0xD8) return null;
-                var sof = { 0xC0:1, 0xC1:1, 0xC2:1, 0xC3:1, 0xC5:1,
+                var sof: Record<number, number> = { 0xC0:1, 0xC1:1, 0xC2:1, 0xC3:1, 0xC5:1,
                             0xC6:1, 0xC7:1, 0xC9:1, 0xCA:1, 0xCB:1,
                             0xCD:1, 0xCE:1, 0xCF:1 };
                 var p = 2;
@@ -4812,21 +5134,22 @@
             }
             return null;
         }
-        function docxImageSizeOk(info) {
+        function docxImageSizeOk(info: DocxImageSize | null): info is DocxImageSize {
             return !!info && info.width >= 1 && info.height >= 1 &&
                 info.width <= DOCX_MAX_IMAGE_DIMENSION &&
                 info.height <= DOCX_MAX_IMAGE_DIMENSION &&
                 info.width * info.height <= DOCX_MAX_IMAGE_PIXELS;
         }
-        function docxClampDisplay(px) {
+        function docxClampDisplay(px: number) {
             return Math.max(1, Math.min(DOCX_MAX_DISPLAY_PX,
                                         Math.round(px) || 1));
         }
         // Display size in px: explicit width/height win (one given,
         // the other follows the aspect ratio); neither given, use
         // the intrinsic size scaled down to fit a page width.
-        function docxDisplaySize(info, widthAttr, heightAttr) {
-            function parsePx(v) {
+        function docxDisplaySize(info: DocxImageSize, widthAttr: unknown,
+                                 heightAttr: unknown): DocxImageSize {
+            function parsePx(v: unknown) {
                 var m = v == null ? null
                     : String(v).trim().match(/^(\d{1,7})(?:px)?$/i);
                 return m ? parseInt(m[1], 10) : 0;
@@ -4842,12 +5165,12 @@
             return { width: docxClampDisplay(info.width * scale),
                      height: docxClampDisplay(info.height * scale) };
         }
-        function docxNewExportCtx() {
+        function docxNewExportCtx(): DocxExportCtx {
             return { nextRel: 3, rels: [], media: [], imageExts: {},
                      imageCount: 0, mediaCount: 0, imageBytes: 0,
                      linkIds: {}, linkCount: 0 };
         }
-        function docxTextRun(text, state, inLink) {
+        function docxTextRun(text: string, state: DocxRunState, inLink: boolean) {
             var rPr = '';
             if (inLink) rPr += '<w:rStyle w:val="Hyperlink"/>';
             if (state.b) rPr += '<w:b/>';
@@ -4858,14 +5181,15 @@
                 '<w:t xml:space="preserve">' + escapeXML(text) +
                 '</w:t></w:r>';
         }
-        function docxImagePlaceholderRun(alt, state, inLink) {
+        function docxImagePlaceholderRun(alt: string, state: DocxRunState, inLink: boolean) {
             return docxTextRun(alt ? '[Image: ' + alt + ']' : '[Image]',
                                state, inLink);
         }
         // <img> -> DrawingML inline picture run, or an alt-text
         // placeholder run when the image is not an embeddable
         // png/jpeg/gif data URI within the caps.
-        function docxExportImage(tag, ctx, state, inLink) {
+        function docxExportImage(tag: string, ctx: DocxExportCtx,
+                                 state: DocxRunState, inLink: boolean) {
             var alt = (docxAttr(tag, 'alt') || docxAttr(tag, 'title') ||
                        '').slice(0, 1024);
             ctx.imageCount++;
@@ -4880,8 +5204,8 @@
                     b64.length % 4 === 1 ||
                     b64.length > Math.ceil(DOCX_MAX_IMAGE_BYTES / 3) * 4 + 4)
                 return docxImagePlaceholderRun(alt, state, inLink);
-            var bytes;
-            try { bytes = base64ToBytes(b64); } catch (err) {
+            var bytes: Uint8Array;
+            try { bytes = base64ToBytes(b64); } catch {
                 return docxImagePlaceholderRun(alt, state, inLink);
             }
             var ext = m[1].toLowerCase().replace('jpeg', 'jpg');
@@ -4927,7 +5251,7 @@
                 '</pic:spPr></pic:pic></a:graphicData></a:graphic>' +
                 '</wp:inline></w:drawing></w:r>';
         }
-        function docxLinkRelId(ctx, url) {
+        function docxLinkRelId(ctx: DocxExportCtx, url: string): string | null {
             if (ctx.linkIds[url]) return ctx.linkIds[url];
             if (ctx.linkCount >= DOCX_MAX_LINKS) return null;
             ctx.linkCount++;
@@ -4938,11 +5262,12 @@
                             target: url, external: true });
             return relId;
         }
-        function docxRuns(inner, ctx) {
+        function docxRuns(inner: unknown, ctx?: DocxExportCtx) {
             ctx = ctx || docxNewExportCtx();
-            var out = '', state = { b: 0, i: 0, u: 0, s: 0 };
-            var linkStack = [], emittedKey = null;
-            function setLink(desired) {
+            var out = '', state: DocxRunState = { b: 0, i: 0, u: 0, s: 0 };
+            var linkStack: ({ id: string; title: string } | null)[] = [],
+                emittedKey: string | null = null;
+            function setLink(desired: { id: string; title: string } | null) {
                 var key = desired
                     ? desired.id + ' ' + desired.title : null;
                 if (key === emittedKey) return;
@@ -4963,8 +5288,10 @@
                     var m = tok.match(/^<\s*(\/?)\s*([a-zA-Z0-9]+)/);
                     if (!m) return;
                     var tag = m[2].toLowerCase(), close = m[1] === '/';
-                    var key = { b: 'b', strong: 'b', i: 'i', em: 'i',
-                                u: 'u', s: 's', strike: 's', del: 's' }[tag];
+                    var keyMap: Record<string, string> =
+                        { b: 'b', strong: 'b', i: 'i', em: 'i',
+                          u: 'u', s: 's', strike: 's', del: 's' };
+                    var key = keyMap[tag];
                     if (key) {
                         state[key] = Math.max(0,
                             state[key] + (close ? -1 : 1));
@@ -4996,7 +5323,9 @@
             setLink(null);
             return out.replace(/<w:hyperlink[^>]*><\/w:hyperlink>/g, '');
         }
-        function docxParagraph(inner, style, bullet, ctx, align?) {
+        function docxParagraph(inner: string, style: string | null,
+                               bullet: string | boolean, ctx: DocxExportCtx,
+                               align?: string | null) {
             var pPr = '';
             if (style) pPr += '<w:pStyle w:val="' + style + '"/>';
             if (align) pPr += '<w:jc w:val="' +
@@ -5007,14 +5336,17 @@
             return '<w:p>' + (pPr ? '<w:pPr>' + pPr + '</w:pPr>' : '') +
                 docxRuns(inner, ctx) + '</w:p>';
         }
-        function htmlToDocx(html) {
+        function htmlToDocx(html: unknown) {
             var ctx = docxNewExportCtx();
-            var blocks = [], re = /<(h[1-6]|p|li|blockquote|pre|tr)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi, m;
+            var blocks: { tag: string; inner: string;
+                          align?: string | null; listType?: string }[] = [],
+                re = /<(h[1-6]|p|li|blockquote|pre|tr)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi,
+                m: RegExpExecArray | null;
             var srcHtml = String(html || '');
             while ((m = re.exec(srcHtml)) !== null) {
                 var alignM = (m[2] || '').match(
                     /text-align\s*:\s*(left|center|right|justify)/i);
-                var block: { align: any; inner: any; listType?: string; tag: string } = { tag: m[1].toLowerCase(), inner: m[3],
+                var block: { tag: string; inner: string; align?: string | null; listType?: string } = { tag: m[1].toLowerCase(), inner: m[3],
                               align: alignM ? alignM[1].toLowerCase() : null };
                 if (block.tag === 'li') {
                     /* Nearest enclosing list tag before this item
@@ -5036,7 +5368,7 @@
                 if (b.tag === 'tr') {
                     var rows = '';
                     while (i < blocks.length && blocks[i].tag === 'tr') {
-                        var cells = '', cm,
+                        var cells = '', cm: RegExpExecArray | null,
                             cre = /<(t[dh])\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
                         while ((cm = cre.exec(blocks[i].inner)) !== null)
                             cells += '<w:tc>' +
@@ -5100,8 +5432,8 @@
                 ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"' +
                 ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
                 '<w:body>' + body + '<w:sectPr/></w:body></w:document>';
-            var imageTypes = { png: 'image/png', jpg: 'image/jpeg',
-                               gif: 'image/gif' };
+            var imageTypes: Record<string, string> =
+                { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif' };
             var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
                 '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
                 '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -5132,17 +5464,17 @@
                         '/>';
                 }).join('') +
                 '</Relationships>';
-            return zipStore([
+            return zipStore(([
                 { name: '[Content_Types].xml', data: contentTypes },
                 { name: '_rels/.rels', data: rels },
                 { name: 'word/document.xml', data: documentXml },
                 { name: 'word/styles.xml', data: styles },
                 { name: 'word/numbering.xml', data: numbering },
                 { name: 'word/_rels/document.xml.rels', data: docRels }
-            ].concat(ctx.media));
+            ] as ZipEntryInput[]).concat(ctx.media));
         }
-        function docxNewImportCtx(zip) {
-            var rels = Object.create(null);
+        function docxNewImportCtx(zip: ZipContents): DocxImportCtx {
+            var rels: DocxImportCtx['rels'] = Object.create(null);
             var relsEntry = zip.files['word/_rels/document.xml.rels'];
             if (relsEntry) {
                 var relsXml = decodeUTF8(relsEntry);
@@ -5162,7 +5494,7 @@
                         relPos = relStart + 13;
                         continue;
                     }
-                    var quote = null, relEnd = relStart + 13;
+                    var quote: string | null = null, relEnd = relStart + 13;
                     while (relEnd < relsXml.length) {
                         var ch = relsXml[relEnd];
                         if (quote) { if (ch === quote) quote = null; }
@@ -5190,19 +5522,21 @@
             /* Numbering definitions, so ordered/nested lists can
                be told apart from the bullet lists the model holds
                and reported instead of silently flattened. */
-            var numFmts = {};
+            var numFmts: Record<string, string> = {};
             var numberingEntry = zip.files['word/numbering.xml'];
             if (numberingEntry) {
                 var numberingXml = decodeUTF8(numberingEntry);
                 if (docxUnclosedTag(numberingXml)) numberingXml = '';
-                var abstractFmt = {}, am;
+                var abstractFmt: Record<string, string> = {},
+                    am: RegExpExecArray | null;
                 var are = /<w:abstractNum\b[^>]*w:abstractNumId="(\d+)"[^>]*>([\s\S]*?)<\/w:abstractNum>/g;
                 while ((am = are.exec(numberingXml)) !== null) {
                     var fmtM = am[2].match(
                         /<w:numFmt[^>]*w:val="([^"]+)"/);
                     abstractFmt[am[1]] = fmtM ? fmtM[1] : '';
                 }
-                var nre = /<w:num\b[^>]*w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g, nm;
+                var nre = /<w:num\b[^>]*w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g,
+                    nm: RegExpExecArray | null;
                 while ((nm = nre.exec(numberingXml)) !== null) {
                     var absM = nm[2].match(
                         /<w:abstractNumId[^>]*w:val="(\d+)"/);
@@ -5215,7 +5549,7 @@
                                 links: 0, styles: 0, numbering: 0,
                                 tableCells: 0, textBoxes: 0 } };
         }
-        function docxImportPlaceholder(alt) {
+        function docxImportPlaceholder(alt: string) {
             return escapeHTML(alt ? '[Image: ' + alt + ']' : '[Image]');
         }
         // <w:drawing> -> <img> data URI, or an alt-text placeholder.
@@ -5223,14 +5557,15 @@
         // external (r:link / TargetMode="External") images are
         // rejected outright and never fetched, and SVG is skipped
         // (a raster fallback blip, when present, is used instead).
-        function docxImportImage(drawing, ctx) {
+        function docxImportImage(drawing: string, ctx: DocxImportCtx) {
             if (/txbxContent/.test(drawing)) {
                 /* Text box: the model has no floating boxes, so
                    its text is kept inline and the loss of the box
                    is reported. */
                 ctx.skipped.textBoxes++;
                 var boxText = '';
-                var tre = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, tm;
+                var tre = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g,
+                    tm: RegExpExecArray | null;
                 while ((tm = tre.exec(drawing)) !== null)
                     boxText += (boxText ? ' ' : '') +
                         docxDecodeEntities(tm[1]);
@@ -5275,10 +5610,10 @@
                 return docxImportPlaceholder(alt);
             }
             var target = rel.target;
-            try { target = decodeURIComponent(target); } catch (err) { }
+            try { target = decodeURIComponent(target); } catch { }
             var parts = (target.charAt(0) === '/'
                 ? target.slice(1) : 'word/' + target).split('/');
-            var resolved = [];
+            var resolved: string[] | null = [];
             for (var i = 0; i < parts.length; i++) {
                 if (parts[i] === '' || parts[i] === '.') continue;
                 if (parts[i] === '..') {
@@ -5297,8 +5632,9 @@
                 ctx.skipped.svg++;
                 return docxImportPlaceholder(alt);
             }
-            var mime = { png: 'image/png', jpg: 'image/jpeg',
-                         gif: 'image/gif' }[ext];
+            var mimeMap: Record<string, string> =
+                { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif' };
+            var mime = mimeMap[ext];
             var data = ctx.zip.files[path];
             if (!mime || !data || !data.length ||
                     data.length > DOCX_MAX_IMAGE_BYTES ||
@@ -5314,9 +5650,9 @@
             }
             ctx.imageBytes += data.length;
             var extent = drawing.match(/<wp:extent\b[^>]*>/);
-            var cx = extent ? parseInt(docxAttr(extent[0], 'cx'), 10) : 0;
-            var cy = extent ? parseInt(docxAttr(extent[0], 'cy'), 10) : 0;
-            var size;
+            var cx = extent ? parseInt(docxAttr(extent[0], 'cx') || '', 10) : 0;
+            var cy = extent ? parseInt(docxAttr(extent[0], 'cy') || '', 10) : 0;
+            var size: DocxImageSize;
             if (cx > 0 && cy > 0) {
                 size = { width: docxClampDisplay(cx / DOCX_EMU_PER_PX),
                          height: docxClampDisplay(cy / DOCX_EMU_PER_PX) };
@@ -5334,9 +5670,9 @@
                 '" width="' + size.width + '" height="' + size.height +
                 '">';
         }
-        var docxFmtCache = Object.create(null);
-        function docxRunToHtml(run, ctx) {
-            function fmtOn(name) {
+        var docxFmtCache: Record<string, RegExp> = Object.create(null);
+        function docxRunToHtml(run: string, ctx: DocxImportCtx) {
+            function fmtOn(name: string) {
                 var re = docxFmtCache[name] || (docxFmtCache[name] = new RegExp(
                     '<w:' + name + '(?:\\s[^>]*)?/?>'));
                 var m = run.match(re);
@@ -5354,7 +5690,8 @@
                 ctx.skipped.styles++;
             var hasDrawing = /<w:drawing>/.test(run);
             var html = '';
-            var re = /<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>|<w:tab\b[^>]*\/>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:drawing>([\s\S]*?)<\/w:drawing>|<w:pict>([\s\S]*?)<\/w:pict>/g, m;
+            var re = /<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>|<w:tab\b[^>]*\/>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:drawing>([\s\S]*?)<\/w:drawing>|<w:pict>([\s\S]*?)<\/w:pict>/g,
+                m: RegExpExecArray | null;
             while ((m = re.exec(run)) !== null) {
                 if (m[1] !== undefined) {
                     var text = escapeHTML(docxDecodeEntities(m[1]));
@@ -5385,15 +5722,15 @@
             }
             return html;
         }
-        function docxRunsToHtml(fragment, ctx) {
-            var html = '', m;
+        function docxRunsToHtml(fragment: string, ctx: DocxImportCtx) {
+            var html = '', m: RegExpExecArray | null;
             var re = /<w:r\b[^>]*>([\s\S]*?)<\/w:r>|<w:r\b[^>]*\/>/g;
             while ((m = re.exec(fragment)) !== null)
                 if (m[1] !== undefined) html += docxRunToHtml(m[1], ctx);
             return html;
         }
-        function docxParaToHtml(inner, ctx) {
-            ctx = ctx || docxNewImportCtx({ files: {} });
+        function docxParaToHtml(inner: string, ctx?: DocxImportCtx) {
+            ctx = ctx || docxNewImportCtx({ order: [], files: {} });
             var styleM = inner.match(/<w:pStyle[^>]*w:val="([^"]+)"/);
             var style = styleM ? styleM[1] : '';
             var listStyleM = style.match(
@@ -5415,7 +5752,7 @@
                         ? parseInt(listStyleM[2], 10) - 1 : 0);
                 if (level > 0) ctx.skipped.numbering++;
             }
-            var html = '', m;
+            var html = '', m: RegExpExecArray | null;
             var re = /<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>|<w:hyperlink\b[^>]*\/>|<w:r\b[^>]*>([\s\S]*?)<\/w:r>|<w:r\b[^>]*\/>/g;
             while ((m = re.exec(inner)) !== null) {
                 if (m[2] !== undefined) {
@@ -5448,8 +5785,10 @@
                 }
             }
             var jcM = inner.match(/<w:jc[^>]*w:val="([^"]+)"/);
-            var align = jcM ? { center: 'center', right: 'right',
-                both: 'justify', distribute: 'justify' }[jcM[1]] : null;
+            var alignMap: Record<string, string> =
+                { center: 'center', right: 'right', both: 'justify',
+                  distribute: 'justify' };
+            var align = jcM ? alignMap[jcM[1]] : null;
             var styleAttr = align
                 ? ' style="text-align: ' + align + '"' : '';
             var hm = style.match(/^Heading([1-6])$/i) ||
@@ -5468,8 +5807,8 @@
         // <w:p><w:p><w:p>... with no closes), so reject a part with
         // an implausible unclosed excess before scanning it. Valid
         // OOXML is balanced; 128 of slack absorbs minor malformation.
-        function docxUnclosedTag(xml) {
-            var counts = Object.create(null);
+        function docxUnclosedTag(xml: string): string | null {
+            var counts: Record<string, number> = Object.create(null);
             var i = 0, lt;
             while ((lt = xml.indexOf('<', i)) >= 0) {
                 if (xml.startsWith('<!--', lt)) {
@@ -5497,7 +5836,7 @@
                 var name = xml.slice(nameStart, j);
                 var local = name.slice(name.lastIndexOf(':') + 1);
                 // scan to '>' respecting quoted attribute values
-                var quote = null, k = j;
+                var quote: string | null = null, k = j;
                 while (k < xml.length) {
                     var ch = xml[k];
                     if (quote) { if (ch === quote) quote = null; }
@@ -5514,7 +5853,7 @@
                 if (counts[key] > 128) return key;
             return null;
         }
-        function docxCheckXmlSafe(xml, partName, skipBalance?) {
+        function docxCheckXmlSafe(xml: string, partName: string, skipBalance?: boolean) {
             // Entities are never expanded by this parser, but a
             // DOCTYPE with ENTITY/SYSTEM/PUBLIC is an XXE attempt
             // (or a file no Word would write): reject it outright.
@@ -5526,7 +5865,7 @@
                 throw new Error('Corrupt .docx file (' + partName +
                     ' has too many unclosed <' + unclosed + '> elements)');
         }
-        function docxToHtml(buffer) {
+        function docxToHtml(buffer: unknown) {
             return readZipEntries(buffer).then(function (zip) {
                 var entry = zip.files['word/document.xml'];
                 if (!entry) throw new Error('Not a .docx file (no word/document.xml)');
@@ -5537,12 +5876,12 @@
                    early and swallow following text), and drop the
                    mc:Fallback duplicate of a text box. */
                 xml = xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g,
-                    function (block) {
+                    function (block: string) {
                         return /txbxContent/.test(block) ? '' : block;
                     });
                 xml = xml.replace(
                     /<w:txbxContent>([\s\S]*?)<\/w:txbxContent>/g,
-                    function (m, inner) {
+                    function (_m: string, inner: string) {
                         return '<w:txbxContent>' + inner
                             .replace(/<w:p(?=[\s>])/g, '<w:txp')
                             .replace(/<\/w:p>/g, '<\/w:txp>') +
@@ -5550,12 +5889,15 @@
                     });
                 var ctx = docxNewImportCtx(zip);
                 var html = '';
-                var re = /<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>|<w:p\b[^>]*\/>/g, m;
+                var re = /<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>|<w:p\b[^>]*\/>/g,
+                    m: RegExpExecArray | null;
                 while ((m = re.exec(xml)) !== null) {
                     if (m[1] !== undefined) {
-                        var rows = '', trm, trre = /<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g;
+                        var rows = '', trm: RegExpExecArray | null,
+                            trre = /<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g;
                         while ((trm = trre.exec(m[1])) !== null) {
-                            var cells = '', tcm, tcre = /<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g;
+                            var cells = '', tcm: RegExpExecArray | null,
+                                tcre = /<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g;
                             while ((tcm = tcre.exec(trm[1])) !== null) {
                                 if (/<w:(gridSpan|vMerge|shd)\b/.test(tcm[1]))
                                     ctx.skipped.tableCells++;
@@ -5581,8 +5923,8 @@
                 }
                 html = html.replace(/<\/ul><ul>/g, '')
                            .replace(/<\/ol><ol>/g, '');
-                var notes = [], sk = ctx.skipped;
-                function note(count, singular, plural) {
+                var notes: string[] = [], sk = ctx.skipped;
+                function note(count: number, singular: string, plural: string) {
                     if (count) notes.push('skipped ' + count + ' ' +
                         (count === 1 ? singular : plural));
                 }
@@ -5609,7 +5951,7 @@
                     (xml.match(/<w:txbxContent>/g) || []).length);
                 if (textBoxes) notes.push(textBoxes +
                     ' text box(es) kept as inline text');
-                var partCount = function (re) {
+                var partCount = function (re: RegExp) {
                     return Object.keys(zip.files)
                         .filter(function (n) { return re.test(n); }).length;
                 };
@@ -5687,25 +6029,25 @@
         }
 
         /* ================= Editor state ================= */
-        var editor = document.getElementById('editor');
+        var editor = document.getElementById('editor') as LenaControl;
         var DRAFT_KEY = 'richtext-editor-draft-v1';
         var PREFS_KEY = 'richtext-editor-prefs-v1';
         var currentFileName = 'untitled.odt';
         var pageSetup = defaultPageSetup();
         var dirty = false;
         var clipboardData = '';
-        var savedRange = null;
-        var statusTimer = null;
-        var autosaveTimer = null;
+        var savedRange: Range | null = null;
+        var statusTimer: ReturnType<typeof setTimeout> | null = null;
+        var autosaveTimer: ReturnType<typeof setTimeout> | null = null;
         var autosaveWarned = false;
-        var confirmAction = null;
-        var lastFocusedBeforeModal = null;
+        var confirmAction: (() => void) | null = null;
+        var lastFocusedBeforeModal: HTMLElement | null = null;
 
-        function baseName(name) {
+        function baseName(name: unknown) {
             return String(name || 'untitled').replace(/\.[^.]+$/, '') || 'untitled';
         }
         function isEditorEmpty() {
-            return !editor.querySelector('img, table, hr') && !editor.textContent.trim();
+            return !editor.querySelector('img, table, hr') && !(editor.textContent || '').trim();
         }
         function refreshEmptyClass() {
             editor.classList.toggle('is-empty', isEditorEmpty());
@@ -5718,18 +6060,18 @@
         }
         function updateCounts() {
             var stats = countStats(editorPlainText());
-            document.getElementById('countText').textContent =
+            (document.getElementById('countText') as LenaControl).textContent =
                 stats.words + (stats.words === 1 ? ' word' : ' words') + ' · ' +
                 stats.chars + (stats.chars === 1 ? ' character' : ' characters') + ' · ' +
                 stats.readingLabel;
         }
         function updateDocMeta() {
-            document.getElementById('docMeta').textContent =
+            (document.getElementById('docMeta') as LenaControl).textContent =
                 currentFileName + (dirty ? ' ● Unsaved' : ' ✓ Saved');
             document.title = baseName(currentFileName) + ' — LenaWord';
         }
-        function setStatus(message) {
-            var el = document.getElementById('statusText');
+        function setStatus(message: string) {
+            var el = (document.getElementById('statusText') as LenaControl);
             el.textContent = message;
             if (statusTimer) clearTimeout(statusTimer);
             statusTimer = setTimeout(function () {
@@ -5752,7 +6094,7 @@
                     dirty: dirty,
                     savedAt: new Date().toISOString()
                 }));
-            } catch (err) {
+            } catch {
                 if (!autosaveWarned) {
                     autosaveWarned = true;
                     setStatus('Autosave failed (storage full?) — save the document to a file');
@@ -5765,7 +6107,7 @@
             updateDocMeta();
             updateCounts();
             scheduleAutosave();
-            if (document.getElementById('findBar').classList.contains('active')) runFind(false);
+            if ((document.getElementById('findBar') as LenaControl).classList.contains('active')) runFind(false);
         }
         function markClean() {
             dirty = false;
@@ -5781,7 +6123,7 @@
         /* ================= Selection handling ================= */
         function selectionInEditor() {
             var sel = window.getSelection();
-            return sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode);
+            return !!sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode);
         }
         function saveSelection() {
             var sel = window.getSelection();
@@ -5797,8 +6139,10 @@
             editor.focus();
             if (savedRange) {
                 var sel = window.getSelection();
-                sel.removeAllRanges();
-                try { sel.addRange(savedRange); } catch (err) { /* stale range */ }
+                if (sel) {
+                    sel.removeAllRanges();
+                    try { sel.addRange(savedRange); } catch { /* stale range */ }
+                }
             }
         }
         document.addEventListener('selectionchange', function () {
@@ -5806,11 +6150,11 @@
             syncToolbar();
         });
         // Keep the editor selection when toolbar buttons are clicked.
-        document.querySelector('.toolbar').addEventListener('mousedown', function (e) {
+        (document.querySelector('.toolbar') as LenaControl).addEventListener('mousedown', function (e) {
             if ((e.target as LenaControl).closest('button')) e.preventDefault();
         });
         // Capture selection before touch focus moves to a toolbar control.
-        document.querySelector('.toolbar').addEventListener('pointerdown', function () {
+        (document.querySelector('.toolbar') as LenaControl).addEventListener('pointerdown', function () {
             saveSelection();
         }, true);
 
@@ -5823,24 +6167,24 @@
                 var btn = document.querySelector('button[data-cmd="' + cmd + '"]');
                 if (!btn) return;
                 var active = false;
-                try { active = document.queryCommandState(cmd); } catch (err) { /* unsupported */ }
+                try { active = document.queryCommandState(cmd); } catch { /* unsupported */ }
                 btn.classList.toggle('active', !!active);
                 btn.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
             try {
-                if (['fontSelect','sizeSelect','styleSelect'].indexOf(document.activeElement.id) !== -1) return;
+                if (['fontSelect','sizeSelect','styleSelect'].indexOf(document.activeElement ? document.activeElement.id : '') !== -1) return;
                 var font = String(document.queryCommandValue('fontName') || '')
                     .replace(/['"]/g, '').split(',')[0].trim();
                 var fontSelect: LenaControl = document.getElementById('fontSelect') as LenaControl;
-                var match = Array.prototype.find.call(fontSelect.options, function (o) {
+                var match = Array.prototype.find.call(fontSelect.options, function (o: HTMLOptionElement) {
                     return o.value && o.value.split(',')[0].replace(/['"]/g,'').trim().toLowerCase() === font.toLowerCase();
-                });
+                }) as HTMLOptionElement | undefined;
                 fontSelect.value = match ? match.value : '';
                 var size = String(document.queryCommandValue('fontSize') || '');
-                var legacySizes = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'};
+                var legacySizes: Record<string, string> = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'};
                 if (legacySizes[size]) size = legacySizes[size];
                 var sizeSelect: LenaControl = document.getElementById('sizeSelect') as LenaControl;
-                sizeSelect.value = Array.prototype.some.call(sizeSelect.options, function (o) {
+                sizeSelect.value = Array.prototype.some.call(sizeSelect.options, function (o: HTMLOptionElement) {
                     return o.value === size;
                 }) ? size : '';
                 var block = String(document.queryCommandValue('formatBlock') || '').toLowerCase();
@@ -5850,27 +6194,32 @@
                 } else {
                     styleSelect.value = 'p';
                 }
-            } catch (err) { /* queryCommandValue unsupported */ }
+            } catch { /* queryCommandValue unsupported */ }
         }
 
         /* ================= Formatting ================= */
-        function exec(command, value?) {
+        function exec(command: string, value?: string | boolean | null) {
             var ok = false;
-            try { ok = document.execCommand(command, false, value == null ? null : value); }
-            catch (err) { ok = false; }
+            try { ok = document.execCommand(command, false,
+                        value == null ? null as unknown as string : String(value)); }
+            catch { ok = false; }
             return ok;
         }
-        function formatText(command, value?) {
+        function formatText(command: string, value?: string | boolean) {
             if ((command === 'fontName' || command === 'fontSize') && !value) return;
             restoreSelection();
             if (command === 'fontName' || command === 'fontSize') {
-                try { exec('styleWithCSS', true); } catch (err) {}
-                if (command === 'fontSize' && /^[1-7]$/.test(String(value)))
-                    value = {'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'48px'}[value];
+                try { exec('styleWithCSS', true); } catch {}
+                if (command === 'fontSize' && /^[1-7]$/.test(String(value))) {
+                    var sizeMap: Record<string, string> =
+                        {'1':'10px','2':'13px','3':'16px','4':'18px',
+                         '5':'24px','6':'32px','7':'48px'};
+                    value = sizeMap[String(value)];
+                }
                 var _sel = window.getSelection();
                 if (_sel && _sel.isCollapsed && _sel.anchorNode &&
                     _sel.anchorNode.nodeType === 3) {
-                    var _t = _sel.anchorNode.textContent, _o = _sel.anchorOffset;
+                    var _t = _sel.anchorNode.textContent || '', _o = _sel.anchorOffset;
                     var _a = _o, _b = _o;
                     while (_a > 0 && /\S/.test(_t[_a - 1])) _a--;
                     while (_b < _t.length && /\S/.test(_t[_b])) _b++;
@@ -5899,19 +6248,22 @@
             sel = window.getSelection();
             if (sel && sel.rangeCount) {
                 var range = sel.getRangeAt(0);
-                var scope: any = range.commonAncestorContainer;
-                if (scope.nodeType === 3) scope = scope.parentNode;
-                Array.prototype.slice.call(scope.querySelectorAll('span,font')).forEach(function (el) {
-                    if (range.intersectsNode(el) && el.parentNode) {
-                        while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
-                        el.parentNode.removeChild(el);
+                var scope: Node = range.commonAncestorContainer;
+                if (scope.nodeType === 3 && scope.parentNode) {
+                    scope = scope.parentNode;
+                }
+                Array.prototype.slice.call((scope as Element).querySelectorAll('span,font')).forEach(function (el: Element) {
+                    var parent = el.parentNode;
+                    if (range.intersectsNode(el) && parent) {
+                        while (el.firstChild) parent.insertBefore(el.firstChild, el);
+                        parent.removeChild(el);
                     }
                 });
             }
             saveSelection(); markDirty(); syncToolbar();
             setStatus('Formatting cleared');
         }
-        function applyStyle(tag) {
+        function applyStyle(tag: string) {
             restoreSelection();
             // formatBlock wants e.g. 'h1' / '<h1>' depending on browser; plain works in modern ones.
             if (!exec('formatBlock', tag)) exec('formatBlock', '<' + tag + '>');
@@ -5921,16 +6273,16 @@
         }
         function currentBlockTag() {
             try { return String(document.queryCommandValue('formatBlock') || '').toLowerCase(); }
-            catch (err) { return ''; }
+            catch { return ''; }
         }
         function toggleBlockquote() {
             applyStyle(currentBlockTag() === 'blockquote' ? 'p' : 'blockquote');
         }
-        function insertHTMLAtCaret(html) {
+        function insertHTMLAtCaret(html: unknown) {
             restoreSelection();
             if (!exec('insertHTML', sanitizeHTML(html))) {
                 var sel = window.getSelection();
-                if (sel.rangeCount) {
+                if (sel && sel.rangeCount) {
                     var range = sel.getRangeAt(0);
                     range.deleteContents();
                     var frag = range.createContextualFragment(sanitizeHTML(html));
@@ -5945,7 +6297,7 @@
             markDirty();
             syncToolbar();
         }
-        function insertTextAtCaret(text) {
+        function insertTextAtCaret(text: string) {
             restoreSelection();
             if (!exec('insertText', text)) {
                 insertHTMLAtCaret(escapeHTML(text).replace(/\n/g, '<br>'));
@@ -5966,7 +6318,7 @@
         function toggleTracking() {
             tracking = !tracking;
             if (tracking) ensureAuthor();
-            var btn = document.getElementById('trackToggle');
+            var btn = (document.getElementById('trackToggle') as LenaControl);
             if (btn) btn.classList.toggle('active', tracking);
             setStatus(tracking ? 'Tracking changes as ' + trackAuthor
                                : 'Tracking off');
@@ -5975,7 +6327,7 @@
         editor.addEventListener('beforeinput', function (e) {
             if (!tracking) return;
             var sel = window.getSelection();
-            if (!sel.rangeCount || !editor.contains(sel.anchorNode)) return;
+            if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) return;
             var range = sel.getRangeAt(0);
             if (e.inputType === 'insertText' && e.data) {
                 e.preventDefault();
@@ -5986,12 +6338,14 @@
                 ins.setAttribute('data-date', nowIso());
                 ins.textContent = e.data;
                 // Merge with a directly preceding insertion.
-                var prev: any = (range.startContainer.nodeType === 3 &&
+                var prev: Node | null = (range.startContainer.nodeType === 3 &&
                     range.startOffset === 0
                     ? range.startContainer.previousSibling
-                    : null as LenaControl);
-                if (prev && prev.nodeType === 1 && prev.tagName === 'INS') {
-                    prev.textContent += e.data;
+                    : null);
+                if (prev && prev.nodeType === 1 &&
+                    (prev as Element).tagName === 'INS') {
+                    (prev as Element).textContent =
+                        ((prev as Element).textContent || '') + e.data;
                     range.setStartAfter(prev);
                 } else {
                     range.insertNode(ins);
@@ -6002,28 +6356,31 @@
                 saveSelection(); markDirty();
             } else if ((e.inputType === 'deleteContentBackward' ||
                         e.inputType === 'deleteContentForward') && range.collapsed) {
-                var node: any = range.startContainer;
+                var node = range.startContainer;
                 if (node.nodeType !== 3) return;
+                var nodeValue = node.nodeValue || '';
                 var offset = range.startOffset;
                 var idx = e.inputType === 'deleteContentBackward' ? offset - 1 : offset;
-                if (idx < 0 || idx >= node.nodeValue.length) return;
+                if (idx < 0 || idx >= nodeValue.length) return;
                 e.preventDefault();
                 var parentIns = node.parentElement &&
                     node.parentElement.closest('ins.track-ins');
                 if (parentIns) {
                     // Deleting own tracked insertion just removes it.
-                    node.nodeValue = node.nodeValue.slice(0, idx) +
-                        node.nodeValue.slice(idx + 1);
+                    node.nodeValue = nodeValue.slice(0, idx) +
+                        nodeValue.slice(idx + 1);
                     range.setStart(node, idx);
                 } else {
                     var del = document.createElement('del');
                     del.className = 'track-del';
                     del.setAttribute('data-author', trackAuthor);
                     del.setAttribute('data-date', nowIso());
-                    del.textContent = node.nodeValue[idx];
-                    var after = node.splitText(idx + 1);
-                    node.nodeValue = node.nodeValue.slice(0, idx);
-                    after.parentNode.insertBefore(del, after);
+                    del.textContent = nodeValue[idx];
+                    var after = (node as Text).splitText(idx + 1);
+                    node.nodeValue = nodeValue.slice(0, idx);
+                    if (after.parentNode) {
+                        after.parentNode.insertBefore(del, after);
+                    }
                     range.setStartBefore(del);
                 }
                 range.collapse(true);
@@ -6031,29 +6388,29 @@
                 saveSelection(); markDirty();
             }
         });
-        function resolveNextTracked(accept) {
+        function resolveNextTracked(accept: boolean) {
             var result = resolveNextTrackedChange(editor.innerHTML, accept);
             if (!result.changed) {
                 setStatus('No tracked changes'); return;
             }
-            editor.innerHTML = result.html;
+            editor.innerHTML = sanitizeHTML(result.html);
             markDirty();
             setStatus((accept ? 'Accepted' : 'Rejected') + ' ' +
                 result.kind + ' "' + result.text.slice(0, 40) + '" — ' +
                 result.remaining + ' remaining');
         }
         function acceptAllTracked() {
-            editor.innerHTML = acceptTrackedChanges(editor.innerHTML);
+            editor.innerHTML = sanitizeHTML(acceptTrackedChanges(editor.innerHTML));
             markDirty(); setStatus('All tracked changes accepted');
         }
         function rejectAllTracked() {
-            editor.innerHTML = rejectTrackedChanges(editor.innerHTML);
+            editor.innerHTML = sanitizeHTML(rejectTrackedChanges(editor.innerHTML));
             markDirty(); setStatus('All tracked changes rejected');
         }
         function addComment() {
             restoreSelection();
             var sel = window.getSelection();
-            if (!sel.rangeCount || sel.isCollapsed ||
+            if (!sel || !sel.rangeCount || sel.isCollapsed ||
                 !editor.contains(sel.anchorNode)) {
                 setStatus('Select the text to comment on first');
                 return;
@@ -6068,7 +6425,7 @@
             span.setAttribute('data-date', nowIso());
             span.setAttribute('data-comment', text);
             try { range.surroundContents(span); }
-            catch (err) {
+            catch {
                 span.appendChild(range.extractContents());
                 range.insertNode(span);
             }
@@ -6077,7 +6434,7 @@
         function listComments() {
             var comments = editor.querySelectorAll('.comment');
             if (!comments.length) { setStatus('No comments'); return; }
-            var lines = Array.prototype.map.call(comments, function (c, i) {
+            var lines = Array.prototype.map.call(comments, function (c: Element, i: number) {
                 var line = (i + 1) + '. ' + (c.getAttribute('data-author') || '') +
                     ': ' + (c.getAttribute('data-comment') || '') +
                     (c.getAttribute('data-resolved') ? ' (resolved)' : '');
@@ -6086,7 +6443,7 @@
                         line += '\n   \u21b3 ' + r.author + ': ' + r.text;
                     });
                 return line;
-            });
+            }) as string[];
             alert(lines.join('\n'));
         }
         editor.addEventListener('click', function (e) {
@@ -6111,7 +6468,7 @@
                 c.setAttribute('data-resolved', '1'); markDirty();
             } else if (action === 'delete') {
                 var parent = c.parentNode;
-                while (c.firstChild) parent.insertBefore(c.firstChild, c);
+                while (parent && c.firstChild) parent.insertBefore(c.firstChild, c);
                 c.remove(); markDirty();
             }
         });
@@ -6120,32 +6477,34 @@
                 setStatus('Add headings first — the contents list is built from them');
                 return;
             }
-            editor.innerHTML = upsertTOC(sanitizeHTML(editor.innerHTML));
+            editor.innerHTML = sanitizeHTML(upsertTOC(sanitizeHTML(editor.innerHTML)));
             markDirty(); setStatus('Table of contents updated');
         }
         /* ---- Bibliography / citations UI ---- */
         var bibliography = defaultBibliography();
-        var editingBibliographyId = null;
-        var BIB_FORM_FIELDS = { bibAuthor:'author', bibEditor:'editor',
+        var editingBibliographyId: string | null = null;
+        var BIB_FORM_FIELDS: Record<string, string> =
+            { bibAuthor:'author', bibEditor:'editor',
             bibTitle:'title', bibContainer:'container',
             bibPublisher:'publisher', bibPlace:'place', bibYear:'year',
             bibVolume:'volume', bibIssue:'issue', bibPages:'pages',
             bibEdition:'edition', bibUrl:'url', bibDoi:'doi',
             bibIsbn:'isbn', bibAccessed:'accessed', bibNote:'note',
             bibKey:'key', bibType:'type' };
-        function bibliographyEntryLabel(entry) {
+        function bibliographyEntryLabel(entry: BibEntry) {
             return bibAuthorLabel(entry) + ' (' + (entry.year || 'n.d.') +
                 ') — ' + (entry.title || entry.key) + ' [' + entry.key + ']';
         }
-        function fillBibliographyForm(entry) {
+        function fillBibliographyForm(entry: BibEntry | null) {
             Object.keys(BIB_FORM_FIELDS).forEach(function (id) {
                 (document.getElementById(id) as LenaControl).value =
                     entry ? (entry[BIB_FORM_FIELDS[id]] || '') : '';
             });
             if (!entry) (document.getElementById('bibType') as LenaControl).value = 'book';
         }
-        function bibliographyFormEntry() {
-            var entry = { id: editingBibliographyId || '' };
+        function bibliographyFormEntry(): Record<string, string> {
+            var entry: Record<string, string> =
+                { id: editingBibliographyId || '' };
             Object.keys(BIB_FORM_FIELDS).forEach(function (id) {
                 entry[BIB_FORM_FIELDS[id]] =
                     (document.getElementById(id) as LenaControl).value.trim();
@@ -6153,16 +6512,17 @@
             return entry;
         }
         function bibliographyFormIsDirty() {
-            var form: { id?: string; author?: string; editor?: any; title?: any } = bibliographyFormEntry();
+            var form = bibliographyFormEntry();
             var current = editingBibliographyId
                 ? bibliographyEntryById(bibliography)[editingBibliographyId]
                 : null;
             if (!current) {
                 return !!(form.author || form.title || form.editor);
             }
+            const currentEntry: Record<string, string> = current;
             return Object.keys(BIB_FORM_FIELDS).some(function (id) {
                 var field = BIB_FORM_FIELDS[id];
-                return (form[field] || '') !== (current[field] || '');
+                return (form[field] || '') !== (currentEntry[field] || '');
             });
         }
         function renderBibliographyModal() {
@@ -6193,14 +6553,14 @@
                 ? bibliographyEntryById(bibliography)[editingBibliographyId]
                 : null);
         }
-        function openBibliography(mode) {
+        function openBibliography(mode: string) {
             saveSelection();
             renderBibliographyModal();
             openModal('bibliographyModal');
             setTimeout(function () {
                 var target = mode === 'cite' && bibliography.entries.length
-                    ? document.getElementById('bibliographyList')
-                    : document.getElementById('bibAuthor');
+                    ? (document.getElementById('bibliographyList') as LenaControl)
+                    : (document.getElementById('bibAuthor') as LenaControl);
                 if (target) target.focus();
             }, 80);
         }
@@ -6215,16 +6575,16 @@
             editingBibliographyId = null;
             (document.getElementById('bibliographyList') as LenaControl).value = '';
             fillBibliographyForm(null);
-            document.getElementById('bibAuthor').focus();
+            (document.getElementById('bibAuthor') as LenaControl).focus();
         }
         function refreshBibliographyDocument() {
-            editor.innerHTML = refreshBibliographyHTML(editor.innerHTML,
-                                                       bibliography);
+            editor.innerHTML = sanitizeHTML(refreshBibliographyHTML(
+                editor.innerHTML, bibliography));
         }
         // Save the form into the model. Returns the entry or null (with a
         // status message) when the form has nothing usable.
         function saveBibliographyForm() {
-            var form: { id?: string; author?: any; editor?: any; title?: any } = bibliographyFormEntry();
+            var form = bibliographyFormEntry();
             if (!form.author && !form.title && !form.editor) {
                 setStatus('Enter at least an author or a title for the entry');
                 return null;
@@ -6232,7 +6592,8 @@
             var others = bibliography.entries.filter(function (e) {
                 return e.id !== editingBibliographyId;
             });
-            var takenIds = {}, takenKeys = {};
+            var takenIds: Record<string, number> = {},
+                takenKeys: Record<string, number> = {};
             others.forEach(function (e) {
                 takenIds[e.id] = 1; takenKeys[e.key.toLowerCase()] = 1;
             });
@@ -6296,13 +6657,14 @@
                     ? 'all entries' : 'cited entries only'));
         }
         function caretInBibliographySection() {
-            var node = savedRange && savedRange.startContainer;
-            var el = node && node.nodeType === 1 ? node
-                : node && node.parentElement;
+            var node = savedRange ? savedRange.startContainer : null;
+            var el: Element | null = node && node.nodeType === 1
+                ? node as Element
+                : node ? node.parentElement : null;
             return !!(el && el.closest && el.closest('.bibliography'));
         }
         function insertCitation() {
-            var entry = null;
+            var entry: BibEntry | null = null;
             if (bibliographyFormIsDirty() || !editingBibliographyId) {
                 entry = saveBibliographyForm();
                 if (!entry) return;
@@ -6344,8 +6706,8 @@
             }
             var existed = BIBLIOGRAPHY_DIV_RE.test(editor.innerHTML);
             closeModal();
-            editor.innerHTML = upsertBibliography(editor.innerHTML,
-                                                  bibliography);
+            editor.innerHTML = sanitizeHTML(upsertBibliography(
+                editor.innerHTML, bibliography));
             markDirty();
             setStatus(existed ? 'Bibliography section updated'
                               : 'Bibliography section inserted at the end');
@@ -6363,7 +6725,7 @@
                       ' BibTeX entr' +
                       (bibliography.entries.length === 1 ? 'y' : 'ies'));
         }
-        function importBibTeXText(text, sourceName) {
+        function importBibTeXText(text: string, sourceName: string) {
             var entries = parseBibTeX(text);
             if (!entries.length) {
                 setStatus('No BibTeX entries found in ' + sourceName);
@@ -6374,7 +6736,7 @@
             bibliography = result.bibliography;
             refreshBibliographyDocument();
             markDirty();
-            if (document.getElementById('bibliographyModal')
+            if ((document.getElementById('bibliographyModal') as LenaControl)
                     .classList.contains('active')) {
                 renderBibliographyModal();
             }
@@ -6383,18 +6745,21 @@
                 (result.skipped
                     ? ', ' + result.skipped + ' already present' : ''));
         }
-        function importBibTeXFile(event) {
-            var file = event.target.files[0];
-            event.target.value = '';
+        function importBibTeXFile(event: Event) {
+            var input = event.target as LenaControl;
+            var file = input.files ? input.files[0] : undefined;
+            input.value = '';
             if (!file) return;
+            const chosenFile: File = file;
             var reader = new FileReader();
             reader.onload = function (e) {
-                importBibTeXText(String(e.target.result), file.name);
+                importBibTeXText(
+                    String(e.target ? e.target.result : ''), chosenFile.name);
             };
             reader.onerror = function () {
-                setStatus('Error reading ' + file.name);
+                setStatus('Error reading ' + chosenFile.name);
             };
-            reader.readAsText(file);
+            reader.readAsText(chosenFile);
         }
         // Clicking a citation opens its entry for editing.
         editor.addEventListener('click', function (e) {
@@ -6410,7 +6775,7 @@
         function toggleChecklist() {
             restoreSelection();
             var sel = window.getSelection();
-            var node: LenaControl = sel.anchorNode as LenaControl;
+            var node = (sel ? sel.anchorNode : null) as LenaControl | null;
             var li = node && node.nodeType === 1 ? node.closest('li')
                 : node && node.parentElement ? node.parentElement.closest('li') : null;
             if (li && li.parentElement && li.parentElement.classList.contains('checklist')) {
@@ -6421,7 +6786,7 @@
                 markDirty();
                 return;
             }
-            if (li) {
+            if (li && li.parentElement) {
                 var list = li.parentElement;
                 list.classList.add('checklist');
                 list.querySelectorAll(':scope > li').forEach(function (item) {
@@ -6463,6 +6828,7 @@
                     return;
                 }
             }
+            if (!sel) { setStatus('Nothing selected to copy'); return; }
             var range = sel.getRangeAt(0);
             var container = document.createElement('div');
             container.appendChild(range.cloneContents());
@@ -6470,7 +6836,7 @@
             var text = sel.toString();
             if (window.LenaAndroid && LenaAndroid.copyText) {
                 try { LenaAndroid.copyText(text); setStatus('Selection copied to clipboard'); return; }
-                catch (err) { /* fall through */ }
+                catch { /* fall through */ }
             }
             if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
                 try {
@@ -6480,7 +6846,7 @@
                     })]).then(function () { setStatus('Selection copied to clipboard'); },
                     function () { if (!exec('copy')) setStatus('Copy failed — use Ctrl/Cmd+C'); });
                     return;
-                } catch (err) { /* fall through */ }
+                } catch { /* fall through */ }
             }
             if (exec('copy')) {
                 setStatus('Selection copied to clipboard');
@@ -6496,12 +6862,12 @@
                 setStatus('Copy failed — use Ctrl/Cmd+C');
             }
         }
-        function pasteText(plain) {
+        function pasteText(plain?: boolean) {
             restoreSelection();
             if (window.LenaAndroid && LenaAndroid.getClipboardText) {
                 try { var _ct = LenaAndroid.getClipboardText();
                     if (_ct) { insertTextAtCaret(_ct); setStatus('Content pasted'); return; } }
-                catch (err) { /* fall through */ }
+                catch { /* fall through */ }
             }
             function fallback() {
                 if (clipboardData && !plain) {
@@ -6510,7 +6876,7 @@
                 } else if (clipboardData && plain) {
                     var tmp = document.createElement('div');
                     tmp.innerHTML = sanitizeHTML(clipboardData);
-                    insertTextAtCaret(tmp.textContent);
+                    insertTextAtCaret(tmp.textContent || '');
                     setStatus('Content pasted as plain text');
                 } else {
                     setStatus('Clipboard unavailable — use Ctrl/Cmd+V in the editor');
@@ -6518,7 +6884,14 @@
             }
             if (navigator.clipboard && navigator.clipboard.read && !plain) {
                 navigator.clipboard.read().then(function (items) {
-                    var htmlItem = null, textItem = null, imageItem = null;
+                    var htmlItem: ClipboardItem | null =
+                            null as ClipboardItem | null,
+                        textItem: ClipboardItem | null =
+                            null as ClipboardItem | null,
+                        imageItem: { item: ClipboardItem;
+                                     type: string } | null =
+                            null as { item: ClipboardItem;
+                                      type: string } | null;
                     items.forEach(function (item) {
                         if (item.types.indexOf('text/html') !== -1) htmlItem = item;
                         if (item.types.indexOf('text/plain') !== -1) textItem = item;
@@ -6568,7 +6941,7 @@
         editor.addEventListener('paste', function (e) {
             var cd = e.clipboardData;
             if (!cd) return;
-            var imageFile = null;
+            var imageFile: File | null = null;
             if (cd.files) {
                 for (var i = 0; i < cd.files.length; i++) {
                     if (cd.files[i].type.indexOf('image/') === 0) imageFile = cd.files[i];
@@ -6591,9 +6964,9 @@
         editor.addEventListener('drop', function (e) {
             var files = e.dataTransfer && e.dataTransfer.files;
             if (!files || !files.length) return;
-            var images = Array.prototype.filter.call(files, function (f) {
+            var images = Array.prototype.filter.call(files, function (f: File) {
                 return f.type.indexOf('image/') === 0;
-            });
+            }) as File[];
             if (!images.length) return;
             e.preventDefault();
             images.forEach(function (f) { insertImageBlob(f, f.name || 'Dropped image'); });
@@ -6611,9 +6984,10 @@
         function anyModalOpen() {
             return !!document.querySelector('.modal.active');
         }
-        function openModal(id) {
-            lastFocusedBeforeModal = document.activeElement;
-            var modal = document.getElementById(id);
+        function openModal(id: string) {
+            lastFocusedBeforeModal =
+                document.activeElement as HTMLElement | null;
+            var modal = (document.getElementById(id) as LenaControl);
             modal.classList.add('active');
             var focusable = modal.querySelectorAll('input, textarea, button:not([style*="display:none"]), select');
             setTimeout(function () {
@@ -6638,7 +7012,7 @@
             modal.addEventListener('click', function (e) {
                 if (e.target === modal) closeModal();
             });
-            modal.addEventListener('keydown', function (e: { ctrlKey?: any; key?: any; metaKey?: any; preventDefault?: any; shiftKey?: any; target?: any }) {
+            (modal as HTMLElement).addEventListener('keydown', function (e) {
                 if ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 's') {
                     e.preventDefault();
                     var saveBtn: LenaControl = modal.querySelector('.btn-primary') as LenaControl;
@@ -6656,7 +7030,7 @@
                 // Focus trap.
                 var focusable = Array.prototype.filter.call(
                     modal.querySelectorAll('input, textarea, button, select'),
-                    function (el) { return el.offsetParent !== null || el === document.activeElement; });
+                    function (el: LenaControl) { return el.offsetParent !== null || el === document.activeElement; }) as LenaControl[];
                 if (!focusable.length) return;
                 var first = focusable[0], last = focusable[focusable.length - 1];
                 if (e.shiftKey && document.activeElement === first) {
@@ -6666,10 +7040,11 @@
                 }
             });
         });
-        function askConfirm(title, message, buttonLabel, action) {
-            document.getElementById('confirmTitle').textContent = title;
-            document.getElementById('confirmMessage').textContent = message;
-            document.getElementById('confirmButton').textContent = buttonLabel;
+        function askConfirm(title: string, message: string,
+                            buttonLabel: string, action: () => void) {
+            (document.getElementById('confirmTitle') as LenaControl).textContent = title;
+            (document.getElementById('confirmMessage') as LenaControl).textContent = message;
+            (document.getElementById('confirmButton') as LenaControl).textContent = buttonLabel;
             confirmAction = action;
             openModal('confirmModal');
         }
@@ -6680,8 +7055,9 @@
         }
 
         /* ================= File operations ================= */
-        function download(filename, content, type) {
-            var blob = new Blob([content], { type: type });
+        function download(filename: string,
+                          content: string | Uint8Array, type: string) {
+            var blob = new Blob([content as BlobPart], { type: type });
             if (window.LenaOfficeDownload && LenaOfficeDownload(filename, blob)) return;
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
@@ -6752,7 +7128,7 @@
         }
         window.LenaWriterPdf = { exportHtml: pdfExportHtml,
                                  exportJdoc: pdfExportJdoc };
-        function exportDocument(format) {
+        function exportDocument(format: string) {
             if (!format) return;
             var base = baseName(currentFileName);
             var content = cleanedContent();
@@ -6790,8 +7166,8 @@
                     download(base + '.pdf', pdfBytes, 'application/pdf');
                     setStatus('Exported as ' + base + '.pdf');
                 } catch (err) {
-                    setStatus('PDF export failed: ' + err.message);
-                    alert('PDF export failed: ' + err.message);
+                    setStatus('PDF export failed: ' + (err as Error).message);
+                    alert('PDF export failed: ' + (err as Error).message);
                 }
             } else if (format === 'jdoc') {
                 (document.getElementById('filenameInput') as LenaControl).value = base + '.odt';
@@ -6801,8 +7177,8 @@
                     download(base + '.docx', htmlToDocx(content), DOCX_MIME);
                     setStatus('Exported as ' + base + '.docx');
                 } catch (err) {
-                    setStatus('DOCX export failed: ' + err.message);
-                    alert('DOCX export failed: ' + err.message);
+                    setStatus('DOCX export failed: ' + (err as Error).message);
+                    alert('DOCX export failed: ' + (err as Error).message);
                 }
             } else if (format === 'bib') {
                 exportBibTeX();
@@ -6812,30 +7188,34 @@
                 htmlToOdtCompressed(content, base, pageSetup, bibliography).then(function (bytes) {
                     download(base + '.odt', bytes, ODT_MIME);
                     setStatus('Exported as ' + base + '.odt');
-                }, function (err) {
+                }, function (err: Error) {
                     setStatus('ODT export failed: ' + err.message);
                     alert('ODT export failed: ' + err.message);
                 });
             }
         }
         function triggerLoad() {
-            document.getElementById('fileInput').click();
+            (document.getElementById('fileInput') as LenaControl).click();
         }
-        function loadDocument(event) {
-            var file = event.target.files[0];
-            event.target.value = '';
+        function loadDocument(event: Event) {
+            var input = event.target as LenaControl;
+            var file = input.files ? input.files[0] : undefined;
+            input.value = '';
             if (!file) return;
+            const chosenFile: File = file;
             // Validate + convert BEFORE touching the document or its name,
             // then confirm replacement (warning about unsaved changes).
-            function offerLoaded(html, notes, loadedPageSetup, loadedBib) {
+            function offerLoaded(html: string, notes: string[] | null,
+                                 loadedPageSetup: unknown,
+                                 loadedBib: unknown) {
                 function apply() {
                     bibliography = normaliseBibliography(loadedBib);
                     editingBibliographyId = null;
-                    editor.innerHTML = refreshBibliographyHTML(html,
-                                                               bibliography);
+                    editor.innerHTML = sanitizeHTML(refreshBibliographyHTML(
+                        html, bibliography));
                     pageSetup = normalisePageSetup(loadedPageSetup);
                     applyPageSetup();
-                    currentFileName = file.name;
+                    currentFileName = chosenFile.name;
                     clipboardData = '';
                     savedRange = null;
                     markClean();
@@ -6845,45 +7225,47 @@
                 }
                 if (!isEditorEmpty()) {
                     askConfirm('Load Document',
-                        'Loading "' + file.name + '" will replace the current document' +
+                        'Loading "' + chosenFile.name + '" will replace the current document' +
                         (dirty ? ', which has unsaved changes' : '') + '. Continue?',
                         'Load and replace', apply);
                 } else {
                     apply();
                 }
             }
-            function loadFailed(err) {
-                setStatus('Error loading document: ' + err.message);
-                alert('Error loading document: ' + err.message);
+            function loadFailed(err: unknown) {
+                setStatus('Error loading document: ' + (err as Error).message);
+                alert('Error loading document: ' + (err as Error).message);
             }
             var reader = new FileReader();
             reader.onerror = function () { setStatus('Error reading file'); };
-            if (/\.docx$/i.test(file.name)) {
+            if (/\.docx$/i.test(chosenFile.name)) {
                 reader.onload = function (e) {
-                    docxToHtml(e.target.result).then(function (result) {
+                    docxToHtml(e.target ? e.target.result : null).then(function (result) {
                         offerLoaded(result.html, result.notes, result.pageSetup,
                                     result.bibliography);
                     }, loadFailed);
                 };
-                reader.readAsArrayBuffer(file);
-            } else if (/\.odt$/i.test(file.name)) {
+                reader.readAsArrayBuffer(chosenFile);
+            } else if (/\.odt$/i.test(chosenFile.name)) {
                 reader.onload = function (e) {
-                    odtToHtml(e.target.result).then(function (result) {
+                    odtToHtml(e.target ? e.target.result : null).then(function (result) {
                         offerLoaded(result.html, result.notes, result.pageSetup,
                                     result.bibliography);
                     }, loadFailed);
                 };
-                reader.readAsArrayBuffer(file);
+                reader.readAsArrayBuffer(chosenFile);
             } else {
                 reader.onload = function (e) {
                     try {
-                        var parsed = parseDocumentFile(file.name, String(e.target.result));
+                        var parsed = parseDocumentFile(chosenFile.name,
+                            String(e.target ? e.target.result : ''));
                         if (parsed.bibTeXOnly) {
                             // A .bib file merges into the current
                             // document's bibliography; it does not
                             // replace the document.
-                            importBibTeXText(String(e.target.result),
-                                             file.name);
+                            importBibTeXText(
+                                String(e.target ? e.target.result : ''),
+                                chosenFile.name);
                             return;
                         }
                         offerLoaded(parsed.html, null, parsed.pageSetup,
@@ -6892,16 +7274,17 @@
                         loadFailed(err);
                     }
                 };
-                reader.readAsText(file);
+                reader.readAsText(chosenFile);
             }
         }
 
         /* ================= Link / table / image ================= */
         function ancestorAnchor() {
             var sel = window.getSelection();
-            var node = sel && sel.anchorNode;
+            var node: Node | null = sel ? sel.anchorNode : null;
             if (!node && savedRange) node = savedRange.startContainer;
-            var el: any = (node && node.nodeType === 1 ? node : node && node.parentElement);
+            var el: Element | null = node && node.nodeType === 1
+                ? node as Element : node ? node.parentElement : null;
             var a = el && el.closest ? el.closest('a') : null;
             return a && editor.contains(a) ? a : null;
         }
@@ -6912,14 +7295,14 @@
             var selectedText = sel && !sel.isCollapsed && editor.contains(sel.anchorNode)
                 ? sel.toString()
                 : (savedRange && !savedRange.collapsed ? savedRange.toString() : '');
-            document.getElementById('linkTitle').textContent = anchor ? 'Edit Link' : 'Insert Link';
+            (document.getElementById('linkTitle') as LenaControl).textContent = anchor ? 'Edit Link' : 'Insert Link';
             (document.getElementById('linkUrlInput') as LenaControl).value = anchor ? (anchor.getAttribute('href') || '') : '';
-            (document.getElementById('linkTextInput') as LenaControl).value = anchor ? anchor.textContent : selectedText;
-            document.getElementById('removeLinkButton').style.display = anchor ? '' : 'none';
+            (document.getElementById('linkTextInput') as LenaControl).value = anchor ? (anchor.textContent || '') : selectedText;
+            (document.getElementById('removeLinkButton') as LenaControl).style.display = anchor ? '' : 'none';
             openModal('linkModal');
         }
-        function normaliseLinkUrl(url) {
-            url = String(url || '').trim();
+        function normaliseLinkUrl(input: unknown) {
+            var url = String(input || '').trim();
             if (!url) return '';
             if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url[0] === '#' || url[0] === '/') return url;
             if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(url)) return 'mailto:' + url;
@@ -6930,7 +7313,7 @@
             var text = (document.getElementById('linkTextInput') as LenaControl).value.trim();
             if (!url || !isSafeUrl(url, false)) {
                 setStatus('Please enter a valid URL (http, https, mailto, tel or relative)');
-                document.getElementById('linkUrlInput').focus();
+                (document.getElementById('linkUrlInput') as LenaControl).focus();
                 return;
             }
             var anchor = ancestorAnchor();
@@ -6945,8 +7328,8 @@
                 markDirty();
             } else {
                 var sel = window.getSelection();
-                var hasSelection = sel && !sel.isCollapsed;
-                if (hasSelection && (!text || text === sel.toString())) {
+                if (sel && !sel.isCollapsed &&
+                    (!text || text === sel.toString())) {
                     if (!exec('createLink', url)) {
                         insertHTMLAtCaret('<a href="' + escapeHTML(url) + '">' +
                             escapeHTML(sel.toString()) + '</a>');
@@ -6990,14 +7373,15 @@
             insertHTMLAtCaret(html);
             setStatus('Table inserted (' + rows + '×' + cols + ')');
         }
-        function insertImageFile(event) {
-            var file = event.target.files[0];
-            event.target.value = '';
+        function insertImageFile(event: Event) {
+            var input = event.target as LenaControl;
+            var file = input.files ? input.files[0] : undefined;
+            input.value = '';
             if (file) insertImageBlob(file, file.name || 'Image');
         }
-        function insertImageBlob(blob, altText) {
+        function insertImageBlob(blob: Blob, altText: string) {
             var MAX_DIM = 1200;
-            function insert(src) {
+            function insert(src: unknown) {
                 insertHTMLAtCaret('<img src="' + src + '" alt="' + escapeHTML(altText) + '">');
                 setStatus('Image inserted');
             }
@@ -7027,23 +7411,24 @@
                 var canvas = document.createElement('canvas');
                 canvas.width = Math.round(img.naturalWidth * scale);
                 canvas.height = Math.round(img.naturalHeight * scale);
-                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                var canvasCtx = canvas.getContext('2d');
+                if (canvasCtx) canvasCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
                 var type = (blob.type === 'image/png' && blob.size < 800000) ? 'image/png' : 'image/jpeg';
                 insert(canvas.toDataURL(type, 0.85));
             };
             img.onerror = function () {
                 setStatus('Could not read that image (HEIC/HEIF may need converting to JPEG)');
             };
-            img.src = imgReader.result as string;
+            img.src = sanitizeImageSrc(imgReader.result);
             };
             imgReader.readAsDataURL(blob);
         }
 
         /* ================= Find & replace ================= */
-        var findMatches = []; // {node, start, end}
+        var findMatches: { node: Node; start: number; end: number }[] = [];
         var findIndex = -1;
-        function openFind(focusReplace) {
-            var bar = document.getElementById('findBar');
+        function openFind(focusReplace?: boolean) {
+            var bar = (document.getElementById('findBar') as LenaControl);
             bar.classList.add('active');
             var sel = window.getSelection();
             var selected = sel && !sel.isCollapsed && editor.contains(sel.anchorNode)
@@ -7056,7 +7441,7 @@
             target.select();
         }
         function closeFind() {
-            document.getElementById('findBar').classList.remove('active');
+            (document.getElementById('findBar') as LenaControl).classList.remove('active');
             clearFindHighlights();
             findMatches = []; findIndex = -1;
             editor.focus();
@@ -7079,10 +7464,11 @@
                 }
             });
             var needle = matchCase ? query : query.toLowerCase();
-            var node;
+            var node: Node | null;
             while ((node = walker.nextNode())) {
-                var hay = matchCase ? node.nodeValue : node.nodeValue.toLowerCase();
-                var pos = 0, idx;
+                var hay = matchCase ? (node.nodeValue || '')
+                    : (node.nodeValue || '').toLowerCase();
+                var pos = 0, idx: number;
                 while ((idx = hay.indexOf(needle, pos)) !== -1) {
                     findMatches.push({ node: node, start: idx, end: idx + query.length });
                     pos = idx + Math.max(1, query.length);
@@ -7091,7 +7477,7 @@
         }
         function renderFindHighlights() {
             clearFindHighlights();
-            var countEl = document.getElementById('findCount');
+            var countEl = (document.getElementById('findCount') as LenaControl);
             if (!(document.getElementById('findInput') as LenaControl).value) { countEl.textContent = ''; return; }
             if (!findMatches.length) { countEl.textContent = 'No matches'; return; }
             countEl.textContent = (findIndex + 1) + ' of ' + findMatches.length +
@@ -7108,14 +7494,14 @@
                 }
             }
         }
-        function runFind(resetIndex) {
+        function runFind(resetIndex: boolean) {
             collectFindMatches();
             if (resetIndex || findIndex >= findMatches.length) {
                 findIndex = findMatches.length ? 0 : -1;
             }
             renderFindHighlights();
         }
-        function findStep(dir) {
+        function findStep(dir: number) {
             if (!findMatches.length) { runFind(true); if (!findMatches.length) return; }
             findIndex = (findIndex + dir + findMatches.length) % findMatches.length;
             renderFindHighlights();
@@ -7123,17 +7509,17 @@
             var range = document.createRange();
             range.setStart(m.node, m.start); range.setEnd(m.node, m.end);
             var sel = window.getSelection();
-            sel.removeAllRanges(); sel.addRange(range);
+            if (sel) { sel.removeAllRanges(); sel.addRange(range); }
             var el = m.node.parentElement;
             if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
-            document.getElementById('findInput').focus();
+            (document.getElementById('findInput') as LenaControl).focus();
         }
         function replaceOne() {
             if (findIndex < 0 || !findMatches[findIndex]) { runFind(true); return; }
             var m = findMatches[findIndex];
             var replacement = (document.getElementById('replaceInput') as LenaControl).value;
-            m.node.nodeValue = m.node.nodeValue.slice(0, m.start) + replacement +
-                m.node.nodeValue.slice(m.end);
+            m.node.nodeValue = (m.node.nodeValue || '').slice(0, m.start) +
+                replacement + (m.node.nodeValue || '').slice(m.end);
             markDirty(); // re-runs find via markDirty
             if (findIndex >= findMatches.length) findIndex = findMatches.length - 1;
             renderFindHighlights();
@@ -7147,15 +7533,15 @@
             // Reverse order so earlier offsets in the same text node stay valid.
             for (var i = findMatches.length - 1; i >= 0; i--) {
                 var m = findMatches[i];
-                m.node.nodeValue = m.node.nodeValue.slice(0, m.start) + replacement +
-                    m.node.nodeValue.slice(m.end);
+                m.node.nodeValue = (m.node.nodeValue || '').slice(0, m.start) +
+                    replacement + (m.node.nodeValue || '').slice(m.end);
             }
             markDirty();
             setStatus('Replaced ' + count + (count === 1 ? ' occurrence' : ' occurrences'));
         }
-        document.getElementById('findInput').addEventListener('input', function () { runFind(true); });
+        (document.getElementById('findInput') as LenaControl).addEventListener('input', function () { runFind(true); });
         ['findInput', 'replaceInput'].forEach(function (id) {
-            document.getElementById(id).addEventListener('keydown', function (e) {
+            (document.getElementById(id) as LenaControl).addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
                 else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
             });
@@ -7174,28 +7560,29 @@
             rootStyle.setProperty('--page-margin-bottom', m.bottom + 'mm');
             rootStyle.setProperty('--page-margin-left', m.left + 'mm');
             rootStyle.setProperty('--page-margin-right', m.right + 'mm');
-            document.getElementById('pageSetupStyle').textContent =
+            (document.getElementById('pageSetupStyle') as LenaControl).textContent =
                 printCssForPageSetup(pageSetup);
-            [['headerPreview', pageSetup.header],
-             ['footerPreview', pageSetup.footer]].forEach(function (pair: [string, { text: string; align: string }]) {
-                var el = document.getElementById(pair[0]);
+            ([['headerPreview', pageSetup.header],
+              ['footerPreview', pageSetup.footer]] as
+                [string, HeaderFooter][]).forEach(function (pair) {
+                var el = document.getElementById(pair[0]) as LenaControl;
                 el.textContent = pair[1].text;
                 el.style.textAlign = pair[1].align;
                 el.classList.toggle('empty', !pair[1].text.trim());
             });
         }
-        var lastHeaderFooterField = null;
+        var lastHeaderFooterField: LenaControl | null = null;
         ['headerTextInput', 'footerTextInput',
          'firstHeaderTextInput', 'firstFooterTextInput'].forEach(function (id) {
-            document.getElementById(id).addEventListener('focus', function (e) {
-                lastHeaderFooterField = e.target;
+            (document.getElementById(id) as LenaControl).addEventListener('focus', function (e) {
+                lastHeaderFooterField = e.target as LenaControl;
             });
         });
-        function insertFieldToken(token) {
+        function insertFieldToken(token: string) {
             var field = lastHeaderFooterField &&
                 document.contains(lastHeaderFooterField)
                 ? lastHeaderFooterField
-                : document.getElementById('footerTextInput');
+                : (document.getElementById('footerTextInput') as LenaControl);
             var start = field.selectionStart === null || field.selectionStart === undefined
                 ? field.value.length : field.selectionStart;
             var end = field.selectionEnd === null || field.selectionEnd === undefined
@@ -7203,10 +7590,10 @@
             field.value = field.value.slice(0, start) + token + field.value.slice(end);
             field.focus();
             try { field.setSelectionRange(start + token.length, start + token.length); }
-            catch (err) { /* selection unsupported */ }
+            catch { /* selection unsupported */ }
         }
         function toggleFirstPageFields() {
-            document.getElementById('firstPageFields').style.display =
+            (document.getElementById('firstPageFields') as LenaControl).style.display =
                 (document.getElementById('differentFirstPageCheckbox') as LenaControl).checked ? '' : 'none';
         }
         function openPageSetup() {
@@ -7235,7 +7622,7 @@
             (document.getElementById('firstFooterAlignSelect') as LenaControl).value =
                 setup.firstFooter.align;
             toggleFirstPageFields();
-            lastHeaderFooterField = document.getElementById('footerTextInput');
+            lastHeaderFooterField = (document.getElementById('footerTextInput') as LenaControl);
             openModal('pageSetupModal');
         }
         function confirmPageSetup() {
@@ -7277,18 +7664,22 @@
         window.addEventListener('beforeprint', applyPageSetup);
 
         /* ================= Preferences: theme ================= */
-        function loadPrefs() {
-            try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); }
-            catch (err) { return {}; }
+        function loadPrefs(): { theme?: string } {
+            try {
+                var parsed: unknown =
+                    JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+                return (parsed && typeof parsed === 'object')
+                    ? parsed as { theme?: string } : {};
+            } catch { return {}; }
         }
-        function savePrefs(patch) {
+        function savePrefs(patch: { theme?: string }) {
             var prefs = loadPrefs();
             Object.assign(prefs, patch);
-            try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (err) { /* ignore */ }
+            try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
         }
-        function applyTheme(theme) {
+        function applyTheme(theme: string) {
             document.documentElement.setAttribute('data-theme', theme);
-            var btn = document.getElementById('themeToggle');
+            var btn = (document.getElementById('themeToggle') as LenaControl);
             btn.textContent = theme === 'dark' ? 'Light' : 'Dark';
             btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
             btn.classList.toggle('active', theme === 'dark');
@@ -7312,7 +7703,7 @@
             if (mod && key === 'h') { e.preventDefault(); openFind(true); return; }
             if (inField) return; // don't format the document behind a field
             if (e.key === 'Escape' &&
-                document.getElementById('findBar').classList.contains('active')) {
+                (document.getElementById('findBar') as LenaControl).classList.contains('active')) {
                 closeFind(); return;
             }
             if (!mod) {
@@ -7322,18 +7713,26 @@
                 }
                 if (e.key === 'Enter' && editor.contains(target)) {
                     var sel = window.getSelection();
-                    var node = sel && sel.anchorNode;
-                    var el: any = (node && node.nodeType === 1 ? node : node && node.parentElement);
+                    var node: Node | null = sel ? sel.anchorNode : null;
+                    var el: Element | null = node && node.nodeType === 1
+                        ? node as Element
+                        : node ? node.parentElement : null;
                     var li = el && el.closest ? el.closest('ul.checklist > li') : null;
                     if (li) {
                         e.preventDefault();
                         var newLi = document.createElement('li');
                         newLi.innerHTML = '<span class="check-box" contenteditable="false">☐</span>';
-                        li.parentNode.insertBefore(newLi, li.nextSibling);
+                        if (li.parentNode) {
+                            li.parentNode.insertBefore(newLi, li.nextSibling);
+                        }
                         var range = document.createRange();
-                        range.setStartAfter(newLi.firstChild);
+                        if (newLi.firstChild) {
+                            range.setStartAfter(newLi.firstChild);
+                        }
                         range.collapse(true);
-                        sel.removeAllRanges(); sel.addRange(range);
+                        if (sel) {
+                            sel.removeAllRanges(); sel.addRange(range);
+                        }
                         markDirty();
                     }
                 }
@@ -7369,8 +7768,14 @@
 
             var restored = false;
             try {
-                var draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-                if (draft && typeof draft === 'object') {
+                var parsedDraft: unknown =
+                    JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+                var draft = (parsedDraft && typeof parsedDraft === 'object')
+                    ? parsedDraft as { bibliography?: unknown;
+                        pageSetup?: unknown; content?: unknown;
+                        filename?: unknown; dirty?: unknown }
+                    : null;
+                if (draft) {
                     if (draft.bibliography) {
                         bibliography =
                             normaliseBibliography(draft.bibliography);
@@ -7381,8 +7786,8 @@
                     }
                     if (typeof draft.content === 'string' && draft.content.trim() &&
                         sanitizeHTML(draft.content) !== '<p>Start typing your rich text document here...</p>') {
-                        editor.innerHTML = refreshBibliographyHTML(
-                            sanitizeHTML(draft.content), bibliography);
+                        editor.innerHTML = sanitizeHTML(refreshBibliographyHTML(
+                            sanitizeHTML(draft.content), bibliography));
                         if (typeof draft.filename === 'string' && draft.filename) {
                             currentFileName = draft.filename;
                         }
@@ -7397,13 +7802,50 @@
                         dirty = draft.dirty === true;
                     }
                 }
-            } catch (err) { /* corrupt draft: start empty */ }
+            } catch { /* corrupt draft: start empty */ }
             refreshEmptyClass();
             updateDocMeta();
             updateCounts();
             if (restored) setStatus('Draft restored from autosave');
             editor.focus();
         })();
+
+        // Template onclick handlers: referenced here so the
+        // linter sees the use the HTML template makes of them.
+        window.clearFormatting = clearFormatting;
+        window.toggleBlockquote = toggleBlockquote;
+        window.toggleTracking = toggleTracking;
+        window.resolveNextTracked = resolveNextTracked;
+        window.acceptAllTracked = acceptAllTracked;
+        window.rejectAllTracked = rejectAllTracked;
+        window.addComment = addComment;
+        window.listComments = listComments;
+        window.insertTOC = insertTOC;
+        window.selectBibliographyEntry = selectBibliographyEntry;
+        window.newBibliographyEntry = newBibliographyEntry;
+        window.saveBibliographyEntry = saveBibliographyEntry;
+        window.deleteBibliographyEntry = deleteBibliographyEntry;
+        window.bibliographyStyleChanged = bibliographyStyleChanged;
+        window.insertCitation = insertCitation;
+        window.insertBibliographySection = insertBibliographySection;
+        window.importBibTeXFile = importBibTeXFile;
+        window.toggleChecklist = toggleChecklist;
+        window.copySelection = copySelection;
+        window.runConfirmAction = runConfirmAction;
+        window.newDocument = newDocument;
+        window.triggerLoad = triggerLoad;
+        window.loadDocument = loadDocument;
+        window.confirmLink = confirmLink;
+        window.removeLink = removeLink;
+        window.openTableModal = openTableModal;
+        window.confirmTable = confirmTable;
+        window.insertImageFile = insertImageFile;
+        window.replaceOne = replaceOne;
+        window.replaceAll = replaceAll;
+        window.insertFieldToken = insertFieldToken;
+        window.openPageSetup = openPageSetup;
+        window.confirmPageSetup = confirmPageSetup;
+        window.toggleTheme = toggleTheme;
 
         // Register service worker for PWA functionality
         if ('serviceWorker' in navigator) {

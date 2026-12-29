@@ -3,8 +3,95 @@
 'use strict';
 const JBASE_TYPES = ['text','integer','real','boolean','date'];
 
-function clone(o){ return JSON.parse(JSON.stringify(o)); }
-function isValidDateStr(s){
+/* ---- types (strict-typing pass, 29 Dec 2026; type-only) ---- */
+type CellValue = string | number | boolean | null;
+type CoerceResult = { ok: true; value: CellValue; error?: undefined }
+  | { ok: false; error: string; value?: undefined };
+interface DbColumn {
+  name: string; type: string; pk: boolean; required: boolean;
+}
+type DbRow = Record<string, CellValue>;
+interface DbTable { name: string; columns: DbColumn[]; rows: DbRow[] }
+interface DbQuery { name: string; sql: string }
+interface Database {
+  format: string; version: number; name: string; tables: DbTable[];
+  queries: DbQuery[]; warnings?: string[]; __tx?: DbTable[];
+}
+interface QueryResult {
+  columns: string[]; rows: DbRow[]; affected?: number; kind?: string;
+  message?: string;
+}
+interface SqlToken {
+  kind: string; value: string | number; quoted?: boolean; pos: number;
+}
+type SqlExpr =
+  | { node: 'lit'; value: CellValue; pos: number }
+  | { node: 'col'; table: string | null; name: string; pos?: number;
+      resolved?: { alias: string; col: string } }
+  | { node: 'bin'; op: string; l: SqlExpr; r: SqlExpr; pos: number }
+  | { node: 'not' | 'neg'; e: SqlExpr; pos: number }
+  | { node: 'isnull'; l: SqlExpr; neg: boolean; pos: number }
+  | { node: 'between'; l: SqlExpr; lo: SqlExpr; hi: SqlExpr; pos: number }
+  | { node: 'in'; l: SqlExpr; items: SqlExpr[] | null;
+      subquery?: SqlSelectStmt; neg: boolean; pos: number }
+  | { node: 'agg'; fn: string; arg: SqlExpr | null; pos: number }
+  | { node: 'subquery' | 'exists'; subquery: SqlSelectStmt; pos: number };
+type SqlSelectItem =
+  | { star: true; table: string | null; pos?: number;
+      expr?: undefined; alias?: undefined }
+  | { star?: undefined; expr: SqlExpr; alias: string | null;
+      pos?: undefined; table?: undefined };
+interface SqlTableRef {
+  table: string | null; subquery?: SqlSelectStmt; alias: string;
+  pos: number;
+}
+interface SqlJoin { ref: SqlTableRef; left: boolean; on: SqlExpr }
+interface SqlOrder { expr: SqlExpr; desc: boolean; outputAlias?: string }
+interface SqlSelect {
+  kind: 'select'; distinct: boolean; select: SqlSelectItem[];
+  from: SqlTableRef; joins: SqlJoin[]; where: SqlExpr | null;
+  groupBy: SqlExpr[]; having: SqlExpr | null; orderBy: SqlOrder[];
+  limit?: number | null; offset?: number;
+}
+interface SqlCompound {
+  kind: 'compound'; op: string; all: boolean; left: SqlSelectStmt;
+  right: SqlSelectStmt; orderBy: SqlOrder[];
+  limit?: number | null; offset?: number;
+}
+type SqlSelectStmt = SqlSelect | SqlCompound;
+interface SqlInsert {
+  kind: 'insert'; table: string; columns: string[] | null;
+  rows: SqlExpr[][] | null; select: SqlSelectStmt | null; pos: number;
+}
+interface SqlUpdate {
+  kind: 'update'; table: string; alias: string;
+  sets: { column: string; expr: SqlExpr; pos: number }[];
+  where: SqlExpr | null; pos: number;
+}
+interface SqlDelete {
+  kind: 'delete'; table: string; where: SqlExpr | null; pos: number;
+}
+type SqlStatement = SqlSelectStmt | SqlInsert | SqlUpdate | SqlDelete;
+interface SqlOuter {
+  ctx: Record<string, DbRow>;
+  sources: { alias: string; table: DbTable }[];
+}
+interface OdbColumn extends DbColumn { sqlType?: string }
+interface OdbTable {
+  name: string; columns: OdbColumn[]; rows: CellValue[][];
+  pkCols: OdbColumn[]; identity: OdbColumn | null;
+  restart: string | null;
+}
+interface OdbPrep { tables: OdbTable[]; queries: DbQuery[] }
+/* Message text of a caught value (see math editor's errorText). */
+function errorText(e: unknown): string {
+  const m = e && typeof e === 'object'
+    ? (e as { message?: unknown }).message : undefined;
+  return String(m || e);
+}
+
+function clone<T>(o: T): T { return JSON.parse(JSON.stringify(o)); }
+function isValidDateStr(s: string): boolean{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s+'T00:00:00Z');
   return !isNaN(d.getTime()) && d.toISOString().slice(0,10) === s;
@@ -12,20 +99,20 @@ function isValidDateStr(s){
 // Coerce a raw value (usually a string from the UI/CSV, or an already-typed
 // value) to a column type. Returns {ok, value} or {ok:false, error}.
 // Empty string / null / undefined -> null (required/pk checked elsewhere).
-function coerceValue(type, raw){
+function coerceValue(type: string, raw: unknown): CoerceResult{
   if(raw === null || raw === undefined || raw === '') return {ok:true, value:null};
   switch(type){
     case 'text': return {ok:true, value:String(raw)};
     case 'integer': {
-      if(typeof raw === 'number') return Number.isInteger(raw) ? {ok:true,value:raw} : {ok:false,error:'"'+raw+'" is not an integer'};
+      if(typeof raw === 'number') return Number.isInteger(raw) ? {ok:true,value:raw} : {ok:false,error:'"'+String(raw)+'" is not an integer'};
       const s = String(raw).trim();
-      if(!/^[+-]?\d+$/.test(s)) return {ok:false, error:'"'+raw+'" is not an integer'};
+      if(!/^[+-]?\d+$/.test(s)) return {ok:false, error:'"'+String(raw)+'" is not an integer'};
       return {ok:true, value:parseInt(s,10)};
     }
     case 'real': {
-      if(typeof raw === 'number') return isFinite(raw) ? {ok:true,value:raw} : {ok:false,error:'"'+raw+'" is not a number'};
+      if(typeof raw === 'number') return isFinite(raw) ? {ok:true,value:raw} : {ok:false,error:'"'+String(raw)+'" is not a number'};
       const s = String(raw).trim();
-      if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return {ok:false, error:'"'+raw+'" is not a number'};
+      if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return {ok:false, error:'"'+String(raw)+'" is not a number'};
       return {ok:true, value:parseFloat(s)};
     }
     case 'boolean': {
@@ -33,20 +120,20 @@ function coerceValue(type, raw){
       const s = String(raw).trim().toLowerCase();
       if(['true','yes','1'].includes(s)) return {ok:true, value:true};
       if(['false','no','0'].includes(s)) return {ok:true, value:false};
-      return {ok:false, error:'"'+raw+'" is not a boolean (use true/false)'};
+      return {ok:false, error:'"'+String(raw)+'" is not a boolean (use true/false)'};
     }
     case 'date': {
       const s = String(raw).trim();
-      if(!isValidDateStr(s)) return {ok:false, error:'"'+raw+'" is not a valid date (YYYY-MM-DD)'};
+      if(!isValidDateStr(s)) return {ok:false, error:'"'+String(raw)+'" is not a valid date (YYYY-MM-DD)'};
       return {ok:true, value:s};
     }
     default: return {ok:false, error:'Unknown type "'+type+'"'};
   }
 }
-function emptyDB(name){
+function emptyDB(name: string): Database{
   return {format:'jbase', version:1, name:name||'Untitled database', tables:[], queries:[]};
 }
-function sampleDB(){
+function sampleDB(): Database{
   return {format:'jbase', version:1, name:'Library (sample)', tables:[
     {name:'Authors', columns:[
       {name:'id',type:'integer',pk:true,required:true},
@@ -78,37 +165,37 @@ function sampleDB(){
     {name:'Books per country', sql:'SELECT Authors.country, COUNT(*) AS books, AVG(Books.price) AS avgPrice\nFROM Books JOIN Authors ON Books.authorId = Authors.id\nGROUP BY Authors.country\nORDER BY books DESC'}
   ]};
 }
-function findTable(db,name){
+function findTable(db: Database,name: string): DbTable{
   const t = db.tables.find(t=>t.name.toLowerCase()===String(name).toLowerCase());
   if(!t) throw new Error('No table named "'+name+'"');
   return t;
 }
-function checkName(name, what){
+function checkName(name: string, what: string): string{
   if(!name || !String(name).trim()) throw new Error(what+' name must not be empty');
   return String(name).trim();
 }
-function addTable(db,name){
+function addTable(db: Database,name: string): DbTable{
   name = checkName(name,'Table');
   if(db.tables.some(t=>t.name.toLowerCase()===name.toLowerCase())) throw new Error('A table named "'+name+'" already exists');
-  const t = {name, columns:[{name:'id',type:'integer',pk:true,required:true}], rows:[]};
+  const t: DbTable = {name, columns:[{name:'id',type:'integer',pk:true,required:true}], rows:[]};
   db.tables.push(t); return t;
 }
-function renameTable(db,oldName,newName){
+function renameTable(db: Database,oldName: string,newName: string){
   newName = checkName(newName,'Table');
   const t = findTable(db,oldName);
   if(db.tables.some(x=>x!==t && x.name.toLowerCase()===newName.toLowerCase())) throw new Error('A table named "'+newName+'" already exists');
   t.name = newName; return t;
 }
-function deleteTable(db,name){
+function deleteTable(db: Database,name: string){
   const t = findTable(db,name);
   db.tables = db.tables.filter(x=>x!==t);
 }
-function findColumn(table,name){
+function findColumn(table: DbTable,name: string): DbColumn{
   const c = table.columns.find(c=>c.name.toLowerCase()===String(name).toLowerCase());
   if(!c) throw new Error('Table "'+table.name+'" has no column "'+name+'"');
   return c;
 }
-function addColumn(db,tableName,col){
+function addColumn(db: Database,tableName: string,col: { name: string; type: string; pk?: boolean; required?: boolean }): DbColumn{
   const t = findTable(db,tableName);
   const name = checkName(col.name,'Column');
   if(t.columns.some(c=>c.name.toLowerCase()===name.toLowerCase())) throw new Error('Column "'+name+'" already exists in "'+t.name+'"');
@@ -118,7 +205,7 @@ function addColumn(db,tableName,col){
   for(const r of t.rows) r[name] = null;
   return c;
 }
-function renameColumn(db,tableName,oldName,newName){
+function renameColumn(db: Database,tableName: string,oldName: string,newName: string){
   const t = findTable(db,tableName);
   newName = checkName(newName,'Column');
   const c = findColumn(t,oldName);
@@ -126,7 +213,7 @@ function renameColumn(db,tableName,oldName,newName){
   for(const r of t.rows){ r[newName] = (c.name in r) ? r[c.name] : null; delete r[c.name]; }
   c.name = newName; return c;
 }
-function deleteColumn(db,tableName,colName){
+function deleteColumn(db: Database,tableName: string,colName: string){
   const t = findTable(db,tableName);
   const c = findColumn(t,colName);
   if(t.columns.length === 1) throw new Error('A table must keep at least one column');
@@ -134,11 +221,11 @@ function deleteColumn(db,tableName,colName){
   for(const r of t.rows) delete r[c.name];
 }
 // Retype: converts values; unconvertible -> null, reported in warnings.
-function retypeColumn(db,tableName,colName,newType){
+function retypeColumn(db: Database,tableName: string,colName: string,newType: string): string[]{
   const t = findTable(db,tableName);
   const c = findColumn(t,colName);
   if(!JBASE_TYPES.includes(newType)) throw new Error('Unknown type "'+newType+'"');
-  const warnings = [];
+  const warnings: string[] = [];
   t.rows.forEach((r,i)=>{
     const v = r[c.name];
     if(v === null || v === undefined) { r[c.name]=null; return; }
@@ -149,7 +236,7 @@ function retypeColumn(db,tableName,colName,newType){
   c.type = newType;
   return warnings;
 }
-function setColumnFlags(db,tableName,colName,flags){
+function setColumnFlags(db: Database,tableName: string,colName: string,flags: { pk?: boolean; required?: boolean }){
   const t = findTable(db,tableName);
   const c = findColumn(t,colName);
   const old = {pk:c.pk, required:c.required};
@@ -163,8 +250,8 @@ function setColumnFlags(db,tableName,colName,flags){
 }
 // Validate one row object (raw values allowed) against table def + pk
 // uniqueness vs other rows. Returns coerced row or throws with clear message.
-function validateRow(table, raw, excludeIndex){
-  const out = {};
+function validateRow(table: DbTable, raw: Record<string, unknown> | null, excludeIndex: number): DbRow{
+  const out: DbRow = {};
   for(const c of table.columns){
     const res = coerceValue(c.type, raw ? raw[c.name] : null);
     if(!res.ok) throw new Error('Column "'+c.name+'": '+res.error);
@@ -182,30 +269,30 @@ function validateRow(table, raw, excludeIndex){
   }
   return out;
 }
-function validateTable(table){
-  const errs = [];
+function validateTable(table: DbTable): string[]{
+  const errs: string[] = [];
   table.rows.forEach((r,i)=>{
-    try { validateRow(table, r, i); } catch(e){ errs.push('Row '+(i+1)+': '+e.message); }
+    try { validateRow(table, r, i); } catch(e){ errs.push('Row '+(i+1)+': '+errorText(e)); }
   });
   return errs;
 }
-function addRow(db,tableName,raw){
+function addRow(db: Database,tableName: string,raw: Record<string, unknown>): DbRow{
   const t = findTable(db,tableName);
   const row = validateRow(t, raw, -1);
   t.rows.push(row); return row;
 }
-function updateRow(db,tableName,index,raw){
+function updateRow(db: Database,tableName: string,index: number,raw: Record<string, unknown>){
   const t = findTable(db,tableName);
   if(index<0||index>=t.rows.length) throw new Error('No row '+(index+1)+' in "'+t.name+'"');
   const row = validateRow(t, raw, index);
   t.rows[index] = row; return row;
 }
-function deleteRow(db,tableName,index){
+function deleteRow(db: Database,tableName: string,index: number){
   const t = findTable(db,tableName);
   if(index<0||index>=t.rows.length) throw new Error('No row '+(index+1)+' in "'+t.name+'"');
   t.rows.splice(index,1);
 }
-function compareValues(a,b){
+function compareValues(a: CellValue | undefined,b: CellValue | undefined): number{
   if(a===null||a===undefined) return (b===null||b===undefined)?0:-1;
   if(b===null||b===undefined) return 1;
   if(typeof a==='number' && typeof b==='number') return a-b;
@@ -213,44 +300,53 @@ function compareValues(a,b){
   const sa=String(a), sb=String(b);
   return sa<sb?-1:sa>sb?1:0;
 }
-function filterRows(table, text){
+function filterRows(table: DbTable, text: string): number[]{
   const q = String(text||'').trim().toLowerCase();
-  const idx = table.rows.map((r,i)=>i);
+  const idx = table.rows.map((_r,i)=>i);
   if(!q) return idx;
   return idx.filter(i=>table.columns.some(c=>{
     const v = table.rows[i][c.name];
     return v!==null && v!==undefined && String(v).toLowerCase().includes(q);
   }));
 }
-function serializeDB(db){ return JSON.stringify(db, null, 2); }
-function deserializeDB(text){
-  let o;
-  try { o = JSON.parse(text); } catch(e){ throw new Error('Not valid JSON: '+e.message); }
+function serializeDB(db: Database){ return JSON.stringify(db, null, 2); }
+function deserializeDB(text: string): Database{
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); }
+  catch(e){ throw new Error('Not valid JSON: '+errorText(e)); }
+  const o = parsed as { format?: unknown; version?: unknown;
+    name?: unknown; tables?: unknown; queries?: unknown } | null;
   if(!o || o.format!=='jbase') throw new Error('Not a .jbase file (missing format:"jbase")');
   if(o.version!==1) throw new Error('Unsupported .jbase version: '+o.version);
   if(!Array.isArray(o.tables)) throw new Error('.jbase file has no tables array');
-  const db = emptyDB(o.name||'Untitled database');
-  for(const t of o.tables){
+  const db = emptyDB((o.name as string)||'Untitled database');
+  const rawTables = o.tables as { name?: unknown; columns?: unknown;
+    rows?: unknown }[];
+  for(const t of rawTables){
     if(!t.name || !Array.isArray(t.columns) || !Array.isArray(t.rows)) throw new Error('Malformed table in .jbase file');
-    const table = {name:String(t.name), columns:[], rows:[]};
-    for(const c of t.columns){
-      if(!c.name || !JBASE_TYPES.includes(c.type)) throw new Error('Malformed column in table "'+t.name+'"');
-      table.columns.push({name:String(c.name), type:c.type, pk:!!c.pk, required:!!c.required||!!c.pk});
+    const table: DbTable = {name:String(t.name), columns:[], rows:[]};
+    const rawCols = t.columns as { name?: unknown; type?: unknown;
+      pk?: unknown; required?: unknown }[];
+    for(const c of rawCols){
+      if(!c.name || !JBASE_TYPES.includes(c.type as string)) throw new Error('Malformed column in table "'+t.name+'"');
+      table.columns.push({name:String(c.name), type:c.type as string, pk:!!c.pk, required:!!c.required||!!c.pk});
     }
     db.tables.push(table);
-    t.rows.forEach((r,i)=>{
+    (t.rows as Record<string, unknown>[]).forEach((r,i)=>{
       try { table.rows.push(validateRow(table, r, -1)); }
-      catch(e){ throw new Error('Table "'+t.name+'" row '+(i+1)+': '+e.message); }
+      catch(e){ throw new Error('Table "'+t.name+'" row '+(i+1)+': '+errorText(e)); }
     });
   }
   if(Array.isArray(o.queries))
-    db.queries = o.queries.filter(q=>q&&q.name&&typeof q.sql==='string').map(q=>({name:String(q.name),sql:q.sql}));
+    db.queries = (o.queries as { name?: unknown; sql?: unknown }[])
+      .filter(q=>q&&q.name&&typeof q.sql==='string')
+      .map(q=>({name:String(q.name),sql:q.sql as string}));
   return db;
 }
 
 /* ---- CSV ---- */
-function parseCSV(text){
-  const rows = []; let row = [], field = '', inQ = false;
+function parseCSV(text: string): string[][]{
+  const rows: string[][] = []; let row: string[] = [], field = '', inQ = false;
   const s = String(text).replace(/^\uFEFF/,'');
   for(let i=0;i<s.length;i++){
     const ch = s[i];
@@ -270,18 +366,18 @@ function parseCSV(text){
   if(field!=='' || row.length){ row.push(field); if(row.length>1||row[0]!=='') rows.push(row); }
   return rows;
 }
-function csvEscape(v){
+function csvEscape(v: unknown): string{
   if(v===null||v===undefined) return '';
   const s = String(v);
   return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
 }
-function rowsToCSV(columns, rows){
+function rowsToCSV(columns: string[], rows: DbRow[]): string{
   const lines = [columns.map(csvEscape).join(',')];
   for(const r of rows) lines.push(columns.map(c=>csvEscape(r[c])).join(','));
   return lines.join('\r\n')+'\r\n';
 }
-function tableToCSV(table){ return rowsToCSV(table.columns.map(c=>c.name), table.rows); }
-function inferType(values){
+function tableToCSV(table: DbTable){ return rowsToCSV(table.columns.map(c=>c.name), table.rows); }
+function inferType(values: unknown[]): string{
   const vals = values.filter(v=>v!=='' && v!==null && v!==undefined);
   if(!vals.length) return 'text';
   if(vals.every(v=>/^[+-]?\d+$/.test(String(v).trim()))) return 'integer';
@@ -291,11 +387,11 @@ function inferType(values){
   return 'text';
 }
 // CSV text -> new table object (not yet added to a db). Header row required.
-function csvToTable(text, tableName){
+function csvToTable(text: string, tableName: string): DbTable{
   const rows = parseCSV(text);
   if(!rows.length) throw new Error('CSV file is empty');
   const header = rows[0].map((h,i)=>String(h).trim()||('col'+(i+1)));
-  const seen = {};
+  const seen: Record<string, boolean> = {};
   const names = header.map(h=>{
     let n=h, k=2;
     while(seen[n.toLowerCase()]) n = h+'_'+(k++);
@@ -303,17 +399,17 @@ function csvToTable(text, tableName){
   });
   const data = rows.slice(1);
   const columns = names.map((n,i)=>({name:n, type:inferType(data.map(r=>r[i])), pk:false, required:false}));
-  const table = {name:tableName||'Imported', columns, rows:[]};
+  const table: DbTable = {name:tableName||'Imported', columns, rows:[]};
   data.forEach((r,i)=>{
-    const raw = {};
+    const raw: Record<string, unknown> = {};
     names.forEach((n,j)=>{ raw[n] = (r[j]===undefined||r[j]==='') ? null : r[j]; });
     try { table.rows.push(validateRow(table, raw, -1)); }
-    catch(e){ throw new Error('CSV row '+(i+2)+': '+e.message); }
+    catch(e){ throw new Error('CSV row '+(i+2)+': '+errorText(e)); }
   });
   return table;
 }
 // Append CSV rows into existing table, matching headers case-insensitively.
-function csvAppend(db, tableName, text){
+function csvAppend(db: Database, tableName: string, text: string): number{
   const t = findTable(db, tableName);
   const rows = parseCSV(text);
   if(!rows.length) throw new Error('CSV file is empty');
@@ -325,26 +421,26 @@ function csvAppend(db, tableName, text){
   if(map.every(m=>m===null)) throw new Error('No CSV header matches a column of "'+t.name+'" ('+t.columns.map(c=>c.name).join(', ')+')');
   let added = 0;
   rows.slice(1).forEach((r,i)=>{
-    const raw = {};
+    const raw: Record<string, unknown> = {};
     map.forEach((col,j)=>{ if(col) raw[col] = (r[j]===undefined||r[j]==='') ? null : r[j]; });
     try { addRow(db, t.name, raw); added++; }
-    catch(e){ throw new Error('CSV row '+(i+2)+': '+e.message+' ('+added+' row(s) added before this error)'); }
+    catch(e){ throw new Error('CSV row '+(i+2)+': '+errorText(e)+' ('+added+' row(s) added before this error)'); }
   });
   return added;
 }
-function tableToJSON(table){
+function tableToJSON(table: DbTable){
   return JSON.stringify({name:table.name, columns:table.columns, rows:table.rows}, null, 2);
 }
 
 /* ---- SQL subset: tokenizer, parser, executor (no eval) ---- */
 class SqlError extends Error {
-  pos: any;
-  constructor(msg, pos?){ super(pos!==undefined ? msg+' (at character '+(pos+1)+')' : msg); this.pos = pos; }
+  pos: number | undefined;
+  constructor(msg: string, pos?: number){ super(pos!==undefined ? msg+' (at character '+(pos+1)+')' : msg); this.pos = pos; }
 }
 const SQL_KEYWORDS = new Set(['SELECT','FROM','WHERE','JOIN','LEFT','INNER','ON','GROUP','BY','HAVING','ORDER','ASC','DESC','LIMIT','OFFSET','AS','AND','OR','NOT','LIKE','IN','IS','NULL','BETWEEN','DISTINCT','TRUE','FALSE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','UNION','ALL','INTERSECT','EXCEPT','EXISTS']);
 const SQL_AGGS = new Set(['COUNT','SUM','AVG','MIN','MAX']);
-function tokenizeSQL(sql){
-  const toks = []; let i = 0;
+function tokenizeSQL(sql: string): SqlToken[]{
+  const toks: SqlToken[] = []; let i = 0;
   while(i < sql.length){
     const ch = sql[i];
     if(/\s/.test(ch)){ i++; continue; }
@@ -389,50 +485,50 @@ function tokenizeSQL(sql){
   toks.push({kind:'eof', value:'<end>', pos:sql.length});
   return toks;
 }
-function parseSQL(sql){
+function parseSQL(sql: string): SqlStatement{
   const toks = tokenizeSQL(sql);
   let p = 0;
   const peek = ()=>toks[p];
   const next = ()=>toks[p++];
-  const isKw = (t,k)=>t.kind==='kw' && t.value===k;
-  const isOp = (t,o)=>t.kind==='op' && t.value===o;
-  function expectKw(k){ const t=next(); if(!isKw(t,k)) throw new SqlError('Expected '+k+' but found "'+t.value+'"', t.pos); return t; }
-  function expectOp(o){ const t=next(); if(!isOp(t,o)) throw new SqlError('Expected "'+o+'" but found "'+t.value+'"', t.pos); return t; }
-  function acceptKw(k){ if(isKw(peek(),k)){ p++; return true; } return false; }
-  function acceptOp(o){ if(isOp(peek(),o)){ p++; return true; } return false; }
-  function parseIdent(what){
+  const isKw = (t: SqlToken,k: string)=>t.kind==='kw' && t.value===k;
+  const isOp = (t: SqlToken,o: string)=>t.kind==='op' && t.value===o;
+  function expectKw(k: string): SqlToken { const t=next(); if(!isKw(t,k)) throw new SqlError('Expected '+k+' but found "'+t.value+'"', t.pos); return t; }
+  function expectOp(o: string): SqlToken { const t=next(); if(!isOp(t,o)) throw new SqlError('Expected "'+o+'" but found "'+t.value+'"', t.pos); return t; }
+  function acceptKw(k: string): boolean { if(isKw(peek(),k)){ p++; return true; } return false; }
+  function acceptOp(o: string): boolean { if(isOp(peek(),o)){ p++; return true; } return false; }
+  function parseIdent(what?: string): SqlToken {
     const t = next();
     if(t.kind!=='ident') throw new SqlError('Expected '+(what||'a name')+' but found "'+t.value+'"', t.pos);
     return t;
   }
   // Expression grammar, lowest precedence first.
-  function parseExpr(){ return parseOr(); }
-  function parseOr(){
+  function parseExpr(): SqlExpr { return parseOr(); }
+  function parseOr(): SqlExpr {
     let l = parseAnd();
     while(isKw(peek(),'OR')){ const t=next(); l = {node:'bin', op:'OR', l, r:parseAnd(), pos:t.pos}; }
     return l;
   }
-  function parseAnd(){
+  function parseAnd(): SqlExpr {
     let l = parseNot();
     while(isKw(peek(),'AND')){ const t=next(); l = {node:'bin', op:'AND', l, r:parseNot(), pos:t.pos}; }
     return l;
   }
-  function parseNot(){
+  function parseNot(): SqlExpr {
     if(isKw(peek(),'NOT')){ const t=next(); return {node:'not', e:parseNot(), pos:t.pos}; }
     return parseComparison();
   }
-  function parseComparison(){
+  function parseComparison(): SqlExpr {
     const l = parseAdditive();
     const t = peek();
-    if(t.kind==='op' && ['=','<>','!=','<','<=','>','>='].includes(t.value)){
-      next(); return {node:'bin', op:t.value, l, r:parseAdditive(), pos:t.pos};
+    if(t.kind==='op' && ['=','<>','!=','<','<=','>','>='].includes(t.value as string)){
+      next(); return {node:'bin', op:t.value as string, l, r:parseAdditive(), pos:t.pos};
     }
     let neg = false;
     if(isKw(t,'NOT') && (isKw(toks[p+1],'IN') || isKw(toks[p+1],'LIKE') || isKw(toks[p+1],'BETWEEN'))){
       next(); neg = true;
     }
     const t2 = peek();
-    if(isKw(t2,'LIKE')){ next(); const n={node:'bin', op:'LIKE', l, r:parseAdditive(), pos:t2.pos};
+    if(isKw(t2,'LIKE')){ next(); const n: SqlExpr={node:'bin', op:'LIKE', l, r:parseAdditive(), pos:t2.pos};
       return neg ? {node:'not', e:n, pos:t.pos} : n; }
     if(isKw(t2,'IN')){
       next(); expectOp('(');
@@ -448,7 +544,7 @@ function parseSQL(sql){
     }
     if(isKw(t2,'BETWEEN')){
       next(); const lo = parseAdditive(); expectKw('AND'); const hi = parseAdditive();
-      const n = {node:'between', l, lo, hi, pos:t2.pos};
+      const n: SqlExpr = {node:'between', l, lo, hi, pos:t2.pos};
       return neg ? {node:'not', e:n, pos:t.pos} : n;
     }
     if(isKw(t,'IS')){
@@ -457,22 +553,22 @@ function parseSQL(sql){
     }
     return l;
   }
-  function parseAdditive(){
+  function parseAdditive(): SqlExpr {
     let l = parseTerm();
-    while(isOp(peek(),'+')||isOp(peek(),'-')){ const t=next(); l={node:'bin',op:t.value,l,r:parseTerm(),pos:t.pos}; }
+    while(isOp(peek(),'+')||isOp(peek(),'-')){ const t=next(); l={node:'bin',op:t.value as string,l,r:parseTerm(),pos:t.pos}; }
     return l;
   }
-  function parseTerm(){
+  function parseTerm(): SqlExpr {
     let l = parseUnary();
-    while(isOp(peek(),'*')||isOp(peek(),'/')){ const t=next(); l={node:'bin',op:t.value,l,r:parseUnary(),pos:t.pos}; }
+    while(isOp(peek(),'*')||isOp(peek(),'/')){ const t=next(); l={node:'bin',op:t.value as string,l,r:parseUnary(),pos:t.pos}; }
     return l;
   }
-  function parseUnary(){
+  function parseUnary(): SqlExpr {
     if(isOp(peek(),'-')){ const t=next(); return {node:'neg', e:parseUnary(), pos:t.pos}; }
     if(isOp(peek(),'+')){ next(); return parseUnary(); }
     return parsePrimary();
   }
-  function parsePrimary(){
+  function parsePrimary(): SqlExpr {
     const t = next();
     if(t.kind==='number' || t.kind==='string') return {node:'lit', value:t.value, pos:t.pos};
     if(isKw(t,'TRUE')) return {node:'lit', value:true, pos:t.pos};
@@ -493,10 +589,10 @@ function parseSQL(sql){
       const e = parseExpr(); expectOp(')'); return e;
     }
     if(t.kind==='ident'){
-      const up = t.value.toUpperCase();
+      const up = (t.value as string).toUpperCase();
       if(SQL_AGGS.has(up) && isOp(peek(),'(')){
         next();
-        let arg = null;
+        let arg: SqlExpr | null = null;
         if(acceptOp('*')){
           if(up!=='COUNT') throw new SqlError(up+'(*) is not supported; only COUNT(*)', t.pos);
         } else arg = parseExpr();
@@ -506,51 +602,52 @@ function parseSQL(sql){
       if(isOp(peek(),'(')) throw new SqlError('Unknown function "'+t.value+'" (supported: COUNT, SUM, AVG, MIN, MAX)', t.pos);
       if(acceptOp('.')){
         const c = parseIdent('a column name after "."');
-        return {node:'col', table:t.value, name:c.value, pos:t.pos};
+        return {node:'col', table:t.value as string,
+          name:c.value as string, pos:t.pos};
       }
-      return {node:'col', table:null, name:t.value, pos:t.pos};
+      return {node:'col', table:null, name:t.value as string, pos:t.pos};
     }
     throw new SqlError('Expected a value or column but found "'+t.value+'"', t.pos);
   }
-  function parseTableRef(){
+  function parseTableRef(): SqlTableRef {
     if(isOp(peek(),'(')){
       const open = next();
       const sub = parseSelectStatement();
       expectOp(')');
-      let alias = null;
-      if(acceptKw('AS')) alias = parseIdent('a table alias').value;
-      else if(peek().kind==='ident') alias = next().value;
+      let alias: string | null = null;
+      if(acceptKw('AS')) alias = parseIdent('a table alias').value as string;
+      else if(peek().kind==='ident') alias = next().value as string;
       if(!alias) throw new SqlError('A subquery in FROM needs an alias, e.g. FROM (SELECT …) AS t', open.pos);
       return {table:null, subquery:sub, alias, pos:open.pos};
     }
     const t = parseIdent('a table name');
-    let alias = t.value;
-    if(acceptKw('AS')) alias = parseIdent('a table alias').value;
-    else if(peek().kind==='ident') alias = next().value;
-    return {table:t.value, alias, pos:t.pos};
+    let alias = t.value as string;
+    if(acceptKw('AS')) alias = parseIdent('a table alias').value as string;
+    else if(peek().kind==='ident') alias = next().value as string;
+    return {table:t.value as string, alias, pos:t.pos};
   }
   // ---- statement ----
-  function parseSelectCore(){
+  function parseSelectCore(): SqlSelect {
   expectKw('SELECT');
   const distinct = acceptKw('DISTINCT');
-  const select = [];
+  const select: SqlSelectItem[] = [];
   for(;;){
     if(acceptOp('*')){ select.push({star:true, table:null}); }
     else if(peek().kind==='ident' && isOp(toks[p+1],'.') && isOp(toks[p+2],'*')){
       const t = next(); next(); next();
-      select.push({star:true, table:t.value, pos:t.pos});
+      select.push({star:true, table:t.value as string, pos:t.pos});
     } else {
       const e = parseExpr();
-      let alias = null;
-      if(acceptKw('AS')) alias = parseIdent('a column alias').value;
-      else if(peek().kind==='ident') alias = next().value;
+      let alias: string | null = null;
+      if(acceptKw('AS')) alias = parseIdent('a column alias').value as string;
+      else if(peek().kind==='ident') alias = next().value as string;
       select.push({expr:e, alias});
     }
     if(!acceptOp(',')) break;
   }
   expectKw('FROM');
   const from = parseTableRef();
-  const joins = [];
+  const joins: SqlJoin[] = [];
   for(;;){
     let left = false;
     if(acceptKw('LEFT')){ left = true; acceptKw('INNER'); expectKw('JOIN'); }
@@ -561,11 +658,11 @@ function parseSQL(sql){
     const on = parseExpr();
     joins.push({ref, left, on});
   }
-  let where = null;
+  let where: SqlExpr | null = null;
   if(acceptKw('WHERE')) where = parseExpr();
-  const groupBy = [];
+  const groupBy: SqlExpr[] = [];
   if(acceptKw('GROUP')){ expectKw('BY'); groupBy.push(parseExpr()); while(acceptOp(',')) groupBy.push(parseExpr()); }
-  let having = null;
+  let having: SqlExpr | null = null;
   if(acceptKw('HAVING')) having = parseExpr();
   if(acceptKw('ORDER')){
     expectKw('BY');
@@ -581,8 +678,8 @@ function parseSQL(sql){
   }
   // ORDER BY / LIMIT belong to the whole statement (or compound), so
   // they are parsed after any UNION/INTERSECT/EXCEPT chain.
-  let orderBy0 = [];
-  function parseOrderLimit(stmt){
+  let orderBy0: SqlOrder[] = [];
+  function parseOrderLimit(stmt: SqlSelectStmt): SqlSelectStmt {
     if(acceptKw('ORDER')){
       expectKw('BY');
       for(;;){
@@ -596,18 +693,18 @@ function parseSQL(sql){
     stmt.limit = null; stmt.offset = 0;
     if(acceptKw('LIMIT')){
       const t = next();
-      if(t.kind!=='number' || !Number.isInteger(t.value) || t.value<0) throw new SqlError('LIMIT needs a non-negative integer', t.pos);
-      stmt.limit = t.value;
+      if(t.kind!=='number' || !Number.isInteger(t.value) || (t.value as number)<0) throw new SqlError('LIMIT needs a non-negative integer', t.pos);
+      stmt.limit = t.value as number;
       if(acceptKw('OFFSET')){
         const o = next();
-        if(o.kind!=='number' || !Number.isInteger(o.value) || o.value<0) throw new SqlError('OFFSET needs a non-negative integer', o.pos);
-        stmt.offset = o.value;
+        if(o.kind!=='number' || !Number.isInteger(o.value) || (o.value as number)<0) throw new SqlError('OFFSET needs a non-negative integer', o.pos);
+        stmt.offset = o.value as number;
       }
     }
     return stmt;
   }
-  function parseSelectStatement(){
-    let left;
+  function parseSelectStatement(): SqlSelectStmt {
+    let left: SqlSelectStmt;
     if(isOp(peek(),'(')){
       next();
       left = parseSelectStatement();
@@ -627,17 +724,17 @@ function parseSQL(sql){
         next();
         const all = acceptKw('ALL');
         if(all && t.value!=='UNION') throw new SqlError(t.value+' ALL is not supported', t.pos);
-        let right;
+        let right: SqlSelectStmt;
         if(isOp(peek(),'(')){ next(); right = parseSelectStatement(); expectOp(')'); }
         else { orderBy0 = []; right = parseSelectCore(); right.orderBy = orderBy0; }
         if(right.kind==='select' && right.orderBy.length && !isKw(peek(),'UNION') &&
            !isKw(peek(),'INTERSECT') && !isKw(peek(),'EXCEPT')){
           // trailing ORDER BY of the last operand = compound ORDER BY
-          left = {kind:'compound', op:t.value, all, left, right, orderBy:right.orderBy};
+          left = {kind:'compound', op:t.value as string, all, left, right, orderBy:right.orderBy};
           right.orderBy = [];
           return parseOrderLimit(left);
         }
-        left = {kind:'compound', op:t.value, all, left, right, orderBy:[]};
+        left = {kind:'compound', op:t.value as string, all, left, right, orderBy:[]};
         continue;
       }
       break;
@@ -645,17 +742,17 @@ function parseSQL(sql){
     if(left.kind==='compound' || !left.orderBy) left.orderBy = left.orderBy || [];
     return parseOrderLimit(left);
   }
-  function parseInsert(){
+  function parseInsert(): SqlInsert {
     expectKw('INSERT'); expectKw('INTO');
     const t = parseIdent('a table name');
-    let columns = null;
+    let columns: string[] | null = null;
     if(acceptOp('(')){
-      columns = [parseIdent('a column name').value];
-      while(acceptOp(',')) columns.push(parseIdent('a column name').value);
+      columns = [parseIdent('a column name').value as string];
+      while(acceptOp(',')) columns.push(parseIdent('a column name').value as string);
       expectOp(')');
     }
     if(acceptKw('VALUES')){
-      const rows = [];
+      const rows: SqlExpr[][] = [];
       for(;;){
         expectOp('(');
         const vals = [parseExpr()];
@@ -664,40 +761,40 @@ function parseSQL(sql){
         rows.push(vals);
         if(!acceptOp(',')) break;
       }
-      return {kind:'insert', table:t.value, columns, rows, select:null, pos:t.pos};
+      return {kind:'insert', table:t.value as string, columns, rows, select:null, pos:t.pos};
     }
     if(isKw(peek(),'SELECT') || isOp(peek(),'(')){
-      return {kind:'insert', table:t.value, columns, rows:null,
+      return {kind:'insert', table:t.value as string, columns, rows:null,
               select:parseSelectStatement(), pos:t.pos};
     }
     throw new SqlError('INSERT needs VALUES (…) or a SELECT', peek().pos);
   }
-  function parseUpdate(){
+  function parseUpdate(): SqlUpdate {
     expectKw('UPDATE');
     const t = parseIdent('a table name');
-    let alias = t.value;
-    if(acceptKw('AS')) alias = parseIdent('a table alias').value;
-    else if(peek().kind==='ident') alias = next().value;
+    let alias = t.value as string;
+    if(acceptKw('AS')) alias = parseIdent('a table alias').value as string;
+    else if(peek().kind==='ident') alias = next().value as string;
     expectKw('SET');
-    const sets = [];
+    const sets: { column: string; expr: SqlExpr; pos: number }[] = [];
     for(;;){
       const c = parseIdent('a column name');
       expectOp('=');
-      sets.push({column:c.value, expr:parseExpr(), pos:c.pos});
+      sets.push({column:c.value as string, expr:parseExpr(), pos:c.pos});
       if(!acceptOp(',')) break;
     }
-    let where = null;
+    let where: SqlExpr | null = null;
     if(acceptKw('WHERE')) where = parseExpr();
-    return {kind:'update', table:t.value, alias, sets, where, pos:t.pos};
+    return {kind:'update', table:t.value as string, alias, sets, where, pos:t.pos};
   }
-  function parseDelete(){
+  function parseDelete(): SqlDelete {
     expectKw('DELETE'); expectKw('FROM');
     const t = parseIdent('a table name');
-    let where = null;
+    let where: SqlExpr | null = null;
     if(acceptKw('WHERE')) where = parseExpr();
-    return {kind:'delete', table:t.value, where, pos:t.pos};
+    return {kind:'delete', table:t.value as string, where, pos:t.pos};
   }
-  let stmt;
+  let stmt: SqlStatement;
   if(isKw(peek(),'SELECT') || isOp(peek(),'(')) stmt = parseSelectStatement();
   else if(isKw(peek(),'INSERT')) stmt = parseInsert();
   else if(isKw(peek(),'UPDATE')) stmt = parseUpdate();
@@ -710,13 +807,23 @@ function parseSQL(sql){
   if(peek().kind!=='eof') throw new SqlError('Unexpected "'+peek().value+'" after end of statement', peek().pos);
   return stmt;
 }
-function exprHasAgg(e){
+function exprHasAgg(e: SqlExpr | null | undefined): boolean{
   if(!e || typeof e!=='object') return false;
-  if(e.node==='agg') return true;
-  if(e.node==='subquery' || e.node==='exists') return false; // aggregates in there are the subquery's
-  return ['l','r','e','lo','hi'].some(k=>exprHasAgg(e[k])) || (e.items||[]).some(exprHasAgg);
+  switch(e.node){
+    case 'agg': return true;
+    case 'subquery': case 'exists':
+      return false; // aggregates in there are the subquery's
+    case 'bin': return exprHasAgg(e.l) || exprHasAgg(e.r);
+    case 'not': case 'neg': return exprHasAgg(e.e);
+    case 'isnull': return exprHasAgg(e.l);
+    case 'between':
+      return exprHasAgg(e.l) || exprHasAgg(e.lo) || exprHasAgg(e.hi);
+    case 'in':
+      return exprHasAgg(e.l) || (e.items||[]).some(exprHasAgg);
+    default: return false;
+  }
 }
-function exprText(e){
+function exprText(e: SqlExpr): string{
   switch(e.node){
     case 'lit': return e.value===null?'NULL':String(e.value);
     case 'col': return e.name;
@@ -735,17 +842,17 @@ function exprText(e){
    ROLLBACK). Parsed here rather than in parseSQL: these are
    schema statements, not row statements. A transaction holds
    a deep snapshot of db.tables; ROLLBACK restores it. */
-const SQL_TYPE_MAP = {text:'text', varchar:'text', char:'text',
+const SQL_TYPE_MAP: Record<string, string> = {text:'text', varchar:'text', char:'text',
   integer:'integer', int:'integer', bigint:'integer',
   smallint:'integer', real:'real', double:'real', float:'real',
   numeric:'real', decimal:'real', boolean:'boolean',
   bool:'boolean', date:'date'};
-function ddlResult(kind, message){
+function ddlResult(kind: string, message: string): QueryResult{
   return {columns:['affected'], rows:[{affected:0}],
           affected:0, kind, message};
 }
-function splitTopLevelCommas(text){
-  const parts = []; let depth = 0, cur = '', inStr = false;
+function splitTopLevelCommas(text: string): string[]{
+  const parts: string[] = []; let depth = 0, cur = '', inStr = false;
   for(let i = 0; i < text.length; i++){
     const ch = text[i];
     if(inStr){
@@ -762,7 +869,7 @@ function splitTopLevelCommas(text){
   if(cur.trim()) parts.push(cur);
   return parts.map(p=>p.trim()).filter(Boolean);
 }
-function parseColumnDef(def){
+function parseColumnDef(def: string): DbColumn{
   const m = /^"?([A-Za-z_][A-Za-z0-9_]*)"?\s+([A-Za-z]+)(\s*\(\s*\d+(\s*,\s*\d+)?\s*\))?\s*(.*)$/
     .exec(def.trim());
   if(!m) throw new SqlError('Cannot parse column definition "'+def+'"');
@@ -774,9 +881,9 @@ function parseColumnDef(def){
   const required = pk || /NOT\s+NULL/.test(rest);
   return {name:m[1], type, pk, required};
 }
-function executeDDL(db, sql){
+function executeDDL(db: Database, sql: string): QueryResult | null{
   const text = sql.trim().replace(/;\s*$/, '');
-  let m;
+  let m: RegExpExecArray | null;
   if(/^(BEGIN|START\s+TRANSACTION)$/i.test(text)){
     if(db.__tx) throw new SqlError('A transaction is already in progress');
     db.__tx = clone(db.tables);
@@ -801,8 +908,8 @@ function executeDDL(db, sql){
         'Table "'+name+'" already exists (kept)');
       throw new SqlError('A table named "'+name+'" already exists');
     }
-    const columns = [];
-    let tablePk = null;
+    const columns: DbColumn[] = [];
+    let tablePk: string | null = null;
     for(const part of splitTopLevelCommas(m[3])){
       const pkMatch = /^PRIMARY\s+KEY\s*\(\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\)$/i
         .exec(part);
@@ -844,7 +951,7 @@ function executeDDL(db, sql){
     const tableName = m[1], rest = m[2].trim();
     const table = db.tables.find(t=>t.name.toLowerCase()===tableName.toLowerCase());
     if(!table) throw new SqlError('No table named "'+tableName+'"');
-    let a;
+    let a: RegExpExecArray | null;
     if((a = /^ADD\s+(?:COLUMN\s+)?([\s\S]+)$/i.exec(rest))){
       const col = parseColumnDef(a[1]);
       if(col.pk && table.columns.some(c=>c.pk))
@@ -871,46 +978,48 @@ function executeDDL(db, sql){
   return null;
 }
 
-function runQuery(db, sql){
+function runQuery(db: Database, sql: string): QueryResult{
   const ddl = executeDDL(db, sql);
   if(ddl) return ddl;
   return executeStatement(db, parseSQL(sql), null);
 }
-function executeStatement(db, stmt, outer){
+function executeStatement(db: Database, stmt: SqlStatement, outer: SqlOuter | null): QueryResult{
   if(stmt.kind==='select') return executeSelect(db, stmt, outer);
   if(stmt.kind==='compound') return executeCompound(db, stmt, outer);
   if(stmt.kind==='insert' || stmt.kind==='update' || stmt.kind==='delete')
     return executeWrite(db, stmt, outer);
   throw new SqlError('Unsupported statement');
 }
-function executeCompound(db, stmt, outer){
+function executeCompound(db: Database, stmt: SqlCompound, outer: SqlOuter | null): QueryResult{
   const left = executeStatement(db, stmt.left, outer);
   const right = executeStatement(db, stmt.right, outer);
   if(left.columns.length !== right.columns.length)
     throw new SqlError(stmt.op+' needs the same number of columns on both sides ('+
       left.columns.length+' vs '+right.columns.length+')');
-  const key = row => JSON.stringify(left.columns.map(c=>row[c]===undefined?null:row[c]));
-  const remap = row => { const o={}; left.columns.forEach((c,i)=>{ o[c]=row[right.columns[i]]; }); return o; };
-  let rows;
+  const key = (row: DbRow) => JSON.stringify(
+    left.columns.map(c=>row[c]===undefined?null:row[c]));
+  const remap = (row: DbRow): DbRow => { const o: DbRow = {};
+    left.columns.forEach((c,i)=>{ o[c]=row[right.columns[i]]; }); return o; };
+  let rows: DbRow[];
   if(stmt.op==='UNION'){
     rows = left.rows.concat(right.rows.map(remap));
     if(!stmt.all){
-      const seen = new Set();
+      const seen = new Set<string>();
       rows = rows.filter(r=>{ const k=key(r); if(seen.has(k)) return false; seen.add(k); return true; });
     }
   } else if(stmt.op==='INTERSECT'){
     const rKeys = new Set(right.rows.map(r=>key(remap(r))));
-    const seen = new Set();
+    const seen = new Set<string>();
     rows = left.rows.filter(r=>{ const k=key(r);
       if(!rKeys.has(k) || seen.has(k)) return false; seen.add(k); return true; });
   } else { // EXCEPT
     const rKeys = new Set(right.rows.map(r=>key(remap(r))));
-    const seen = new Set();
+    const seen = new Set<string>();
     rows = left.rows.filter(r=>{ const k=key(r);
       if(rKeys.has(k) || seen.has(k)) return false; seen.add(k); return true; });
   }
   if(stmt.orderBy && stmt.orderBy.length){
-    const val = (e,row)=>{
+    const val = (e: SqlExpr,row: DbRow): CellValue | undefined => {
       if(e.node==='col' && !e.table){
         const c = left.columns.find(c=>c.toLowerCase()===e.name.toLowerCase());
         if(!c) throw new SqlError('ORDER BY "'+e.name+'" is not an output column of the '+stmt.op, e.pos);
@@ -936,10 +1045,11 @@ function executeCompound(db, stmt, outer){
    committed when every row validates, so a failed statement leaves
    the database untouched. Returns {columns:['affected'], rows,
    affected, kind}. */
-function executeWrite(db, stmt, outer){
-  const table = db.tables.find(t=>t.name.toLowerCase()===stmt.table.toLowerCase());
+function executeWrite(db: Database, stmt: SqlInsert | SqlUpdate | SqlDelete, outer: SqlOuter | null): QueryResult{
+  const table = db.tables.find(t=>t.name.toLowerCase()===
+    stmt.table.toLowerCase()) as DbTable;
   if(!table) throw new SqlError('No table named "'+stmt.table+'"', stmt.pos);
-  const colOf = name => {
+  const colOf = (name: string): DbColumn => {
     const c = table.columns.find(c=>c.name.toLowerCase()===String(name).toLowerCase());
     if(!c) throw new SqlError('Table "'+table.name+'" has no column "'+name+'"', stmt.pos);
     return c;
@@ -948,12 +1058,12 @@ function executeWrite(db, stmt, outer){
   // reusing the SELECT machinery via a one-row derived context:
   // resolve columns against the table (plus any outer query), then
   // evaluate with a minimal evaluator mirroring executeSelect's.
-  function evalOnRow(expr, row){
+  function evalOnRow(expr: SqlExpr, row: DbRow): CellValue {
     // Reuse the SELECT evaluator with the target row as the single
     // joined row, so WHERE/SET/VALUES get full expression support
     // (including correlated subqueries) for free.
-    const alias = stmt.alias || table.name;
-    const fake = {kind:'select', distinct:false,
+    const alias = (stmt as SqlUpdate).alias || table.name;
+    const fake: SqlSelect = {kind:'select', distinct:false,
       select:[{expr, alias:'v'}],
       from:{table:table.name, alias, pos:stmt.pos},
       joins:[], where:null, groupBy:[], having:null, orderBy:[],
@@ -969,7 +1079,7 @@ function executeWrite(db, stmt, outer){
     const cols = stmt.columns ? stmt.columns.map(colOf) : table.columns.slice();
     if(new Set(cols.map(c=>c.name)).size !== cols.length)
       throw new SqlError('INSERT lists a column twice', stmt.pos);
-    let valueRows;
+    let valueRows: CellValue[][];
     if(stmt.select){
       const res = executeStatement(db, stmt.select, outer);
       if(res.columns.length !== cols.length)
@@ -977,7 +1087,7 @@ function executeWrite(db, stmt, outer){
           ' column(s) but '+cols.length+' are expected', stmt.pos);
       valueRows = res.rows.map(r=>res.columns.map(c=>r[c]));
     } else {
-      valueRows = stmt.rows.map(vals=>{
+      valueRows = (stmt.rows as SqlExpr[][]).map(vals=>{
         if(vals.length !== cols.length)
           throw new SqlError('INSERT row has '+vals.length+' value(s) but '+
             cols.length+' column(s) are expected', stmt.pos);
@@ -986,7 +1096,7 @@ function executeWrite(db, stmt, outer){
     }
     const work = clone(db);
     for(const vals of valueRows){
-      const raw = {};
+      const raw: Record<string, unknown> = {};
       cols.forEach((c,i)=>{ raw[c.name] = vals[i]; });
       addRow(work, table.name, raw); // validates types/pk/required
       affected++;
@@ -1004,7 +1114,7 @@ function executeWrite(db, stmt, outer){
       return out;
     });
     const work = clone(db);
-    const wt = work.tables.find(t=>t.name===table.name);
+    const wt = work.tables.find(t=>t.name===table.name) as DbTable;
     wt.rows = newRows.map((r,i)=>validateRow(Object.assign({}, wt, {rows:newRows}), r, i));
     db.tables = work.tables;
   } else { // delete
@@ -1014,17 +1124,17 @@ function executeWrite(db, stmt, outer){
       return !hit;
     });
     const work = clone(db);
-    work.tables.find(t=>t.name===table.name).rows = keep;
+    (work.tables.find(t=>t.name===table.name) as DbTable).rows = keep;
     db.tables = work.tables;
   }
   return {columns:['affected'], rows:[{affected}], affected, kind:stmt.kind};
 }
-function executeSelect(db, q, outer, singleRow?){
+function executeSelect(db: Database, q: SqlSelect, outer: SqlOuter | null, singleRow?: DbRow): QueryResult{
   outer = outer || null;
   // Resolve tables/aliases.
-  const sources = []; // {alias, table}
-  function addSource(ref){
-    let t;
+  const sources: { alias: string; table: DbTable }[] = [];
+  function addSource(ref: SqlTableRef): DbTable {
+    let t: DbTable;
     if(ref.subquery){
       // Derived table: uncorrelated (no LATERAL), materialised once.
       const res = executeStatement(db, ref.subquery, null);
@@ -1032,7 +1142,8 @@ function executeSelect(db, q, outer, singleRow?){
            columns:res.columns.map(name=>({name, type:'text', pk:false, required:false})),
            rows:res.rows};
     } else {
-      t = db.tables.find(x=>x.name.toLowerCase()===ref.table.toLowerCase());
+      t = db.tables.find(x=>x.name.toLowerCase()===
+        (ref.table as string).toLowerCase()) as DbTable;
       if(!t) throw new SqlError('No table named "'+ref.table+'"', ref.pos);
     }
     if(sources.some(s=>s.alias.toLowerCase()===ref.alias.toLowerCase()))
@@ -1042,17 +1153,18 @@ function executeSelect(db, q, outer, singleRow?){
   }
   addSource(q.from);
   q.joins.forEach(j=>addSource(j.ref));
-  function resolveCol(e){
+  function resolveCol(e: Extract<SqlExpr, { node: 'col' }>)
+      : { alias: string; col: string } {
     if(e.table){
       const all = sources.concat(outer ? outer.sources.filter(o=>
         !sources.some(s=>s.alias.toLowerCase()===o.alias.toLowerCase())) : []);
-      const s = all.find(s=>s.alias.toLowerCase()===e.table.toLowerCase() || s.table.name.toLowerCase()===e.table.toLowerCase());
+      const s = all.find(s=>s.alias.toLowerCase()===(e.table as string).toLowerCase() || s.table.name.toLowerCase()===(e.table as string).toLowerCase());
       if(!s) throw new SqlError('Unknown table or alias "'+e.table+'"', e.pos);
       const c = s.table.columns.find(c=>c.name.toLowerCase()===e.name.toLowerCase());
       if(!c) throw new SqlError('Table "'+s.table.name+'" has no column "'+e.name+'"', e.pos);
       return {alias:s.alias, col:c.name};
     }
-    const hits = [];
+    const hits: { alias: string; col: string }[] = [];
     for(const s of sources){
       const c = s.table.columns.find(c=>c.name.toLowerCase()===e.name.toLowerCase());
       if(c) hits.push({alias:s.alias, col:c.name});
@@ -1068,12 +1180,22 @@ function executeSelect(db, q, outer, singleRow?){
     return hits[0];
   }
   // Validate/resolve every column ref up front (clear errors even on empty tables).
-  function resolveExpr(e){
+  function resolveExpr(e: SqlExpr | null | undefined): void {
     if(!e || typeof e!=='object') return;
-    if(e.node==='subquery' || e.node==='exists') return; // resolved when run, with this row as outer
-    if(e.node==='col') e.resolved = resolveCol(e);
-    ['l','r','e','lo','hi','arg'].forEach(k=>{ if(e[k]) resolveExpr(e[k]); });
-    (e.items||[]).forEach(resolveExpr);
+    switch(e.node){
+      case 'subquery': case 'exists':
+        return; // resolved when run, with this row as outer
+      case 'col': e.resolved = resolveCol(e); return;
+      case 'bin': resolveExpr(e.l); resolveExpr(e.r); return;
+      case 'not': case 'neg': resolveExpr(e.e); return;
+      case 'isnull': resolveExpr(e.l); return;
+      case 'between':
+        resolveExpr(e.l); resolveExpr(e.lo); resolveExpr(e.hi); return;
+      case 'in':
+        resolveExpr(e.l); (e.items||[]).forEach(resolveExpr); return;
+      case 'agg': if(e.arg) resolveExpr(e.arg); return;
+      default: return;
+    }
   }
   q.select.forEach(s=>{ if(s.expr) resolveExpr(s.expr); });
   q.joins.forEach(j=>resolveExpr(j.on));
@@ -1081,29 +1203,32 @@ function executeSelect(db, q, outer, singleRow?){
   q.groupBy.forEach(resolveExpr);
   if(q.having) resolveExpr(q.having);
   // ORDER BY may name an output alias; resolve those later, others now.
-  const outNames = [];
+  const outNames: string[] = [];
   for(const s of q.select){
     if(s.star){
-      const srcs = s.table ? sources.filter(x=>x.alias.toLowerCase()===s.table.toLowerCase()||x.table.name.toLowerCase()===s.table.toLowerCase()) : sources;
+      const srcs = s.table ? sources.filter(x=>x.alias.toLowerCase()===(s.table as string).toLowerCase()||x.table.name.toLowerCase()===(s.table as string).toLowerCase()) : sources;
       if(s.table && !srcs.length) throw new SqlError('Unknown table or alias "'+s.table+'"', s.pos);
       for(const src of srcs) for(const c of src.table.columns) outNames.push(c.name);
-    } else outNames.push(s.alias || exprText(s.expr));
+    } else outNames.push(s.alias || exprText(s.expr as SqlExpr));
   }
   q.orderBy.forEach(o=>{
-    if(o.expr.node==='col' && !o.expr.table && outNames.some(n=>n.toLowerCase()===o.expr.name.toLowerCase()))
-      o.outputAlias = outNames.find(n=>n.toLowerCase()===o.expr.name.toLowerCase());
+    const oe = o.expr;
+    if(oe.node==='col' && !oe.table &&
+        outNames.some(n=>n.toLowerCase()===oe.name.toLowerCase()))
+      o.outputAlias = outNames.find(n=>n.toLowerCase()===oe.name.toLowerCase());
     else resolveExpr(o.expr);
   });
   if(q.where && exprHasAgg(q.where)) throw new SqlError('Aggregates (COUNT/SUM/…) are not allowed in WHERE — use HAVING');
   // Build joined rows: {alias: rowObject}
-  const nullRow = t=>{ const o={}; t.columns.forEach(c=>o[c.name]=null); return o; };
+  const nullRow = (t: DbTable): DbRow => { const o: DbRow = {};
+    t.columns.forEach(c=>o[c.name]=null); return o; };
   const outerCtx = outer ? outer.ctx : {};
-  let joined = singleRow !== undefined
+  let joined: Record<string, DbRow>[] = singleRow !== undefined
     ? [Object.assign({}, outerCtx, {[sources[0].alias]:singleRow})]
     : sources[0].table.rows.map(r=>Object.assign({}, outerCtx, {[sources[0].alias]:r}));
   q.joins.forEach((j,ji)=>{
     const src = sources[ji+1];
-    const out = [];
+    const out: Record<string, DbRow>[] = [];
     for(const left of joined){
       let matched = false;
       for(const r of src.table.rows){
@@ -1114,27 +1239,31 @@ function executeSelect(db, q, outer, singleRow?){
     }
     joined = out;
   });
-  if(q.where) joined = joined.filter(r=>evalExpr(q.where, r, null) === true);
+  const where = q.where;
+  if(where) joined = joined.filter(r=>evalExpr(where, r, null) === true);
   const grouped = q.groupBy.length>0 || q.select.some(s=>s.expr&&exprHasAgg(s.expr)) || (q.having&&exprHasAgg(q.having));
   // Expand select list into concrete items.
-  const items = [];
+  const items: { expr: SqlExpr; alias: string }[] = [];
   for(const s of q.select){
     if(s.star){
-      const srcs = s.table ? sources.filter(x=>x.alias.toLowerCase()===s.table.toLowerCase()||x.table.name.toLowerCase()===s.table.toLowerCase()) : sources;
+      const srcs = s.table ? sources.filter(x=>x.alias.toLowerCase()===(s.table as string).toLowerCase()||x.table.name.toLowerCase()===(s.table as string).toLowerCase()) : sources;
       for(const src of srcs) for(const c of src.table.columns)
         items.push({expr:{node:'col',table:src.alias,name:c.name,resolved:{alias:src.alias,col:c.name}}, alias:c.name});
-    } else items.push({expr:s.expr, alias:s.alias||exprText(s.expr)});
+    } else items.push({expr:s.expr as SqlExpr,
+      alias:s.alias||exprText(s.expr as SqlExpr)});
   }
   // Dedupe output names (e.g. SELECT * over a join with two id columns).
-  const seenNames = {};
+  const seenNames: Record<string, boolean> = {};
   for(const it of items){
     let n = it.alias, k = 2;
     while(seenNames[n.toLowerCase()]) n = it.alias+'_'+(k++);
     seenNames[n.toLowerCase()] = true; it.alias = n;
   }
-  let records = []; // {out, sortKeys}
-  function project(rowCtx, groupRows){
-    const out = {};
+  let records: { out: DbRow;
+    sortKeys: (CellValue | undefined)[] }[] = [];
+  function project(rowCtx: Record<string, DbRow>,
+      groupRows: Record<string, DbRow>[] | null){
+    const out: DbRow = {};
     for(const it of items) out[it.alias] = evalExpr(it.expr, rowCtx, groupRows);
     const sortKeys = q.orderBy.map(o=> o.outputAlias ? out[o.outputAlias] : evalExpr(o.expr, rowCtx, groupRows));
     return {out, sortKeys};
@@ -1142,23 +1271,41 @@ function executeSelect(db, q, outer, singleRow?){
   if(grouped){
     // Non-aggregate selected columns must be in GROUP BY (when grouping).
     if(q.groupBy.length){
-      const groupCols = new Set(q.groupBy.filter(e=>e.node==='col').map(e=>e.resolved.alias+'.'+e.resolved.col));
-      const check = e=>{
-        if(!e||typeof e!=='object'||e.node==='agg'||e.node==='subquery'||e.node==='exists') return;
-        if(e.node==='col' && !groupCols.has(e.resolved.alias+'.'+e.resolved.col))
-          throw new SqlError('Column "'+e.name+'" must appear in GROUP BY or be inside an aggregate', e.pos);
-        ['l','r','e','lo','hi'].forEach(k=>{ if(e[k]) check(e[k]); });
-        (e.items||[]).forEach(check);
+      const groupCols = new Set(q.groupBy
+        .filter((e): e is Extract<SqlExpr, { node: 'col' }> =>
+          e.node==='col')
+        .map(e=>(e.resolved as { alias: string; col: string }).alias+
+          '.'+(e.resolved as { alias: string; col: string }).col));
+      const check = (e: SqlExpr | null | undefined): void => {
+        if(!e||typeof e!=='object') return;
+        switch(e.node){
+          case 'agg': case 'subquery': case 'exists': return;
+          case 'col': {
+            const r = e.resolved as { alias: string; col: string };
+            if(!groupCols.has(r.alias+'.'+r.col))
+              throw new SqlError('Column "'+e.name+
+                '" must appear in GROUP BY or be inside an aggregate',
+                e.pos);
+            return;
+          }
+          case 'bin': check(e.l); check(e.r); return;
+          case 'not': case 'neg': check(e.e); return;
+          case 'isnull': check(e.l); return;
+          case 'between': check(e.l); check(e.lo); check(e.hi); return;
+          case 'in': check(e.l); (e.items||[]).forEach(check); return;
+          default: return;
+        }
       };
       items.forEach(it=>check(it.expr));
       if(q.having) check(q.having);
     }
-    const groups = new Map();
+    const groups = new Map<string, Record<string, DbRow>[]>();
     if(q.groupBy.length){
       for(const r of joined){
         const key = JSON.stringify(q.groupBy.map(e=>evalExpr(e, r, null)));
-        if(!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(r);
+        let group = groups.get(key);
+        if(!group){ group = []; groups.set(key, group); }
+        group.push(r);
       }
     } else groups.set('[]', joined.slice()); // whole-table aggregate: one group even if empty
     for(const rows of groups.values()){
@@ -1171,7 +1318,7 @@ function executeSelect(db, q, outer, singleRow?){
     records = joined.map(r=>project(r, null));
   }
   if(q.distinct){
-    const seen = new Set();
+    const seen = new Set<string>();
     records = records.filter(rec=>{
       const k = JSON.stringify(items.map(it=>rec.out[it.alias]));
       if(seen.has(k)) return false;
@@ -1190,22 +1337,26 @@ function executeSelect(db, q, outer, singleRow?){
   if(q.offset) records = records.slice(q.offset);
   if(q.limit!==null) records = records.slice(0, q.limit);
   return {columns:items.map(it=>it.alias), rows:records.map(r=>r.out)};
-  function evalExpr(e, ctx, groupRows){
+  function evalExpr(e: SqlExpr, ctx: Record<string, DbRow>,
+      groupRows: Record<string, DbRow>[] | null): CellValue {
     switch(e.node){
       case 'lit': return e.value;
       case 'col': {
-        const row = ctx[e.resolved.alias];
-        return row ? row[e.resolved.col] : null;
+        const resolved = e.resolved as { alias: string; col: string };
+        const row = ctx[resolved.alias];
+        return row ? row[resolved.col] : null;
       }
       case 'agg': {
         const rows = groupRows || [];
         if(e.fn==='COUNT' && !e.arg) return rows.length;
-        const vals = rows.map(r=>evalExpr(e.arg, r, null)).filter(v=>v!==null&&v!==undefined);
+        const vals = rows.map(r=>evalExpr(e.arg as SqlExpr, r, null))
+          .filter(v=>v!==null&&v!==undefined);
         if(e.fn==='COUNT') return vals.length;
         if(!vals.length) return null;
         if(e.fn==='SUM' || e.fn==='AVG'){
           for(const v of vals) if(typeof v!=='number') throw new SqlError(e.fn+' needs numbers, found "'+v+'"', e.pos);
-          const sum = vals.reduce((a,b)=>a+b,0);
+          const sum: number = vals.reduce<number>(
+            (a,b)=>(a as number)+(b as number),0);
           return e.fn==='SUM' ? sum : sum/vals.length;
         }
         if(e.fn==='MIN') return vals.reduce((a,b)=>compareValues(a,b)<=0?a:b);
@@ -1240,7 +1391,8 @@ function executeSelect(db, q, outer, singleRow?){
             throw new SqlError('IN (SELECT …) must return exactly one column', e.pos);
           found = res.rows.some(r=>valuesEqual(v, r[res.columns[0]]));
         } else {
-          found = e.items.some(it=>valuesEqual(v, evalExpr(it, ctx, groupRows)));
+          found = (e.items as SqlExpr[])
+            .some(it=>valuesEqual(v, evalExpr(it, ctx, groupRows)));
         }
         return e.neg ? !found : found;
       }
@@ -1280,15 +1432,15 @@ function executeSelect(db, q, outer, singleRow?){
         throw new SqlError('Unknown operator '+e.op, e.pos);
       }
     }
-    throw new SqlError('Bad expression', e.pos);
+    throw new SqlError('Bad expression', (e as SqlExpr).pos);
   }
-  function truthy(v){ return v===true || (typeof v==='number' && v!==0); }
-  function num(v,e){ if(typeof v!=='number') throw new SqlError('Expected a number, found "'+v+'"', e.pos); return v; }
-  function valuesEqual(a,b){
+  function truthy(v: CellValue){ return v===true || (typeof v==='number' && v!==0); }
+  function num(v: CellValue,e: SqlExpr){ if(typeof v!=='number') throw new SqlError('Expected a number, found "'+v+'"', e.pos); return v; }
+  function valuesEqual(a: CellValue,b: CellValue){
     if(typeof a==='number' && typeof b==='number') return a===b;
     return String(a)===String(b) && typeof a===typeof b ? true : String(a)===String(b);
   }
-  function likeMatch(value, pattern){
+  function likeMatch(value: string, pattern: string){
     let re = '^';
     for(const ch of pattern){
       if(ch==='%') re += '.*';
@@ -1317,11 +1469,11 @@ function executeSelect(db, q, outer, singleRow?){
 const ODB_MIMETYPE = 'application/vnd.oasis.opendocument.base';
 const ODB_LIMITS = {tables:10000, columns:1000, rows:5000000, ident:1024,
   text:16777216, query:1048576, script:268435456, zipEntries:10000};
-function odbXmlEsc(v){
+function odbXmlEsc(v: unknown){
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/\t/g,'&#9;').replace(/\n/g,'&#10;').replace(/\r/g,'&#13;');
 }
-function odbCheckXmlText(v, what, allowWs?){
+function odbCheckXmlText(v: unknown, what: string, allowWs?: boolean): string{
   const s = String(v);
   for(let i=0;i<s.length;i++){
     const c = s.charCodeAt(i);
@@ -1331,7 +1483,7 @@ function odbCheckXmlText(v, what, allowWs?){
   }
   return s;
 }
-function odbScriptEsc(s){
+function odbScriptEsc(s: string){
   let out = '';
   for(let i=0;i<s.length;i++){
     const c = s.charCodeAt(i);
@@ -1341,14 +1493,14 @@ function odbScriptEsc(s){
   }
   return out;
 }
-function odbIdent(n){ return '"'+odbScriptEsc(String(n).replace(/"/g,'""'))+'"'; }
-function odbRealLiteral(v){
+function odbIdent(n: string){ return '"'+odbScriptEsc(String(n).replace(/"/g,'""'))+'"'; }
+function odbRealLiteral(v: number){
   if(Object.is(v,-0)) return '-0.0E0';
   let s = String(v);
   if(!/[.eE]/.test(s)) s += '.0';
   return /[eE]/.test(s) ? s.replace('e','E').replace('E+','E') : s+'E0';
 }
-function odbNormalize(v, col, where){
+function odbNormalize(v: unknown, col: DbColumn, where: string): CellValue{
   if(v===null || v===undefined) return null;
   switch(col.type){
     case 'text':
@@ -1386,23 +1538,23 @@ function odbNormalize(v, col, where){
   throw new Error(where+': value '+JSON.stringify(String(v).slice(0,60))+
     ' is not a valid '+col.type+' for .odb');
 }
-function odbLiteral(v, col){
+function odbLiteral(v: CellValue, col: DbColumn): string{
   if(v===null) return 'NULL';
   switch(col.type){
     case 'boolean': return v ? 'TRUE' : 'FALSE';
     case 'integer': return String(v);
-    case 'real': return odbRealLiteral(v);
+    case 'real': return odbRealLiteral(v as number);
     default: return "'"+odbScriptEsc(String(v).replace(/'/g,"''"))+"'";
   }
 }
 /* Validate + normalize a db for export; throws with a plain message
    rather than writing an .odb LibreOffice/HSQLDB would reject or
    silently mangle. Returns per-table SQL types and normalized rows. */
-function odbPrepare(db){
+function odbPrepare(db: Database): OdbPrep{
   if(!db || !Array.isArray(db.tables)) throw new Error('Nothing to save: no tables array');
   if(db.tables.length>ODB_LIMITS.tables)
     throw new Error('Too many tables for .odb ('+db.tables.length+')');
-  const seenTables = new Set(); let totalRows = 0;
+  const seenTables = new Set<string>(); let totalRows = 0;
   const tables = db.tables.map(t=>{
     const name = odbCheckXmlText(t && t.name!==undefined ? t.name : '', 'Table name');
     if(!name) throw new Error('A table has an empty name; rename it before saving as .odb');
@@ -1414,8 +1566,8 @@ function odbPrepare(db){
       throw new Error('Table "'+name+'" has no columns; HSQLDB cannot store it');
     if(t.columns.length>ODB_LIMITS.columns)
       throw new Error('Table "'+name+'" has too many columns for .odb');
-    const seenCols = new Set();
-    const columns = t.columns.map(c=>{
+    const seenCols = new Set<string>();
+    const columns = t.columns.map((c): OdbColumn =>{
       const cname = odbCheckXmlText(c && c.name!==undefined ? c.name : '',
         'Column name in table "'+name+'"');
       if(!cname) throw new Error('Table "'+name+'" has a column with an empty name');
@@ -1441,7 +1593,8 @@ function odbPrepare(db){
       return v;
     }));
     if(pkCols.length){
-      const pkIdx = pkCols.map(c=>columns.indexOf(c)), seen = new Set();
+      const pkIdx = pkCols.map(c=>columns.indexOf(c));
+      const seen = new Set<string>();
       rows.forEach((row,i)=>{
         const k = JSON.stringify(pkIdx.map(j=>row[j]));
         if(seen.has(k)) throw new Error('Table "'+name+'" row '+(i+1)+
@@ -1452,15 +1605,18 @@ function odbPrepare(db){
     const identity = (pkCols.length===1 && pkCols[0].type==='integer') ? pkCols[0] : null;
     columns.forEach((c,j)=>{
       if(c.type==='integer'){
-        const big = rows.some(row=>row[j]!==null && Math.abs(row[j])>2147483647);
+        const big = rows.some(row=>row[j]!==null &&
+          Math.abs(row[j] as number)>2147483647);
         c.sqlType = big ? 'BIGINT' : 'INTEGER';
-      } else c.sqlType = {text:'LONGVARCHAR',real:'DOUBLE',boolean:'BOOLEAN',date:'DATE'}[c.type];
+      } else c.sqlType = ({text:'LONGVARCHAR',real:'DOUBLE',
+        boolean:'BOOLEAN',date:'DATE'} as Record<string, string>)[c.type];
     });
-    let restart = null;
+    let restart: string | null = null;
     if(identity){
       const j = columns.indexOf(identity);
       let max = 0;
-      rows.forEach(row=>{ if(row[j]>max) max = row[j]; });
+      rows.forEach(row=>{
+        if((row[j] as number)>max) max = row[j] as number; });
       restart = (BigInt(max)+1n).toString();
       if(max>=2147483647) identity.sqlType = 'BIGINT';
     }
@@ -1476,8 +1632,8 @@ function odbPrepare(db){
   });
   return {tables, queries};
 }
-function odbScript(prep){
-  const lines = ['CREATE SCHEMA PUBLIC AUTHORIZATION DBA'];
+function odbScript(prep: OdbPrep): string{
+  const lines: string[] = ['CREATE SCHEMA PUBLIC AUTHORIZATION DBA'];
   for(const t of prep.tables){
     const cols = t.columns.map(c=>{
       let d = odbIdent(c.name)+' '+c.sqlType;
@@ -1503,7 +1659,7 @@ function odbScript(prep){
     throw new Error('Database too large for .odb script ('+script.length+' characters)');
   return script;
 }
-function odbContentXml(prep){
+function odbContentXml(prep: OdbPrep){
   const queries = prep.queries.length ? '<db:queries>'+prep.queries.map(q=>
     '<db:query db:name="'+odbXmlEsc(q.name)+'" db:command="'+odbXmlEsc(q.sql)+'"/>'
     ).join('')+'</db:queries>' : '';
@@ -1560,30 +1716,33 @@ function odbContentXml(prep){
   queries+tables+
   '</office:database></office:body></office:document-content>';
 }
-const _crcTable=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
-function odbCrc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=_crcTable[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
-function odbZipStored(entries){ // [[name, Uint8Array],...] mimetype first, stored
-  const enc=new TextEncoder(); const chunks=[]; const central=[]; let offset=0;
-  const u16=v=>[v&255,(v>>8)&255], u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
+const _crcTable=(()=>{const t: number[]=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function odbCrc32(bytes: Uint8Array): number{let c=0xFFFFFFFF;for(const b of bytes)c=_crcTable[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function odbZipStored(entries: [string, Uint8Array][]): Uint8Array<ArrayBuffer>{ // [[name, Uint8Array],...] mimetype first, stored
+  const enc=new TextEncoder();
+  const chunks: Uint8Array[]=[]; const central: Uint8Array[]=[];
+  let offset=0;
+  const u16=(v: number)=>[v&255,(v>>8)&255];
+  const u32=(v: number)=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
   for(const [name,data] of entries){
     if(data.length>0xFFFFFFFF) throw new Error('.odb entry '+name+' is too large');
     const nb=enc.encode(name), crc=odbCrc32(data);
-    const local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),
-      u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0)));
+    const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),
+      ...u32(crc),...u32(data.length),...u32(data.length),...u16(nb.length),...u16(0)]);
     chunks.push(local,nb,data);
-    central.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),
-      u32(crc),u32(data.length),u32(data.length),u16(nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset))),nb);
+    central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),
+      ...u32(crc),...u32(data.length),...u32(data.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset)]),nb);
     offset+=local.length+nb.length+data.length;
     if(offset>0xFFFFFFFF) throw new Error('Database too large for .odb (zip limit)');
   }
   const cenLen=central.reduce((a,c)=>a+c.length,0);
-  const end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),
-    u32(cenLen),u32(offset),u16(0)));
+  const end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),
+    ...u32(cenLen),...u32(offset),...u16(0)]);
   const out=new Uint8Array(offset+cenLen+end.length); let p=0;
   for(const c of chunks.concat(central,[end])){out.set(c,p);p+=c.length;}
   return out;
 }
-function buildODB(db){
+function buildODB(db: Database): Uint8Array<ArrayBuffer>{
   const prep = odbPrepare(db);
   const enc = new TextEncoder();
   const manifest='<?xml version="1.0" encoding="UTF-8"?>\n<manifest:manifest '+
@@ -1623,11 +1782,12 @@ function buildODB(db){
     ['database/data',new Uint8Array(0)],
   ]);
 }
-function odbUnescapeScript(s){
-  return s.replace(/\\u([0-9a-fA-F]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)));
+function odbUnescapeScript(s: string){
+  return s.replace(/\\u([0-9a-fA-F]{4})/g,(_m,h)=>String.fromCharCode(parseInt(h,16)));
 }
-function odbSplitTop(s){ // split on top-level commas, quote/paren aware
-  const out=[]; let cur='', quote=null, depth=0;
+function odbSplitTop(s: string): string[]{ // split on top-level commas, quote/paren aware
+  const out: string[]=[]; let cur='';
+  let quote: string | null=null, depth=0;
   for(let i=0;i<s.length;i++){
     const ch=s[i];
     if(quote){
@@ -1643,7 +1803,7 @@ function odbSplitTop(s){ // split on top-level commas, quote/paren aware
   if(cur.trim()) out.push(cur.trim());
   return out;
 }
-function odbParseLiteral(tok){
+function odbParseLiteral(tok: string): CellValue{
   tok=tok.trim();
   if(/^NULL$/i.test(tok)) return null;
   if(/^TRUE$/i.test(tok)) return true;
@@ -1660,9 +1820,9 @@ function odbParseLiteral(tok){
 /* Parse an identifier at the start of s (quoted "..." with "" escapes
    and \uXXXX, or a bare word); returns {name, rest} or null. A schema
    qualifier (PUBLIC."T") is skipped, keeping the table name. */
-function odbParseIdent(s){
+function odbParseIdent(s: string): { name: string; rest: string } | null{
   s = s.replace(/^\s+/,'');
-  let name, rest;
+  let name: string, rest: string;
   if(s[0]==='"'){
     let i=1; name='';
     while(i<s.length){
@@ -1684,18 +1844,19 @@ function odbParseIdent(s){
   }
   return {name, rest};
 }
-function odbXmlUnesc(v){
-  return v.replace(/&#x([0-9a-fA-F]+);/g,(m,h)=>String.fromCodePoint(parseInt(h,16)))
-    .replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(parseInt(d,10)))
+function odbXmlUnesc(v: string){
+  return v.replace(/&#x([0-9a-fA-F]+);/g,(_m,h)=>String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g,(_m,d)=>String.fromCodePoint(parseInt(d,10)))
     .replace(/&quot;/g,'"').replace(/&apos;/g,"'")
     .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 }
-function parseODBScript(script, contentXml, name, opts){
+function parseODBScript(script: string | null, contentXml?: string,
+    name?: string, opts?: { dataBytes?: number }): Database{
   if(typeof script!=='string' || script.length>ODB_LIMITS.script)
     throw new Error('Not a readable HSQLDB .odb (database/script missing or too large)');
-  const db: { queries?: any; tables?: any; warnings?: any[] } = emptyDB(name||'Database');
-  const warnings = [];
-  const typeBack = t=>{
+  const db: Database = emptyDB(name||'Database');
+  const warnings: string[] = [];
+  const typeBack = (t: string): string =>{
     t = t.toUpperCase();
     if(/^(TINYINT|SMALLINT|INTEGER|INT|BIGINT)\b/.test(t)) return 'integer';
     if(/^(DOUBLE|REAL|FLOAT|DECIMAL|NUMERIC)\b/.test(t)) return 'real';
@@ -1703,8 +1864,10 @@ function parseODBScript(script, contentXml, name, opts){
     if(/^DATE\b/.test(t)) return 'date';
     return 'text'; // VARCHAR, LONGVARCHAR, CHAR, TIMESTAMP, TIME, binary...
   };
-  const byName = new Map(), cached = new Set(), skippedTables = new Set();
-  const insertCounts = new Map(); let skippedRows = 0, sawHsqldb = false;
+  const byName = new Map<string, DbTable>();
+  const cached = new Set<string>(), skippedTables = new Set<string>();
+  const insertCounts = new Map<string, number>();
+  let skippedRows = 0, sawHsqldb = false;
   for(const rawLine of script.split(/\r\n|\r|\n/)){
     const line = rawLine.trim().replace(/;$/,'');
     if(!line) continue;
@@ -1722,8 +1885,8 @@ function parseODBScript(script, contentXml, name, opts){
       if(byName.has(id.name))
         throw new Error('Duplicate table "'+id.name+'" in .odb script');
       if(db.tables.length>=ODB_LIMITS.tables) throw new Error('Too many tables in .odb');
-      const table = {name:id.name, columns:[], rows:[]};
-      const pkCols = [];
+      const table: DbTable = {name:id.name, columns:[], rows:[]};
+      const pkCols: string[] = [];
       for(const part of odbSplitTop(id.rest.slice(open+1,close))){
         const pk = part.match(/^(?:CONSTRAINT\s+(?:"(?:[^"]|"")+"|\w+)\s+)?PRIMARY\s+KEY\s*\(([\s\S]*)\)$/i);
         if(pk){
@@ -1764,7 +1927,8 @@ function parseODBScript(script, contentXml, name, opts){
     if(m){
       const id = odbParseIdent(m[1]);
       if(!id) continue;
-      let rest = id.rest.trim(), colNames = null;
+      let rest = id.rest.trim();
+      let colNames: string[] | null = null;
       if(rest[0]==='('){
         const closeParen = rest.indexOf(')');
         if(closeParen<0) continue;
@@ -1781,9 +1945,12 @@ function parseODBScript(script, contentXml, name, opts){
         ? colNames.map(cn=>table.columns.find(c=>c.name===cn))
         : table.columns;
       if(targetCols.some(c=>!c))
+        // (checked just below; cast for the compiler)
         throw new Error('INSERT into "'+id.name+'" names a column the table does not have');
+      const cols = targetCols as DbColumn[];
       // One or more parenthesised row groups, quote/paren aware.
-      const groups = []; let depth=0, quote=null, cur='';
+      const groups: string[] = []; let depth=0, cur='';
+      let quote: string | null=null;
       for(let i=0;i<vm[1].length;i++){
         const ch = vm[1][i];
         if(quote){ cur+=ch; if(ch===quote){ if(vm[1][i+1]===quote){cur+=quote;i++;} else quote=null; } }
@@ -1794,13 +1961,13 @@ function parseODBScript(script, contentXml, name, opts){
       }
       for(const g of groups){
         const vals = odbSplitTop(g).map(odbParseLiteral);
-        if(vals.length!==targetCols.length)
+        if(vals.length!==cols.length)
           throw new Error('INSERT into "'+id.name+'" has '+vals.length+
-            ' values for '+targetCols.length+' columns');
+            ' values for '+cols.length+' columns');
         if(table.rows.length>=ODB_LIMITS.rows)
           throw new Error('Too many rows in .odb table "'+id.name+'"');
-        const raw = {};
-        targetCols.forEach((c,i)=>{
+        const raw: Record<string, unknown> = {};
+        cols.forEach((c,i)=>{
           let v = vals[i];
           if(c.type==='date' && typeof v==='string' && /^\d{4}-\d{2}-\d{2}/.test(v))
             v = v.slice(0,10);
@@ -1815,7 +1982,7 @@ function parseODBScript(script, contentXml, name, opts){
           emptyText.forEach(c=>{ row[c.name] = ''; });
           table.rows.push(row);
           insertCounts.set(id.name,(insertCounts.get(id.name)||0)+1);
-        } catch(e){ skippedRows++; }
+        } catch(_e){ skippedRows++; }
       }
       continue;
     }
@@ -1823,13 +1990,14 @@ function parseODBScript(script, contentXml, name, opts){
     // SET TABLE ... INDEX and friends need no action here.
   }
   if(contentXml){
-    const tagRe = /<db:query(?=[\s>])[^>]*>/g; let q;
+    const tagRe = /<db:query(?=[\s>])[^>]*>/g; let q: RegExpExecArray | null;
+    const queryAttr = (tag: string, n: string) => {
+      const am = tag.match(new RegExp('db:'+n+'="([^"]*)"'));
+      return am ? odbXmlUnesc(am[1]) : null;
+    };
     while((q = tagRe.exec(contentXml))){
-      const attr = n=>{
-        const am = q[0].match(new RegExp('db:'+n+'="([^"]*)"'));
-        return am ? odbXmlUnesc(am[1]) : null;
-      };
-      const qname = attr('name'), command = attr('command');
+      const qname = queryAttr(q[0],'name');
+      const command = queryAttr(q[0],'command');
       if(qname && command!==null && !db.queries.some(x=>x.name===qname))
         db.queries.push({name:qname, sql:command});
     }
@@ -1853,7 +2021,7 @@ function parseODBScript(script, contentXml, name, opts){
   if(warnings.length) db.warnings = warnings;
   return db;
 }
-async function inflateCappedODBEntry(comp: Uint8Array, cap: number) {
+async function inflateCappedODBEntry(comp: Uint8Array, cap: number): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
     throw new Error('browser cannot capped-inflate compressed entries');
   /* Bound every chunk delivered to this code to 64 KiB and abort
@@ -1861,7 +2029,7 @@ async function inflateCappedODBEntry(comp: Uint8Array, cap: number) {
      slices decompressor output; retained total never exceeds cap. */
   const stream = new Blob([comp as BlobPart]).stream()
     .pipeThrough(new DecompressionStream('deflate-raw'))
-    .pipeThrough(new TransformStream({
+    .pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         for (let i = 0; i < chunk.length; i += 65536)
           controller.enqueue(chunk.subarray(i, i + 65536));
@@ -1869,7 +2037,7 @@ async function inflateCappedODBEntry(comp: Uint8Array, cap: number) {
     }));
   if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
   const reader = stream.getReader();
-  const chunks = [];
+  const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
     const res = await reader.read();
@@ -1903,7 +2071,8 @@ async function parseODBBytes(bytes: Uint8Array, name: string){
   if(count>ODB_LIMITS.zipEntries || cdOffset+cdSize>eocd)
     throw new Error('Malformed .odb zip (central directory out of bounds)');
   const dec = new TextDecoder();
-  const entries = new Map();
+  const entries = new Map<string, { flags: number; method: number;
+    csize: number; usize: number; local: number }>();
   let p = cdOffset;
   for(let i=0;i<count;i++){
     if(p+46>bytes.length || dv.getUint32(p,true)!==0x02014b50)
@@ -1919,7 +2088,7 @@ async function parseODBBytes(bytes: Uint8Array, name: string){
       entries.set(fname,{flags,method,csize,usize,local});
     p += 46+nlen+elen+clen;
   }
-  async function readEntry(fname){
+  async function readEntry(fname: string): Promise<string | null> {
     const e = entries.get(fname);
     if(!e) return null;
     if(e.flags & 1) throw new Error('.odb entry '+fname+' is encrypted');
@@ -1932,7 +2101,7 @@ async function parseODBBytes(bytes: Uint8Array, name: string){
     if(start+e.csize>bytes.length)
       throw new Error('Malformed .odb zip (entry '+fname+' runs past end of file)');
     const data = bytes.subarray(start,start+e.csize);
-    let out;
+    let out: string;
     if(e.method===0) out = dec.decode(data);
     else if(e.method===8 && typeof DecompressionStream!=='undefined'){
       out = dec.decode(await inflateCappedODBEntry(data, Math.min(e.usize, ODB_LIMITS.script)));

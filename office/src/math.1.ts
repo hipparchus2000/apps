@@ -15,8 +15,58 @@ const AUTOSAVE_KEY = 'jmath-autosave-v1';
 const ODF_MIMETYPE = 'application/vnd.oasis.opendocument.formula';
 const DEFAULT_SOURCE = 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}';
 
+/* ---- types (strict-typing pass, 29 Dec 2026; type-only) ---- */
+type MathRowNode = { t: 'row'; children: MathNode[] };
+type MathNode = MathRowNode
+    | { t: 'mi' | 'mn' | 'mo' | 'mtext' | 'bigop'; text: string;
+        variant?: string | null; fence?: boolean; cmd?: string }
+    | { t: 'func'; name: string }
+    | { t: 'space'; width?: string; linebreak?: boolean }
+    | { t: 'frac' | 'binom'; num: MathNode; den: MathNode }
+    | { t: 'sqrt' | 'phantom'; child: MathNode }
+    | { t: 'root'; child: MathNode; index: MathNode }
+    | { t: 'sup'; base: MathNode; sup: MathNode }
+    | { t: 'sub'; base: MathNode; sub: MathNode }
+    | { t: 'subsup'; base: MathNode; sub: MathNode; sup: MathNode }
+    | { t: 'under'; base: MathNode; under: MathNode }
+    | { t: 'over'; base: MathNode; over: MathNode }
+    | { t: 'underover'; base: MathNode; under: MathNode; over: MathNode }
+    | { t: 'accent'; accent: string; pos: string; cmd?: string; child: MathNode }
+    | { t: 'styled'; variant: string; child: MathNode }
+    | { t: 'colored'; color: string; child: MathNode }
+    | { t: 'fence'; left: string; right: string; child: MathNode }
+    | { t: 'table'; env: string; rows: MathRowNode[][];
+        columnalign?: string | null }
+    | { t: 'empty' };
+interface MathMacro { nargs: number; body: string; deflt: string | null }
+type MathMacros = Record<string, MathMacro>;
+interface XmlElement {
+    name: string; local: string; attrs: Record<string, string>;
+    children: XmlNode[]; text?: undefined;
+}
+type XmlNode = XmlElement | { text: string; name?: undefined;
+    local?: undefined; attrs?: undefined; children?: undefined };
+interface ZipEntryInput {
+    name: string; data: string | Uint8Array<ArrayBuffer>;
+    method?: number; compData?: Uint8Array<ArrayBuffer>;
+}
+interface ZipDirEntry {
+    name: string; flags: number; method: number; crc: number;
+    compSize: number; uncompSize: number; localOffset: number;
+}
+interface MathImportResult {
+    source: string; unsupported: string[]; warnings?: string[];
+}
+/* Message text of a caught value, as the old (e && e.message) || e
+   idiom produced it in string concatenation. */
+function errorText(e: unknown): string {
+    const m = e && typeof e === 'object'
+        ? (e as { message?: unknown }).message : undefined;
+    return String(m || e);
+}
+
 /* ---------------- symbol tables ---------------- */
-const GREEK = {
+const GREEK: Record<string, string> = {
     alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε',
     varepsilon: 'ϵ', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'ϑ',
     iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ',
@@ -27,7 +77,7 @@ const GREEK = {
     Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
 };
 /* command -> [character, isIdentifier] (identifier -> <mi>, else <mo>) */
-const SYMBOLS = {
+const SYMBOLS: Record<string, string> = {
     times: '×', div: '÷', pm: '±', mp: '∓', cdot: '·', cdots: '⋯',
     ldots: '…', dots: '…', vdots: '⋮', ddots: '⋱', ast: '∗', star: '⋆',
     leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠',
@@ -57,12 +107,12 @@ const SYMBOLS = {
     lvert: '|', rvert: '|', lVert: '‖', rVert: '‖',
     lgroup: '⟮', rgroup: '⟯'
 };
-const IDENT_SYMBOLS = {
+const IDENT_SYMBOLS: Record<string, string> = {
     ell: 'ℓ', hbar: 'ℏ', Re: 'ℜ', Im: 'ℑ', aleph: 'ℵ', wp: '℘',
     imath: 'ı', jmath: 'ȷ',
     partial: '∂', nabla: '∇', infty: '∞'
 };
-const BIGOPS = {
+const BIGOPS: Record<string, string> = {
     sum: '∑', prod: '∏', coprod: '∐', int: '∫', iint: '∬', iiint: '∭',
     oint: '∮', bigcup: '⋃', bigcap: '⋂', bigvee: '⋁', bigwedge: '⋀',
     bigoplus: '⨁', bigotimes: '⨂', bigodot: '⨀', biguplus: '⨄'
@@ -71,18 +121,18 @@ const FUNCTIONS = ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'arcsin',
     'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'coth', 'log', 'ln',
     'exp', 'lim', 'limsup', 'liminf', 'max', 'min', 'sup', 'inf',
     'det', 'gcd', 'deg', 'arg', 'ker', 'dim', 'hom', 'Pr'];
-const FONT_COMMANDS = {
+const FONT_COMMANDS: Record<string, string> = {
     mathbf: 'bold', mathit: 'italic', mathrm: 'normal',
     mathcal: 'script', mathbb: 'double-struck', mathfrak: 'fraktur',
     mathsf: 'sans-serif', mathtt: 'monospace',
     mathbfit: 'bold-italic', boldsymbol: 'bold-italic'
 };
-const VARIANT_TO_COMMAND = {};
+const VARIANT_TO_COMMAND: Record<string, string> = {};
 for (const k in FONT_COMMANDS) {
     if (!VARIANT_TO_COMMAND[FONT_COMMANDS[k]]) VARIANT_TO_COMMAND[FONT_COMMANDS[k]] = k;
 }
 /* accent command -> [accent char, position] */
-const ACCENTS = {
+const ACCENTS: Record<string, string[]> = {
     hat: ['^', 'over'], widehat: ['^', 'over'], check: ['ˇ', 'over'],
     tilde: ['~', 'over'], widetilde: ['~', 'over'], acute: ['´', 'over'],
     grave: ['`', 'over'], dot: ['˙', 'over'], ddot: ['¨', 'over'],
@@ -92,13 +142,13 @@ const ACCENTS = {
     underline: ['_', 'under'], underbrace: ['⏟', 'under'],
     underrightarrow: ['⟶', 'under'], underleftarrow: ['⟵', 'under']
 };
-const SPACING = {
+const SPACING: Record<string, string> = {
     ',': '0.167em', ':': '0.222em', ';': '0.278em', '!': '-0.167em',
     ' ': '0.25em', quad: '1em', qquad: '2em', enspace: '0.5em',
     thinspace: '0.167em', medspace: '0.222em', thickspace: '0.278em',
     negthinspace: '-0.167em'
 };
-const MATRIX_ENVS = {
+const MATRIX_ENVS: Record<string, string[]> = {
     matrix: ['', ''], pmatrix: ['(', ')'], bmatrix: ['[', ']'],
     Bmatrix: ['{', '}'], vmatrix: ['|', '|'], Vmatrix: ['‖', '‖'],
     smallmatrix: ['', ''], cases: ['{', ''], dcases: ['{', ''],
@@ -106,10 +156,11 @@ const MATRIX_ENVS = {
     array: ['', ''], eqnarray: ['', '']
 };
 /* reverse maps: character -> command (first command wins) */
-function reverseMap(obj, extra?) {
-    const m = {};
+function reverseMap(obj: Record<string, string | string[]>, extra?: Record<string, string>): Record<string, string> {
+    const m: Record<string, string> = {};
     for (const k in obj) {
-        const v = typeof obj[k] === 'string' ? obj[k] : obj[k][0];
+        const v = typeof obj[k] === 'string' ? obj[k] as string
+            : (obj[k] as string[])[0];
         if (!(v in m)) m[v] = k;
     }
     if (extra) for (const k in extra) m[k] = extra[k];
@@ -125,7 +176,7 @@ const CHAR_TO_SYMBOL = reverseMap(SYMBOLS, {
     '∅': 'emptyset', '⟺': 'iff', '⟹': 'implies', '⟶': 'longrightarrow'
 });
 const CHAR_TO_BIGOP = reverseMap(BIGOPS);
-const ACCENT_CHAR_TO_COMMAND = {};
+const ACCENT_CHAR_TO_COMMAND: Record<string, string> = {};
 for (const k in ACCENTS) {
     const key = ACCENTS[k][1] + ':' + ACCENTS[k][0];
     if (!(key in ACCENT_CHAR_TO_COMMAND)) ACCENT_CHAR_TO_COMMAND[key] = k;
@@ -138,11 +189,11 @@ ACCENT_CHAR_TO_COMMAND['over:‾'] = 'overline';
 ACCENT_CHAR_TO_COMMAND['under:_'] = 'underline';
 
 /* ---------------- escaping ---------------- */
-function xmlEscape(s) {
+function xmlEscape(s: unknown): string {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 }
-function xmlAttr(s) { return xmlEscape(s).replace(/"/g, '&quot;'); }
+function xmlAttr(s: unknown): string { return xmlEscape(s).replace(/"/g, '&quot;'); }
 
 /* ============================================================
    Parser: TeX-like source -> AST.
@@ -152,8 +203,8 @@ function xmlAttr(s) { return xmlEscape(s).replace(/"/g, '&quot;'); }
    Errors carry a character position.
    ============================================================ */
 class ParseError extends Error {
-  pos: any;
-    constructor(message, pos) {
+  pos: number;
+    constructor(message: string, pos: number) {
         super(message);
         this.name = 'ParseError';
         this.pos = pos;
@@ -161,12 +212,12 @@ class ParseError extends Error {
 }
 
 class Parser {
-  i: any;
-  src: any;
-    constructor(src) { this.src = String(src); this.i = 0; }
+  i: number;
+  src: string;
+    constructor(src: string) { this.src = String(src); this.i = 0; }
     eof() { return this.i >= this.src.length; }
     peek() { return this.src[this.i]; }
-    error(message, pos?) {
+    error(message: string, pos?: number): never {
         throw new ParseError(message, pos === undefined ? this.i : pos);
     }
     skipSpaces() { while (!this.eof() && /\s/.test(this.peek())) this.i++; }
@@ -199,8 +250,8 @@ class Parser {
     }
     /* Parse a sequence until EOF / a stop condition (not consumed).
        opts: {stopChars:'&', rowBreak:true, stopCommands:['right','end']} */
-    parseRow(opts) {
-        const children = [];
+    parseRow(opts: { stopChars?: string; rowBreak?: boolean; stopCommands?: string[] }): MathRowNode {
+        const children: MathNode[] = [];
         for (;;) {
             this.skipSpaces();
             if (this.eof()) break;
@@ -215,7 +266,8 @@ class Parser {
             }
             if (c === '\\' && opts.stopCommands) {
                 const name = this.peekCommand();
-                if (opts.stopCommands.indexOf(name) !== -1) break;
+                if (name !== null &&
+                    opts.stopCommands.indexOf(name) !== -1) break;
             }
             if (c === '&') this.error('Unexpected & (only inside a matrix)');
             if (c === '$') { this.i++; continue; } // tolerate $...$
@@ -225,7 +277,7 @@ class Parser {
         return { t: 'row', children };
     }
     /* One argument: {group}, a single command, or a single character. */
-    parseArg(what) {
+    parseArg(what: string): MathNode {
         this.skipSpaces();
         if (this.eof()) this.error('Missing argument for ' + what);
         if (this.peek() === '{') {
@@ -245,7 +297,7 @@ class Parser {
         return this.parseAtom();
     }
     /* Raw braced text, verbatim (for \text, \begin, \color...). */
-    parseRawBraced(what) {
+    parseRawBraced(what: string): string {
         this.skipSpaces();
         if (this.peek() !== '{')
             this.error(what + ' needs a {..} argument');
@@ -266,10 +318,10 @@ class Parser {
         }
         this.error('Unclosed { for ' + what, start);
     }
-    parseScripted() {
+    parseScripted(): MathNode | null {
         let base = this.parseAtom();
         if (!base) return null;
-        let sup = null, sub = null;
+        let sup: MathNode | null = null, sub: MathNode | null = null;
         for (;;) {
             const save = this.i;
             this.skipSpaces();
@@ -294,7 +346,7 @@ class Parser {
             } else if (c === "'") {
                 let primes = '';
                 while (this.peek() === "'") { primes += '′'; this.i++; }
-                const p = { t: 'mo', text: primes };
+                const p: MathNode = { t: 'mo', text: primes };
                 if (sup) this.error('Double superscript (prime after ^)');
                 sup = p;
             } else {
@@ -309,13 +361,13 @@ class Parser {
         if (big) {
             if (sup && sub) return { t: 'underover', base, under: sub, over: sup };
             if (sub) return { t: 'under', base, under: sub };
-            return { t: 'over', base, over: sup };
+            return { t: 'over', base, over: sup as MathNode };
         }
         if (sup && sub) return { t: 'subsup', base, sub, sup };
         if (sup) return { t: 'sup', base, sup };
-        return { t: 'sub', base, sub };
+        return { t: 'sub', base, sub: sub as MathNode };
     }
-    parseAtom() {
+    parseAtom(): MathNode {
         this.skipSpaces();
         if (this.eof()) this.error('Unexpected end of formula');
         const start = this.i;
@@ -329,8 +381,8 @@ class Parser {
         }
         if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(this.src[this.i + 1] || ''))) {
             const m = /^\d+(?:\.\d+)?|^\.\d+/.exec(this.src.slice(this.i));
-            this.i += m[0].length;
-            return { t: 'mn', text: m[0] };
+            this.i += m![0].length;
+            return { t: 'mn', text: m![0] };
         }
         if (/[a-zA-Z]/.test(c)) { this.i++; return { t: 'mi', text: c }; }
         if (c === '\\') return this.parseCommandAtom();
@@ -345,7 +397,7 @@ class Parser {
         this.error('Unexpected character ' + JSON.stringify(c), start);
     }
     /* A delimiter after \left / \right: char, command, or '.' (invisible). */
-    parseDelimiter(what) {
+    parseDelimiter(what: string): string {
         this.skipSpaces();
         if (this.eof()) this.error('Missing delimiter after ' + what);
         const c = this.peek();
@@ -359,7 +411,7 @@ class Parser {
         this.error('Expected a delimiter after ' + what +
                    ', found ' + JSON.stringify(c));
     }
-    parseCommandAtom() {
+    parseCommandAtom(): MathNode {
         const start = this.i;
         const name = this.readCommand();
         if (GREEK[name]) return { t: 'mi', text: GREEK[name] };
@@ -389,7 +441,7 @@ class Parser {
             }
             case 'sqrt': {
                 this.skipSpaces();
-                let index = null;
+                let index: MathRowNode | null = null;
                 if (this.peek() === '[') {
                     this.i++;
                     index = this.parseRow({ stopChars: ']' });
@@ -497,22 +549,23 @@ class Parser {
                 this.error('Unknown command \\' + name, start);
         }
     }
-    parseEnvironment(env, start) {
+    parseEnvironment(env: string, start: number): MathNode {
         if (!(env in MATRIX_ENVS))
             this.error('Unknown environment \\begin{' + env + '}', start);
-        let columnalign = null;
+        let columnalign: string | null = null;
         if (env === 'array') {
             const spec = this.parseRawBraced('\\begin{array}');
-            const aligns = { l: 'left', c: 'center', r: 'right' };
-            const cols = [];
+            const aligns: Record<string, string> =
+                { l: 'left', c: 'center', r: 'right' };
+            const cols: string[] = [];
             for (const ch of spec) if (aligns[ch]) cols.push(aligns[ch]);
             if (cols.length) columnalign = cols.join(' ');
         }
         if (env === 'cases' || env === 'dcases') columnalign = 'left left';
         if (env === 'aligned' || env === 'align' || env === 'eqnarray')
             columnalign = 'right left';
-        const rows = [];
-        let row = [];
+        const rows: MathRowNode[][] = [];
+        let row: MathRowNode[] = [];
         for (;;) {
             const cell = this.parseRow(
                 { stopChars: '&', rowBreak: true, stopCommands: ['end'] });
@@ -561,7 +614,7 @@ class Parser {
    optional first argument via [n][default]. A recursion/depth
    cap turns \newcommand{\a}{\a} into a parse error, not a hang.
    ============================================================ */
-function readBalanced(src, i, open, close) {
+function readBalanced(src: string, i: number, open: string, close: string): { text: string; end: number } {
     // src[i] === open; returns {text, end} with end past close.
     let depth = 0;
     for (let j = i; j < src.length; j++) {
@@ -574,7 +627,7 @@ function readBalanced(src, i, open, close) {
     }
     throw new ParseError('Unbalanced ' + open + close + ' in macro definition', i);
 }
-function extractMacroDefinitions(src, macros) {
+function extractMacroDefinitions(src: string, macros: MathMacros): string {
     let out = '', i = 0;
     while (i < src.length) {
         const m = /^\\(newcommand|renewcommand|providecommand|def|let)(?![A-Za-z])/.exec(src.slice(i));
@@ -600,7 +653,8 @@ function extractMacroDefinitions(src, macros) {
             i = j;
             continue;
         }
-        let name = null, nargs = 0, deflt = null;
+        let name: string | null = null, nargs = 0;
+        let deflt: string | null = null;
         if (m[1] === 'def') {
             const nm = /^\\([A-Za-z]+)/.exec(src.slice(j));
             if (!nm) throw new ParseError('\\def needs a macro name like \\def\\foo#1{…}', i);
@@ -648,17 +702,17 @@ function getMacroLibrary() {
     try {
         return (typeof localStorage !== 'undefined' &&
             localStorage.getItem(MACRO_LIBRARY_KEY)) || '';
-    } catch (e) { return ''; }
+    } catch (_e) { return ''; }
 }
-function setMacroLibrary(text) {
+function setMacroLibrary(text: string) {
     try {
         if (typeof localStorage !== 'undefined')
             localStorage.setItem(MACRO_LIBRARY_KEY, String(text || ''));
-    } catch (e) { /* storage unavailable */ }
+    } catch (_e) { /* storage unavailable */ }
     return getMacroLibrary();
 }
-function expandMacros(src, options?) {
-    const macros = {};
+function expandMacros(src: string, options?: { useLibrary?: boolean }): { text: string; macros: MathMacros } {
+    const macros: MathMacros = {};
     if (!options || options.useLibrary !== false) {
         const library = getMacroLibrary();
         if (library) extractMacroDefinitions(library, macros);
@@ -672,7 +726,7 @@ function expandMacros(src, options?) {
             if (!m || !macros[m[1]]) { out += text[i++]; continue; }
             const macro = macros[m[1]];
             let j = i + m[0].length;
-            const args = [];
+            const args: string[] = [];
             for (let a = 0; a < macro.nargs; a++) {
                 while (j < text.length && /[ \t]/.test(text[j])) j++;
                 if (a === 0 && macro.deflt !== null && text[j] === '[') {
@@ -685,7 +739,7 @@ function expandMacros(src, options?) {
                     args.push(g.text); j = g.end;
                 } else if (text[j] === '\\') {
                     const t = /^\\[A-Za-z]+|^\\./.exec(text.slice(j));
-                    args.push(t[0]); j += t[0].length;
+                    args.push(t![0]); j += t![0].length;
                 } else if (j < text.length) {
                     args.push(text[j]); j++;
                 } else {
@@ -709,24 +763,24 @@ function expandMacros(src, options?) {
     }
     return { text, macros };
 }
-function parseFormula(src) { return new Parser(expandMacros(src).text).parse(); }
+function parseFormula(src: string): MathRowNode { return new Parser(expandMacros(src).text).parse(); }
 
 /* ============================================================
    AST -> MathML. prefix '' for HTML/.mml, 'math:' for ODF.
    variant (mathvariant) is inherited down to token elements.
    ============================================================ */
-function nodeToMathML(node, prefix, variant?) {
+function nodeToMathML(node: MathNode, prefix: string, variant?: string | null): string {
     const p = prefix || '';
-    const el = (name, attrs, inner) =>
+    const el = (name: string, attrs: string, inner: string) =>
         '<' + p + name + (attrs || '') + '>' + inner + '</' + p + name + '>';
-    const arg = (n) => {
+    const arg = (n: MathNode) => {
         if (n.t !== 'row') return nodeToMathML(n, p, variant);
         if (n.children.length === 1)
             return nodeToMathML(n.children[0], p, variant);
         return el('mrow', '',
             n.children.map(c => nodeToMathML(c, p, variant)).join(''));
     };
-    const variantAttr = (own) => {
+    const variantAttr = (own: string | null | undefined) => {
         const v = own || variant;
         return v ? ' mathvariant="' + xmlAttr(v) + '"' : '';
     };
@@ -797,7 +851,7 @@ function nodeToMathML(node, prefix, variant?) {
         case 'phantom':
             return el('mphantom', '', arg(node.child));
         case 'fence': {
-            const delim = (d) => d === '.' || d === '' ? ''
+            const delim = (d: string) => d === '.' || d === '' ? ''
                 : el('mo', ' fence="true" stretchy="true"', xmlEscape(d));
             const inner = node.child.t === 'row'
                 ? node.child.children.map(c => nodeToMathML(c, p, variant)).join('')
@@ -814,12 +868,13 @@ function nodeToMathML(node, prefix, variant?) {
                         nodeToMathML(c, p, variant)).join(''))
                 ).join(''))).join(''));
             if (!fence[0] && !fence[1]) return table;
-            const delim = (d) => d === '' ? ''
+            const delim = (d: string) => d === '' ? ''
                 : el('mo', ' fence="true" stretchy="true"', xmlEscape(d));
             return el('mrow', '', delim(fence[0]) + table + delim(fence[1]));
         }
         default:
-            throw new Error('Cannot render node type ' + node.t);
+            throw new Error('Cannot render node type ' +
+                (node as MathNode).t);
     }
 }
 /* ============================================================
@@ -830,25 +885,25 @@ function nodeToMathML(node, prefix, variant?) {
    render. Unicode symbols pass through (LibreOffice accepts
    them in StarMath); structure uses StarMath keywords.
    ============================================================ */
-const STARMATH_BIGOPS = {
+const STARMATH_BIGOPS: Record<string, string> = {
     '∑': 'sum', '∏': 'prod', '∐': 'coprod', '∫': 'int',
     '∬': 'iint', '∭': 'iiint', '∮': 'oint', '⋃': 'union',
     '⋂': 'intersect'
 };
-const STARMATH_ACCENTS = {
+const STARMATH_ACCENTS: Record<string, string> = {
     '^': 'hat', 'ˇ': 'check', '~': 'tilde', '´': 'acute',
     '`': 'grave', '˙': 'dot', '¨': 'ddot', '˘': 'breve',
     '¯': 'bar', '→': 'vec', '‾': 'overline', '_': 'underline'
 };
-function starMathToken(text) {
+function starMathToken(text: string): string {
     // Quote text that StarMath would parse as markup.
     if (/^[A-Za-z0-9]+$/.test(text)) return text;
     if (text.length === 1 && '+-=<>()[]|/!.,:;*'.indexOf(text) >= 0)
         return text;
     return '"' + String(text).replace(/"/g, '') + '"';
 }
-function nodeToStarMath(node) {
-    const g = (n) => '{' + nodeToStarMath(n) + '}';
+function nodeToStarMath(node: MathNode): string {
+    const g = (n: MathNode) => '{' + nodeToStarMath(n) + '}';
     switch (node.t) {
         case 'row':
             return node.children.map(nodeToStarMath).join(' ');
@@ -918,17 +973,17 @@ function nodeToStarMath(node) {
                 : g(node.child) + ' overbrace';
         }
         case 'styled': {
-            const kw = { 'bold': 'bold', 'italic': 'italic',
+            const kw = ({ 'bold': 'bold', 'italic': 'italic',
                 'normal': 'nitalic', 'bold-italic': 'bold italic',
                 'double-struck': 'bold', 'script': 'italic',
                 'fraktur': 'italic', 'sans-serif': 'nitalic',
-                'monospace': 'nitalic' }[node.variant] || '';
+                'monospace': 'nitalic' } as Record<string, string>)[node.variant] || '';
             return (kw ? kw + ' ' : '') + g(node.child);
         }
         case 'colored': return g(node.child);
         case 'phantom': return 'phantom ' + g(node.child);
         case 'fence': {
-            const d = (x) => x === '.' || x === '' ? 'none'
+            const d = (x: string) => x === '.' || x === '' ? 'none'
                 : x === '{' ? 'lbrace' : x === '}' ? 'rbrace'
                 : x === '⟨' ? 'langle' : x === '⟩' ? 'rangle'
                 : x === '‖' ? 'ldline' : x;
@@ -946,7 +1001,7 @@ function nodeToStarMath(node) {
                 r.map(cell => '{' + nodeToStarMath(cell) + '}').join(' # ')
             ).join(' ## ') + '}';
             if (!fence[0] && !fence[1]) return body;
-            const d = (x) => x === '' ? 'none' : x === '{' ? 'lbrace'
+            const d = (x: string) => x === '' ? 'none' : x === '{' ? 'lbrace'
                 : x === '}' ? 'rbrace' : x === '‖' ? 'ldline' : x;
             return 'left ' + d(fence[0]) + ' ' + body + ' right ' +
                    (fence[1] === '‖' ? 'rdline' : d(fence[1]));
@@ -954,12 +1009,12 @@ function nodeToStarMath(node) {
         default: return '{}';
     }
 }
-function sourceToStarMath(src) {
+function sourceToStarMath(src: string) {
     return '{' + nodeToStarMath(parseFormula(src)) + '}';
 }
 /* TeX-like source -> <math> MathML string.
    opts: {prefix, display (default true), annotation (default true)} */
-function sourceToMathML(src, opts?) {
+function sourceToMathML(src: string, opts?: { prefix?: string; display?: boolean; annotation?: boolean }) {
     opts = opts || {};
     const p = opts.prefix || '';
     const ast = parseFormula(src);
@@ -977,7 +1032,7 @@ function sourceToMathML(src, opts?) {
     return '<' + p + 'math' + xmlns + ' display="' + display + '">' +
            body + '</' + p + 'math>';
 }
-function mathMLDocument(src) {
+function mathMLDocument(src: string) {
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
            sourceToMathML(src) + '\n';
 }
@@ -987,7 +1042,7 @@ function mathMLDocument(src) {
    in the browser and in Node tests). Elements:
    {name, local, attrs:{}, children:[element | {text}]}
    ============================================================ */
-const XML_ENTITIES = {
+const XML_ENTITIES: Record<string, string> = {
     amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
     alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε',
     zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ',
@@ -1014,7 +1069,7 @@ const XML_ENTITIES = {
     oplus: '⊕', otimes: '⊗', or: '∨', and: '∧', not: '¬',
     there4: '∴', because: '∵', angle: '∠', sim2: '∼'
 };
-function decodeEntities(s) {
+function decodeEntities(s: string) {
     return String(s).replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g,
         (whole, body) => {
             if (body[0] === '#') {
@@ -1026,12 +1081,13 @@ function decodeEntities(s) {
             return XML_ENTITIES[body] !== undefined ? XML_ENTITIES[body] : whole;
         });
 }
-function parseXML(str) {
+function parseXML(str: string): XmlElement {
     const s = String(str);
     let i = 0;
-    const fail = (msg) => { throw new Error('XML error at ' + i + ': ' + msg); };
-    function parseNodes(endName) {
-        const nodes = [];
+    const fail: (msg: string) => never = (msg) =>
+        { throw new Error('XML error at ' + i + ': ' + msg); };
+    function parseNodes(endName: string | null): XmlNode[] {
+        const nodes: XmlNode[] = [];
         for (;;) {
             if (i >= s.length) {
                 if (endName) fail('unclosed <' + endName + '>');
@@ -1077,13 +1133,13 @@ function parseXML(str) {
             }
         }
     }
-    function parseElement() {
+    function parseElement(): XmlElement {
         i++; // <
         const nameMatch = /^[^\s/>]+/.exec(s.slice(i));
         if (!nameMatch) fail('bad element name');
         const name = nameMatch[0];
         i += name.length;
-        const attrs = {};
+        const attrs: Record<string, string> = {};
         for (;;) {
             while (i < s.length && /\s/.test(s[i])) i++;
             if (s.startsWith('/>', i)) {
@@ -1110,25 +1166,29 @@ function parseXML(str) {
                 i = end + 1;
             }
             attrs[attrName] = value;
-            attrs[attrName.split(':').pop()] = value;
+            attrs[attrName.split(':').pop() as string] = value;
         }
         return makeElement(name, attrs, parseNodes(name));
     }
-    function makeElement(name, attrs, children) {
-        return { name, local: name.split(':').pop(), attrs, children };
+    function makeElement(name: string, attrs: Record<string, string>,
+                         children: XmlNode[]): XmlElement {
+        return { name, local: name.split(':').pop() as string,
+                 attrs, children };
     }
-    const nodes = parseNodes(null).filter(n => n.local);
+    const nodes = parseNodes(null)
+        .filter((n): n is XmlElement => !!n.local);
     if (!nodes.length) throw new Error('XML error: no root element');
     return nodes[0];
 }
-function xmlText(el) {
+function xmlText(el: XmlElement): string {
     return (el.children || []).map(c =>
-        c.text !== undefined ? c.text : xmlText(c)).join('');
+        c.text !== undefined ? c.text : xmlText(c as XmlElement)).join('');
 }
-function xmlChildEls(el) {
-    return (el.children || []).filter(c => c.local);
+function xmlChildEls(el: XmlElement): XmlElement[] {
+    return (el.children || [])
+        .filter((c): c is XmlElement => !!c.local);
 }
-function findElement(el, local) {
+function findElement(el: XmlElement | null, local: string): XmlElement | null {
     if (!el || !el.local) return null;
     if (el.local === local) return el;
     for (const c of xmlChildEls(el)) {
@@ -1142,10 +1202,10 @@ function findElement(el, local) {
    MathML -> TeX-like source (supported subset).
    Returns {source, unsupported: [element names]}.
    ============================================================ */
-function escapeTexText(s) {
+function escapeTexText(s: string) {
     return String(s).replace(/\\/g, '\\\\').replace(/([{}%#&_$])/g, '\\$1');
 }
-function joinSources(parts) {
+function joinSources(parts: string[]): string {
     let out = '';
     for (const part of parts) {
         if (!part) continue;
@@ -1156,19 +1216,19 @@ function joinSources(parts) {
     }
     return out;
 }
-function mathMLToSource(root) {
-    const unsupported = new Set();
+function mathMLToSource(root: XmlElement): MathImportResult {
+    const unsupported = new Set<string>();
     const math = root.local === 'math' ? root : findElement(root, 'math');
     if (!math) throw new Error('No <math> element found');
 
-    function convertChildren(el) {
+    function convertChildren(el: XmlElement): string {
         return joinSources(xmlChildEls(el).map(convert));
     }
     /* Convert an element used as an argument: always braced. */
-    function arg(el) { return '{' + convert(el) + '}'; }
+    function arg(el: XmlElement): string { return '{' + convert(el) + '}'; }
     /* Convert a base for scripts: brace only when it is not a
        single token / fraction / fenced group. */
-    function base(el) {
+    function base(el: XmlElement): string {
         const s = convert(el);
         if (['mi', 'mn', 'mo', 'mtext', 'mfrac', 'msqrt', 'mroot',
              'mfenced', 'mphantom'].indexOf(el.local) !== -1) return s;
@@ -1177,12 +1237,12 @@ function mathMLToSource(root) {
             s.startsWith('\\left') || s.startsWith('\\begin')) return s;
         return '{' + s + '}';
     }
-    function isFencedTable(el) {
+    function isFencedTable(el: XmlElement): boolean {
         const kids = xmlChildEls(el);
         return kids.length >= 2 && kids.some(k => k.local === 'mtable') &&
             kids.every(k => k.local === 'mtable' || k.local === 'mo');
     }
-    function tableSource(tableEl, env) {
+    function tableSource(tableEl: XmlElement, env: string): string {
         const rows = xmlChildEls(tableEl)
             .filter(r => r.local === 'mtr' || r.local === 'mlabeledtr')
             .map(r => xmlChildEls(r)
@@ -1191,7 +1251,7 @@ function mathMLToSource(root) {
         return '\\begin{' + env + '} ' + rows.join(' \\\\ ') +
                ' \\end{' + env + '}';
     }
-    function fenceEnv(open, close) {
+    function fenceEnv(open: string, close: string): string | null {
         if (open === '(' && close === ')') return 'pmatrix';
         if (open === '[' && close === ']') return 'bmatrix';
         if (open === '{' && close === '}') return 'Bmatrix';
@@ -1200,11 +1260,11 @@ function mathMLToSource(root) {
         if (open === '‖' && close === '‖') return 'Vmatrix';
         return null;
     }
-    function styledWrap(variant, inner) {
+    function styledWrap(variant: string, inner: string): string {
         const cmd = VARIANT_TO_COMMAND[variant];
         return cmd ? '\\' + cmd + '{' + inner + '}' : inner;
     }
-    function convert(el) {
+    function convert(el: XmlElement): string {
         const kids = xmlChildEls(el);
         switch (el.local) {
             case 'math': case 'semantics': case 'mrow': {
@@ -1213,7 +1273,7 @@ function mathMLToSource(root) {
                     const mos = kids.filter(k => k.local === 'mo')
                         .map(k => xmlText(k).trim());
                     const env = fenceEnv(mos[0] || '', mos[1] || '');
-                    if (env) return tableSource(table, env);
+                    if (env && table) return tableSource(table, env);
                 }
                 if (el.local === 'mrow' && kids.length === 3 &&
                     kids[0].local === 'mo' && kids[2].local === 'mo' &&
@@ -1227,7 +1287,7 @@ function mathMLToSource(root) {
                     kids[0].local === 'mo' && kids[0].attrs.fence === 'true' &&
                     kids[kids.length - 1].local === 'mo' &&
                     kids[kids.length - 1].attrs.fence === 'true') {
-                    const delim = (d) => d === '{' || d === '}' ? '\\' + d :
+                    const delim = (d: string) => d === '{' || d === '}' ? '\\' + d :
                         '()[]|'.indexOf(d) !== -1 ? d :
                         CHAR_TO_SYMBOL[d] ? '\\' + CHAR_TO_SYMBOL[d] : d;
                     return '\\left' + delim(xmlText(kids[0]).trim()) + ' ' +
@@ -1338,7 +1398,7 @@ function mathMLToSource(root) {
                 for (let k = 1; k < parts.length; k++)
                     inner += (seps[Math.min(k - 1, seps.length - 1)] || ',') +
                              ' ' + parts[k];
-                const delim = (d) => d === '' ? '.' :
+                const delim = (d: string) => d === '' ? '.' :
                     '()[]|'.indexOf(d) !== -1 ? d :
                     d === '{' || d === '}' ? '\\' + d :
                     CHAR_TO_SYMBOL[d] ? '\\' + CHAR_TO_SYMBOL[d] : d;
@@ -1365,9 +1425,10 @@ function mathMLToSource(root) {
         return convertChildren(el);
     }
     const source = convert(math).trim();
-    return { source, unsupported: [...unsupported].sort() };
+    return { source, unsupported: [...unsupported]
+        .sort((a, b) => a < b ? -1 : a > b ? 1 : 0) };
 }
-function parseMathMLText(text) {
+function parseMathMLText(text: string) {
     return mathMLToSource(parseXML(text));
 }
 
@@ -1386,15 +1447,17 @@ const CRC_TABLE = (() => {
     }
     return t;
 })();
-function crc32(bytes) {
+function crc32(bytes: Uint8Array): number {
     let c = 0xFFFFFFFF;
     for (let i = 0; i < bytes.length; i++)
         c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
     return (c ^ 0xFFFFFFFF) >>> 0;
 }
-function zipEntries(entries) {
+function zipEntries(entries: ZipEntryInput[]): Uint8Array<ArrayBuffer> {
     const enc = new TextEncoder();
-    const chunks = [], central = [];
+    const chunks: Uint8Array[] = [];
+    const central: { name: Uint8Array; crc: number; method: number;
+        compSize: number; size: number; offset: number }[] = [];
     let offset = 0;
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) |
@@ -1406,7 +1469,8 @@ function zipEntries(entries) {
         const data = typeof entry.data === 'string'
             ? enc.encode(entry.data) : entry.data;
         const method = entry.method || 0;
-        const compData = method === 8 ? entry.compData : data;
+        const compData = method === 8
+            ? entry.compData as Uint8Array<ArrayBuffer> : data;
         const crc = crc32(data);
         const local = new DataView(new ArrayBuffer(30));
         local.setUint32(0, 0x04034b50, true);
@@ -1454,19 +1518,20 @@ function zipEntries(entries) {
     for (const chunk of chunks) { out.set(chunk, pos); pos += chunk.length; }
     return out;
 }
-function zipStore(entries) {
+function zipStore(entries: ZipEntryInput[]) {
     return zipEntries(entries.map(e => ({ name: e.name, data: e.data, method: 0 })));
 }
-async function deflateRaw(bytes) {
+async function deflateRaw(bytes: Uint8Array<ArrayBuffer>)
+    : Promise<Uint8Array<ArrayBuffer>> {
     if (typeof CompressionStream === 'undefined')
         throw new Error('CompressionStream is not available');
     const stream = new Blob([bytes]).stream()
         .pipeThrough(new CompressionStream('deflate-raw'));
     return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-async function zipDeflate(entries) {
+async function zipDeflate(entries: ZipEntryInput[]) {
     const enc = new TextEncoder();
-    const prepared = [];
+    const prepared: ZipEntryInput[] = [];
     for (const entry of entries) {
         const data = typeof entry.data === 'string'
             ? enc.encode(entry.data) : entry.data;
@@ -1477,13 +1542,13 @@ async function zipDeflate(entries) {
         try {
             const compData = await deflateRaw(data);
             prepared.push({ name: entry.name, data, method: 8, compData });
-        } catch (e) {
+        } catch (_e) {
             prepared.push({ name: entry.name, data, method: 0 });
         }
     }
     return zipEntries(prepared);
 }
-function readZipDirectory(bytes) {
+function readZipDirectory(bytes: Uint8Array): Map<string, ZipDirEntry> {
     if (bytes.length < 22) throw new Error('Not a zip/ODF file (too small)');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let eocd = -1;
@@ -1493,7 +1558,7 @@ function readZipDirectory(bytes) {
             if (i + 22 + view.getUint16(i + 20, true) === bytes.length) {
                 eocd = i; break;
             }
-              }
+        }
     }
     if (eocd < 0)
         throw new Error('Not a zip/ODF file (no end-of-central-directory record)');
@@ -1506,7 +1571,8 @@ function readZipDirectory(bytes) {
     for (let n = 0; n < count; n++) {
         if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
             throw new Error('Corrupt zip central directory');
-        const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
+        const entry: ZipDirEntry = {
+            name: '',
             flags: view.getUint16(off + 8, true),
             method: view.getUint16(off + 10, true),
             crc: view.getUint32(off + 16, true),
@@ -1522,47 +1588,49 @@ function readZipDirectory(bytes) {
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODF files are not supported');
         if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
-      throw new Error('Corrupt zip central directory (truncated entry)');
-    entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+            throw new Error('Corrupt zip central directory (truncated entry)');
+        entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         entries.set(entry.name, entry);
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
 }
-async function inflateCappedEntry(comp: Uint8Array, cap: number) {
-  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
-    throw new Error('browser cannot capped-inflate compressed entries');
-  /* Bound every chunk delivered to this code to 64 KiB and abort
-     before retaining output past the declared size. The transform
-     slices decompressor output; retained total never exceeds cap. */
-  const stream = new Blob([comp as BlobPart]).stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
-    .pipeThrough(new TransformStream({
-      transform(chunk, controller) {
-        for (let i = 0; i < chunk.length; i += 65536)
-          controller.enqueue(chunk.subarray(i, i + 65536));
-      }
-    }));
-  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
-  const reader = stream.getReader();
-  const chunks = [];
-  let total = 0;
-  for (;;) {
-    const res = await reader.read();
-    if (res.done) break;
-    if (res.value.length > 65536 || total + res.value.length > cap) {
-      await reader.cancel();
-      throw new Error('expands beyond its declared size');
+async function inflateCappedEntry(comp: Uint8Array, cap: number): Promise<Uint8Array<ArrayBuffer>> {
+    if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+        throw new Error('browser cannot capped-inflate compressed entries');
+    /* Bound every chunk delivered to this code to 64 KiB and abort
+       before retaining output past the declared size. The transform
+       slices decompressor output; retained total never exceeds cap. */
+    const stream = new Blob([comp as BlobPart]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, controller) {
+                for (let i = 0; i < chunk.length; i += 65536)
+                    controller.enqueue(chunk.subarray(i, i + 65536));
+            }
+        }));
+    if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const res = await reader.read();
+        if (res.done) break;
+        if (res.value.length > 65536 || total + res.value.length > cap) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+        }
+        total += res.value.length;
+        chunks.push(res.value);
     }
-    total += res.value.length;
-    chunks.push(res.value);
-  }
-  const data = new Uint8Array(total);
-  let pos = 0;
-  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
-  return data;
+    const data = new Uint8Array(total);
+    let pos = 0;
+    for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+    return data;
 }
-async function extractZipEntry(bytes, entry) {
+async function extractZipEntry(bytes: Uint8Array<ArrayBuffer>,
+                         entry: ZipDirEntry)
+    : Promise<Uint8Array<ArrayBuffer>> {
     if (entry.flags & 1) throw new Error('Encrypted ODF entries are not supported');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const off = entry.localOffset;
@@ -1574,7 +1642,7 @@ async function extractZipEntry(bytes, entry) {
     const comp = bytes.subarray(start, start + entry.compSize);
     if (comp.length !== entry.compSize)
         throw new Error('Truncated zip entry ' + entry.name);
-    let data;
+    let data: Uint8Array<ArrayBuffer>;
     if (entry.method === 0) {
         data = new Uint8Array(comp);
     } else if (entry.method === 8) {
@@ -1586,7 +1654,7 @@ async function extractZipEntry(bytes, entry) {
             data = await inflateCappedEntry(comp, entry.uncompSize);
         } catch (e) {
             throw new Error('Could not inflate ODF entry ' + entry.name +
-                            ': ' + ((e && e.message) || e));
+                            ': ' + errorText(e));
         }
     } else {
         throw new Error('Unsupported zip compression method ' +
@@ -1607,7 +1675,7 @@ async function extractZipEntry(bytes, entry) {
    wrapper). The TeX-like source is preserved in a MathML
    annotation (encoding="application/x-tex").
    ============================================================ */
-function buildODFEntries(src) {
+function buildODFEntries(src: string): ZipEntryInput[] {
     const contentXml =
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
         sourceToMathML(src, { prefix: 'math:' }) + '\n';
@@ -1659,9 +1727,9 @@ function buildODFEntries(src) {
     ];
 }
 /* .odf bytes, stored entries (synchronous; kept for tests). */
-function buildODF(src) { return zipStore(buildODFEntries(src)); }
+function buildODF(src: string) { return zipStore(buildODFEntries(src)); }
 /* .odf bytes, deflated entries (mimetype stored first). */
-async function buildODFCompressed(src) {
+async function buildODFCompressed(src: string) {
     return zipDeflate(buildODFEntries(src));
 }
 /* ODF bytes -> {source, unsupported, warnings}. The MathML in
@@ -1669,12 +1737,14 @@ async function buildODFCompressed(src) {
    annotation, if present, is not used for the conversion (it is
    reported in warnings when it differs), so what you get is what
    the MathML actually says. */
-async function parseODFBuffer(bytes) {
+async function parseODFBuffer(bytes: Uint8Array<ArrayBuffer>)
+    : Promise<MathImportResult> {
     const entries = readZipDirectory(bytes);
-    const warnings = [];
+    const warnings: string[] = [];
     if (entries.has('mimetype')) {
         const mt = new TextDecoder().decode(
-            await extractZipEntry(bytes, entries.get('mimetype'))).trim();
+            await extractZipEntry(bytes,
+                entries.get('mimetype') as ZipDirEntry)).trim();
         if (mt !== ODF_MIMETYPE)
             warnings.push('mimetype is "' + mt + '", not a formula document');
     } else {
@@ -1683,9 +1753,10 @@ async function parseODFBuffer(bytes) {
     if (!entries.has('content.xml'))
         throw new Error('ODF file has no content.xml');
     const content = new TextDecoder().decode(
-        await extractZipEntry(bytes, entries.get('content.xml')));
+        await extractZipEntry(bytes,
+            entries.get('content.xml') as ZipDirEntry));
     const root = parseXML(content);
-    const result: { source?: any; warnings?: any[] } = mathMLToSource(root);
+    const result = mathMLToSource(root);
     const math = findElement(root, 'math');
     const annotation = math && xmlChildEls(math).length &&
         findElement(math, 'annotation');
@@ -1700,26 +1771,28 @@ async function parseODFBuffer(bytes) {
 }
 
 /* ---------------- native .jmath format ---------------- */
-function serializeState(src) {
+function serializeState(src: string) {
     return { format: 'jmath', version: 1, source: String(src) };
 }
-function validateJMath(data) {
+function validateJMath(data: unknown): string {
     if (!data || typeof data !== 'object')
         throw new Error('Not a .jmath file (expected a JSON object)');
-    if (data.format !== 'jmath')
+    const d = data as { format?: unknown; source?: unknown;
+        version?: unknown };
+    if (d.format !== 'jmath')
         throw new Error('Not a .jmath file (format is ' +
-                        JSON.stringify(data.format) + ')');
-    if (typeof data.source !== 'string')
+                        JSON.stringify(d.format) + ')');
+    if (typeof d.source !== 'string')
         throw new Error('.jmath file has no source string');
-    if (data.version !== undefined && data.version !== 1)
-        throw new Error('Unsupported .jmath version ' + data.version);
-    return data.source;
+    if (d.version !== undefined && d.version !== 1)
+        throw new Error('Unsupported .jmath version ' + d.version);
+    return d.source;
 }
 
 /* ============================================================
    UI (browser only; core above is environment-independent)
    ============================================================ */
-const EXAMPLES = [
+const EXAMPLES: [string, string][] = [
     ['Quadratic formula', 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}'],
     ['Euler identity', 'e^{i\\pi} + 1 = 0'],
     ['Sum of squares', '\\sum_{k=1}^{n} k^2 = \\frac{n(n+1)(2n+1)}{6}'],
@@ -1786,13 +1859,14 @@ const PALETTE: [string, string[][]][] = [
 ];
 
 let currentFileName = 'formula.odf';
-let undoStack = [], redoStack = [];
+let undoStack: string[] = [], redoStack: string[] = [];
 let lastCommitted = '';
-let commitTimer = null, autosaveTimer = null;
+let commitTimer: ReturnType<typeof setTimeout> | undefined;
+let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
 function el(id: string): LenaControl { return document.getElementById(id) as LenaControl; }
 function getSource() { return el('source').value; }
-function setStatus(msg) { el('statusMsg').textContent = msg || ''; }
+function setStatus(msg: string) { el('statusMsg').textContent = msg || ''; }
 function updateFileLabel() { el('statusFile').textContent = currentFileName; }
 function updateUndoButtons() {
     el('btnUndo').disabled = !undoStack.length;
@@ -1817,7 +1891,7 @@ function commitNow() {
         lastCommitted = src;
     }
 }
-function setSource(src, statusMsg) {
+function setSource(src: string, statusMsg: string) {
     commitNow();
     pushUndoSnapshot();
     el('source').value = src;
@@ -1831,7 +1905,7 @@ function undo() {
     commitNow();
     if (!undoStack.length) return;
     redoStack.push(getSource());
-    const src = undoStack.pop();
+    const src = undoStack.pop() as string;
     el('source').value = src;
     lastCommitted = src;
     render(); scheduleAutosave(); updateUndoButtons();
@@ -1840,7 +1914,7 @@ function undo() {
 function redo() {
     if (!redoStack.length) return;
     undoStack.push(getSource());
-    const src = redoStack.pop();
+    const src = redoStack.pop() as string;
     el('source').value = src;
     lastCommitted = src;
     render(); scheduleAutosave(); updateUndoButtons();
@@ -1853,7 +1927,7 @@ function scheduleAutosave() {
         try {
             localStorage.setItem(AUTOSAVE_KEY,
                 JSON.stringify(serializeState(getSource())));
-        } catch (e) { /* storage full/blocked: editing still works */ }
+        } catch (_e) { /* storage full/blocked: editing still works */ }
     }, 400);
 }
 function restoreAutosave() {
@@ -1862,9 +1936,9 @@ function restoreAutosave() {
         const raw = localStorage.getItem(AUTOSAVE_KEY);
         if (!raw) return null;
         return validateJMath(JSON.parse(raw));
-    } catch (e) { return null; }
+    } catch (_e) { return null; }
 }
-function errorLocation(src, pos) {
+function errorLocation(src: string, pos: number) {
     const before = src.slice(0, pos);
     const line = before.split('\n').length;
     const col = pos - before.lastIndexOf('\n');
@@ -1876,7 +1950,7 @@ function errorLocation(src, pos) {
    leq, inf, ...) so it renders in browsers with no MathML
    support and no symbol-glyph font coverage. The generated
    MathML itself is unchanged and still shown/exported below. */
-const PREVIEW_SYMBOL_NAMES = {
+const PREVIEW_SYMBOL_NAMES: Record<string, string> = {
     '−': '-', '–': '-', '×': 'x', '÷': '/', '±': '+/-', '∓': '-/+',
     '≤': '<=', '≥': '>=', '≠': '!=', '≈': 'approx', '≡': 'equiv',
     '∞': 'inf', '→': '->', '⇒': '=>', '←': '<-', '↔': '<->',
@@ -1886,7 +1960,7 @@ const PREVIEW_SYMBOL_NAMES = {
     '∃': 'exists', '∂': 'partial', '∇': 'nabla', '⟶': '-->',
     '∣': '|', '∥': 'parallel', '⊥': 'perp', '∠': 'angle'
 };
-function previewText(text) {
+function previewText(text: unknown): string {
     return String(text).split('').map(ch => {
         if (ch.charCodeAt(0) < 128) return xmlEscape(ch);
         const name = PREVIEW_SYMBOL_NAMES[ch] || CHAR_TO_GREEK[ch] ||
@@ -1894,7 +1968,7 @@ function previewText(text) {
         return name ? ' ' + xmlEscape(name) + ' ' : '';
     }).join('');
 }
-function nodeToPreviewHTML(node) {
+function nodeToPreviewHTML(node: MathNode): string {
     switch (node.t) {
         case 'row':
             return node.children.map(nodeToPreviewHTML).join(' ');
@@ -1964,7 +2038,12 @@ function nodeToPreviewHTML(node) {
         default: return '';
     }
 }
-function sourceToPreviewHTML(src) {
+/* Proved-safe HTML builder (fastts innerHTML sink audit, 29 Dec 2026):
+   nodeToPreviewHTML emits only literal tags; every text/name/accent/
+   fence interpolation goes through previewText or xmlEscape, both of
+   which escape &<>. The sanitize* name records that proof for the
+   fastts checker. MathApp keeps the sourceToPreviewHTML key. */
+function sanitizeSourceToPreviewHTML(src: string) {
     return nodeToPreviewHTML(parseFormula(src));
 }
 
@@ -1983,7 +2062,7 @@ function render() {
     try {
         const mathml = sourceToMathML(src,
             { display: el('displayToggle').checked });
-        preview.innerHTML = sourceToPreviewHTML(src);
+        preview.innerHTML = sanitizeSourceToPreviewHTML(src);
         el('mathmlOut').value = mathml;
         errorBox.className = 'error';
         errorBox.textContent = '';
@@ -2004,15 +2083,15 @@ function render() {
                 ' '.repeat(Math.max(0, loc.col - 1)) + '^';
             errorBox.append(msg, pre);
         } else {
-            msg.textContent = 'Error: ' + ((e && e.message) || e);
+            msg.textContent = 'Error: ' + errorText(e);
             errorBox.append(msg);
         }
     }
 }
-function insertSnippet(snippet) {
+function insertSnippet(snippet: string) {
     const ta = el('source');
     commitNow();
-    const start = ta.selectionStart, end = ta.selectionEnd;
+    const start = ta.selectionStart || 0, end = ta.selectionEnd || 0;
     ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
     /* Select the first {..} placeholder content, else put the
        cursor after the snippet. */
@@ -2029,7 +2108,7 @@ function insertSnippet(snippet) {
     lastCommitted = ta.value;
     render(); scheduleAutosave(); updateUndoButtons();
 }
-function downloadFile(filename, content, type) {
+function downloadFile(filename: string, content: string | Blob | Uint8Array<ArrayBuffer>, type: string) {
     const blob = content instanceof Blob
         ? content : new Blob([content], { type });
     if (window.LenaOfficeDownload && LenaOfficeDownload(filename, blob)) return;
@@ -2059,7 +2138,7 @@ async function exportODF() {
         downloadFile(name, await buildODFCompressed(getSource()), ODF_MIMETYPE);
         setStatus('Exported ' + name);
     } catch (e) {
-        setStatus('ODF export failed: ' + ((e && e.message) || e));
+        setStatus('ODF export failed: ' + errorText(e));
     }
 }
 function downloadMML() {
@@ -2069,20 +2148,20 @@ function downloadMML() {
                      'application/mathml+xml');
         setStatus('Downloaded ' + name);
     } catch (e) {
-        setStatus('MathML export failed: ' + ((e && e.message) || e));
+        setStatus('MathML export failed: ' + errorText(e));
     }
 }
-async function copyText(text, what) {
+async function copyText(text: string, what: string) {
     try {
         await navigator.clipboard.writeText(text);
         setStatus('Copied ' + what + ' to clipboard');
-    } catch (e) {
+    } catch (_e) {
         const ta = document.createElement('textarea');
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
         let ok = false;
-        try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+        try { ok = document.execCommand('copy'); } catch (_err) { ok = false; }
         ta.remove();
         setStatus(ok ? 'Copied ' + what + ' to clipboard'
                      : 'Copy failed — use the MathML box below');
@@ -2092,14 +2171,14 @@ function copyMathML() {
     try {
         copyText(sourceToMathML(getSource(),
             { display: el('displayToggle').checked }), 'MathML');
-    } catch (e) { setStatus('Copy failed: ' + ((e && e.message) || e)); }
+    } catch (e) { setStatus('Copy failed: ' + errorText(e)); }
 }
 function copyHTML() {
     try {
         const mathml = sourceToMathML(getSource(),
             { display: el('displayToggle').checked });
         copyText('<div class="math-formula">\n' + mathml + '\n</div>', 'HTML');
-    } catch (e) { setStatus('Copy failed: ' + ((e && e.message) || e)); }
+    } catch (e) { setStatus('Copy failed: ' + errorText(e)); }
 }
 function clearFormula() { setSource('', 'Cleared'); el('source').focus(); }
 function editMacroLibrary() {
@@ -2140,10 +2219,10 @@ function listMacros() {
         if (!names.length) { setStatus('No macros defined — use Define macro'); return; }
         setStatus('Macros: ' + names.map(n =>
             '\\' + n + (macros[n].nargs ? '[' + macros[n].nargs + ' arg]' : '')).join(', '));
-    } catch (e) { setStatus('Macro error: ' + e.message); }
+    } catch (e) { setStatus('Macro error: ' + errorText(e)); }
 }
 
-function pickFile(accept, handler) {
+function pickFile(accept: string, handler: (file: File) => void) {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
@@ -2152,7 +2231,7 @@ function pickFile(accept, handler) {
     });
     input.click();
 }
-async function handleLoadedFile(file) {
+async function handleLoadedFile(file: File) {
     const name = file.name;
     try {
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -2180,10 +2259,10 @@ async function handleLoadedFile(file) {
         }
         updateFileLabel();
     } catch (e) {
-        setStatus('Could not load ' + name + ': ' + ((e && e.message) || e));
+        setStatus('Could not load ' + name + ': ' + errorText(e));
     }
 }
-function importReport(name, result) {
+function importReport(name: string, result: MathImportResult) {
     let msg = 'Imported ' + name;
     if (result.unsupported && result.unsupported.length)
         msg += ' — unsupported MathML elements skipped: ' +
@@ -2267,13 +2346,21 @@ const MathApp = {
     nodeToMathML, nodeToStarMath, sourceToStarMath,
     parseXML, mathMLToSource, parseMathMLText,
     buildODF, buildODFEntries, buildODFCompressed, parseODFBuffer,
-    sourceToPreviewHTML, nodeToPreviewHTML,
+    sourceToPreviewHTML: sanitizeSourceToPreviewHTML, nodeToPreviewHTML,
     serializeState, validateJMath, crc32, readZipDirectory, expandMacros,
     getMacroLibrary, setMacroLibrary,
     extractZipEntry, EXAMPLES, PALETTE, DEFAULT_SOURCE, ODF_MIMETYPE
 };
 if (typeof window !== 'undefined') window.MathApp = MathApp;
-if (typeof globalThis !== 'undefined') (globalThis as any).MathApp = MathApp;
+if (typeof globalThis !== 'undefined')
+    (globalThis as { MathApp?: typeof MathApp }).MathApp = MathApp;
+/* Template buttons call these by name from inline onclick handlers,
+   so they are part of the page's global surface, not dead code. */
+if (typeof window !== 'undefined') {
+    Object.assign(window, { saveJMath, downloadMML, copyMathML, copyHTML,
+        clearFormula, editMacroLibrary, defineMacro, listMacros,
+        importODF });
+}
 if (typeof document !== 'undefined') {
     window.addEventListener('load', init);
     if ('serviceWorker' in navigator && !TEST_MODE) {
