@@ -102,7 +102,7 @@ input, select, textarea { border-radius: 8px; }
     function stored() { try {
         return norm(localStorage.getItem('lenaos-lang'));
     }
-    catch (e) {
+    catch (_e) {
         return null;
     } }
     function desktop() {
@@ -118,7 +118,7 @@ input, select, textarea { border-radius: 8px; }
                     return b;
             }
         }
-        catch (e) { }
+        catch (_e) { }
         var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
         for (var i = 0; i < list.length; i++) {
             var c = norm(list[i]);
@@ -132,7 +132,7 @@ input, select, textarea { border-radius: 8px; }
     try {
         urlLang = norm(new URLSearchParams(location.search).get('lang'));
     }
-    catch (e) { }
+    catch (_e) { }
     var lang = override || urlLang || desktop();
     var CACHE = {};
     function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -143,7 +143,7 @@ input, select, textarea { border-radius: 8px; }
         KEYS.forEach(function (key, ki) {
             var re = REGEXES[ki];
             re.lastIndex = 0;
-            out = out.replace(re, function (m, pre, hit) {
+            out = out.replace(re, function (_m, pre, hit) {
                 var t = (PHRASES[key] && PHRASES[key][lang]) || key;
                 if (hit === hit.toUpperCase() && hit !== hit.toLowerCase())
                     t = t.toUpperCase();
@@ -151,7 +151,7 @@ input, select, textarea { border-radius: 8px; }
                 return pre + '\uE000' + (subs.length - 1) + '\uE001';
             });
         });
-        return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+        return out.replace(/\uE000(\d+)\uE001/g, function (_m, i) { return subs[+i]; });
     }
     function translate(orig) {
         if (typeof orig !== 'string' || lang === 'en' || !/[A-Za-z]/.test(orig))
@@ -180,16 +180,23 @@ input, select, textarea { border-radius: 8px; }
     }
     // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
     try {
-        var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+        var proto = (window.CanvasRenderingContext2D &&
+            CanvasRenderingContext2D.prototype);
         if (proto && !proto.__lenaosI18n) {
             proto.__lenaosI18n = true;
-            ['fillText', 'strokeText', 'measureText'].forEach(function (name) {
-                var origFn = proto[name];
-                proto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
+            const p = proto;
+            ['fillText', 'strokeText', 'measureText']
+                .forEach(function (name) {
+                var origFn = p[name];
+                p[name] = function (text) {
+                    var args = [].slice.call(arguments);
+                    args[0] = translate(String(text));
+                    return origFn.apply(this, args);
+                };
             });
         }
     }
-    catch (e) { }
+    catch (_e) { }
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
     var applying = false, sel = null, titleOrig = null;
     function trText(node) {
@@ -245,7 +252,7 @@ input, select, textarea { border-radius: 8px; }
         try {
             window.dispatchEvent(new CustomEvent('lenaos-languagechange', { detail: { language: lang } }));
         }
-        catch (e) { }
+        catch (_e) { }
     }
     function setLang(next, manual) {
         lang = norm(next) || 'en';
@@ -255,7 +262,7 @@ input, select, textarea { border-radius: 8px; }
             try {
                 localStorage.setItem('lenaos-lang', lang);
             }
-            catch (e) { }
+            catch (_e) { }
         }
         if (sel)
             sel.value = override ? lang : '';
@@ -280,7 +287,7 @@ input, select, textarea { border-radius: 8px; }
                 try {
                     localStorage.removeItem('lenaos-lang');
                 }
-                catch (e) { }
+                catch (_e) { }
                 lang = desktop();
                 CACHE = {};
                 apply();
@@ -441,8 +448,17 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 let nextId = 1;
 function uid() { return 's' + (nextId++); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function num(v, d) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
+function num(v, d) {
+    const n = parseFloat(v);
+    return isFinite(n) ? n : (d || 0);
+}
 function round2(v) { return Math.round(v * 100) / 100; }
+/* Message text of a caught value (see math editor's errorText). */
+function errorText(e) {
+    const m = e && typeof e === 'object'
+        ? e.message : undefined;
+    return String(m || e);
+}
 // shapes is installed by Object.defineProperty below (current page's shapes).
 const state = {
     pages: [{ id: 'p1', name: 'Page 1', shapes: [] }],
@@ -454,14 +470,17 @@ const state = {
     fileName: 'drawing',
     defaults: { fill: '#aed6f1', stroke: '#1a5276', strokeWidth: 2, opacity: 1, fontSize: 20 },
     snap: { enabled: true, grid: 20, threshold: 8 },
-    guides: []
+    guides: [],
+    shapes: [] // replaced by the accessor below before any use
 };
 /* state.shapes always means the current page's shapes (z-order:
    first = back, last = front), so all pre-pages code keeps
    working unchanged. */
 Object.defineProperty(state, 'shapes', {
     get: function () { return state.pages[state.pageIndex].shapes; },
-    set: function (v) { state.pages[state.pageIndex].shapes = v; }
+    set: function (v) {
+        state.pages[state.pageIndex].shapes = v;
+    }
 });
 function currentPage() { return state.pages[state.pageIndex]; }
 const SHAPE_TYPES = ['rect', 'rrect', 'ellipse', 'line', 'arrow', 'text', 'connector', 'path', 'polygon', 'preset', 'image', 'chart'];
@@ -504,7 +523,7 @@ function shapeById(id, shapes) {
             return list[i];
     return null;
 }
-function selectedShapes() { return state.selection.map(shapeById).filter(Boolean); }
+function selectedShapes() { return state.selection.map(shapeById).filter((s) => !!s); }
 /* ---------- geometry ---------- */
 function centre(s) { return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; }
 function lineEndpoints(s, shapes) {
@@ -624,8 +643,10 @@ function bboxOf(shapes) {
 /* Preset outline as polygon points inside the shape bbox, so
    resizing/rotation/text/glue all work like any other shape. */
 function presetPoints(s) {
-    const x = s.x, y = s.y, w = s.w, h = s.h, cx = x + w / 2, cy = y + h / 2;
-    function P(fx, fy) { return [round2(x + fx * w), round2(y + fy * h)]; }
+    const x = s.x, y = s.y, w = s.w, h = s.h;
+    function P(fx, fy) {
+        return [round2(x + fx * w), round2(y + fy * h)];
+    }
     function poly(list) {
         return list.map(function (q) { return P(q[0], q[1]).join(','); }).join(' ');
     }
@@ -715,9 +736,27 @@ function insertPreset(name, props) {
     state.selection = [s.id];
     return s;
 }
+/* Image src guard (fastts src sink audit, 29 Dec 2026): shape srcs
+   come from loaded .jdraw files, ODG/SVG imports and the image picker,
+   and reach an SVG <image> href. Allow raster/SVG data: URIs (base64,
+   as FileReader and the ODG picture table produce), blob:, http(s):,
+   and scheme-less relative references; drop javascript:/vbscript:,
+   data:text/html and every other scheme to ''. */
+function sanitizeImageSrc(src) {
+    if (typeof src !== 'string' || !src)
+        return '';
+    const cleaned = src.replace(/[\u0000-\u0020\u007f]/g, '');
+    if (/^data:image\/(png|jpeg|gif|webp|bmp|avif|svg\+xml);base64,/i.test(cleaned))
+        return src;
+    if (/^(blob:|https?:)/i.test(cleaned))
+        return src;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(cleaned))
+        return src; // relative reference
+    return '';
+}
 function insertImage(src, w, h, props) {
     const s = addShape('image', Object.assign({
-        src: String(src || ''), x: 360, y: 220,
+        src: sanitizeImageSrc(src), x: 360, y: 220,
         w: Math.max(10, num(w, 320)), h: Math.max(10, num(h, 240)),
         stroke: 'none'
     }, props || {}));
@@ -728,9 +767,12 @@ function cleanChartData(data) {
     const out = [];
     if (Array.isArray(data)) {
         data.forEach(function (d, i) {
-            if (d && typeof d === 'object')
-                out.push({ label: String(d.label === undefined ? 'Item ' + (i + 1) : d.label),
-                    value: num(d.value) });
+            if (d && typeof d === 'object') {
+                const o = d;
+                out.push({ label: String(o.label === undefined
+                        ? 'Item ' + (i + 1) : o.label),
+                    value: num(o.value) });
+            }
             else if (d !== null && d !== undefined)
                 out.push({ label: 'Item ' + (i + 1), value: num(d) });
         });
@@ -948,7 +990,7 @@ function snapPointWithGuides(p, excludeIds) {
 function snapMoveDelta(ids, dx, dy) {
     if (!state.snap.enabled)
         return { dx, dy };
-    const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+    const shapes = expandGroup(ids).map(shapeById).filter((s) => !!s);
     const bb = bboxOf(shapes);
     if (!bb)
         return { dx, dy };
@@ -974,7 +1016,7 @@ function snapMoveDelta(ids, dx, dy) {
 function freehandPathData(points) {
     if (!points.length)
         return '';
-    const pt = p => round2(p.x) + ' ' + round2(p.y);
+    const pt = (p) => round2(p.x) + ' ' + round2(p.y);
     if (points.length === 1)
         return 'M ' + pt(points[0]) + ' L ' + pt(points[0]);
     if (points.length === 2)
@@ -1165,7 +1207,7 @@ function scaleShapesToBox(ids, oldBox, newBox) {
     syncAllConnectors();
 }
 function rotateShapes(ids, deltaDeg) {
-    const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+    const shapes = expandGroup(ids).map(shapeById).filter((s) => !!s);
     if (!shapes.length)
         return;
     const bb = bboxOf(shapes);
@@ -1187,7 +1229,7 @@ function rotateShapes(ids, deltaDeg) {
     syncAllConnectors();
 }
 function setRotation(ids, deg) {
-    const shapes = expandGroup(ids).map(shapeById).filter(Boolean);
+    const shapes = expandGroup(ids).map(shapeById).filter((s) => !!s);
     if (shapes.length === 1) {
         shapes[0].rotation = ((deg % 360) + 360) % 360;
         syncAllConnectors();
@@ -1222,7 +1264,9 @@ function deleteShapes(ids) {
    groups that pointed inside the list are remapped (glue names
    ride along), ends pointing outside keep their target. */
 function cloneShapes(src, dx, dy) {
-    const idMap = new Map(), groupMap = new Map(), copies = [];
+    const idMap = new Map();
+    const groupMap = new Map();
+    const copies = [];
     for (const sh of src) {
         const c = JSON.parse(JSON.stringify(sh));
         c.id = uid();
@@ -1253,7 +1297,7 @@ function cloneShapes(src, dx, dy) {
     return copies;
 }
 function duplicateShapes(ids) {
-    const src = expandGroup(ids).map(shapeById).filter(Boolean);
+    const src = expandGroup(ids).map(shapeById).filter((s) => !!s);
     const copies = cloneShapes(src, 24, 24);
     copies.forEach(function (c) { state.shapes.push(c); });
     syncAllConnectors();
@@ -1383,13 +1427,15 @@ function serialize() {
 }
 function parseShapes(rawShapes) {
     const shapes = [];
-    for (const raw of rawShapes || []) {
+    const list = (rawShapes || []);
+    for (const raw of list) {
         if (!raw || SHAPE_TYPES.indexOf(raw.type) === -1)
             continue;
         const s = makeShape(raw.type, {});
+        const bag = s;
         for (const k of Object.keys(s))
             if (raw[k] !== undefined)
-                s[k] = raw[k];
+                bag[k] = raw[k];
         s.id = String(raw.id || uid());
         s.x = num(s.x);
         s.y = num(s.y);
@@ -1406,7 +1452,7 @@ function parseShapes(rawShapes) {
             s.toGlue = null;
         if (PRESET_NAMES.indexOf(s.preset) === -1)
             s.preset = 'star';
-        s.src = typeof s.src === 'string' ? s.src : '';
+        s.src = sanitizeImageSrc(s.src);
         if (CHART_TYPES.indexOf(s.chartType) === -1)
             s.chartType = 'bar';
         s.chartTitle = String(s.chartTitle || '');
@@ -1486,7 +1532,7 @@ function redo() { if (undoIndex < undoStack.length - 1) {
     undoIndex++;
     restoreSnapshot(undoStack[undoIndex]);
 } }
-let autosaveTimer = null;
+let autosaveTimer;
 function autosave() {
     if (TEST_MODE)
         return;
@@ -1495,7 +1541,7 @@ function autosave() {
         try {
             localStorage.setItem(AUTOSAVE_KEY, snapshot());
         }
-        catch (e) { /* full/blocked */ }
+        catch (_e) { /* full/blocked */ }
     }, 250);
 }
 function restoreAutosave() {
@@ -1505,7 +1551,7 @@ function restoreAutosave() {
             return false;
         return deserialize(JSON.parse(raw)) > 0;
     }
-    catch (e) {
+    catch (_e) {
         return false;
     }
 }
@@ -1515,7 +1561,7 @@ const svgEl = $('canvas');
 function el(name, attrs, parent) {
     const n = document.createElementNS(SVGNS, name);
     for (const k in (attrs || {}))
-        n.setAttribute(k, attrs[k]);
+        n.setAttribute(k, String(attrs[k]));
     if (parent)
         parent.appendChild(n);
     return n;
@@ -1533,9 +1579,9 @@ function shapeLabel(s) {
 function applyStyle(node, s) {
     node.setAttribute('fill', s.fill || 'none');
     node.setAttribute('stroke', s.stroke || 'none');
-    node.setAttribute('stroke-width', s.strokeWidth);
+    node.setAttribute('stroke-width', String(s.strokeWidth));
     if (s.opacity !== 1)
-        node.setAttribute('opacity', s.opacity);
+        node.setAttribute('opacity', String(s.opacity));
 }
 function renderPrimitive(parent, pr) {
     let node = null;
@@ -1569,7 +1615,7 @@ function renderPrimitive(parent, pr) {
     if (node) {
         node.setAttribute('fill', pr.fill || 'none');
         node.setAttribute('stroke', pr.stroke || 'none');
-        node.setAttribute('stroke-width', pr.strokeWidth === undefined ? 1 : pr.strokeWidth);
+        node.setAttribute('stroke-width', String(pr.strokeWidth === undefined ? 1 : pr.strokeWidth));
     }
     return node;
 }
@@ -1601,9 +1647,9 @@ function renderShape(parent, s, forExport) {
         node = el('line', { x1: round2(e.p1.x), y1: round2(e.p1.y),
             x2: round2(e.p2.x), y2: round2(e.p2.y), 'stroke-linecap': 'round' }, g);
         node.setAttribute('stroke', s.stroke || 'none');
-        node.setAttribute('stroke-width', s.strokeWidth);
+        node.setAttribute('stroke-width', String(s.strokeWidth));
         if (s.opacity !== 1)
-            node.setAttribute('opacity', s.opacity);
+            node.setAttribute('opacity', String(s.opacity));
         if (s.type === 'arrow')
             node.setAttribute('marker-end', 'url(#arrowHead)');
         if (s.type === 'connector')
@@ -1642,9 +1688,9 @@ function renderShape(parent, s, forExport) {
         try {
             node.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', s.src || '');
         }
-        catch (e) { /* plain href suffices */ }
+        catch (_e) { /* plain href suffices */ }
         if (s.opacity !== 1)
-            node.setAttribute('opacity', s.opacity);
+            node.setAttribute('opacity', String(s.opacity));
         if (!forExport && s.stroke && s.stroke !== 'none') {
             const frame = el('rect', { x: round2(s.x), y: round2(s.y),
                 width: round2(s.w), height: round2(s.h), fill: 'none',
@@ -1657,7 +1703,7 @@ function renderShape(parent, s, forExport) {
             width: round2(s.w), height: round2(s.h), fill: 'none', stroke: 'none' }, g);
         chartPrimitives(s).forEach(function (pr) { renderPrimitive(g, pr); });
         if (s.opacity !== 1)
-            g.setAttribute('opacity', s.opacity);
+            g.setAttribute('opacity', String(s.opacity));
     }
     if (node && !forExport)
         node.dataset.id = s.id;
@@ -1670,7 +1716,7 @@ function renderShape(parent, s, forExport) {
             'text-anchor': 'middle', 'font-size': s.fontSize,
             'font-family': 'sans-serif', fill: s.fontColor || '#000000' }, g);
         if (s.opacity !== 1)
-            t.setAttribute('opacity', s.opacity);
+            t.setAttribute('opacity', String(s.opacity));
         lines.forEach((line, i) => {
             const ts = el('tspan', { x: round2(s.x + s.w / 2),
                 dy: i === 0 ? 0 : round2(lh) }, t);
@@ -1716,10 +1762,11 @@ function render() {
                 'stroke-dasharray': '6 4' }, svgEl);
     }
     if (state.glueHighlight) {
-        const host = shapeById(state.glueHighlight.shapeId);
+        const gh = state.glueHighlight;
+        const host = shapeById(gh.shapeId);
         if (host) {
             gluePoints(host).forEach(function (pt) {
-                const hot = pt.glue === state.glueHighlight.glue;
+                const hot = pt.glue === gh.glue;
                 el('circle', { cx: round2(pt.x), cy: round2(pt.y),
                     r: hot ? 8 / state.zoom : 5 / state.zoom,
                     'class': hot ? 'glue hot' : 'glue' }, svgEl);
@@ -1858,10 +1905,11 @@ function svgPoint(ev) {
     return { x: (ev.clientX - r.left) * PAGE_W / r.width,
         y: (ev.clientY - r.top) * PAGE_H / r.height };
 }
-let drag = null; // {kind, start, origBox, origShapes, shape, handle, moved}
+let drag = null;
 function setTool(tool) {
     state.tool = tool;
-    document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
+    document.querySelectorAll('#tools button')
+        .forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
     svgEl.style.cursor = tool === 'select' ? 'default' : 'crosshair';
 }
 svgEl.addEventListener('pointerdown', (ev) => {
@@ -1874,14 +1922,12 @@ svgEl.addEventListener('pointerdown', (ev) => {
     const handle = ev.target && ev.target.dataset ? ev.target.dataset.handle : null;
     if (handle && state.selection.length) {
         const shapes = selectedShapes();
+        const selBox = bboxOf(shapes);
         drag = { kind: handle === 'rotate' ? 'rotate' : 'resize', handle,
-            start: p, origBox: bboxOf(shapes),
+            start: p, origBox: selBox,
             orig: JSON.parse(JSON.stringify(state.shapes)),
-            centre: (() => {
-                const b = bboxOf(shapes);
-                return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-            })(),
-            startAngle: Math.atan2(p.y - (bboxOf(shapes).y + bboxOf(shapes).h / 2), p.x - (bboxOf(shapes).x + bboxOf(shapes).w / 2)),
+            centre: { x: selBox.x + selBox.w / 2, y: selBox.y + selBox.h / 2 },
+            startAngle: Math.atan2(p.y - (selBox.y + selBox.h / 2), p.x - (selBox.x + selBox.w / 2)),
             moved: false };
         return;
     }
@@ -2020,16 +2066,17 @@ svgEl.addEventListener('pointermove', (ev) => {
         const glue = findGlueSnap(p, s.id);
         const hit = glue ? shapeById(glue.shapeId) : hitTest(p);
         state.glueHighlight = glue;
+        const ends = s;
         if (hit && hit.id !== s.id &&
             (drag.kind === 'endpoint' || hit.id !== s.fromId || glue)) {
-            s[which + 'Id'] = hit.id;
-            s[which + 'Glue'] = glue ? glue.glue : null;
-            s[which + 'Point'] = null;
+            ends[which + 'Id'] = hit.id;
+            ends[which + 'Glue'] = glue ? glue.glue : null;
+            ends[which + 'Point'] = null;
         }
         else {
-            s[which + 'Id'] = null;
-            s[which + 'Glue'] = null;
-            s[which + 'Point'] = { x: p.x, y: p.y };
+            ends[which + 'Id'] = null;
+            ends[which + 'Glue'] = null;
+            ends[which + 'Point'] = { x: p.x, y: p.y };
         }
         syncConnector(s);
         render();
@@ -2199,8 +2246,11 @@ $('textEdit').addEventListener('keydown', (ev) => {
 function syncProps() {
     const shapes = selectedShapes();
     const s = shapes[0];
-    const set = (id, v) => { const n = $(id); if (n && document.activeElement !== n)
-        n.value = v; };
+    const set = (id, v) => {
+        const n = $(id);
+        if (n && document.activeElement !== n)
+            n.value = String(v);
+    };
     if (s) {
         if (/^#[0-9a-f]{6}$/i.test(s.fill || ''))
             set('propFill', s.fill);
@@ -2308,7 +2358,7 @@ $('imageInput').addEventListener('change', (ev) => {
             const img = new Image();
             img.onload = () => place(img.naturalWidth || img.width || 320, img.naturalHeight || img.height || 240);
             img.onerror = () => place(320, 240);
-            img.src = src;
+            img.src = sanitizeImageSrc(src);
         }
         else
             place(320, 240);
@@ -2317,7 +2367,8 @@ $('imageInput').addEventListener('change', (ev) => {
     reader.readAsDataURL(file);
 });
 /* ---------- toolbar / keyboard ---------- */
-document.querySelectorAll('#tools button').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('#tools button')
+    .forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 function act(fn) { return () => { fn(); recordHistory(); render(); }; }
 $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
@@ -2406,7 +2457,8 @@ document.addEventListener('keydown', (ev) => {
     else if (ev.key.indexOf('Arrow') === 0 && state.selection.length) {
         ev.preventDefault();
         const step = ev.shiftKey ? 10 : 1;
-        const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+        const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+            ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
         moveShapes(state.selection, d[0], d[1]);
         recordHistory();
         render();
@@ -2444,7 +2496,8 @@ function crc32(bytes) {
 }
 function zipEntries(entries) {
     const enc = new TextEncoder();
-    const chunks = [], central = [];
+    const chunks = [];
+    const central = [];
     let offset = 0;
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
@@ -2454,7 +2507,8 @@ function zipEntries(entries) {
         const name = enc.encode(entry.name);
         const data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data;
         const method = entry.method || 0;
-        const compData = method === 8 ? entry.compData : data;
+        const compData = method === 8
+            ? entry.compData : data;
         const crc = crc32(data);
         const local = new DataView(new ArrayBuffer(30));
         local.setUint32(0, 0x04034b50, true);
@@ -2525,7 +2579,7 @@ async function zipDeflate(entries) {
             const compData = await deflateRaw(data);
             prepared.push({ name: entry.name, data, method: 8, compData });
         }
-        catch (e) {
+        catch (_e) {
             prepared.push({ name: entry.name, data, method: 0 });
         }
     }
@@ -2555,6 +2609,7 @@ function readZipDirectory(bytes) {
         if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
             throw new Error('Corrupt zip central directory');
         const entry = {
+            name: '',
             flags: view.getUint16(off + 8, true),
             method: view.getUint16(off + 10, true),
             crc: view.getUint32(off + 16, true),
@@ -2681,11 +2736,12 @@ function dataUrlParts(src) {
 function bytesToDataUrl(bytes, mime) {
     let bin = '';
     for (let i = 0; i < bytes.length; i += 8192)
-        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return 'data:' + mime + ';base64,' + btoa(bin);
 }
 function collectOdgImages() {
-    const bySrc = new Map(), list = [];
+    const bySrc = new Map();
+    const list = [];
     const exts = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
         'image/svg+xml': 'svg', 'image/webp': 'webp', 'image/bmp': 'bmp' };
     state.pages.forEach(function (pg) {
@@ -2753,7 +2809,9 @@ function buildOdgContent() {
             '" svg:height="' + pxToCm(Math.max(1, sh.h)) + '"';
     }
     function primXml(pr, opacity) {
-        const st = styleFor(pr.kind === 'text' ? 'none' : pr.fill, pr.kind === 'text' ? 'none' : pr.stroke, pr.strokeWidth, opacity, pr.fontSize, pr.fill, false);
+        const st = pr.kind === 'text'
+            ? styleFor('none', 'none', undefined, opacity, pr.fontSize, pr.fill, false)
+            : styleFor(pr.fill, pr.stroke, pr.strokeWidth, opacity, undefined, pr.fill, false);
         const common = 'draw:style-name="' + st.g + '" draw:layer="layout"';
         if (pr.kind === 'rect')
             return '<draw:rect ' + common + ' svg:x="' + pxToCm(pr.x) + '" svg:y="' +
@@ -2966,7 +3024,9 @@ async function exportOdgBytes() {
    first draw:page. Groups become groupId groups; unknown
    elements are counted and reported as skipped.
    ============================================================ */
-function localName(el) { return el.localName || String(el.tagName || '').split(':').pop(); }
+function localName(el) {
+    return el.localName || String(el.tagName || '').split(':').pop();
+}
 function attr(el, name) {
     if (!el || !el.attributes)
         return null;
@@ -2992,7 +3052,8 @@ function lengthToPx(s) {
     const m = String(s).trim().match(/^([+-]?[\d.]+)\s*(cm|mm|in|pt|pc|px)?$/);
     if (!m)
         return null;
-    const factor = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, pt: 96 / 72, pc: 16, px: 1 }[m[2] || 'px'];
+    const factor = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, pt: 96 / 72,
+        pc: 16, px: 1 }[m[2] || 'px'];
     return parseFloat(m[1]) * factor;
 }
 function collectStyles(doc, map) {
@@ -3000,7 +3061,8 @@ function collectStyles(doc, map) {
         const name = attr(st, 'name');
         if (!name)
             continue;
-        const entry = { parent: attr(st, 'parent-style-name'), graphic: {}, text: {}, para: {} };
+        const entry = { parent: attr(st, 'parent-style-name'),
+            graphic: {}, text: {}, para: {} };
         for (const child of childEls(st)) {
             const ln = localName(child);
             const bag = ln === 'graphic-properties' ? entry.graphic
@@ -3022,8 +3084,9 @@ function resolveStyle(map, name) {
     const chain = [];
     let cur = name, guard = 0;
     while (cur && map.has(cur) && guard++ < 20) {
-        chain.unshift(map.get(cur));
-        cur = map.get(cur).parent;
+        const entry = map.get(cur);
+        chain.unshift(entry);
+        cur = entry.parent;
     }
     for (const e of chain)
         for (const bag of ['graphic', 'text', 'para'])
@@ -3102,7 +3165,7 @@ async function importOdgBytes(bytes) {
             extra.forEach((v, k) => { if (!styleMap.has(k))
                 styleMap.set(k, v); });
         }
-        catch (e) { /* styles.xml optional */ }
+        catch (_e) { /* styles.xml optional */ }
     }
     const pages = elsByLocal(doc, 'page');
     if (!pages.length)
@@ -3122,7 +3185,7 @@ async function importOdgBytes(bytes) {
             pictureData.set(entry.name, bytesToDataUrl(picBytes, mimeByExt[ext] || 'application/octet-stream'));
         }
         catch (e) {
-            skipped.push('picture ' + entry.name + ' (' + e.message + ')');
+            skipped.push('picture ' + entry.name + ' (' + errorText(e) + ')');
         }
     }
     let groupCounter = 0;
@@ -3231,8 +3294,9 @@ async function importOdgBytes(bytes) {
                 const imageEl = ln === 'image' ? child : childEls(child, 'image')[0];
                 if (imageEl) {
                     const href = attr(imageEl, 'href') || '';
-                    const src = pictureData.get(href) || pictureData.get(href.replace(/^\.\//, '')) ||
-                        (/^data:/.test(href) ? href : '');
+                    const src = sanitizeImageSrc(pictureData.get(href) ||
+                        pictureData.get(href.replace(/^\.\//, '')) ||
+                        (/^data:/.test(href) ? href : ''));
                     if (src) {
                         addFrom(child, 'image', Object.assign(boxOf(child, tr), { src: src, fill: 'none' }), groupId);
                     }
@@ -3451,7 +3515,7 @@ function importSvgString(text) {
         }
         return p;
     }
-    function push(type, el, props, groupId) {
+    function push(type, _el, props, groupId) {
         const tx = props._tx || 0, ty = props._ty || 0;
         delete props._tx;
         delete props._ty;
@@ -3553,7 +3617,7 @@ function importSvgString(text) {
                 push('image', child, Object.assign(p, {
                     x: X(child.getAttribute('x')), y: Y(child.getAttribute('y')),
                     w: W(child.getAttribute('width')), h: H(child.getAttribute('height')),
-                    src: href, fill: 'none'
+                    src: sanitizeImageSrc(href), fill: 'none'
                 }), groupId);
             }
             else if (ln === 'text') {
@@ -3637,7 +3701,7 @@ $('btnSave').addEventListener('click', async () => { try {
     setStatus('Saved ' + state.fileName + '.odg');
 }
 catch (e) {
-    setStatus('ODG save failed: ' + e.message);
+    setStatus('ODG save failed: ' + errorText(e));
 } });
 $('btnExportSvg').addEventListener('click', () => {
     download(state.fileName + '.svg', new Blob([exportSvgString()], { type: 'image/svg+xml' }));
@@ -3675,7 +3739,7 @@ $('fileInput').addEventListener('change', async (ev) => {
                 ? '; skipped/degraded: ' + report.skipped.join(', ') : '') + '.');
     }
     catch (e) {
-        setStatus('Could not open ' + file.name + ': ' + e.message);
+        setStatus('Could not open ' + file.name + ': ' + errorText(e));
     }
 });
 /* ---------- init ---------- */
@@ -3737,7 +3801,7 @@ html.lena-embedded .header{display:none!important}
         if (window.self !== window.top || window.LenaAndroid)
             document.documentElement.classList.add('lena-embedded');
     }
-    catch (e) {
+    catch (_e) {
         document.documentElement.classList.add('lena-embedded');
     }
     function widen() {
@@ -3766,7 +3830,7 @@ html.lena-embedded .header{display:none!important}
             try {
                 LenaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
             }
-            catch (e) { }
+            catch (_e) { }
         };
         r.readAsDataURL(blob);
         return true;
