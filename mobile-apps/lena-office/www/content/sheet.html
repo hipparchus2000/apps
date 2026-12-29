@@ -211,7 +211,7 @@ input, select, textarea { border-radius: 8px; }
     function stored() { try {
         return norm(localStorage.getItem('lenaos-lang'));
     }
-    catch (e) {
+    catch {
         return null;
     } }
     function desktop() {
@@ -227,7 +227,7 @@ input, select, textarea { border-radius: 8px; }
                     return b;
             }
         }
-        catch (e) { }
+        catch { }
         var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
         for (var i = 0; i < list.length; i++) {
             var c = norm(list[i]);
@@ -241,7 +241,7 @@ input, select, textarea { border-radius: 8px; }
     try {
         urlLang = norm(new URLSearchParams(location.search).get('lang'));
     }
-    catch (e) { }
+    catch { }
     var lang = override || urlLang || desktop();
     var CACHE = {};
     function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -252,7 +252,7 @@ input, select, textarea { border-radius: 8px; }
         KEYS.forEach(function (key, ki) {
             var re = REGEXES[ki];
             re.lastIndex = 0;
-            out = out.replace(re, function (m, pre, hit) {
+            out = out.replace(re, function (_m, pre, hit) {
                 var t = (PHRASES[key] && PHRASES[key][lang]) || key;
                 if (hit === hit.toUpperCase() && hit !== hit.toLowerCase())
                     t = t.toUpperCase();
@@ -260,7 +260,7 @@ input, select, textarea { border-radius: 8px; }
                 return pre + '\uE000' + (subs.length - 1) + '\uE001';
             });
         });
-        return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+        return out.replace(/\uE000(\d+)\uE001/g, function (_m, i) { return subs[+i]; });
     }
     function translate(orig) {
         if (typeof orig !== 'string' || lang === 'en' || !/[A-Za-z]/.test(orig))
@@ -289,16 +289,18 @@ input, select, textarea { border-radius: 8px; }
     }
     // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
     try {
-        var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+        var proto = (window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype);
         if (proto && !proto.__lenaosI18n) {
             proto.__lenaosI18n = true;
             ['fillText', 'strokeText', 'measureText'].forEach(function (name) {
                 var origFn = proto[name];
-                proto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
+                proto[name] = function (text, ...args) {
+                    return origFn.call(this, translate(String(text)), ...args);
+                };
             });
         }
     }
-    catch (e) { }
+    catch { }
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
     var applying = false, sel = null, titleOrig = null;
     function trText(node) {
@@ -354,7 +356,7 @@ input, select, textarea { border-radius: 8px; }
         try {
             window.dispatchEvent(new CustomEvent('lenaos-languagechange', { detail: { language: lang } }));
         }
-        catch (e) { }
+        catch { }
     }
     function setLang(next, manual) {
         lang = norm(next) || 'en';
@@ -364,7 +366,7 @@ input, select, textarea { border-radius: 8px; }
             try {
                 localStorage.setItem('lenaos-lang', lang);
             }
-            catch (e) { }
+            catch { }
         }
         if (sel)
             sel.value = override ? lang : '';
@@ -389,7 +391,7 @@ input, select, textarea { border-radius: 8px; }
                 try {
                     localStorage.removeItem('lenaos-lang');
                 }
-                catch (e) { }
+                catch { }
                 lang = desktop();
                 CACHE = {};
                 apply();
@@ -601,23 +603,6 @@ input, select, textarea { border-radius: 8px; }
     </div>
 
     <script>'use strict';
-/* ============================================================
-   Spreadsheet — single file, no dependencies.
-   Multiple sheets (tabs: add/rename/delete/reorder/duplicate),
-   cross-sheet refs Sheet2!A1 and 'My Sheet'!A1, dates as serial
-   numbers with date formats. Formulas are evaluated by a safe
-   recursive-descent parser (no eval): numbers, strings, booleans,
-   cell refs ($ absolute supported, case-insensitive), ranges,
-   SUM/AVG/AVERAGE/MIN/MAX/COUNT/COUNTA, COUNTIF/SUMIF/AVERAGEIF,
-   IF/IFERROR/IFS/SWITCH, AND/OR/NOT, ROUND, ABS, SQRT, POWER, MOD,
-   INT, CEILING, FLOOR, PRODUCT, MEDIAN, STDEV, STDEVP,
-   VLOOKUP/HLOOKUP/INDEX/MATCH, TODAY/NOW/DATE/YEAR/MONTH/DAY/
-   WEEKDAY/HOUR/MINUTE/SECOND, LEFT/RIGHT/MID/LEN/UPPER/LOWER/
-   TRIM/CONCAT/TEXT/VALUE, ISBLANK/ISNUMBER/ISTEXT/ISERROR;
-   operators + - * / ^ % (percent postfix or modulo), comparisons
-   = <> != < <= > >=, & concat.
-   Errors: #DIV/0! #VALUE! #REF! #NAME? #CIRC! #N/A
-   ============================================================ */
 const ROWS = 50;
 const COLS = 26;
 const DEFAULT_COL_WIDTH = 132;
@@ -1155,7 +1140,7 @@ function parseDateLiteral(value) {
         return null;
     const s = value.trim();
     let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
-    let year, month, day, hour = 0, minute = 0, second = 0;
+    let year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
     if (m) {
         year = +m[1];
         month = +m[2];
@@ -1353,8 +1338,8 @@ function parseFormula(src) {
         return left;
     }
     function startsPrimary(tok) {
-        return tok.t === 'num' || tok.t === 'str' || tok.t === 'ref' || tok.t === 'ident' ||
-            (tok.t === 'op' && tok.v === '(');
+        return !!tok && (tok.t === 'num' || tok.t === 'str' || tok.t === 'ref' || tok.t === 'ident' ||
+            (tok.t === 'op' && tok.v === '('));
     }
     function parseMulDiv() {
         let left = parsePower();
@@ -1499,9 +1484,12 @@ function collectDeps(node, out, contextIndex) {
                 for (let c = node.c1; c <= node.c2; c++)
                     out.add(si + ':' + getCellRef(r, c));
     }
-    for (const key of ['l', 'r', 'x'])
-        if (node[key])
-            collectDeps(node[key], out, contextIndex);
+    if (node.l)
+        collectDeps(node.l, out, contextIndex);
+    if (node.r)
+        collectDeps(node.r, out, contextIndex);
+    if (node.x)
+        collectDeps(node.x, out, contextIndex);
     if (node.args)
         node.args.forEach(a => collectDeps(a, out, contextIndex));
     return out;
@@ -1772,7 +1760,7 @@ function criteriaMatcher(criteria) {
                 try {
                     v = toNumber(v);
                 }
-                catch (e) {
+                catch {
                     return false;
                 }
             }
@@ -2304,7 +2292,7 @@ function evalCall(node) {
             try {
                 return evalNode(arg) === null;
             }
-            catch (e) {
+            catch {
                 return false;
             }
         }
@@ -2312,11 +2300,11 @@ function evalCall(node) {
         case 'ISTEXT':
         case 'ISLOGICAL': {
             need(1);
-            let v;
+            let v = null;
             try {
                 v = evalNode(args[0]);
             }
-            catch (e) {
+            catch {
                 return false;
             }
             if (name === 'ISNUMBER')
@@ -2372,7 +2360,7 @@ function evalNode(node) {
                 return compareValues(op, evalNode(node.l), evalNode(node.r));
             const l = toNumber(evalNode(node.l));
             const r = toNumber(evalNode(node.r));
-            let result;
+            let result = 0;
             switch (op) {
                 case '+':
                     result = l + r;
@@ -2575,7 +2563,7 @@ function rewriteFormulaRefs(formula, transform) {
     return parts.map((part, idx) => {
         if (idx % 2 === 1)
             return part; // string literal
-        return part.replace(re, function (m, pre, q1, u1, ca1, col1, ra1, row1, rangePart, q2, u2, ca2, col2, ra2, row2) {
+        return part.replace(re, function (_m, pre, q1, u1, ca1, col1, ra1, row1, rangePart, q2, u2, ca2, col2, ra2, row2) {
             const sheetOf = (q, u) => q !== undefined
                 ? q.replace(/''/g, "'")
                 : u !== undefined ? u.replace(/^\$/, '') : null;
@@ -2763,10 +2751,10 @@ function updateUndoButtons() {
 function cleanBounds(b) {
     if (!b || typeof b !== 'object')
         return null;
-    const r1 = parseInt(b.startRow !== undefined ? b.startRow : b.r1, 10);
-    const r2 = parseInt(b.endRow !== undefined ? b.endRow : b.r2, 10);
-    const c1 = parseInt(b.startCol !== undefined ? b.startCol : b.c1, 10);
-    const c2 = parseInt(b.endCol !== undefined ? b.endCol : b.c2, 10);
+    const r1 = parseInt(String(b.startRow !== undefined ? b.startRow : b.r1), 10);
+    const r2 = parseInt(String(b.endRow !== undefined ? b.endRow : b.r2), 10);
+    const c1 = parseInt(String(b.startCol !== undefined ? b.startCol : b.c1), 10);
+    const c2 = parseInt(String(b.endCol !== undefined ? b.endCol : b.c2), 10);
     if (![r1, r2, c1, c2].every(isFinite))
         return null;
     const out = { startRow: Math.max(0, Math.min(r1, r2)),
@@ -2780,11 +2768,11 @@ function cleanSheetExtras(raw) {
     if (!raw || typeof raw !== 'object')
         return extras;
     if (Array.isArray(raw.merges))
-        extras.merges = raw.merges.map(cleanBounds).filter(b => b && (b.endRow > b.startRow || b.endCol > b.startCol));
+        extras.merges = raw.merges.map(cleanBounds).filter((b) => !!b && (b.endRow > b.startRow || b.endCol > b.startCol));
     if (raw.freeze && typeof raw.freeze === 'object')
         extras.freeze = {
-            rows: Math.max(0, Math.min(ROWS - 1, parseInt(raw.freeze.rows, 10) || 0)),
-            cols: Math.max(0, Math.min(COLS - 1, parseInt(raw.freeze.cols, 10) || 0))
+            rows: Math.max(0, Math.min(ROWS - 1, parseInt(String(raw.freeze.rows), 10) || 0)),
+            cols: Math.max(0, Math.min(COLS - 1, parseInt(String(raw.freeze.cols), 10) || 0))
         };
     if (Array.isArray(raw.condFormats))
         extras.condFormats = raw.condFormats.filter(r => r && cleanBounds(r.range) &&
@@ -2884,11 +2872,12 @@ function validateSheetData(data) {
             const format = {};
             if (entry.format && typeof entry.format === 'object' && !Array.isArray(entry.format)) {
                 for (const prop of FORMAT_PROPS) {
-                    if (typeof entry.format[prop] === 'string')
-                        format[prop] = entry.format[prop];
+                    const fv = entry.format[prop];
+                    if (typeof fv === 'string')
+                        format[prop] = fv;
                 }
             }
-            cleanCells[getCellRef(pos.row, pos.col)] = { value, format };
+            cleanCells[getCellRef(pos.row, pos.col)] = { value: value, format };
         }
         const cleanCharts = [];
         const rawCharts = Array.isArray(rawSheet.charts) ? rawSheet.charts : [];
@@ -2909,13 +2898,13 @@ function validateSheetData(data) {
             else if (c.data && Array.isArray(c.data.labels) && Array.isArray(c.data.values)) {
                 cleanCharts.push({ id: ++chartSeq, type: c.type, range: null, title,
                     data: { labels: c.data.labels.map(String),
-                        values: c.data.values.map(v => parseFloat(v) || 0) } });
+                        values: c.data.values.map(v => parseFloat(String(v)) || 0) } });
             }
         }
         const widths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
         if (Array.isArray(rawSheet.colWidths)) {
             for (let i = 0; i < Math.min(COLS, rawSheet.colWidths.length); i++) {
-                const w = parseFloat(rawSheet.colWidths[i]);
+                const w = parseFloat(String(rawSheet.colWidths[i]));
                 if (isFinite(w))
                     widths[i] = Math.max(30, Math.min(600, w));
             }
@@ -2925,7 +2914,7 @@ function validateSheetData(data) {
     }
     if (!cleanSheets.length)
         throw new Error('File contains no sheets');
-    let activeSheet = parseInt(data.activeSheet, 10);
+    let activeSheet = parseInt(String(data.activeSheet), 10);
     if (!isFinite(activeSheet))
         activeSheet = 0;
     activeSheet = Math.max(0, Math.min(cleanSheets.length - 1, activeSheet));
@@ -2933,10 +2922,11 @@ function validateSheetData(data) {
     if (data.namedRanges && typeof data.namedRanges === 'object') {
         for (const k in data.namedRanges) {
             const nm = String(k).toUpperCase();
+            const rangeStr = data.namedRanges[k];
             if (/^[A-Z_][A-Z0-9_]*$/.test(nm) &&
-                typeof data.namedRanges[k] === 'string' &&
-                parseRangeString(data.namedRanges[k], cleanSheets))
-                cleanNamed[nm] = normalizeRangeString(data.namedRanges[k]);
+                typeof rangeStr === 'string' &&
+                parseRangeString(rangeStr, cleanSheets))
+                cleanNamed[nm] = normalizeRangeString(rangeStr);
         }
     }
     return { sheets: cleanSheets, activeSheet, fileName, namedRanges: cleanNamed,
@@ -3007,7 +2997,7 @@ function autosave() {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState()));
         dirty = false;
     }
-    catch (e) { /* dirty stays true: beforeunload will warn */ }
+    catch { /* dirty stays true: beforeunload will warn */ }
 }
 function restoreAutosave() {
     if (TEST_MODE)
@@ -3019,7 +3009,7 @@ function restoreAutosave() {
         loadStateData(validateSheetData(JSON.parse(raw)));
         return true;
     }
-    catch (e) {
+    catch {
         return false;
     }
 }
@@ -3083,7 +3073,7 @@ function mixColors(c1, c2, t) {
     const a = parseHexColor(c1), b = parseHexColor(c2);
     if (!a || !b)
         return c1;
-    const ch = i => Math.round(a[i] + (b[i] - a[i]) *
+    const ch = (i) => Math.round(a[i] + (b[i] - a[i]) *
         Math.max(0, Math.min(1, t))).toString(16).padStart(2, '0');
     return '#' + ch(0) + ch(1) + ch(2);
 }
@@ -3117,7 +3107,7 @@ function colorScaleColor(rule, value, stats) {
             : mixColors(rule.midColor, maxC, (t - 0.5) * 2);
     return mixColors(minC, maxC, t);
 }
-function dataBarFraction(rule, value, stats) {
+function dataBarFraction(_rule, value, stats) {
     if (typeof value !== 'number' || !isFinite(value) || !stats)
         return null;
     const lo = Math.min(0, stats.min), hi = Math.max(0, stats.max);
@@ -3149,7 +3139,7 @@ function condVisualFor(row, col, value, sheet) {
     return visual;
 }
 function condFormatMatches(rule, value) {
-    const num = v => (typeof v === 'number' ? v : parseFloat(v));
+    const num = (v) => (typeof v === 'number' ? v : parseFloat(String(v)));
     const a = num(value), b = num(rule.value), c = num(rule.value2);
     switch (rule.op) {
         case '>': return isFinite(a) && isFinite(b) && a > b;
@@ -3190,7 +3180,7 @@ function filterHiddenRows(sheet, sheetIndex) {
             try {
                 v = cellTypedValue(getCellRef(r, col), si);
             }
-            catch (e) {
+            catch {
                 v = sheet.cells[getCellRef(r, col)].display;
             }
             if (v === null || v === undefined)
@@ -3226,7 +3216,7 @@ function computePivot(sheet, sourceBounds, rowField, colField, valueField, agg) 
     const head = [];
     for (let c = b.startCol; c <= b.endCol; c++)
         head.push(String(sheet.cells[getCellRef(b.startRow, c)].display ?? ''));
-    const colOf = f => head.findIndex(h => h.toLowerCase() === String(f).toLowerCase());
+    const colOf = (f) => head.findIndex(h => h.toLowerCase() === String(f).toLowerCase());
     const ri = colOf(rowField), ci = colField ? colOf(colField) : -1, vi = colOf(valueField);
     if (ri === -1)
         throw new Error('No field "' + rowField + '" in ' + head.join(', '));
@@ -3239,7 +3229,7 @@ function computePivot(sheet, sourceBounds, rowField, colField, valueField, agg) 
         try {
             return cellTypedValue(getCellRef(r, b.startCol + c), si);
         }
-        catch (e) {
+        catch {
             return sheet.cells[getCellRef(r, b.startCol + c)].display;
         }
     };
@@ -3257,11 +3247,12 @@ function computePivot(sheet, sourceBounds, rowField, colField, valueField, agg) 
         if (!buckets.has(key))
             buckets.set(key, []);
         const v = vi === -1 ? 1 : cellVal(r, vi);
-        buckets.get(key).push(typeof v === 'number' ? v : parseFloat(v));
+        buckets.get(key).push(typeof v === 'number' ? v : parseFloat(String(v)));
     }
-    rowKeys.sort();
-    colKeys.sort();
-    const aggregate = vals => {
+    const byCodeUnit = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+    rowKeys.sort(byCodeUnit);
+    colKeys.sort(byCodeUnit);
+    const aggregate = (vals) => {
         const nums = (vals || []).filter(isFinite);
         switch (agg) {
             case 'count': return (vals || []).length;
@@ -3328,7 +3319,7 @@ function refreshPivot(pivot, sourceSheet) {
 /* Shift merges/filter/cond-format ranges on row/col insert/delete. */
 function shiftSheetExtras(axis, index, delta) {
     const sheet = sheetExtras(curSheet());
-    const shiftBounds = b => {
+    const shiftBounds = (b) => {
         const lo = axis === 'row' ? 'startRow' : 'startCol';
         const hi = axis === 'row' ? 'endRow' : 'endCol';
         if (delta > 0) {
@@ -3715,7 +3706,7 @@ function selectCell(row, col, shiftKey) {
         try {
             td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
-        catch (e) { /* older engines */ }
+        catch { /* older engines */ }
     }
     syncToolbar();
     updateStatusBar();
@@ -3768,7 +3759,7 @@ function updateStatusBar() {
                     count++;
                 }
             }
-            catch (e) { /* error cell: not numeric */ }
+            catch { /* error cell: not numeric */ }
         }
     el.textContent = 'Sum: ' + (count ? trimNumber(sum) : '–') +
         '   Avg: ' + (count ? trimNumber(sum / count) : '–') +
@@ -3893,7 +3884,7 @@ function updateCellValue(row, col, value) {
         document.activeElement !== bar)
         bar.value = value;
 }
-let activeEditor = null; // {row,col,commit} — single tap/click elsewhere commits first
+let activeEditor = null; // single tap/click elsewhere commits first
 function commitActiveEditor() { if (activeEditor)
     activeEditor.commit(0, 0, false); }
 function editCell(row, col, initialValue) {
@@ -4155,7 +4146,7 @@ async function pasteCell(textOverride) {
                 return;
             }
         }
-        catch (e) { /* permission denied: use internal clipboard */ }
+        catch { /* permission denied: use internal clipboard */ }
     }
     if (!pasteInternal())
         setStatus('Nothing to paste');
@@ -4217,7 +4208,7 @@ function sortSelection(direction) {
         // column (tablet users may not have dragged a range yet).
         const col = b.startCol;
         let top = b.startRow, bottom = b.startRow;
-        const has = r => cells[getCellRef(r, col)] && cells[getCellRef(r, col)].value !== '';
+        const has = (r) => cells[getCellRef(r, col)] && cells[getCellRef(r, col)].value !== '';
         while (top > 0 && has(top - 1))
             top--;
         while (bottom < ROWS - 1 && has(bottom + 1))
@@ -4245,7 +4236,7 @@ function sortSelection(direction) {
         try {
             key = cellTypedValue(getCellRef(r, keyCol));
         }
-        catch (e) {
+        catch {
             key = null;
         }
         rowsData.push({ rowCells, key });
@@ -4257,7 +4248,7 @@ function sortSelection(direction) {
             return 1; // blanks last either way
         if (z.key === null)
             return -1;
-        let cmp;
+        let cmp = 0;
         if (typeof a.key === 'number' && typeof z.key === 'number')
             cmp = a.key - z.key;
         else
@@ -4773,7 +4764,7 @@ async function zipDeflate(entries) {
             const compData = await deflateRaw(data);
             prepared.push({ name: entry.name, data, method: 8, compData });
         }
-        catch (e) {
+        catch {
             prepared.push({ name: entry.name, data, method: 0 });
         }
     }
@@ -5242,7 +5233,7 @@ function odfRangeAddress(sheetName, r1, c1, r2, c2) {
 /* Embedded chart object (Object N/content.xml) for one app chart.
    Range charts reference their sheet cells (live in LibreOffice);
    legacy snapshot charts reference the cached local table only. */
-function odsChartObjectXml(chart, ownerSheet, ownerSheetIndex) {
+function odsChartObjectXml(chart, _ownerSheet, ownerSheetIndex) {
     const classMap = { bar: 'chart:bar', line: 'chart:line', pie: 'chart:circle' };
     const chartClass = classMap[chart.type] || 'chart:bar';
     let data;
@@ -5251,7 +5242,7 @@ function odsChartObjectXml(chart, ownerSheet, ownerSheetIndex) {
             ? getChartData(chart.range, chart.categoriesRange, ownerSheetIndex)
             : chart.data;
     }
-    catch (e) {
+    catch {
         data = { labels: [], values: [] };
     }
     if (!data || !data.values.length)
@@ -5348,7 +5339,7 @@ function buildODSEntries() {
     syncActiveSheet();
     recalculateAll();
     const numStyles = new Map(); // format string -> style name
-    const cellStyles = new Map(); // format JSON -> {name, format}
+    const cellStyles = new Map();
     const numStyleName = (fmt) => {
         if (!numStyles.has(fmt))
             numStyles.set(fmt, 'N' + (numStyles.size + 1));
@@ -5358,7 +5349,7 @@ function buildODSEntries() {
         const hasCond = condRules && condRules.length;
         if ((!format || !Object.keys(format).length) && !hasCond)
             return null;
-        const key = JSON.stringify(format || {}, Object.keys(format || {}).sort()) +
+        const key = JSON.stringify(format || {}, Object.keys(format || {}).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)) +
             '|' + JSON.stringify(condRules || []);
         if (!cellStyles.has(key))
             cellStyles.set(key, { name: 'ce' + (cellStyles.size + 1),
@@ -5403,7 +5394,7 @@ function buildODSEntries() {
         c >= rule.range.startCol && c <= rule.range.endCol &&
         rule.op !== 'contains' && rule.op !== 'colorscale' &&
         rule.op !== 'databar'); // visual rules go in calcext below
-    const chartObjects = []; // {path, contentXml}
+    const chartObjects = [];
     let tablesXml = '', columnStylesXml = '';
     sheets.forEach((sheet, si) => {
         const used = usedRange(sheet.cells);
@@ -5474,7 +5465,7 @@ function buildODSEntries() {
                     try {
                         formulaAttr = ' table:formula="' + xmlAttr(formulaToODF(value.slice(1))) + '"';
                     }
-                    catch (e) { /* untranslatable: cached value only */ }
+                    catch { /* untranslatable: cached value only */ }
                 }
                 let typed;
                 try {
@@ -5602,7 +5593,7 @@ function buildODSEntries() {
     // Cell styles first: generating them registers the number styles.
     let cellStylesXml = '';
     const condStyleNames = new Map();
-    const condStyleName = style => {
+    const condStyleName = (style) => {
         const key = JSON.stringify(style || {});
         if (!condStyleNames.has(key)) {
             const name = 'cf' + (condStyleNames.size + 1);
@@ -5905,7 +5896,7 @@ function odsFormatFromStyleEl(st) {
     const tp = odsChildEls(st, 'text-properties')[0];
     if (tp) {
         const weight = odsAttr(tp, 'font-weight');
-        if (weight === 'bold' || parseInt(weight, 10) >= 600)
+        if (weight === 'bold' || parseInt(weight || '', 10) >= 600)
             f.fontWeight = 'bold';
         const style = odsAttr(tp, 'font-style');
         if (style === 'italic' || style === 'oblique')
@@ -5989,7 +5980,7 @@ function odsNumberFormatFromStyleEl(st, tag) {
     let symbol = '';
     odsEls(st, 'currency-symbol').forEach(t => { symbol += t.textContent.trim(); });
     let texts = '';
-    odsChildEls(st, 'text').forEach((t) => { texts += t.textContent; });
+    odsChildEls(st, 'text').forEach(t => { texts += t.textContent; });
     if (!symbol && texts.indexOf('£') !== -1)
         symbol = '£';
     const pct = tag === 'percentage-style' || texts.indexOf('%') !== -1;
@@ -6100,7 +6091,7 @@ function parseOdfRangeAddress(address) {
         return { sheet, r1: Math.min(a.row, b.row), r2: Math.max(a.row, b.row),
             c1: Math.min(a.col, b.col), c2: Math.max(a.col, b.col) };
     }
-    catch (e) {
+    catch {
         return null;
     }
 }
@@ -6207,7 +6198,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
         try {
             collectODSStyles(parseXml(stylesXml, 'styles.xml'), cellStyles, numberStyles, columnStyles);
         }
-        catch (e) { /* named styles are a bonus; content.xml still parses */ }
+        catch { /* named styles are a bonus; content.xml still parses */ }
     }
     collectODSStyles(doc, cellStyles, numberStyles, columnStyles);
     const tables = odsEls(doc, 'table');
@@ -6236,7 +6227,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
         let colIndex = 0;
         for (const colEl of odsChildEls(table, 'table-column')) {
             const repeat = Math.min(parseInt(odsAttr(colEl, 'number-columns-repeated') || '1', 10) || 1, 100000);
-            const width = columnStyles.get(odsAttr(colEl, 'style-name'));
+            const width = columnStyles.get(odsAttr(colEl, 'style-name') || '');
             const defStyle = odsAttr(colEl, 'default-cell-style-name');
             for (let k = 0; k < repeat && colIndex < COLS; k++, colIndex++) {
                 if (width)
@@ -6325,7 +6316,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
                             try {
                                 value = '=' + formulaFromODF(formula, sheetName);
                             }
-                            catch (e) {
+                            catch {
                                 untranslated++;
                                 value = odsCachedValue(cellEl, valueType, format);
                             }
@@ -6346,7 +6337,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
                             outMerges.push({ startRow: rowIndex, startCol: c,
                                 endRow: Math.min(ROWS - 1, rowIndex + spanR - 1),
                                 endCol: Math.min(COLS - 1, c + spanC - 1) });
-                        const styleEntry = cellStyles.get(odsAttr(cellEl, 'style-name'));
+                        const styleEntry = cellStyles.get(odsAttr(cellEl, 'style-name') || '');
                         if (styleEntry && styleEntry.maps) {
                             for (const map of styleEntry.maps) {
                                 const key = map.condition + '|' + map.applyStyle;
@@ -6384,7 +6375,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
                     sheetCharts.push.apply(sheetCharts, parsedCharts);
                     chartCount += parsedCharts.length;
                 }
-                catch (e) { /* a broken chart object must not sink the import */ }
+                catch { /* a broken chart object must not sink the import */ }
             }
         }
         const outCond = [];
@@ -6418,7 +6409,7 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
             const bar = odsChildEls(cf, 'data-bar')[0];
             if (scale) {
                 const entries = odsChildEls(scale, 'color-scale-entry');
-                const byType = t => entries.find(e => odsAttr(e, 'type') === t);
+                const byType = (t) => entries.find(e => odsAttr(e, 'type') === t);
                 const minE = byType('minimum'), maxE = byType('maximum');
                 const midE = entries.find(e => ['percentile', 'percent', 'value'].includes(odsAttr(e, 'type')));
                 outCond.push({ range, op: 'colorscale', style: {},
@@ -6469,11 +6460,12 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
         const entryRe = /<config:config-item-map-entry config:name="([^"]+)">([\s\S]*?)<\/config:config-item-map-entry>/g;
         let m;
         while ((m = entryRe.exec(settingsXml)) !== null) {
-            const target = sheetsOut.find(sh => sh.name.toLowerCase() === m[1].toLowerCase());
+            const entryMatch = m;
+            const target = sheetsOut.find(sh => sh.name.toLowerCase() === entryMatch[1].toLowerCase());
             if (!target)
                 continue;
-            const get = n => {
-                const mm = m[2].match(new RegExp('config:name="' + n + '"[^>]*>([^<]*)<'));
+            const get = (n) => {
+                const mm = entryMatch[2].match(new RegExp('config:name="' + n + '"[^>]*>([^<]*)<'));
                 return mm ? parseInt(mm[1], 10) : 0;
             };
             target.freeze = {
@@ -6539,7 +6531,7 @@ async function parseODS(buffer) {
         try {
             stylesXml = dec.decode(await extractZipEntry(bytes, entries.get('styles.xml')));
         }
-        catch (e) {
+        catch {
             stylesXml = null;
         }
     }
@@ -6551,14 +6543,14 @@ async function parseODS(buffer) {
         try {
             chartObjects[m[1]] = dec.decode(await extractZipEntry(bytes, entry));
         }
-        catch (e) { /* chart is a bonus; sheets still import */ }
+        catch { /* chart is a bonus; sheets still import */ }
     }
     let settingsXml = null;
     if (entries.has('settings.xml')) {
         try {
             settingsXml = dec.decode(await extractZipEntry(bytes, entries.get('settings.xml')));
         }
-        catch (e) {
+        catch {
             settingsXml = null;
         }
     }
@@ -6677,11 +6669,11 @@ function xlsxParseColorAttrs(attrs) {
     }
     if (rgb && /^[0-9a-fA-F]{6}$/.test(rgb))
         return '#' + rgb.toLowerCase();
-    const theme = parseInt(xlsxAttr(attrs, 'theme'), 10);
+    const theme = parseInt(String(xlsxAttr(attrs, 'theme')), 10);
     if (isFinite(theme) && XLSX_THEME_COLORS[theme]) {
         const base = XLSX_THEME_COLORS[theme];
-        const tint = parseFloat(xlsxAttr(attrs, 'tint')) || 0;
-        const ch = i => {
+        const tint = parseFloat(String(xlsxAttr(attrs, 'tint'))) || 0;
+        const ch = (i) => {
             let c = parseInt(base.slice(i, i + 2), 16);
             c = tint > 0 ? c * (1 - tint) + 255 * tint : c * (1 + tint);
             return Math.max(0, Math.min(255, Math.round(c)))
@@ -6689,7 +6681,7 @@ function xlsxParseColorAttrs(attrs) {
         };
         return '#' + ch(0) + ch(2) + ch(4);
     }
-    const indexed = parseInt(xlsxAttr(attrs, 'indexed'), 10);
+    const indexed = parseInt(String(xlsxAttr(attrs, 'indexed')), 10);
     if (isFinite(indexed) && XLSX_INDEXED_COLORS[indexed])
         return '#' + XLSX_INDEXED_COLORS[indexed].toLowerCase();
     return null;
@@ -6772,7 +6764,7 @@ function xlsxChartSeries(chart, ownerIndex, exportedNames) {
         const labels = [], values = [];
         for (let i = 0; i < n; i++) {
             labels.push(xlsxCleanText((data.labels && data.labels[i]) || ('Item ' + (i + 1)), 512));
-            const v = parseFloat(data.values[i]);
+            const v = parseFloat(String(data.values[i]));
             values.push(isFinite(v) ? v : 0);
         }
         return { labels, values, catRef: null, valRef: null };
@@ -6811,7 +6803,7 @@ function xlsxChartSeries(chart, ownerIndex, exportedNames) {
             if (typeof v === 'number' && isFinite(v))
                 value = v;
         }
-        catch (e) { /* error cell: blank point */ }
+        catch { /* error cell: blank point */ }
         if (value !== null)
             anyNumber = true;
         values.push(value);
@@ -6937,7 +6929,7 @@ function buildXLSXEntries() {
             spec.color = color;
         return spec;
     };
-    const isDefaultFont = spec => spec.name === 'Calibri' &&
+    const isDefaultFont = (spec) => spec.name === 'Calibri' &&
         spec.sz === 11 && !spec.b && !spec.i && !spec.u &&
         !spec.strike && !spec.color;
     const fontIdFor = (format) => {
@@ -7094,8 +7086,8 @@ function buildXLSXEntries() {
                 inner + '</conditionalFormatting>';
         }).join('');
     };
-    const chartParts = []; // {name, xml} xl/charts/chartN.xml
-    const drawingParts = []; // per sheet index: {name, xml, relsXml} | null
+    const chartParts = [];
+    const drawingParts = [];
     const sheetXmls = sheets.map((sheet, si) => {
         const usedR = usedRange(sheet.cells);
         let maxRow = Math.max(usedR.maxRow, 0);
@@ -7267,7 +7259,7 @@ function buildXLSXEntries() {
                 ? 'bottomRight' : freeze.rows ? 'bottomLeft' : 'topRight') +
                 '" state="frozen"/></sheetView></sheetViews>' : '';
         const merges = (extras.merges || []).map(cleanBounds)
-            .filter(b => b && (b.endRow > b.startRow ||
+            .filter((b) => !!b && (b.endRow > b.startRow ||
             b.endCol > b.startCol));
         const mergeXml = merges.length
             ? '<mergeCells count="' + merges.length + '">' +
@@ -7279,10 +7271,11 @@ function buildXLSXEntries() {
             const opMap = { '>': 'greaterThan', '<': 'lessThan',
                 '>=': 'greaterThanOrEqual', '<=': 'lessThanOrEqual',
                 '=': 'equal', '<>': 'notEqual' };
-            const colsXml = Object.keys(extras.filter.criteria || {})
+            const filter = extras.filter;
+            const colsXml = Object.keys(filter.criteria || {})
                 .map(k => {
                 const col = parseInt(k, 10);
-                const crit = extras.filter.criteria[k];
+                const crit = filter.criteria[k];
                 if (!isFinite(col) || col < r.startCol ||
                     col > r.endCol || !crit)
                     return '';
@@ -7320,7 +7313,7 @@ function buildXLSXEntries() {
             relsXml: sheetRelsXml };
     });
     /* styles.xml, assembled after every sheet registered its styles. */
-    const fontXml = spec => '<font>' +
+    const fontXml = (spec) => '<font>' +
         (spec.b ? '<b/>' : '') + (spec.i ? '<i/>' : '') +
         (spec.strike ? '<strike/>' : '') +
         (spec.color ? '<color rgb="' + xlsxRgbAttr(spec.color) + '"/>' : '') +
@@ -7408,7 +7401,7 @@ function buildXLSXEntries() {
             '"/>').join('') + '</sheets>' + definedNamesXml + '</workbook>';
     const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-        names.map((n, i) => '<Relationship Id="rId' + (i + 1) +
+        names.map((_n, i) => '<Relationship Id="rId' + (i + 1) +
             '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
             'Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
         '<Relationship Id="rId' + (names.length + 1) +
@@ -7420,9 +7413,9 @@ function buildXLSXEntries() {
         '<Default Extension="xml" ContentType="application/xml"/>' +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
-        names.map((n, i) => '<Override PartName="/xl/worksheets/sheet' +
+        names.map((_n, i) => '<Override PartName="/xl/worksheets/sheet' +
             (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
-        drawingParts.filter(Boolean).map(d => '<Override PartName="/' + d.name +
+        drawingParts.filter((d) => !!d).map(d => '<Override PartName="/' + d.name +
             '" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join('') +
         chartParts.map(p => '<Override PartName="/' + p.name +
             '" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>').join('') +
@@ -7445,7 +7438,7 @@ function buildXLSXEntries() {
             entries.push({ name: 'xl/worksheets/_rels/sheet' + (i + 1) +
                     '.xml.rels', data: sheetXml.relsXml });
     });
-    for (const d of drawingParts.filter(Boolean)) {
+    for (const d of drawingParts.filter((x) => !!x)) {
         entries.push({ name: d.name, data: d.xml });
         entries.push({ name: d.relsName, data: d.relsXml });
     }
@@ -7460,12 +7453,12 @@ function exportXLSX() {
     setStatus('Exported ' + name);
 }
 function xlsxUnescape(s) {
-    return String(s).replace(/&#x([0-9a-fA-F]+);/g, (m, h) => {
+    return String(s).replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => {
         const cp = parseInt(h, 16);
         return cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)
             ? String.fromCodePoint(cp) : '\uFFFD';
     })
-        .replace(/&#(\d+);/g, (m, d) => {
+        .replace(/&#(\d+);/g, (_m, d) => {
         const cp = parseInt(d, 10);
         return cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF)
             ? String.fromCodePoint(cp) : '\uFFFD';
@@ -7651,7 +7644,7 @@ function xlsxParseStyles(stylesXml) {
     };
     const numFmts = {};
     for (const el of capCheck(xlsxEls(xlsxSection(stylesXml, 'numFmts') || '', 'numFmt', XLSX_CAPS.styleParts + 1), 'numFmts')) {
-        const id = parseInt(xlsxAttr(el.attrs, 'numFmtId'), 10);
+        const id = parseInt(String(xlsxAttr(el.attrs, 'numFmtId')), 10);
         const fmt = xlsxImportNumFmt(xlsxAttr(el.attrs, 'formatCode'));
         if (isFinite(id) && fmt)
             numFmts[id] = fmt;
@@ -7663,7 +7656,7 @@ function xlsxParseStyles(stylesXml) {
             strike: xlsxChildFlag(inner, 'strike') };
         const sz = xlsxEls(inner, 'sz')[0];
         if (sz)
-            font.sz = parseFloat(xlsxAttr(sz.attrs, 'val'));
+            font.sz = parseFloat(String(xlsxAttr(sz.attrs, 'val')));
         const name = xlsxEls(inner, 'name')[0];
         if (name)
             font.name = xlsxAttr(name.attrs, 'val');
@@ -7689,10 +7682,10 @@ function xlsxParseStyles(stylesXml) {
     });
     const parseXfs = (section) => capCheck(xlsxEls(xlsxSection(stylesXml, section) || '', 'xf', XLSX_CAPS.styleParts + 1), section)
         .map(el => ({
-        numFmtId: parseInt(xlsxAttr(el.attrs, 'numFmtId'), 10) || 0,
-        fontId: parseInt(xlsxAttr(el.attrs, 'fontId'), 10) || 0,
-        fillId: parseInt(xlsxAttr(el.attrs, 'fillId'), 10) || 0,
-        xfId: parseInt(xlsxAttr(el.attrs, 'xfId'), 10),
+        numFmtId: parseInt(String(xlsxAttr(el.attrs, 'numFmtId')), 10) || 0,
+        fontId: parseInt(String(xlsxAttr(el.attrs, 'fontId')), 10) || 0,
+        fillId: parseInt(String(xlsxAttr(el.attrs, 'fillId')), 10) || 0,
+        xfId: parseInt(String(xlsxAttr(el.attrs, 'xfId')), 10),
         applyNumberFormat: xlsxFlag(el.attrs, 'applyNumberFormat'),
         applyFont: xlsxFlag(el.attrs, 'applyFont'),
         applyFill: xlsxFlag(el.attrs, 'applyFill'),
@@ -7869,8 +7862,8 @@ function xlsxParseCondFormats(sheetXml, styles, stats) {
     };
     const handleRule = (attrs, inner, ranges) => {
         const type = xlsxAttr(attrs, 'type');
-        const priority = parseInt(xlsxAttr(attrs, 'priority'), 10);
-        const dxfId = parseInt(xlsxAttr(attrs, 'dxfId'), 10);
+        const priority = parseInt(String(xlsxAttr(attrs, 'priority')), 10);
+        const dxfId = parseInt(String(xlsxAttr(attrs, 'dxfId')), 10);
         const style = styles.dxfStyle(dxfId);
         const formulas = xlsxEls(inner, 'formula')
             .map(el => el.inner);
@@ -7992,8 +7985,8 @@ function xlsxChartCachePoints(sectionXml) {
     if (!sectionXml)
         return [];
     return xlsxEls(sectionXml, 'pt', XLSX_CAPS.chartPoints)
-        .map(el => ({ idx: parseInt(xlsxAttr(el.attrs, 'idx'), 10),
-        v: xlsxUnescape((xlsxEls(el.inner, 'v')[0] || {}).inner || '') }))
+        .map(el => ({ idx: parseInt(String(xlsxAttr(el.attrs, 'idx')), 10),
+        v: xlsxUnescape(xlsxEls(el.inner, 'v')[0]?.inner || '') }))
         .sort((a, b) => (a.idx || 0) - (b.idx || 0))
         .map(pt => pt.v);
 }
@@ -8040,9 +8033,9 @@ function xlsxParseChartPart(chartXml, ownerName, sheetNames, stats) {
         const catRef = refOf(catXml);
         const chartTitle = seriesEls.length > 1 && title
             ? title + ' (' + (seriesIndex + 1) + ')' : title;
-        const inGrid = ref => ref && ref.endRow < ROWS &&
+        const inGrid = (ref) => !!ref && ref.endRow < ROWS &&
             ref.endCol < COLS && ref.startRow >= 0 && ref.startCol >= 0;
-        const sheetIndexOf = ref => {
+        const sheetIndexOf = (ref) => {
             if (!ref)
                 return -1;
             if (!ref.sheetName)
@@ -8086,7 +8079,7 @@ function xlsxParseChartPart(chartXml, ownerName, sheetNames, stats) {
         const labels = xlsxChartCachePoints(catXml);
         charts.push({ id: ++chartSeq, type, range: null,
             title: chartTitle,
-            data: { labels: values.map((v, i) => xlsxCleanText(labels[i] || ('Item ' + (i + 1)), 512)),
+            data: { labels: values.map((_v, i) => xlsxCleanText(labels[i] || ('Item ' + (i + 1)), 512)),
                 values } });
     });
     if (!seriesEls.length)
@@ -8249,7 +8242,7 @@ async function parseXLSX(buffer) {
                 value = '=' + formula.replace(/_xlfn\./g, '');
             }
             else if (t === 's') {
-                const index = parseInt(v, 10);
+                const index = parseInt(String(v), 10);
                 if (!isFinite(index) || index < 0 ||
                     index >= shared.length)
                     throw new Error('XLSX cell ' +
@@ -8288,7 +8281,7 @@ async function parseXLSX(buffer) {
                 const serial = parseFloat(value) + (date1904 ? 1462 : 0);
                 if (serial >= 1 && serial <= 2958465) {
                     const p = serialToParts(serial);
-                    const pad = n => String(n).padStart(2, '0');
+                    const pad = (n) => String(n).padStart(2, '0');
                     value = String(p.year).padStart(4, '0') + '-' +
                         pad(p.month) + '-' + pad(p.day);
                     if (serial % 1 !== 0 || /hh/.test(format.numberFormat))
@@ -8326,8 +8319,8 @@ async function parseXLSX(buffer) {
         const pane = xlsxEls(xml, 'pane')[0];
         if (pane && /frozen/i.test(xlsxAttr(pane.attrs, 'state') || '')) {
             freeze = {
-                rows: Math.max(0, Math.min(ROWS - 1, parseInt(xlsxAttr(pane.attrs, 'ySplit'), 10) || 0)),
-                cols: Math.max(0, Math.min(COLS - 1, parseInt(xlsxAttr(pane.attrs, 'xSplit'), 10) || 0))
+                rows: Math.max(0, Math.min(ROWS - 1, parseInt(String(xlsxAttr(pane.attrs, 'ySplit')), 10) || 0)),
+                cols: Math.max(0, Math.min(COLS - 1, parseInt(String(xlsxAttr(pane.attrs, 'xSplit')), 10) || 0))
             };
         }
         let filter = null;
@@ -8348,7 +8341,7 @@ async function parseXLSX(buffer) {
                     greaterThanOrEqual: '>=', lessThanOrEqual: '<=',
                     equal: '=', notEqual: '<>' };
                 for (const fc of xlsxEls(autoFilter.inner, 'filterColumn')) {
-                    const colId = parseInt(xlsxAttr(fc.attrs, 'colId'), 10);
+                    const colId = parseInt(String(xlsxAttr(fc.attrs, 'colId')), 10);
                     const custom = xlsxEls(fc.inner, 'customFilter')[0];
                     if (!isFinite(colId) || !custom)
                         continue;
@@ -8377,9 +8370,9 @@ async function parseXLSX(buffer) {
            default font) <-> model pixels. */
         const colWidths = new Array(COLS).fill(DEFAULT_COL_WIDTH);
         for (const colEl of xlsxEls(xml, 'col')) {
-            const min = parseInt(xlsxAttr(colEl.attrs, 'min'), 10);
-            const max = parseInt(xlsxAttr(colEl.attrs, 'max'), 10);
-            const width = parseFloat(xlsxAttr(colEl.attrs, 'width'));
+            const min = parseInt(String(xlsxAttr(colEl.attrs, 'min')), 10);
+            const max = parseInt(String(xlsxAttr(colEl.attrs, 'max')), 10);
+            const width = parseFloat(String(xlsxAttr(colEl.attrs, 'width')));
             if (!isFinite(min) || !isFinite(width))
                 continue;
             const px = Math.max(30, Math.min(600, Math.round(width * 7 + 5)));
@@ -8407,7 +8400,8 @@ async function parseXLSX(buffer) {
             if (drawingXml) {
                 const drawingRels = xlsxParseRels(await read(xlsxRelsPathFor(drawingRel.target)), drawingRel.target.slice(0, drawingRel.target.lastIndexOf('/')));
                 const chartIds = [...drawingXml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?chart(?=[\s/>])[^>]*>/g)]
-                    .map(m => xlsxAttr(m[0], 'r:id')).filter(Boolean)
+                    .map(m => xlsxAttr(m[0], 'r:id'))
+                    .filter((x) => !!x)
                     .slice(0, XLSX_CAPS.chartsPerSheet);
                 for (const chartId of chartIds) {
                     const chartRel = drawingRels.get(chartId);
@@ -8700,7 +8694,7 @@ function getChartData(range, categoriesRange, ownerSheetIndex) {
             if (typeof v === 'number')
                 value = v;
         }
-        catch (e) { /* error cell: skip */ }
+        catch { /* error cell: skip */ }
         if (label === '' && value === null)
             continue;
         data.labels.push(label || ('Item ' + (data.labels.length + 1)));
@@ -8793,7 +8787,7 @@ function renderCharts() {
     charts.forEach(chart => {
         const container = document.createElement('div');
         container.className = 'chart-container';
-        container.dataset.chartId = chart.id;
+        container.dataset.chartId = String(chart.id);
         const del = document.createElement('button');
         del.className = 'chart-delete';
         del.textContent = '×';
@@ -8840,7 +8834,7 @@ function drawChartFor(canvas, chart) {
             ? getChartData(chart.range, chart.categoriesRange, activeSheetIndex)
             : chart.data;
     }
-    catch (e) {
+    catch {
         data = { labels: [], values: [] };
     }
     drawChart(canvas, chart.type, data || { labels: [], values: [] });
@@ -9175,7 +9169,7 @@ function init() {
             try {
                 table.setPointerCapture(e.pointerId);
             }
-            catch (err) { }
+            catch { }
             if (e.pointerType === 'touch')
                 table.style.touchAction = 'none';
             e.preventDefault();
@@ -9321,7 +9315,7 @@ function autofitColumn(col) {
             width = maxPx + 20;
         }
     }
-    catch (err) { /* fall back to length estimate */ }
+    catch { /* fall back to length estimate */ }
     pushUndo();
     colWidths[col] = Math.max(40, Math.min(400, Math.round(width)));
     applyColWidths();
@@ -9608,6 +9602,16 @@ window.SheetApp = {
     condStyleFor, condVisualFor, colorScaleColor, dataBarFraction,
     condRangeStats, mixColors, filterHiddenRows, defineNamedRange, computePivot,
     refreshPivot, cleanSheetExtras,
+    /* Template onclick handlers and legacy global helpers: not
+       called from this script, but part of the public surface, so
+       they are exported here rather than deleted as "unused". */
+    sheetTabAction, mergeSelection, unmergeSelection, freezeAtSelection,
+    toggleAutoFilter, addConditionalFormat, defineNamedRangeUI,
+    createPivot, toggleWrap, replaceOne, replaceAll, exportCSV,
+    importCSV, importXLSX, importODS, loadSpreadsheet, showChartModal,
+    insertChart, setFilterCriteria, getRangeValues, sumRange, avgRange,
+    minRange, maxRange, createChart, showContextMenu, contextMenuCopy,
+    contextMenuPaste, contextMenuDelete, autofitColumn,
     get namedRanges() { return namedRanges; }
 };
 window.addEventListener('load', init);
@@ -9634,7 +9638,7 @@ html.lena-embedded .header{display:none!important}
         if (window.self !== window.top || window.LenaAndroid)
             document.documentElement.classList.add('lena-embedded');
     }
-    catch (e) {
+    catch {
         document.documentElement.classList.add('lena-embedded');
     }
     function widen() {
@@ -9663,7 +9667,7 @@ html.lena-embedded .header{display:none!important}
             try {
                 LenaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
             }
-            catch (e) { }
+            catch { }
         };
         r.readAsDataURL(blob);
         return true;
