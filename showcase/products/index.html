@@ -39,15 +39,15 @@ hardware pending.</p></div>
 <h2>Boot something now</h2>
 <p class="lede">In your browser, no install.</p>
 <div class="grid">
-<div class="card"><h3>F64 DOS, Unix and FreeRTOS</h3><span class="status">Live in browser</span>
+<div class="card"><h3>F64 DOS, Unix-like and FreeRTOS</h3><span class="status">Live in browser</span>
 <p>Our DOS and all 32 of its programs — BASIC, FORTH, Advent, Pac-Man — ported to
 the F64 CPU and running in your browser. Boots to <code>A&gt;</code> in about
 50 milliseconds.</p>
 <div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
-<a class="btn" href="../f00-unix/">▶ Boot Unix (F00)</a>
+<a class="btn" href="../f00-unix/">▶ Boot Unix-like (F00)</a>
 <a class="btn" href="../f64-freertos/">▶ Boot FreeRTOS</a>
 <a href="https://github.com/hipparchus2000/f64">F64 repo</a></div>
-<p class="note">Boot Unix is our native V6-style Unix for the 16-bit F00 (not translated), booting to a login prompt in the F00 web IDE. Boot FreeRTOS is FreeRTOS+lwIP on F64: C compiled with clang for RISC-V, then translated instruction-by-instruction to F64 (rv2f64); it runs 15 self-tests, then a shell. Both emulator-only, hardware-untested.</p></div>
+<p class="note">Boot Unix-like is our native V6-style reimplementation for the 16-bit F00 — written for F00, not V6 source and not translated — booting to a login prompt in the F00 web IDE. The genuine V6 lineage is the separate V6 port on F64. Boot FreeRTOS is FreeRTOS+lwIP on F64: C compiled with clang for RISC-V, then translated instruction-by-instruction to F64 (rv2f64); it runs 15 self-tests, then a shell. Both emulator-only, hardware-untested.</p></div>
 
 <div class="card"><h3>LenaOS 1.1 on F64</h3><span class="status">Work in progress</span>
 <p>Our operating system on our CPU, emulated in your browser. Caveat, stated
@@ -102,14 +102,14 @@ Current release is simulator-only; the board build follows SD and DDR.</p>
 
 <div class="card"><h3>F00</h3><span class="status">27 MHz release · unprogrammed</span>
 <p>A small computer you can understand end to end: a 16-bit VHDL CPU, FAT16 DOS,
-apps and games, and a V6-style Unix. Bitstream and DOS card image released
+apps and games, and a V6-style Unix-like system. Bitstream and DOS card image released
 for the Tang Nano 9K at the full 27 MHz crystal speed; a 9 MHz fallback is
 included. Nothing programmed yet.</p>
 <div class="actions"><a class="btn" href="../f00-dos/">▶ Boot DOS</a>
-<a class="btn ghost" href="../f00-unix/">▶ Boot Unix</a>
+<a class="btn ghost" href="../f00-unix/">▶ Boot Unix-like</a>
 <a class="btn ghost" href="https://github.com/hipparchus2000/f00/releases/download/f00-rtos-sd-2026-12-29/f00-rtos-sd.img.xz">RTOS SD image (native assembly, not FreeRTOS)</a>
 <a href="https://github.com/hipparchus2000/f00">Repository</a></div>
-<p class="note">Boot Unix is our native V6-style Unix for the 16-bit F00, in the F00 web IDE. The RTOS is our native F00 assembly RTOS subset — not FreeRTOS — as an SD image (emulator-verified, hardware-untested).</p></div>
+<p class="note">Boot Unix-like is our native V6-style reimplementation for the 16-bit F00 — not V6 source — in the F00 web IDE. Genuine V6 lineage runs separately on F64. The RTOS is our native F00 assembly RTOS subset — not FreeRTOS — as an SD image (emulator-verified, hardware-untested).</p></div>
 
 <div class="card"><h3>F64</h3><span class="status">Bitstreams released · unprogrammed</span>
 <p>The 64-bit out-of-order successor to F00. LenaOS boots on the golden
