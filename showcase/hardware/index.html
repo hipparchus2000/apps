@@ -44,12 +44,31 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:36px 22px 48px;te
 </table></div>
 <p class="note">“Not yet programmed” is stated plainly on every row until a board test says otherwise. A timing-closed bitstream is evidence about the tool run, not yet evidence about the hardware.</p>
 
+<h2>Bootable SD card images</h2>
+<p class="lede">One row per CPU. Only images that actually exist in a release are linked; where there is no SD image yet, that is stated plainly rather than linked hopefully. Every image below is hardware-untested on the FPGA boards until bring-up says otherwise.</p>
+<div class="tablewrap"><table>
+<tr><th>CPU</th><th>SD image</th><th>Status</th></tr>
+<tr><td><strong>F00</strong> (Tang Nano 9K)</td>
+<td><a href="https://github.com/hipparchus2000/f00/releases/download/f00-unix-v1/f00-unix.img">f00-unix.img</a> — F00 Unix, V6-style, login <code>root</code> or <code>jeff</code>, no password. Release: <a href="https://github.com/hipparchus2000/f00/releases/tag/f00-unix-v1">f00-unix-v1</a> (24 Dec 2026, also contains <code>f00-unix-release.zip</code>).<br>F00 DOS image (<code>f00-dos.img</code>, FAT16, SHA-256 <code>382755d4…f4cf5</code>) was packaged with the 9&nbsp;MHz bitstream on 24 Dec but has no GitHub release yet, so there is no download link until the queued verification and release are done.</td>
+<td>Released image; unprogrammed, hardware-untested on Tang Nano 9K</td></tr>
+<tr><td><strong>F64</strong> (Tang Mega 138K)</td>
+<td>No bootable SD card image released yet. LenaOS boots on the F64 golden model in simulation — the <a href="https://github.com/hipparchus2000/LenaOS/releases/tag/v1.02-beta">LenaOS Beta 1.02</a> release carries an F64 golden-model binary (<code>lenaos-f64-goldenmodel-20261219.bin.xz</code>), which is not an SD image and not hardware-proved. F64 DOS and FreeRTOS+lwIP exist in simulation/emulation only (FreeRTOS 15/15 checks, Ethernet receive unverified); neither is a released SD image.</td>
+<td>No SD image yet; simulation only, hardware-untested</td></tr>
+<tr><td><strong>Piranha</strong> (Tang Mega 138K)</td>
+<td>No SD card image: Piranha is an inference accelerator, not a CPU, and has no releases yet. It is driven by a host, not booted from SD.</td>
+<td>Not applicable</td></tr>
+<tr><td><strong>BareMetalMind</strong> (Tang Mega 138K)</td>
+<td>No bootable SD card image released. BareMetalMind has no CPU and no OS; its model and memory live in the design/simulation, and the <a href="https://github.com/hipparchus2000/BareMetalMind/releases/tag/tang138k-138b-45mhz">tang138k-138b-45mhz</a> pre-release is a bitstream only.</td>
+<td>No SD image; unprogrammed, hardware-untested</td></tr>
+</table></div>
+<p class="note">Write an SD image to a card as a raw image (for example with Raspberry Pi Imager's custom-image option or balenaEtcher), not by copying the file onto a formatted card.</p>
+
 <h2>Not yet device-ready</h2>
 <p class="lede">Work in progress. These move up only when timing closes, warnings are zero or itemised, and a release is made.</p>
 <div class="tablewrap"><table>
 <tr><th>Design</th><th>Board</th><th>Target</th><th>Status</th></tr>
 <tr><td><strong>F00</strong> — 16-bit CPU in VHDL with FAT16 DOS</td><td>Tang Nano 9K</td><td>9&nbsp;MHz</td>
-<td>Timing closed at 9&nbsp;MHz (logic 7,600 / 8,640, BSRAM 26 / 26), but no bitstream release made yet, so not device-ready by our own definition. Unprogrammed.</td></tr>
+<td>Timing closed at 9&nbsp;MHz on 24 Dec 2026 (logic 7,600 / 8,640, BSRAM 26 / 26, CPU-clock Fmax 11.290&nbsp;MHz against 9&nbsp;MHz, zero setup/hold violations). Bitstream packaged that day with hashes (<code>f00_tang9k.fs</code> SHA-256 <code>e3c53a79…a1b530</code>), but no GitHub bitstream release made yet and the full warning log was not captured, so not device-ready by our own definition. Verification rerun and release are queued. Unprogrammed.</td></tr>
 <tr><td><strong>Piranha</strong> — LLM inference accelerator, NTILE8</td><td>Tang Mega 138K</td><td>45&nbsp;MHz derate</td>
 <td>Measured Fmax 48.048&nbsp;MHz against a 50&nbsp;MHz constraint: timing-violating at 50. Derated rerun in progress. Unprogrammed.</td></tr>
 <tr><td><strong>F64 in-order</strong>, no HDMI</td><td>Tang Mega 138K</td><td>~20&nbsp;MHz derate</td>
