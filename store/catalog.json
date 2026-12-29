@@ -18,8 +18,8 @@
         "none"
       ],
       "offline": true,
-      "size_bytes": 1291,
-      "sha256": "0d25cdfb754cc279f791981a7fe0a704f02609edf0242beb7bd918ab5a89cb66"
+      "size_bytes": 38475,
+      "sha256": "f73d2553c6e26def54c1fbd3b1c17377a3829910e907895846dc2609ede1d312"
     },
     {
       "id": "tip-splitter",
@@ -35,8 +35,8 @@
         "none"
       ],
       "offline": true,
-      "size_bytes": 1266,
-      "sha256": "840723608f9c3bc6429ff7b2147358a67c37b3c34b9c59119ced215e37b416b9"
+      "size_bytes": 38216,
+      "sha256": "65d854b334202fa18e68494a54b0c9b9d9335c8bd8a2f360e150b96946a0c76b"
     },
     {
       "id": "password-generator",
@@ -52,8 +52,8 @@
         "none"
       ],
       "offline": true,
-      "size_bytes": 1333,
-      "sha256": "7f3065d0d5d716efa1410ebf03cbf03f7ae7e65d34da62dd38f0a34f84d597d7"
+      "size_bytes": 38593,
+      "sha256": "199d137a85ed5d56f07111af2b3b394b87adf725b4411b05e93fd2190fed8492"
     },
     {
       "id": "pomodoro",
@@ -69,8 +69,8 @@
         "notifications (optional)"
       ],
       "offline": true,
-      "size_bytes": 1467,
-      "sha256": "bbf116e3f93139980ea58818ee8a25fe51ff377be4cbb1f5ee1e0de70e667f04"
+      "size_bytes": 38444,
+      "sha256": "91037960176c26b49e07fc671b33b61b1a7a5177039dce2e2bcf86c68389348c"
     },
     {
       "id": "habit-tracker",
@@ -86,8 +86,8 @@
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 1642,
-      "sha256": "29dfe6c7dfeb9f49bdb1d9659e4334e68b4c9ffec3cd7a4cc4605fea1b7ac13c"
+      "size_bytes": 38529,
+      "sha256": "0e623dbbb569a24b7dce09836b761c5b5421aa4871464ee45f13f1f7fa30881d"
     },
     {
       "id": "shopping-list",
@@ -103,8 +103,8 @@
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 1656,
-      "sha256": "b07efe1de720708ec2d5d7ec757009db6f0034f582ec5ba644b792352af6594c"
+      "size_bytes": 38662,
+      "sha256": "bd31a6aea8d1838a9218b687ff02d81bd9461d9b17bf0cc157b206c2733a13fb"
     },
     {
       "id": "dice-roller",
@@ -120,8 +120,8 @@
         "none"
       ],
       "offline": true,
-      "size_bytes": 1126,
-      "sha256": "de04a161c5a063dcde44316a0d6e272d7060cfffcfaa0194a2468f20cd87efa6"
+      "size_bytes": 37729,
+      "sha256": "02357c507850ae393e9e65c54e095cf15acff3a4671d64690c3def64a9feca84"
     },
     {
       "id": "metronome",
@@ -137,8 +137,8 @@
         "audio"
       ],
       "offline": true,
-      "size_bytes": 1657,
-      "sha256": "1d476b469f4451adb79ac43a41a01375912b433c10245e32c535ec8772260b03"
+      "size_bytes": 38228,
+      "sha256": "6d43e3019c77c42736f58a8b4053c566187dfccd7a8bf3957b8da9ce7cb2847d"
     },
     {
       "id": "colour-picker",
@@ -154,8 +154,8 @@
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 1586,
-      "sha256": "501d405ff9000b6031615d6a4972d40cf87bdbbc3858650f4d669f55f5a628c0"
+      "size_bytes": 38359,
+      "sha256": "199be6899fa356188badb9fdf3e72f9c7c59122823b679972eb4bc7068aa3190"
     },
     {
       "id": "morse-code",
@@ -171,8 +171,8 @@
         "none"
       ],
       "offline": true,
-      "size_bytes": 1443,
-      "sha256": "60c02c25d070734afb38cbbf03bccb0f3a5be6c5041fec2f42d6a583369c4cc9"
+      "size_bytes": 38078,
+      "sha256": "7f40d2d49dfcf838f685cd50b9586fd34efb794e5d0347481c12c0790c1002bf"
     },
     {
       "id": "retro",

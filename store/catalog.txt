@@ -1,13 +1,13 @@
-unit-converter|UNITCONV.HTM|1.0.0|0d25cdfb754cc279f791981a7fe0a704f02609edf0242beb7bd918ab5a89cb66|none|Unit Converter
-tip-splitter|TIPSPLIT.HTM|1.0.0|840723608f9c3bc6429ff7b2147358a67c37b3c34b9c59119ced215e37b416b9|none|Tip Splitter
-password-generator|PASSWORD.HTM|1.0.0|7f3065d0d5d716efa1410ebf03cbf03f7ae7e65d34da62dd38f0a34f84d597d7|none|Password Generator
-pomodoro|POMODORO.HTM|1.0.0|bbf116e3f93139980ea58818ee8a25fe51ff377be4cbb1f5ee1e0de70e667f04|notifications (optional)|Pomodoro Timer
-habit-tracker|HABITTRA.HTM|1.0.0|29dfe6c7dfeb9f49bdb1d9659e4334e68b4c9ffec3cd7a4cc4605fea1b7ac13c|local storage|Habit Tracker
-shopping-list|SHOPPING.HTM|1.0.0|b07efe1de720708ec2d5d7ec757009db6f0034f582ec5ba644b792352af6594c|local storage|Shopping List
-dice-roller|DICEROLL.HTM|1.0.0|de04a161c5a063dcde44316a0d6e272d7060cfffcfaa0194a2468f20cd87efa6|none|Dice Roller
-metronome|METRONOM.HTM|1.0.0|1d476b469f4451adb79ac43a41a01375912b433c10245e32c535ec8772260b03|audio|Metronome
-colour-picker|COLOURPI.HTM|1.0.0|501d405ff9000b6031615d6a4972d40cf87bdbbc3858650f4d669f55f5a628c0|local storage|Colour Picker
-morse-code|MORSECOD.HTM|1.0.0|60c02c25d070734afb38cbbf03bccb0f3a5be6c5041fec2f42d6a583369c4cc9|none|Morse Code
+unit-converter|UNITCONV.HTM|1.0.0|f73d2553c6e26def54c1fbd3b1c17377a3829910e907895846dc2609ede1d312|none|Unit Converter
+tip-splitter|TIPSPLIT.HTM|1.0.0|65d854b334202fa18e68494a54b0c9b9d9335c8bd8a2f360e150b96946a0c76b|none|Tip Splitter
+password-generator|PASSWORD.HTM|1.0.0|199d137a85ed5d56f07111af2b3b394b87adf725b4411b05e93fd2190fed8492|none|Password Generator
+pomodoro|POMODORO.HTM|1.0.0|91037960176c26b49e07fc671b33b61b1a7a5177039dce2e2bcf86c68389348c|notifications (optional)|Pomodoro Timer
+habit-tracker|HABITTRA.HTM|1.0.0|0e623dbbb569a24b7dce09836b761c5b5421aa4871464ee45f13f1f7fa30881d|local storage|Habit Tracker
+shopping-list|SHOPPING.HTM|1.0.0|bd31a6aea8d1838a9218b687ff02d81bd9461d9b17bf0cc157b206c2733a13fb|local storage|Shopping List
+dice-roller|DICEROLL.HTM|1.0.0|02357c507850ae393e9e65c54e095cf15acff3a4671d64690c3def64a9feca84|none|Dice Roller
+metronome|METRONOM.HTM|1.0.0|6d43e3019c77c42736f58a8b4053c566187dfccd7a8bf3957b8da9ce7cb2847d|audio|Metronome
+colour-picker|COLOURPI.HTM|1.0.0|199be6899fa356188badb9fdf3e72f9c7c59122823b679972eb4bc7068aa3190|local storage|Colour Picker
+morse-code|MORSECOD.HTM|1.0.0|7f40d2d49dfcf838f685cd50b9586fd34efb794e5d0347481c12c0790c1002bf|none|Morse Code
 retro|RETRO.HTM|1.0.0|c476f00ca0c0ab09f5927b5dad14b2dfa6515e21210a759693f072d29663f580|none|Retro
 playbox|PLAYBOX.HTM|1.0.0|0a253ba6232e6690be76a82fe34cbb812304303e6e784ab65a3feee604b96c55|local storage|Playbox
 documents|DOCUMENT.HTM|1.0.0|d3564c519b2ab71db37b5d825de57729fdaae803090915440f4c6418d6cda92a|local storage|Documents
