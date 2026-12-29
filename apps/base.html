@@ -329,7 +329,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -482,7 +482,7 @@ function isValidDateStr(s) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s))
         return false;
     const d = new Date(s + 'T00:00:00Z');
-    return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+    return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 // Coerce a raw value (usually a string from the UI/CSV, or an already-typed
 // value) to a column type. Returns {ok, value} or {ok:false, error}.
@@ -2868,6 +2868,44 @@ function parseODBScript(script, contentXml, name, opts) {
         db.warnings = warnings;
     return db;
 }
+async function inflateCappedODBEntry(comp, cap) {
+    if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+        throw new Error('browser cannot capped-inflate compressed entries');
+    /* Bound every chunk delivered to this code to 64 KiB and abort
+       before retaining output past the declared size. The transform
+       slices decompressor output; retained total never exceeds cap. */
+    const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            for (let i = 0; i < chunk.length; i += 65536)
+                controller.enqueue(chunk.subarray(i, i + 65536));
+        }
+    }));
+    if (!stream.getReader)
+        throw new Error('browser cannot capped-inflate compressed entries');
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+        const res = await reader.read();
+        if (res.done)
+            break;
+        if (res.value.length > 65536 || total + res.value.length > cap) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+        }
+        total += res.value.length;
+        chunks.push(res.value);
+    }
+    const data = new Uint8Array(total);
+    let pos = 0;
+    for (const ch of chunks) {
+        data.set(ch, pos);
+        pos += ch.length;
+    }
+    return data;
+}
 async function parseODBBytes(bytes, name) {
     if (!ArrayBuffer.isView(bytes) || bytes.length < 22)
         throw new Error('Not an .odb file (too small to be a zip archive)');
@@ -2923,8 +2961,7 @@ async function parseODBBytes(bytes, name) {
         if (e.method === 0)
             out = dec.decode(data);
         else if (e.method === 8 && typeof DecompressionStream !== 'undefined') {
-            const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-            out = await new Response(stream).text();
+            out = dec.decode(await inflateCappedODBEntry(data, Math.min(e.usize, ODB_LIMITS.script)));
         }
         else
             throw new Error('Cannot inflate .odb entry ' + fname + ' (method ' + e.method + ')');
@@ -2956,7 +2993,7 @@ if (typeof module !== 'undefined' && module.exports) {
 <script>"use strict";
 (function () {
     'use strict';
-    const $ = id => document.getElementById(id);
+    const $ = (id) => document.getElementById(id);
     const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const AUTOSAVE_KEY = 'jbase-autosave-v1';
     let db, view = 'data', currentTable = null, sortCol = null, sortDesc = false;
@@ -3062,8 +3099,8 @@ if (typeof module !== 'undefined' && module.exports) {
             || '<p class="note">No tables yet.</p>';
         $('query-list').innerHTML = db.queries.map(q => '<button class="item" data-query="' + esc(q.name) + '">' + esc(q.name) + '</button>').join('')
             || '<p class="note">No saved queries.</p>';
-        document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-        document.querySelectorAll('#table-list [data-table]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+        document.querySelectorAll('#table-list [data-table]').forEach((b) => b.onclick = () => {
             currentTable = b.dataset.table;
             sortCol = null;
             formIndex = 0;
@@ -3072,7 +3109,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 view = 'data';
             renderAll();
         });
-        document.querySelectorAll('#query-list [data-query]').forEach(b => b.onclick = () => {
+        document.querySelectorAll('#query-list [data-query]').forEach((b) => b.onclick = () => {
             const q = db.queries.find(x => x.name === b.dataset.query);
             if (q) {
                 $('sql').value = q.sql;
@@ -3126,7 +3163,7 @@ if (typeof module !== 'undefined' && module.exports) {
         if (!idx.length)
             h += '<p class="note">No rows match.</p>';
         $('data-grid').innerHTML = h;
-        $('data-grid').querySelectorAll('[data-sort]').forEach(th => th.onclick = () => {
+        $('data-grid').querySelectorAll('[data-sort]').forEach((th) => th.onclick = () => {
             if (sortCol === th.dataset.sort)
                 sortDesc = !sortDesc;
             else {
@@ -3135,7 +3172,7 @@ if (typeof module !== 'undefined' && module.exports) {
             }
             renderData();
         });
-        $('data-grid').querySelectorAll('input[data-row]').forEach(inp => {
+        $('data-grid').querySelectorAll('input[data-row]').forEach((inp) => {
             inp.onchange = () => {
                 const i = +inp.dataset.row, colName = inp.dataset.col;
                 const col = t.columns.find(c => c.name === colName);
@@ -3144,7 +3181,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 mutate(() => updateRow(db, t.name, i, raw));
             };
         });
-        $('data-grid').querySelectorAll('[data-del-row]').forEach(b => b.onclick = () => {
+        $('data-grid').querySelectorAll('[data-del-row]').forEach((b) => b.onclick = () => {
             if (confirm('Delete row ' + (+b.dataset.delRow + 1) + ' from ' + t.name + '?'))
                 mutate(() => deleteRow(db, t.name, +b.dataset.delRow), 'Row deleted.');
         });
@@ -3168,16 +3205,16 @@ if (typeof module !== 'undefined' && module.exports) {
         h += '</tbody></table>';
         $('design-grid').innerHTML = h;
         const g = $('design-grid');
-        g.querySelectorAll('[data-rename-col]').forEach(b => b.onclick = () => {
+        g.querySelectorAll('[data-rename-col]').forEach((b) => b.onclick = () => {
             const old = b.dataset.renameCol;
             const inp = g.querySelector('[data-colname="' + CSS.escape(old) + '"]');
             mutate(() => renameColumn(db, t.name, old, inp.value), 'Column renamed. Note: saved queries mentioning "' + old + '" are not rewritten.');
         });
-        g.querySelectorAll('[data-del-col]').forEach(b => b.onclick = () => {
+        g.querySelectorAll('[data-del-col]').forEach((b) => b.onclick = () => {
             if (confirm('Delete column "' + b.dataset.delCol + '" and all its data?'))
                 mutate(() => deleteColumn(db, t.name, b.dataset.delCol), 'Column deleted.');
         });
-        g.querySelectorAll('[data-coltype]').forEach(sel => sel.onchange = () => {
+        g.querySelectorAll('[data-coltype]').forEach((sel) => sel.onchange = () => {
             const col = sel.dataset.coltype, newType = sel.value;
             const oldType = t.columns.find(c => c.name === col).type;
             if (newType === oldType)
@@ -3193,10 +3230,10 @@ if (typeof module !== 'undefined' && module.exports) {
                 return warnings;
             }, 'Column "' + col + '" is now ' + newType + '.');
         });
-        g.querySelectorAll('[data-colpk]').forEach(cb => cb.onchange = () => {
+        g.querySelectorAll('[data-colpk]').forEach((cb) => cb.onchange = () => {
             mutate(() => setColumnFlags(db, t.name, cb.dataset.colpk, { pk: cb.checked }));
         });
-        g.querySelectorAll('[data-colreq]').forEach(cb => cb.onchange = () => {
+        g.querySelectorAll('[data-colreq]').forEach((cb) => cb.onchange = () => {
             mutate(() => setColumnFlags(db, t.name, cb.dataset.colreq, { required: cb.checked }));
         });
     }
@@ -3301,7 +3338,7 @@ if (typeof module !== 'undefined' && module.exports) {
         updateUndoButtons();
     }
     // ---- wiring ----
-    document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; showMsg('', 'ok'); renderAll(); });
+    document.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => { view = b.dataset.view; showMsg('', 'ok'); renderAll(); });
     $('filter').oninput = renderData;
     $('btn-add-row').onclick = () => {
         const t = curTable();
@@ -3398,7 +3435,7 @@ if (typeof module !== 'undefined' && module.exports) {
             showMsg('No table to build a query from.', 'error');
             return;
         }
-        const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map(c => c.value);
+        const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map((c) => c.value);
         let sql = 'SELECT ' + (cols.length && cols.length < t.columns.length ? cols.join(', ') : '*') + '\nFROM ' + t.name;
         const condVal = $('builder-cond-val').value.trim();
         if (condVal) {

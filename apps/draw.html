@@ -319,7 +319,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -443,6 +443,7 @@ function uid() { return 's' + (nextId++); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function num(v, d) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
 function round2(v) { return Math.round(v * 100) / 100; }
+// shapes is installed by Object.defineProperty below (current page's shapes).
 const state = {
     pages: [{ id: 'p1', name: 'Page 1', shapes: [] }],
     pageIndex: 0,
@@ -1509,7 +1510,7 @@ function restoreAutosave() {
     }
 }
 /* ---------- rendering ---------- */
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const svgEl = $('canvas');
 function el(name, attrs, parent) {
     const n = document.createElementNS(SVGNS, name);
@@ -1860,7 +1861,7 @@ function svgPoint(ev) {
 let drag = null; // {kind, start, origBox, origShapes, shape, handle, moved}
 function setTool(tool) {
     state.tool = tool;
-    document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+    document.querySelectorAll('#tools button').forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
     svgEl.style.cursor = tool === 'select' ? 'default' : 'crosshair';
 }
 svgEl.addEventListener('pointerdown', (ev) => {
@@ -2316,7 +2317,7 @@ $('imageInput').addEventListener('change', (ev) => {
     reader.readAsDataURL(file);
 });
 /* ---------- toolbar / keyboard ---------- */
-document.querySelectorAll('#tools button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('#tools button').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 function act(fn) { return () => { fn(); recordHistory(); render(); }; }
 $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
@@ -2540,8 +2541,6 @@ function readZipDirectory(bytes) {
                 eocd = i;
                 break;
             }
-            if (eocd === -1)
-                eocd = i;
         }
     }
     if (eocd < 0)
@@ -2569,11 +2568,51 @@ function readZipDirectory(bytes) {
         if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 files are not supported');
+        if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+            throw new Error('Corrupt zip central directory (truncated entry)');
         entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         entries.set(entry.name, entry);
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+async function inflateCappedEntry(comp, cap) {
+    if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+        throw new Error('browser cannot capped-inflate compressed entries');
+    /* Bound every chunk delivered to this code to 64 KiB and abort
+       before retaining output past the declared size. The transform
+       slices decompressor output; retained total never exceeds cap. */
+    const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            for (let i = 0; i < chunk.length; i += 65536)
+                controller.enqueue(chunk.subarray(i, i + 65536));
+        }
+    }));
+    if (!stream.getReader)
+        throw new Error('browser cannot capped-inflate compressed entries');
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+        const res = await reader.read();
+        if (res.done)
+            break;
+        if (res.value.length > 65536 || total + res.value.length > cap) {
+            await reader.cancel();
+            throw new Error('expands beyond its declared size');
+        }
+        total += res.value.length;
+        chunks.push(res.value);
+    }
+    const data = new Uint8Array(total);
+    let pos = 0;
+    for (const ch of chunks) {
+        data.set(ch, pos);
+        pos += ch.length;
+    }
+    return data;
 }
 async function extractZipEntry(bytes, entry) {
     if (entry.flags & 1)
@@ -2595,9 +2634,7 @@ async function extractZipEntry(bytes, entry) {
     else if (entry.method === 8) {
         if (typeof DecompressionStream === 'undefined')
             throw new Error('This browser cannot inflate compressed ODG entries (no DecompressionStream)');
-        const stream = new Blob([comp]).stream()
-            .pipeThrough(new DecompressionStream('deflate-raw'));
-        data = new Uint8Array(await new Response(stream).arrayBuffer());
+        data = await inflateCappedEntry(comp, entry.uncompSize);
     }
     else {
         throw new Error('Unsupported zip compression method ' + entry.method);
@@ -2942,7 +2979,7 @@ function attr(el, name) {
     return null;
 }
 function childEls(el, name) {
-    return Array.from(el.childNodes).filter(n => n.nodeType === 1 && (name === undefined || localName(n) === name));
+    return Array.from(el.childNodes).filter((n) => n.nodeType === 1 && (name === undefined || localName(n) === name));
 }
 function elsByLocal(root, name) {
     if (root.getElementsByTagNameNS)
@@ -3324,8 +3361,8 @@ function exportSvgString() {
     // build a detached tree with the same renderer and serialise it
     const holder = document.createElementNS(SVGNS, 'svg');
     // (XMLSerializer adds xmlns for the SVG namespace itself)
-    holder.setAttribute('width', PAGE_W);
-    holder.setAttribute('height', PAGE_H);
+    holder.setAttribute('width', String(PAGE_W));
+    holder.setAttribute('height', String(PAGE_H));
     holder.setAttribute('viewBox', '0 0 ' + PAGE_W + ' ' + PAGE_H);
     arrowDefs(holder);
     // marker fill context-stroke is not portable; use a plain fill

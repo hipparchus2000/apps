@@ -504,7 +504,7 @@ input, select, textarea { border-radius: 8px; }
                     if (x.type === 'characterData')
                         trText(x.target);
                     else
-                        x.addedNodes.forEach(tr);
+                        x.addedNodes.forEach(function (n) { tr(n); });
                 });
                 applying = false;
             }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -3823,13 +3823,18 @@ function inflateRaw(bytes, maxBytes) {
     catch (err) {
         source = new Response(bytes).body;
     }
-    var stream = source.pipeThrough(new DecompressionStream('deflate-raw'));
+    if (typeof TransformStream === 'undefined') {
+        return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
+    }
+    var stream = source.pipeThrough(new DecompressionStream('deflate-raw'))
+        .pipeThrough(new TransformStream({
+        transform: function (chunk, controller) {
+            for (var i = 0; i < chunk.length; i += 65536)
+                controller.enqueue(chunk.subarray(i, i + 65536));
+        }
+    }));
     if (!stream.getReader) {
-        return new Response(stream).arrayBuffer().then(function (buf) {
-            if (buf.byteLength > maxBytes)
-                throw new Error('Zip entry expands beyond its declared size');
-            return new Uint8Array(buf);
-        });
+        return Promise.reject(new Error('This browser cannot capped-inflate compressed ODT entries'));
     }
     var reader = stream.getReader();
     var chunks = [], total = 0;
@@ -3840,11 +3845,11 @@ function inflateRaw(bytes, maxBytes) {
                 chunks.forEach(function (ch) { out.set(ch, pos); pos += ch.length; });
                 return out;
             }
-            total += res.value.length;
-            if (total > maxBytes) {
+            if (res.value.length > 65536 || total + res.value.length > maxBytes) {
                 reader.cancel();
                 throw new Error('Zip entry expands beyond its declared size');
             }
+            total += res.value.length;
             chunks.push(res.value);
             return step();
         });
@@ -3906,6 +3911,9 @@ function readZipEntries(buffer) {
         var extraLen = u16(pos + 30);
         var commentLen = u16(pos + 32);
         var localOffset = u32(pos + 42);
+        if (pos + 46 + nameLen + extraLen + commentLen > bytes.length) {
+            return Promise.reject(new Error('Corrupt ODT file (truncated zip directory entry)'));
+        }
         var name = decodeUTF8(bytes.subarray(pos + 46, pos + 46 + nameLen));
         if (flags & 1) {
             return Promise.reject(new Error('Encrypted ODT files are not supported'));
@@ -7574,10 +7582,10 @@ editor.addEventListener('beforeinput', function (e) {
         ins.setAttribute('data-date', nowIso());
         ins.textContent = e.data;
         // Merge with a directly preceding insertion.
-        var prev = range.startContainer.nodeType === 3 &&
+        var prev = (range.startContainer.nodeType === 3 &&
             range.startOffset === 0
             ? range.startContainer.previousSibling
-            : null;
+            : null);
         if (prev && prev.nodeType === 1 && prev.tagName === 'INS') {
             prev.textContent += e.data;
             range.setStartAfter(prev);
@@ -8263,7 +8271,7 @@ function openModal(id) {
     modal.classList.add('active');
     var focusable = modal.querySelectorAll('input, textarea, button:not([style*="display:none"]), select');
     setTimeout(function () {
-        var target = modal.querySelector('input') || focusable[0];
+        var target = (modal.querySelector('input') || focusable[0]);
         if (target)
             target.focus();
         if (target && target.select && target.id !== 'filenameInput')
@@ -8578,7 +8586,7 @@ function ancestorAnchor() {
     var node = sel && sel.anchorNode;
     if (!node && savedRange)
         node = savedRange.startContainer;
-    var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    var el = (node && node.nodeType === 1 ? node : node && node.parentElement);
     var a = el && el.closest ? el.closest('a') : null;
     return a && editor.contains(a) ? a : null;
 }
@@ -8741,7 +8749,7 @@ function openFind(focusReplace) {
     if (selected && selected.indexOf('\n') === -1)
         input.value = selected;
     runFind(true);
-    var target = focusReplace ? document.getElementById('replaceInput') : input;
+    var target = (focusReplace ? document.getElementById('replaceInput') : input);
     target.focus();
     target.select();
 }
@@ -8934,12 +8942,12 @@ function openPageSetup() {
     document.getElementById('pageSizeSelect').value = setup.layout.size;
     document.getElementById('pageOrientationSelect').value =
         setup.layout.orientation;
-    document.getElementById('marginTopInput').value = setup.layout.margins.top;
+    document.getElementById('marginTopInput').value = String(setup.layout.margins.top);
     document.getElementById('marginBottomInput').value =
-        setup.layout.margins.bottom;
-    document.getElementById('marginLeftInput').value = setup.layout.margins.left;
+        String(setup.layout.margins.bottom);
+    document.getElementById('marginLeftInput').value = String(setup.layout.margins.left);
     document.getElementById('marginRightInput').value =
-        setup.layout.margins.right;
+        String(setup.layout.margins.right);
     document.getElementById('headerTextInput').value = setup.header.text;
     document.getElementById('headerAlignSelect').value = setup.header.align;
     document.getElementById('footerTextInput').value = setup.footer.text;
@@ -9059,7 +9067,7 @@ document.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && editor.contains(target)) {
             var sel = window.getSelection();
             var node = sel && sel.anchorNode;
-            var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+            var el = (node && node.nodeType === 1 ? node : node && node.parentElement);
             var li = el && el.closest ? el.closest('ul.checklist > li') : null;
             if (li) {
                 e.preventDefault();
