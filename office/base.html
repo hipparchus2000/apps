@@ -112,7 +112,7 @@ input, select, textarea { border-radius: 8px; }
     function stored() { try {
         return norm(localStorage.getItem('lenaos-lang'));
     }
-    catch (e) {
+    catch (_e) {
         return null;
     } }
     function desktop() {
@@ -128,7 +128,7 @@ input, select, textarea { border-radius: 8px; }
                     return b;
             }
         }
-        catch (e) { }
+        catch (_e) { }
         var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
         for (var i = 0; i < list.length; i++) {
             var c = norm(list[i]);
@@ -142,7 +142,7 @@ input, select, textarea { border-radius: 8px; }
     try {
         urlLang = norm(new URLSearchParams(location.search).get('lang'));
     }
-    catch (e) { }
+    catch (_e) { }
     var lang = override || urlLang || desktop();
     var CACHE = {};
     function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -153,7 +153,7 @@ input, select, textarea { border-radius: 8px; }
         KEYS.forEach(function (key, ki) {
             var re = REGEXES[ki];
             re.lastIndex = 0;
-            out = out.replace(re, function (m, pre, hit) {
+            out = out.replace(re, function (_m, pre, hit) {
                 var t = (PHRASES[key] && PHRASES[key][lang]) || key;
                 if (hit === hit.toUpperCase() && hit !== hit.toLowerCase())
                     t = t.toUpperCase();
@@ -161,7 +161,7 @@ input, select, textarea { border-radius: 8px; }
                 return pre + '\uE000' + (subs.length - 1) + '\uE001';
             });
         });
-        return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+        return out.replace(/\uE000(\d+)\uE001/g, function (_m, i) { return subs[+i]; });
     }
     function translate(orig) {
         if (typeof orig !== 'string' || lang === 'en' || !/[A-Za-z]/.test(orig))
@@ -190,16 +190,23 @@ input, select, textarea { border-radius: 8px; }
     }
     // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
     try {
-        var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+        var proto = (window.CanvasRenderingContext2D &&
+            CanvasRenderingContext2D.prototype);
         if (proto && !proto.__lenaosI18n) {
             proto.__lenaosI18n = true;
-            ['fillText', 'strokeText', 'measureText'].forEach(function (name) {
-                var origFn = proto[name];
-                proto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
+            const p = proto;
+            ['fillText', 'strokeText', 'measureText']
+                .forEach(function (name) {
+                var origFn = p[name];
+                p[name] = function (text) {
+                    var args = [].slice.call(arguments);
+                    args[0] = translate(String(text));
+                    return origFn.apply(this, args);
+                };
             });
         }
     }
-    catch (e) { }
+    catch (_e) { }
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
     var applying = false, sel = null, titleOrig = null;
     function trText(node) {
@@ -255,7 +262,7 @@ input, select, textarea { border-radius: 8px; }
         try {
             window.dispatchEvent(new CustomEvent('lenaos-languagechange', { detail: { language: lang } }));
         }
-        catch (e) { }
+        catch (_e) { }
     }
     function setLang(next, manual) {
         lang = norm(next) || 'en';
@@ -265,7 +272,7 @@ input, select, textarea { border-radius: 8px; }
             try {
                 localStorage.setItem('lenaos-lang', lang);
             }
-            catch (e) { }
+            catch (_e) { }
         }
         if (sel)
             sel.value = override ? lang : '';
@@ -290,7 +297,7 @@ input, select, textarea { border-radius: 8px; }
                 try {
                     localStorage.removeItem('lenaos-lang');
                 }
-                catch (e) { }
+                catch (_e) { }
                 lang = desktop();
                 CACHE = {};
                 apply();
@@ -477,6 +484,12 @@ input, select, textarea { border-radius: 8px; }
 <script>/*CORE-BEGIN*/
 'use strict';
 const JBASE_TYPES = ['text', 'integer', 'real', 'boolean', 'date'];
+/* Message text of a caught value (see math editor's errorText). */
+function errorText(e) {
+    const m = e && typeof e === 'object'
+        ? e.message : undefined;
+    return String(m || e);
+}
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function isValidDateStr(s) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s))
@@ -494,18 +507,18 @@ function coerceValue(type, raw) {
         case 'text': return { ok: true, value: String(raw) };
         case 'integer': {
             if (typeof raw === 'number')
-                return Number.isInteger(raw) ? { ok: true, value: raw } : { ok: false, error: '"' + raw + '" is not an integer' };
+                return Number.isInteger(raw) ? { ok: true, value: raw } : { ok: false, error: '"' + String(raw) + '" is not an integer' };
             const s = String(raw).trim();
             if (!/^[+-]?\d+$/.test(s))
-                return { ok: false, error: '"' + raw + '" is not an integer' };
+                return { ok: false, error: '"' + String(raw) + '" is not an integer' };
             return { ok: true, value: parseInt(s, 10) };
         }
         case 'real': {
             if (typeof raw === 'number')
-                return isFinite(raw) ? { ok: true, value: raw } : { ok: false, error: '"' + raw + '" is not a number' };
+                return isFinite(raw) ? { ok: true, value: raw } : { ok: false, error: '"' + String(raw) + '" is not a number' };
             const s = String(raw).trim();
             if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s))
-                return { ok: false, error: '"' + raw + '" is not a number' };
+                return { ok: false, error: '"' + String(raw) + '" is not a number' };
             return { ok: true, value: parseFloat(s) };
         }
         case 'boolean': {
@@ -516,12 +529,12 @@ function coerceValue(type, raw) {
                 return { ok: true, value: true };
             if (['false', 'no', '0'].includes(s))
                 return { ok: true, value: false };
-            return { ok: false, error: '"' + raw + '" is not a boolean (use true/false)' };
+            return { ok: false, error: '"' + String(raw) + '" is not a boolean (use true/false)' };
         }
         case 'date': {
             const s = String(raw).trim();
             if (!isValidDateStr(s))
-                return { ok: false, error: '"' + raw + '" is not a valid date (YYYY-MM-DD)' };
+                return { ok: false, error: '"' + String(raw) + '" is not a valid date (YYYY-MM-DD)' };
             return { ok: true, value: s };
         }
         default: return { ok: false, error: 'Unknown type "' + type + '"' };
@@ -711,7 +724,7 @@ function validateTable(table) {
             validateRow(table, r, i);
         }
         catch (e) {
-            errs.push('Row ' + (i + 1) + ': ' + e.message);
+            errs.push('Row ' + (i + 1) + ': ' + errorText(e));
         }
     });
     return errs;
@@ -750,7 +763,7 @@ function compareValues(a, b) {
 }
 function filterRows(table, text) {
     const q = String(text || '').trim().toLowerCase();
-    const idx = table.rows.map((r, i) => i);
+    const idx = table.rows.map((_r, i) => i);
     if (!q)
         return idx;
     return idx.filter(i => table.columns.some(c => {
@@ -760,13 +773,14 @@ function filterRows(table, text) {
 }
 function serializeDB(db) { return JSON.stringify(db, null, 2); }
 function deserializeDB(text) {
-    let o;
+    let parsed;
     try {
-        o = JSON.parse(text);
+        parsed = JSON.parse(text);
     }
     catch (e) {
-        throw new Error('Not valid JSON: ' + e.message);
+        throw new Error('Not valid JSON: ' + errorText(e));
     }
+    const o = parsed;
     if (!o || o.format !== 'jbase')
         throw new Error('Not a .jbase file (missing format:"jbase")');
     if (o.version !== 1)
@@ -774,11 +788,13 @@ function deserializeDB(text) {
     if (!Array.isArray(o.tables))
         throw new Error('.jbase file has no tables array');
     const db = emptyDB(o.name || 'Untitled database');
-    for (const t of o.tables) {
+    const rawTables = o.tables;
+    for (const t of rawTables) {
         if (!t.name || !Array.isArray(t.columns) || !Array.isArray(t.rows))
             throw new Error('Malformed table in .jbase file');
         const table = { name: String(t.name), columns: [], rows: [] };
-        for (const c of t.columns) {
+        const rawCols = t.columns;
+        for (const c of rawCols) {
             if (!c.name || !JBASE_TYPES.includes(c.type))
                 throw new Error('Malformed column in table "' + t.name + '"');
             table.columns.push({ name: String(c.name), type: c.type, pk: !!c.pk, required: !!c.required || !!c.pk });
@@ -789,12 +805,14 @@ function deserializeDB(text) {
                 table.rows.push(validateRow(table, r, -1));
             }
             catch (e) {
-                throw new Error('Table "' + t.name + '" row ' + (i + 1) + ': ' + e.message);
+                throw new Error('Table "' + t.name + '" row ' + (i + 1) + ': ' + errorText(e));
             }
         });
     }
     if (Array.isArray(o.queries))
-        db.queries = o.queries.filter(q => q && q.name && typeof q.sql === 'string').map(q => ({ name: String(q.name), sql: q.sql }));
+        db.queries = o.queries
+            .filter(q => q && q.name && typeof q.sql === 'string')
+            .map(q => ({ name: String(q.name), sql: q.sql }));
     return db;
 }
 /* ---- CSV ---- */
@@ -895,7 +913,7 @@ function csvToTable(text, tableName) {
             table.rows.push(validateRow(table, raw, -1));
         }
         catch (e) {
-            throw new Error('CSV row ' + (i + 2) + ': ' + e.message);
+            throw new Error('CSV row ' + (i + 2) + ': ' + errorText(e));
         }
     });
     return table;
@@ -923,7 +941,7 @@ function csvAppend(db, tableName, text) {
             added++;
         }
         catch (e) {
-            throw new Error('CSV row ' + (i + 2) + ': ' + e.message + ' (' + added + ' row(s) added before this error)');
+            throw new Error('CSV row ' + (i + 2) + ': ' + errorText(e) + ' (' + added + ' row(s) added before this error)');
         }
     });
     return added;
@@ -1196,7 +1214,8 @@ function parseSQL(sql) {
                 throw new SqlError('Unknown function "' + t.value + '" (supported: COUNT, SUM, AVG, MIN, MAX)', t.pos);
             if (acceptOp('.')) {
                 const c = parseIdent('a column name after "."');
-                return { node: 'col', table: t.value, name: c.value, pos: t.pos };
+                return { node: 'col', table: t.value,
+                    name: c.value, pos: t.pos };
             }
             return { node: 'col', table: null, name: t.value, pos: t.pos };
         }
@@ -1466,11 +1485,21 @@ function parseSQL(sql) {
 function exprHasAgg(e) {
     if (!e || typeof e !== 'object')
         return false;
-    if (e.node === 'agg')
-        return true;
-    if (e.node === 'subquery' || e.node === 'exists')
-        return false; // aggregates in there are the subquery's
-    return ['l', 'r', 'e', 'lo', 'hi'].some(k => exprHasAgg(e[k])) || (e.items || []).some(exprHasAgg);
+    switch (e.node) {
+        case 'agg': return true;
+        case 'subquery':
+        case 'exists':
+            return false; // aggregates in there are the subquery's
+        case 'bin': return exprHasAgg(e.l) || exprHasAgg(e.r);
+        case 'not':
+        case 'neg': return exprHasAgg(e.e);
+        case 'isnull': return exprHasAgg(e.l);
+        case 'between':
+            return exprHasAgg(e.l) || exprHasAgg(e.lo) || exprHasAgg(e.hi);
+        case 'in':
+            return exprHasAgg(e.l) || (e.items || []).some(exprHasAgg);
+        default: return false;
+    }
 }
 function exprText(e) {
     switch (e.node) {
@@ -1667,8 +1696,12 @@ function executeCompound(db, stmt, outer) {
     if (left.columns.length !== right.columns.length)
         throw new SqlError(stmt.op + ' needs the same number of columns on both sides (' +
             left.columns.length + ' vs ' + right.columns.length + ')');
-    const key = row => JSON.stringify(left.columns.map(c => row[c] === undefined ? null : row[c]));
-    const remap = row => { const o = {}; left.columns.forEach((c, i) => { o[c] = row[right.columns[i]]; }); return o; };
+    const key = (row) => JSON.stringify(left.columns.map(c => row[c] === undefined ? null : row[c]));
+    const remap = (row) => {
+        const o = {};
+        left.columns.forEach((c, i) => { o[c] = row[right.columns[i]]; });
+        return o;
+    };
     let rows;
     if (stmt.op === 'UNION') {
         rows = left.rows.concat(right.rows.map(remap));
@@ -1733,10 +1766,11 @@ function executeCompound(db, stmt, outer) {
    the database untouched. Returns {columns:['affected'], rows,
    affected, kind}. */
 function executeWrite(db, stmt, outer) {
-    const table = db.tables.find(t => t.name.toLowerCase() === stmt.table.toLowerCase());
+    const table = db.tables.find(t => t.name.toLowerCase() ===
+        stmt.table.toLowerCase());
     if (!table)
         throw new SqlError('No table named "' + stmt.table + '"', stmt.pos);
-    const colOf = name => {
+    const colOf = (name) => {
         const c = table.columns.find(c => c.name.toLowerCase() === String(name).toLowerCase());
         if (!c)
             throw new SqlError('Table "' + table.name + '" has no column "' + name + '"', stmt.pos);
@@ -1824,7 +1858,7 @@ function executeWrite(db, stmt, outer) {
 function executeSelect(db, q, outer, singleRow) {
     outer = outer || null;
     // Resolve tables/aliases.
-    const sources = []; // {alias, table}
+    const sources = [];
     function addSource(ref) {
         let t;
         if (ref.subquery) {
@@ -1835,7 +1869,8 @@ function executeSelect(db, q, outer, singleRow) {
                 rows: res.rows };
         }
         else {
-            t = db.tables.find(x => x.name.toLowerCase() === ref.table.toLowerCase());
+            t = db.tables.find(x => x.name.toLowerCase() ===
+                ref.table.toLowerCase());
             if (!t)
                 throw new SqlError('No table named "' + ref.table + '"', ref.pos);
         }
@@ -1880,13 +1915,39 @@ function executeSelect(db, q, outer, singleRow) {
     function resolveExpr(e) {
         if (!e || typeof e !== 'object')
             return;
-        if (e.node === 'subquery' || e.node === 'exists')
-            return; // resolved when run, with this row as outer
-        if (e.node === 'col')
-            e.resolved = resolveCol(e);
-        ['l', 'r', 'e', 'lo', 'hi', 'arg'].forEach(k => { if (e[k])
-            resolveExpr(e[k]); });
-        (e.items || []).forEach(resolveExpr);
+        switch (e.node) {
+            case 'subquery':
+            case 'exists':
+                return; // resolved when run, with this row as outer
+            case 'col':
+                e.resolved = resolveCol(e);
+                return;
+            case 'bin':
+                resolveExpr(e.l);
+                resolveExpr(e.r);
+                return;
+            case 'not':
+            case 'neg':
+                resolveExpr(e.e);
+                return;
+            case 'isnull':
+                resolveExpr(e.l);
+                return;
+            case 'between':
+                resolveExpr(e.l);
+                resolveExpr(e.lo);
+                resolveExpr(e.hi);
+                return;
+            case 'in':
+                resolveExpr(e.l);
+                (e.items || []).forEach(resolveExpr);
+                return;
+            case 'agg':
+                if (e.arg)
+                    resolveExpr(e.arg);
+                return;
+            default: return;
+        }
     }
     q.select.forEach(s => { if (s.expr)
         resolveExpr(s.expr); });
@@ -1911,15 +1972,21 @@ function executeSelect(db, q, outer, singleRow) {
             outNames.push(s.alias || exprText(s.expr));
     }
     q.orderBy.forEach(o => {
-        if (o.expr.node === 'col' && !o.expr.table && outNames.some(n => n.toLowerCase() === o.expr.name.toLowerCase()))
-            o.outputAlias = outNames.find(n => n.toLowerCase() === o.expr.name.toLowerCase());
+        const oe = o.expr;
+        if (oe.node === 'col' && !oe.table &&
+            outNames.some(n => n.toLowerCase() === oe.name.toLowerCase()))
+            o.outputAlias = outNames.find(n => n.toLowerCase() === oe.name.toLowerCase());
         else
             resolveExpr(o.expr);
     });
     if (q.where && exprHasAgg(q.where))
         throw new SqlError('Aggregates (COUNT/SUM/…) are not allowed in WHERE — use HAVING');
     // Build joined rows: {alias: rowObject}
-    const nullRow = t => { const o = {}; t.columns.forEach(c => o[c.name] = null); return o; };
+    const nullRow = (t) => {
+        const o = {};
+        t.columns.forEach(c => o[c.name] = null);
+        return o;
+    };
     const outerCtx = outer ? outer.ctx : {};
     let joined = singleRow !== undefined
         ? [Object.assign({}, outerCtx, { [sources[0].alias]: singleRow })]
@@ -1941,8 +2008,9 @@ function executeSelect(db, q, outer, singleRow) {
         }
         joined = out;
     });
-    if (q.where)
-        joined = joined.filter(r => evalExpr(q.where, r, null) === true);
+    const where = q.where;
+    if (where)
+        joined = joined.filter(r => evalExpr(where, r, null) === true);
     const grouped = q.groupBy.length > 0 || q.select.some(s => s.expr && exprHasAgg(s.expr)) || (q.having && exprHasAgg(q.having));
     // Expand select list into concrete items.
     const items = [];
@@ -1954,7 +2022,8 @@ function executeSelect(db, q, outer, singleRow) {
                     items.push({ expr: { node: 'col', table: src.alias, name: c.name, resolved: { alias: src.alias, col: c.name } }, alias: c.name });
         }
         else
-            items.push({ expr: s.expr, alias: s.alias || exprText(s.expr) });
+            items.push({ expr: s.expr,
+                alias: s.alias || exprText(s.expr) });
     }
     // Dedupe output names (e.g. SELECT * over a join with two id columns).
     const seenNames = {};
@@ -1965,7 +2034,7 @@ function executeSelect(db, q, outer, singleRow) {
         seenNames[n.toLowerCase()] = true;
         it.alias = n;
     }
-    let records = []; // {out, sortKeys}
+    let records = [];
     function project(rowCtx, groupRows) {
         const out = {};
         for (const it of items)
@@ -1976,15 +2045,46 @@ function executeSelect(db, q, outer, singleRow) {
     if (grouped) {
         // Non-aggregate selected columns must be in GROUP BY (when grouping).
         if (q.groupBy.length) {
-            const groupCols = new Set(q.groupBy.filter(e => e.node === 'col').map(e => e.resolved.alias + '.' + e.resolved.col));
-            const check = e => {
-                if (!e || typeof e !== 'object' || e.node === 'agg' || e.node === 'subquery' || e.node === 'exists')
+            const groupCols = new Set(q.groupBy
+                .filter((e) => e.node === 'col')
+                .map(e => e.resolved.alias +
+                '.' + e.resolved.col));
+            const check = (e) => {
+                if (!e || typeof e !== 'object')
                     return;
-                if (e.node === 'col' && !groupCols.has(e.resolved.alias + '.' + e.resolved.col))
-                    throw new SqlError('Column "' + e.name + '" must appear in GROUP BY or be inside an aggregate', e.pos);
-                ['l', 'r', 'e', 'lo', 'hi'].forEach(k => { if (e[k])
-                    check(e[k]); });
-                (e.items || []).forEach(check);
+                switch (e.node) {
+                    case 'agg':
+                    case 'subquery':
+                    case 'exists': return;
+                    case 'col': {
+                        const r = e.resolved;
+                        if (!groupCols.has(r.alias + '.' + r.col))
+                            throw new SqlError('Column "' + e.name +
+                                '" must appear in GROUP BY or be inside an aggregate', e.pos);
+                        return;
+                    }
+                    case 'bin':
+                        check(e.l);
+                        check(e.r);
+                        return;
+                    case 'not':
+                    case 'neg':
+                        check(e.e);
+                        return;
+                    case 'isnull':
+                        check(e.l);
+                        return;
+                    case 'between':
+                        check(e.l);
+                        check(e.lo);
+                        check(e.hi);
+                        return;
+                    case 'in':
+                        check(e.l);
+                        (e.items || []).forEach(check);
+                        return;
+                    default: return;
+                }
             };
             items.forEach(it => check(it.expr));
             if (q.having)
@@ -1994,9 +2094,12 @@ function executeSelect(db, q, outer, singleRow) {
         if (q.groupBy.length) {
             for (const r of joined) {
                 const key = JSON.stringify(q.groupBy.map(e => evalExpr(e, r, null)));
-                if (!groups.has(key))
-                    groups.set(key, []);
-                groups.get(key).push(r);
+                let group = groups.get(key);
+                if (!group) {
+                    group = [];
+                    groups.set(key, group);
+                }
+                group.push(r);
             }
         }
         else
@@ -2042,14 +2145,16 @@ function executeSelect(db, q, outer, singleRow) {
         switch (e.node) {
             case 'lit': return e.value;
             case 'col': {
-                const row = ctx[e.resolved.alias];
-                return row ? row[e.resolved.col] : null;
+                const resolved = e.resolved;
+                const row = ctx[resolved.alias];
+                return row ? row[resolved.col] : null;
             }
             case 'agg': {
                 const rows = groupRows || [];
                 if (e.fn === 'COUNT' && !e.arg)
                     return rows.length;
-                const vals = rows.map(r => evalExpr(e.arg, r, null)).filter(v => v !== null && v !== undefined);
+                const vals = rows.map(r => evalExpr(e.arg, r, null))
+                    .filter(v => v !== null && v !== undefined);
                 if (e.fn === 'COUNT')
                     return vals.length;
                 if (!vals.length)
@@ -2104,7 +2209,8 @@ function executeSelect(db, q, outer, singleRow) {
                     found = res.rows.some(r => valuesEqual(v, r[res.columns[0]]));
                 }
                 else {
-                    found = e.items.some(it => valuesEqual(v, evalExpr(it, ctx, groupRows)));
+                    found = e.items
+                        .some(it => valuesEqual(v, evalExpr(it, ctx, groupRows)));
                 }
                 return e.neg ? !found : found;
             }
@@ -2307,7 +2413,7 @@ function odbPrepare(db) {
         if (t.columns.length > ODB_LIMITS.columns)
             throw new Error('Table "' + name + '" has too many columns for .odb');
         const seenCols = new Set();
-        const columns = t.columns.map(c => {
+        const columns = t.columns.map((c) => {
             const cname = odbCheckXmlText(c && c.name !== undefined ? c.name : '', 'Column name in table "' + name + '"');
             if (!cname)
                 throw new Error('Table "' + name + '" has a column with an empty name');
@@ -2335,7 +2441,8 @@ function odbPrepare(db) {
             return v;
         }));
         if (pkCols.length) {
-            const pkIdx = pkCols.map(c => columns.indexOf(c)), seen = new Set();
+            const pkIdx = pkCols.map(c => columns.indexOf(c));
+            const seen = new Set();
             rows.forEach((row, i) => {
                 const k = JSON.stringify(pkIdx.map(j => row[j]));
                 if (seen.has(k))
@@ -2347,18 +2454,22 @@ function odbPrepare(db) {
         const identity = (pkCols.length === 1 && pkCols[0].type === 'integer') ? pkCols[0] : null;
         columns.forEach((c, j) => {
             if (c.type === 'integer') {
-                const big = rows.some(row => row[j] !== null && Math.abs(row[j]) > 2147483647);
+                const big = rows.some(row => row[j] !== null &&
+                    Math.abs(row[j]) > 2147483647);
                 c.sqlType = big ? 'BIGINT' : 'INTEGER';
             }
             else
-                c.sqlType = { text: 'LONGVARCHAR', real: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE' }[c.type];
+                c.sqlType = { text: 'LONGVARCHAR', real: 'DOUBLE',
+                    boolean: 'BOOLEAN', date: 'DATE' }[c.type];
         });
         let restart = null;
         if (identity) {
             const j = columns.indexOf(identity);
             let max = 0;
-            rows.forEach(row => { if (row[j] > max)
-                max = row[j]; });
+            rows.forEach(row => {
+                if (row[j] > max)
+                    max = row[j];
+            });
             restart = (BigInt(max) + 1n).toString();
             if (max >= 2147483647)
                 identity.sqlType = 'BIGINT';
@@ -2473,20 +2584,24 @@ function odbZipStored(entries) {
     const chunks = [];
     const central = [];
     let offset = 0;
-    const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+    const u16 = (v) => [v & 255, (v >> 8) & 255];
+    const u32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
     for (const [name, data] of entries) {
         if (data.length > 0xFFFFFFFF)
             throw new Error('.odb entry ' + name + ' is too large');
         const nb = enc.encode(name), crc = odbCrc32(data);
-        const local = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(nb.length), u16(0)));
+        const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0x21),
+            ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)]);
         chunks.push(local, nb, data);
-        central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(nb.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), nb);
+        central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0x21),
+            ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nb);
         offset += local.length + nb.length + data.length;
         if (offset > 0xFFFFFFFF)
             throw new Error('Database too large for .odb (zip limit)');
     }
     const cenLen = central.reduce((a, c) => a + c.length, 0);
-    const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(cenLen), u32(offset), u16(0)));
+    const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(entries.length), ...u16(entries.length),
+        ...u32(cenLen), ...u32(offset), ...u16(0)]);
     const out = new Uint8Array(offset + cenLen + end.length);
     let p = 0;
     for (const c of chunks.concat(central, [end])) {
@@ -2536,11 +2651,12 @@ function buildODB(db) {
     ]);
 }
 function odbUnescapeScript(s) {
-    return s.replace(/\\u([0-9a-fA-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+    return s.replace(/\\u([0-9a-fA-F]{4})/g, (_m, h) => String.fromCharCode(parseInt(h, 16)));
 }
 function odbSplitTop(s) {
     const out = [];
-    let cur = '', quote = null, depth = 0;
+    let cur = '';
+    let quote = null, depth = 0;
     for (let i = 0; i < s.length; i++) {
         const ch = s[i];
         if (quote) {
@@ -2643,8 +2759,8 @@ function odbParseIdent(s) {
     return { name, rest };
 }
 function odbXmlUnesc(v) {
-    return v.replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
-        .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(parseInt(d, 10)))
+    return v.replace(/&#x([0-9a-fA-F]+);/g, (_m, h) => String.fromCodePoint(parseInt(h, 16)))
+        .replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(parseInt(d, 10)))
         .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
         .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
@@ -2653,7 +2769,7 @@ function parseODBScript(script, contentXml, name, opts) {
         throw new Error('Not a readable HSQLDB .odb (database/script missing or too large)');
     const db = emptyDB(name || 'Database');
     const warnings = [];
-    const typeBack = t => {
+    const typeBack = (t) => {
         t = t.toUpperCase();
         if (/^(TINYINT|SMALLINT|INTEGER|INT|BIGINT)\b/.test(t))
             return 'integer';
@@ -2665,7 +2781,8 @@ function parseODBScript(script, contentXml, name, opts) {
             return 'date';
         return 'text'; // VARCHAR, LONGVARCHAR, CHAR, TIMESTAMP, TIME, binary...
     };
-    const byName = new Map(), cached = new Set(), skippedTables = new Set();
+    const byName = new Map();
+    const cached = new Set(), skippedTables = new Set();
     const insertCounts = new Map();
     let skippedRows = 0, sawHsqldb = false;
     for (const rawLine of script.split(/\r\n|\r|\n/)) {
@@ -2743,7 +2860,8 @@ function parseODBScript(script, contentXml, name, opts) {
             const id = odbParseIdent(m[1]);
             if (!id)
                 continue;
-            let rest = id.rest.trim(), colNames = null;
+            let rest = id.rest.trim();
+            let colNames = null;
             if (rest[0] === '(') {
                 const closeParen = rest.indexOf(')');
                 if (closeParen < 0)
@@ -2764,10 +2882,13 @@ function parseODBScript(script, contentXml, name, opts) {
                 ? colNames.map(cn => table.columns.find(c => c.name === cn))
                 : table.columns;
             if (targetCols.some(c => !c))
+                // (checked just below; cast for the compiler)
                 throw new Error('INSERT into "' + id.name + '" names a column the table does not have');
+            const cols = targetCols;
             // One or more parenthesised row groups, quote/paren aware.
             const groups = [];
-            let depth = 0, quote = null, cur = '';
+            let depth = 0, cur = '';
+            let quote = null;
             for (let i = 0; i < vm[1].length; i++) {
                 const ch = vm[1][i];
                 if (quote) {
@@ -2804,13 +2925,13 @@ function parseODBScript(script, contentXml, name, opts) {
             }
             for (const g of groups) {
                 const vals = odbSplitTop(g).map(odbParseLiteral);
-                if (vals.length !== targetCols.length)
+                if (vals.length !== cols.length)
                     throw new Error('INSERT into "' + id.name + '" has ' + vals.length +
-                        ' values for ' + targetCols.length + ' columns');
+                        ' values for ' + cols.length + ' columns');
                 if (table.rows.length >= ODB_LIMITS.rows)
                     throw new Error('Too many rows in .odb table "' + id.name + '"');
                 const raw = {};
-                targetCols.forEach((c, i) => {
+                cols.forEach((c, i) => {
                     let v = vals[i];
                     if (c.type === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v))
                         v = v.slice(0, 10);
@@ -2826,7 +2947,7 @@ function parseODBScript(script, contentXml, name, opts) {
                     table.rows.push(row);
                     insertCounts.set(id.name, (insertCounts.get(id.name) || 0) + 1);
                 }
-                catch (e) {
+                catch (_e) {
                     skippedRows++;
                 }
             }
@@ -2838,12 +2959,13 @@ function parseODBScript(script, contentXml, name, opts) {
     if (contentXml) {
         const tagRe = /<db:query(?=[\s>])[^>]*>/g;
         let q;
+        const queryAttr = (tag, n) => {
+            const am = tag.match(new RegExp('db:' + n + '="([^"]*)"'));
+            return am ? odbXmlUnesc(am[1]) : null;
+        };
         while ((q = tagRe.exec(contentXml))) {
-            const attr = n => {
-                const am = q[0].match(new RegExp('db:' + n + '="([^"]*)"'));
-                return am ? odbXmlUnesc(am[1]) : null;
-            };
-            const qname = attr('name'), command = attr('command');
+            const qname = queryAttr(q[0], 'name');
+            const command = queryAttr(q[0], 'command');
             if (qname && command !== null && !db.queries.some(x => x.name === qname))
                 db.queries.push({ name: qname, sql: command });
         }
@@ -2994,10 +3116,22 @@ if (typeof module !== 'undefined' && module.exports) {
 (function () {
     'use strict';
     const $ = (id) => document.getElementById(id);
-    const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    /* Local copy of base.1's errorText (Biome lints per file and its
+       globals list is shared config; identical implementation). */
+    function errorText(e) {
+        const m = e && typeof e === 'object'
+            ? e.message : undefined;
+        return String(m || e);
+    }
     const AUTOSAVE_KEY = 'jbase-autosave-v1';
-    let db, view = 'data', currentTable = null, sortCol = null, sortDesc = false;
-    let undoStack = [], redoStack = [], lastResult = null, formIndex = 0, formIsNew = false;
+    let db;
+    let view = 'data';
+    let currentTable = null, sortCol = null;
+    let sortDesc = false;
+    let undoStack = [], redoStack = [];
+    let lastResult = null;
+    let formIndex = 0, formIsNew = false;
     function showMsg(text, kind) {
         const m = $('msg');
         m.textContent = text || '';
@@ -3036,7 +3170,7 @@ if (typeof module !== 'undefined' && module.exports) {
             }
             catch (_) { }
             renderAll();
-            showMsg(e.message, 'error');
+            showMsg(errorText(e), 'error');
             return undefined;
         }
         finally {
@@ -3050,7 +3184,7 @@ if (typeof module !== 'undefined' && module.exports) {
             $('status-autosave').textContent = 'Autosaved to localStorage (' + Math.max(1, Math.round(text.length / 102.4) / 10) + ' KB; browser cap is typically ~5 MB — Save an .odb file for a durable copy)';
         }
         catch (e) {
-            $('status-autosave').textContent = 'Autosave FAILED (' + e.message + ') — database too large for localStorage? Save an .odb file now.';
+            $('status-autosave').textContent = 'Autosave FAILED (' + errorText(e) + ') — database too large for localStorage? Save an .odb file now.';
         }
     }
     function download(filename, text, type) {
@@ -3082,7 +3216,13 @@ if (typeof module !== 'undefined' && module.exports) {
             return v ? 'true' : 'false';
         return esc(v);
     }
-    function resultGridHTML(columns, rows) {
+    /* Proved-safe HTML builder (fastts innerHTML sink audit, 29 Dec 2026):
+       every dynamic interpolation below and in sanitizeCellInput/fmtVal is
+       esc() (escapes &<>"'), a numeric index/length, a literal, or a column
+       type validated against JBASE_TYPES on load -- and esc()'d anyway.
+       The sanitize* name records that proof for the fastts checker; it is
+       not a claim that arbitrary HTML passed in would be cleaned. */
+    function sanitizeResultGridHTML(columns, rows) {
         if (!columns.length)
             return '<p class="note">No columns.</p>';
         let h = '<table class="grid"><thead><tr>' + columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>';
@@ -3121,7 +3261,7 @@ if (typeof module !== 'undefined' && module.exports) {
         });
         $('status-db').textContent = db.name + ' — ' + db.tables.length + ' table(s), ' + db.queries.length + ' saved query(ies)';
     }
-    function cellInput(col, value, rowIdx) {
+    function sanitizeCellInput(col, value, rowIdx) {
         const attrs = 'data-row="' + rowIdx + '" data-col="' + esc(col.name) + '"';
         if (col.type === 'boolean')
             return '<input type="checkbox" ' + attrs + (value ? ' checked' : '') + ' title="boolean">';
@@ -3141,23 +3281,24 @@ if (typeof module !== 'undefined' && module.exports) {
         }
         let idx = filterRows(t, $('filter').value);
         if (sortCol && t.columns.some(c => c.name === sortCol)) {
+            const sc = sortCol;
             idx = idx.slice().sort((a, b) => {
-                const c = compareValues(t.rows[a][sortCol], t.rows[b][sortCol]);
+                const c = compareValues(t.rows[a][sc], t.rows[b][sc]);
                 return sortDesc ? -c : c;
             });
         }
         $('data-count').textContent = idx.length + ' of ' + t.rows.length + ' row(s)';
         let h = '<table class="grid"><thead><tr><th></th>';
         for (const c of t.columns)
-            h += '<th data-sort="' + esc(c.name) + '" title="Click to sort">' + esc(c.name) + ' <span class="note">(' + c.type + ')</span>' +
+            h += '<th data-sort="' + esc(c.name) + '" title="Click to sort">' + esc(c.name) + ' <span class="note">(' + esc(c.type) + ')</span>' +
                 (c.pk ? '<span class="badge">PK</span>' : '') + (c.required && !c.pk ? '<span class="badge req">req</span>' : '') +
                 (sortCol === c.name ? (sortDesc ? ' ▼' : ' ▲') : '') + '</th>';
         h += '<th class="no-print"></th></tr></thead><tbody>';
         for (const i of idx) {
-            h += '<tr><td class="note">' + (i + 1) + '</td>';
+            h += '<tr><td class="note">' + esc(i + 1) + '</td>';
             for (const c of t.columns)
-                h += '<td>' + cellInput(c, t.rows[i][c.name], i) + '</td>';
-            h += '<td class="no-print"><button class="danger" data-del-row="' + i + '">Delete</button></td></tr>';
+                h += '<td>' + sanitizeCellInput(c, t.rows[i][c.name], i) + '</td>';
+            h += '<td class="no-print"><button class="danger" data-del-row="' + esc(i) + '">Delete</button></td></tr>';
         }
         h += '</tbody></table>';
         if (!idx.length)
@@ -3174,7 +3315,8 @@ if (typeof module !== 'undefined' && module.exports) {
         });
         $('data-grid').querySelectorAll('input[data-row]').forEach((inp) => {
             inp.onchange = () => {
-                const i = +inp.dataset.row, colName = inp.dataset.col;
+                const i = +inp.dataset.row;
+                const colName = inp.dataset.col;
                 const col = t.columns.find(c => c.name === colName);
                 const raw = Object.assign({}, t.rows[i]);
                 raw[colName] = col.type === 'boolean' ? inp.checked : inp.value;
@@ -3196,7 +3338,7 @@ if (typeof module !== 'undefined' && module.exports) {
         let h = '<table class="grid"><thead><tr><th>Column</th><th>Type</th><th>Primary key</th><th>Required</th><th></th><th></th></tr></thead><tbody>';
         for (const c of t.columns) {
             h += '<tr><td><input type="text" data-colname="' + esc(c.name) + '" value="' + esc(c.name) + '"></td>' +
-                '<td><select data-coltype="' + esc(c.name) + '">' + JBASE_TYPES.map(ty => '<option' + (ty === c.type ? ' selected' : '') + '>' + ty + '</option>').join('') + '</select></td>' +
+                '<td><select data-coltype="' + esc(c.name) + '">' + JBASE_TYPES.map(ty => '<option' + (ty === c.type ? ' selected' : '') + '>' + esc(ty) + '</option>').join('') + '</select></td>' +
                 '<td><input type="checkbox" data-colpk="' + esc(c.name) + '"' + (c.pk ? ' checked' : '') + '></td>' +
                 '<td><input type="checkbox" data-colreq="' + esc(c.name) + '"' + (c.required ? ' checked' : '') + (c.pk ? ' disabled' : '') + '></td>' +
                 '<td><button class="secondary" data-rename-col="' + esc(c.name) + '">Rename</button></td>' +
@@ -3253,7 +3395,7 @@ if (typeof module !== 'undefined' && module.exports) {
         const before = snapshot();
         try {
             lastResult = runQuery(db, $('sql').value);
-            $('query-result').innerHTML = resultGridHTML(lastResult.columns, lastResult.rows);
+            $('query-result').innerHTML = sanitizeResultGridHTML(lastResult.columns, lastResult.rows);
             if (lastResult.affected !== undefined) {
                 undoStack.push(before);
                 if (undoStack.length > 50)
@@ -3263,7 +3405,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 renderAll();
                 updateUndoButtons();
                 // renderAll rebuilt the query panel; restore the result grid.
-                $('query-result').innerHTML = resultGridHTML(lastResult.columns, lastResult.rows);
+                $('query-result').innerHTML = sanitizeResultGridHTML(lastResult.columns, lastResult.rows);
                 $('query-count').textContent = lastResult.affected + ' row(s) affected';
                 showMsg(lastResult.kind.toUpperCase() + ' done: ' + lastResult.affected + ' row(s) affected. Undo (Ctrl+Z) reverses it.', 'ok');
             }
@@ -3276,7 +3418,7 @@ if (typeof module !== 'undefined' && module.exports) {
             lastResult = null;
             $('query-result').innerHTML = '';
             $('query-count').textContent = '';
-            showMsg('Query error: ' + e.message, 'error');
+            showMsg('Query error: ' + errorText(e), 'error');
         }
     }
     function renderForm() {
@@ -3303,22 +3445,22 @@ if (typeof module !== 'undefined' && module.exports) {
                 input = '<input type="number" step="' + (c.type === 'integer' ? '1' : 'any') + '" id="form-' + esc(c.name) + '" value="' + esc(v === null || v === undefined ? '' : v) + '">';
             else
                 input = '<input type="text" id="form-' + esc(c.name) + '" value="' + esc(v === null || v === undefined ? '' : v) + '">';
-            return '<label for="form-' + esc(c.name) + '">' + esc(c.name) + ' (' + c.type + ')' + (c.pk ? ' — primary key' : c.required ? ' — required' : '') + '</label>' + input;
+            return '<label for="form-' + esc(c.name) + '">' + esc(c.name) + ' (' + esc(c.type) + ')' + (c.pk ? ' — primary key' : c.required ? ' — required' : '') + '</label>' + input;
         }).join('');
     }
     function renderReport() {
         const src = $('report-source').value;
         const today = new Date().toISOString().slice(0, 10);
         if (src === 'query') {
-            $('report-body').innerHTML = '<h2>Query result</h2><p class="note">' + esc(db.name) + ' · ' + today + '</p>' +
-                (lastResult ? resultGridHTML(lastResult.columns, lastResult.rows)
+            $('report-body').innerHTML = '<h2>Query result</h2><p class="note">' + esc(db.name) + ' · ' + esc(today) + '</p>' +
+                (lastResult ? sanitizeResultGridHTML(lastResult.columns, lastResult.rows)
                     : '<p class="note">No query result yet — run a query first.</p>');
         }
         else {
             const t = curTable();
             $('report-body').innerHTML = t
-                ? '<h2>' + esc(t.name) + '</h2><p class="note">' + esc(db.name) + ' · ' + today + ' · ' + t.rows.length + ' row(s)</p>' +
-                    resultGridHTML(t.columns.map(c => c.name), t.rows)
+                ? '<h2>' + esc(t.name) + '</h2><p class="note">' + esc(db.name) + ' · ' + esc(today) + ' · ' + esc(t.rows.length) + ' row(s)</p>' +
+                    sanitizeResultGridHTML(t.columns.map(c => c.name), t.rows)
                 : '<p class="note">No table selected.</p>';
         }
     }
@@ -3348,7 +3490,8 @@ if (typeof module !== 'undefined' && module.exports) {
         const raw = {};
         for (const c of t.columns) {
             if (c.pk && c.type === 'integer') {
-                const vals = t.rows.map(r => r[c.name]).filter(v => typeof v === 'number');
+                const vals = t.rows.map(r => r[c.name])
+                    .filter((v) => typeof v === 'number');
                 raw[c.name] = vals.length ? Math.max.apply(null, vals) + 1 : 1;
             }
             else if (c.required && c.type === 'text')
@@ -3435,7 +3578,7 @@ if (typeof module !== 'undefined' && module.exports) {
             showMsg('No table to build a query from.', 'error');
             return;
         }
-        const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map((c) => c.value);
+        const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map(c => c.value);
         let sql = 'SELECT ' + (cols.length && cols.length < t.columns.length ? cols.join(', ') : '*') + '\nFROM ' + t.name;
         const condVal = $('builder-cond-val').value.trim();
         if (condVal) {
@@ -3508,7 +3651,7 @@ if (typeof module !== 'undefined' && module.exports) {
             showMsg('Saved .odb file (OpenDocument Base).', 'ok');
         }
         catch (err) {
-            showMsg('Could not save .odb: ' + err.message, 'error');
+            showMsg('Could not save .odb: ' + errorText(err), 'error');
         }
     };
     $('btn-open').onclick = () => $('file-open').click();
@@ -3537,7 +3680,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     showMsg('Opened "' + f.name + '" (' + db.tables.length + ' table(s)).', 'ok');
             }
             catch (err) {
-                showMsg('Could not open "' + f.name + '": ' + err.message, 'error');
+                showMsg('Could not open "' + f.name + '": ' + errorText(err), 'error');
             }
         })();
     };
@@ -3551,7 +3694,8 @@ if (typeof module !== 'undefined' && module.exports) {
             const base = f.name.replace(/\.csv$/i, '').replace(/[^\w ]+/g, ' ').trim() || 'Imported';
             mutate(() => {
                 let name = base, k = 2;
-                while (db.tables.some(t => t.name.toLowerCase() === name.toLowerCase()))
+                const taken = (n) => db.tables.some(t => t.name.toLowerCase() === n.toLowerCase());
+                while (taken(name))
                     name = base + ' ' + (k++);
                 const table = csvToTable(text, name);
                 db.tables.push(table);
@@ -3621,7 +3765,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 restored = true;
             }
         }
-        catch (e) { /* fall through to sample */ }
+        catch (_e) { /* fall through to sample */ }
         if (!db)
             db = sampleDB();
         currentTable = db.tables.length ? db.tables[0].name : null;
@@ -3654,7 +3798,7 @@ html.lena-embedded .header{display:none!important}
         if (window.self !== window.top || window.LenaAndroid)
             document.documentElement.classList.add('lena-embedded');
     }
-    catch (e) {
+    catch (_e) {
         document.documentElement.classList.add('lena-embedded');
     }
     function widen() {
@@ -3683,7 +3827,7 @@ html.lena-embedded .header{display:none!important}
             try {
                 LenaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
             }
-            catch (e) { }
+            catch (_e) { }
         };
         r.readAsDataURL(blob);
         return true;

@@ -1,7 +1,8 @@
-// Type-error ratchet: fails if any editor's tsc error count rises above
-// office/type-baseline.json. Non-strict must stay 0 for every editor;
-// calc is gated --strict (0); other editors carry a strict-error
-// ratchet that may only fall as strict typing proceeds editor by editor.
+// Type-error gate: fails if any editor's tsc error count rises above
+// office/type-baseline.json. Warnings-as-errors (Jeff, 29 Dec 2026):
+// every editor is gated --strict at 0, and this script refuses a
+// baseline that is not strict:true / strictErrors:0 for every editor,
+// so the ratchet cannot silently reopen.
 // TypeScript is pinned: an unpinned npx fetch would make counts (and
 // emit) depend on the day the check runs.
 import {execFileSync} from 'node:child_process';
@@ -29,6 +30,10 @@ for (const [name, base] of Object.entries(baseline.editors)) {
   const n = countErrors(name, false);
   const s = countErrors(name, true);
   const okN = n <= base.errors, okS = s <= base.strictErrors;
+  if (!base.strict || base.strictErrors !== 0) {
+    console.log(name, 'baseline is not strict-gated at 0: FAIL');
+    failed = true;
+  }
   console.log(name, 'errors', n, '/', base.errors, okN ? 'ok' : 'FAIL',
     '| strict', s, '/', base.strictErrors, okS ? 'ok' : 'FAIL',
     base.strict ? '(strict-gated)' : '');

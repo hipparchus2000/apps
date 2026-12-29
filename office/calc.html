@@ -277,7 +277,7 @@ input, select, textarea { border-radius: 8px; }
     function stored() { try {
         return norm(localStorage.getItem('lenaos-lang'));
     }
-    catch (e) {
+    catch {
         return null;
     } }
     function desktop() {
@@ -293,7 +293,7 @@ input, select, textarea { border-radius: 8px; }
                     return b;
             }
         }
-        catch (e) { }
+        catch { }
         var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
         for (var i = 0; i < list.length; i++) {
             var c = norm(list[i]);
@@ -307,7 +307,7 @@ input, select, textarea { border-radius: 8px; }
     try {
         urlLang = norm(new URLSearchParams(location.search).get('lang'));
     }
-    catch (e) { }
+    catch { }
     var lang = override || urlLang || desktop();
     var CACHE = {};
     function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -318,7 +318,7 @@ input, select, textarea { border-radius: 8px; }
         KEYS.forEach(function (key, ki) {
             var re = REGEXES[ki];
             re.lastIndex = 0;
-            out = out.replace(re, function (m, pre, hit) {
+            out = out.replace(re, function (_m, pre, hit) {
                 var t = (PHRASES[key] && PHRASES[key][lang]) || key;
                 if (hit === hit.toUpperCase() && hit !== hit.toLowerCase())
                     t = t.toUpperCase();
@@ -326,7 +326,7 @@ input, select, textarea { border-radius: 8px; }
                 return pre + '\uE000' + (subs.length - 1) + '\uE001';
             });
         });
-        return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+        return out.replace(/\uE000(\d+)\uE001/g, function (_m, i) { return subs[+i]; });
     }
     function translate(orig) {
         if (typeof orig !== 'string' || lang === 'en' || !/[A-Za-z]/.test(orig))
@@ -355,16 +355,17 @@ input, select, textarea { border-radius: 8px; }
     }
     // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
     try {
-        var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+        var proto = (window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype);
         if (proto && !proto.__lenaosI18n) {
             proto.__lenaosI18n = true;
+            const canvasProto = proto;
             ['fillText', 'strokeText', 'measureText'].forEach(function (name) {
-                var origFn = proto[name];
-                proto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
+                var origFn = canvasProto[name];
+                canvasProto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
             });
         }
     }
-    catch (e) { }
+    catch { }
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
     var applying = false, sel = null, titleOrig = null;
     function trText(node) {
@@ -420,7 +421,7 @@ input, select, textarea { border-radius: 8px; }
         try {
             window.dispatchEvent(new CustomEvent('lenaos-languagechange', { detail: { language: lang } }));
         }
-        catch (e) { }
+        catch { }
     }
     function setLang(next, manual) {
         lang = norm(next) || 'en';
@@ -430,7 +431,7 @@ input, select, textarea { border-radius: 8px; }
             try {
                 localStorage.setItem('lenaos-lang', lang);
             }
-            catch (e) { }
+            catch { }
         }
         if (sel)
             sel.value = override ? lang : '';
@@ -455,7 +456,7 @@ input, select, textarea { border-radius: 8px; }
                 try {
                     localStorage.removeItem('lenaos-lang');
                 }
-                catch (e) { }
+                catch { }
                 lang = desktop();
                 CACHE = {};
                 apply();
@@ -1342,6 +1343,11 @@ clearAll();
 renderButtons();
 updateDisplay();
 updateModeIndicators();
+// Template onclick handlers: referenced here so the
+// linter sees the use the HTML template makes of them.
+window.setMode = setMode;
+window.setAngleMode = setAngleMode;
+window.toggleDisplay = toggleDisplay;
 // Register service worker for PWA functionality
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -1371,7 +1377,7 @@ html.lena-embedded .header{display:none!important}
         if (window.self !== window.top || window.LenaAndroid)
             document.documentElement.classList.add('lena-embedded');
     }
-    catch (e) {
+    catch {
         document.documentElement.classList.add('lena-embedded');
     }
     function widen() {
@@ -1400,7 +1406,7 @@ html.lena-embedded .header{display:none!important}
             try {
                 LenaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
             }
-            catch (e) { }
+            catch { }
         };
         r.readAsDataURL(blob);
         return true;

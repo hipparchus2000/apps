@@ -6,16 +6,20 @@
 // job (check-types.mjs). Config (biome.json) mirrors the repo ESLint
 // policy of 14 Dec 2026: correctness only, no formatting, deliberate
 // idioms (empty catch, == null, bitwise in zip code, var in classic
-// scripts) not flagged. Errors fail; warnings are ratcheted below.
+// scripts) not flagged. Every enabled rule is an error: warnings-as-
+// errors (Jeff, 29 Dec 2026), no warning tier remains.
 import {execFileSync} from 'node:child_process';
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const office = dirname(fileURLToPath(import.meta.url));
-// Warning ratchet 29 Dec 2026: 220 unused-variable + 41 unused-parameter
-// (mostly HTML onclick handlers and catch bindings, verified by hand),
-// 5 noLoopFunc (let/const closures, safe), 4 useArraySortCompare
-// (string keys), 1 noPrototypeBuiltins (already the safe .call form).
-const WARNING_BASELINE = 271;
+// Warnings-as-errors (Jeff, 29 Dec 2026): the ratchet reached zero
+// (271 -> 0 across the warn-a/b/c streams: unused catch bindings
+// dropped, unused parameters renamed, template onclick handlers
+// explicitly registered on window, sort comparators and parseInt
+// radix fixed), so the baseline is 0 and every Biome rule that used
+// to warn is now "error" in biome.json. Any new warning fails here
+// as an error; the baseline stays as a belt-and-braces zero.
+const WARNING_BASELINE = 0;
 let out = '';
 try {
   out = execFileSync('npx', ['-y', '@biomejs/biome@2.6.12', 'lint',

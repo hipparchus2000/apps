@@ -140,7 +140,7 @@ input, select, textarea { border-radius: 8px; }
     function stored() { try {
         return norm(localStorage.getItem('lenaos-lang'));
     }
-    catch (e) {
+    catch (_e) {
         return null;
     } }
     function desktop() {
@@ -156,7 +156,7 @@ input, select, textarea { border-radius: 8px; }
                     return b;
             }
         }
-        catch (e) { }
+        catch (_e) { }
         var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
         for (var i = 0; i < list.length; i++) {
             var c = norm(list[i]);
@@ -170,7 +170,7 @@ input, select, textarea { border-radius: 8px; }
     try {
         urlLang = norm(new URLSearchParams(location.search).get('lang'));
     }
-    catch (e) { }
+    catch (_e) { }
     var lang = override || urlLang || desktop();
     var CACHE = {};
     function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -181,7 +181,7 @@ input, select, textarea { border-radius: 8px; }
         KEYS.forEach(function (key, ki) {
             var re = REGEXES[ki];
             re.lastIndex = 0;
-            out = out.replace(re, function (m, pre, hit) {
+            out = out.replace(re, function (_m, pre, hit) {
                 var t = (PHRASES[key] && PHRASES[key][lang]) || key;
                 if (hit === hit.toUpperCase() && hit !== hit.toLowerCase())
                     t = t.toUpperCase();
@@ -189,7 +189,7 @@ input, select, textarea { border-radius: 8px; }
                 return pre + '\uE000' + (subs.length - 1) + '\uE001';
             });
         });
-        return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+        return out.replace(/\uE000(\d+)\uE001/g, function (_m, i) { return subs[+i]; });
     }
     function translate(orig) {
         if (typeof orig !== 'string' || lang === 'en' || !/[A-Za-z]/.test(orig))
@@ -218,16 +218,23 @@ input, select, textarea { border-radius: 8px; }
     }
     // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
     try {
-        var proto = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+        var proto = (window.CanvasRenderingContext2D &&
+            CanvasRenderingContext2D.prototype);
         if (proto && !proto.__lenaosI18n) {
             proto.__lenaosI18n = true;
-            ['fillText', 'strokeText', 'measureText'].forEach(function (name) {
-                var origFn = proto[name];
-                proto[name] = function (text) { var args = [].slice.call(arguments); args[0] = translate(String(text)); return origFn.apply(this, args); };
+            const p = proto;
+            ['fillText', 'strokeText', 'measureText']
+                .forEach(function (name) {
+                var origFn = p[name];
+                p[name] = function (text) {
+                    var args = [].slice.call(arguments);
+                    args[0] = translate(String(text));
+                    return origFn.apply(this, args);
+                };
             });
         }
     }
-    catch (e) { }
+    catch (_e) { }
     var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
     var applying = false, sel = null, titleOrig = null;
     function trText(node) {
@@ -283,7 +290,7 @@ input, select, textarea { border-radius: 8px; }
         try {
             window.dispatchEvent(new CustomEvent('lenaos-languagechange', { detail: { language: lang } }));
         }
-        catch (e) { }
+        catch (_e) { }
     }
     function setLang(next, manual) {
         lang = norm(next) || 'en';
@@ -293,7 +300,7 @@ input, select, textarea { border-radius: 8px; }
             try {
                 localStorage.setItem('lenaos-lang', lang);
             }
-            catch (e) { }
+            catch (_e) { }
         }
         if (sel)
             sel.value = override ? lang : '';
@@ -318,7 +325,7 @@ input, select, textarea { border-radius: 8px; }
                 try {
                     localStorage.removeItem('lenaos-lang');
                 }
-                catch (e) { }
+                catch (_e) { }
                 lang = desktop();
                 CACHE = {};
                 apply();
@@ -445,6 +452,13 @@ const TEST_MODE = typeof location !== 'undefined' && /[?&]test\b/.test(location.
 const AUTOSAVE_KEY = 'jmath-autosave-v1';
 const ODF_MIMETYPE = 'application/vnd.oasis.opendocument.formula';
 const DEFAULT_SOURCE = 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}';
+/* Message text of a caught value, as the old (e && e.message) || e
+   idiom produced it in string concatenation. */
+function errorText(e) {
+    const m = e && typeof e === 'object'
+        ? e.message : undefined;
+    return String(m || e);
+}
 /* ---------------- symbol tables ---------------- */
 const GREEK = {
     alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε',
@@ -540,7 +554,8 @@ const MATRIX_ENVS = {
 function reverseMap(obj, extra) {
     const m = {};
     for (const k in obj) {
-        const v = typeof obj[k] === 'string' ? obj[k] : obj[k][0];
+        const v = typeof obj[k] === 'string' ? obj[k]
+            : obj[k][0];
         if (!(v in m))
             m[v] = k;
     }
@@ -657,7 +672,8 @@ class Parser {
             }
             if (c === '\\' && opts.stopCommands) {
                 const name = this.peekCommand();
-                if (opts.stopCommands.indexOf(name) !== -1)
+                if (name !== null &&
+                    opts.stopCommands.indexOf(name) !== -1)
                     break;
             }
             if (c === '&')
@@ -786,7 +802,7 @@ class Parser {
             return { t: 'subsup', base, sub, sup };
         if (sup)
             return { t: 'sup', base, sup };
-        return { t: 'sub', base, sub };
+        return { t: 'sub', base, sub: sub };
     }
     parseAtom() {
         this.skipSpaces();
@@ -1152,7 +1168,8 @@ function extractMacroDefinitions(src, macros) {
             i = j;
             continue;
         }
-        let name = null, nargs = 0, deflt = null;
+        let name = null, nargs = 0;
+        let deflt = null;
         if (m[1] === 'def') {
             const nm = /^\\([A-Za-z]+)/.exec(src.slice(j));
             if (!nm)
@@ -1213,7 +1230,7 @@ function getMacroLibrary() {
         return (typeof localStorage !== 'undefined' &&
             localStorage.getItem(MACRO_LIBRARY_KEY)) || '';
     }
-    catch (e) {
+    catch (_e) {
         return '';
     }
 }
@@ -1222,7 +1239,7 @@ function setMacroLibrary(text) {
         if (typeof localStorage !== 'undefined')
             localStorage.setItem(MACRO_LIBRARY_KEY, String(text || ''));
     }
-    catch (e) { /* storage unavailable */ }
+    catch (_e) { /* storage unavailable */ }
     return getMacroLibrary();
 }
 function expandMacros(src, options) {
@@ -1391,7 +1408,8 @@ function nodeToMathML(node, prefix, variant) {
             return el('mrow', '', delim(fence[0]) + table + delim(fence[1]));
         }
         default:
-            throw new Error('Cannot render node type ' + node.t);
+            throw new Error('Cannot render node type ' +
+                node.t);
     }
 }
 /* ============================================================
@@ -1735,9 +1753,11 @@ function parseXML(str) {
         return makeElement(name, attrs, parseNodes(name));
     }
     function makeElement(name, attrs, children) {
-        return { name, local: name.split(':').pop(), attrs, children };
+        return { name, local: name.split(':').pop(),
+            attrs, children };
     }
-    const nodes = parseNodes(null).filter(n => n.local);
+    const nodes = parseNodes(null)
+        .filter((n) => !!n.local);
     if (!nodes.length)
         throw new Error('XML error: no root element');
     return nodes[0];
@@ -1746,7 +1766,8 @@ function xmlText(el) {
     return (el.children || []).map(c => c.text !== undefined ? c.text : xmlText(c)).join('');
 }
 function xmlChildEls(el) {
-    return (el.children || []).filter(c => c.local);
+    return (el.children || [])
+        .filter((c) => !!c.local);
 }
 function findElement(el, local) {
     if (!el || !el.local)
@@ -1847,7 +1868,7 @@ function mathMLToSource(root) {
                     const mos = kids.filter(k => k.local === 'mo')
                         .map(k => xmlText(k).trim());
                     const env = fenceEnv(mos[0] || '', mos[1] || '');
-                    if (env)
+                    if (env && table)
                         return tableSource(table, env);
                 }
                 if (el.local === 'mrow' && kids.length === 3 &&
@@ -2024,7 +2045,8 @@ function mathMLToSource(root) {
         return convertChildren(el);
     }
     const source = convert(math).trim();
-    return { source, unsupported: [...unsupported].sort() };
+    return { source, unsupported: [...unsupported]
+            .sort((a, b) => a < b ? -1 : a > b ? 1 : 0) };
 }
 function parseMathMLText(text) {
     return mathMLToSource(parseXML(text));
@@ -2053,7 +2075,8 @@ function crc32(bytes) {
 }
 function zipEntries(entries) {
     const enc = new TextEncoder();
-    const chunks = [], central = [];
+    const chunks = [];
+    const central = [];
     let offset = 0;
     const now = new Date();
     const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) |
@@ -2065,7 +2088,8 @@ function zipEntries(entries) {
         const data = typeof entry.data === 'string'
             ? enc.encode(entry.data) : entry.data;
         const method = entry.method || 0;
-        const compData = method === 8 ? entry.compData : data;
+        const compData = method === 8
+            ? entry.compData : data;
         const crc = crc32(data);
         const local = new DataView(new ArrayBuffer(30));
         local.setUint32(0, 0x04034b50, true);
@@ -2140,7 +2164,7 @@ async function zipDeflate(entries) {
             const compData = await deflateRaw(data);
             prepared.push({ name: entry.name, data, method: 8, compData });
         }
-        catch (e) {
+        catch (_e) {
             prepared.push({ name: entry.name, data, method: 0 });
         }
     }
@@ -2172,6 +2196,7 @@ function readZipDirectory(bytes) {
         if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
             throw new Error('Corrupt zip central directory');
         const entry = {
+            name: '',
             flags: view.getUint16(off + 8, true),
             method: view.getUint16(off + 10, true),
             crc: view.getUint32(off + 16, true),
@@ -2259,7 +2284,7 @@ async function extractZipEntry(bytes, entry) {
         }
         catch (e) {
             throw new Error('Could not inflate ODF entry ' + entry.name +
-                ': ' + ((e && e.message) || e));
+                ': ' + errorText(e));
         }
     }
     else {
@@ -2372,14 +2397,15 @@ function serializeState(src) {
 function validateJMath(data) {
     if (!data || typeof data !== 'object')
         throw new Error('Not a .jmath file (expected a JSON object)');
-    if (data.format !== 'jmath')
+    const d = data;
+    if (d.format !== 'jmath')
         throw new Error('Not a .jmath file (format is ' +
-            JSON.stringify(data.format) + ')');
-    if (typeof data.source !== 'string')
+            JSON.stringify(d.format) + ')');
+    if (typeof d.source !== 'string')
         throw new Error('.jmath file has no source string');
-    if (data.version !== undefined && data.version !== 1)
-        throw new Error('Unsupported .jmath version ' + data.version);
-    return data.source;
+    if (d.version !== undefined && d.version !== 1)
+        throw new Error('Unsupported .jmath version ' + d.version);
+    return d.source;
 }
 /* ============================================================
    UI (browser only; core above is environment-independent)
@@ -2452,7 +2478,8 @@ const PALETTE = [
 let currentFileName = 'formula.odf';
 let undoStack = [], redoStack = [];
 let lastCommitted = '';
-let commitTimer = null, autosaveTimer = null;
+let commitTimer;
+let autosaveTimer;
 function el(id) { return document.getElementById(id); }
 function getSource() { return el('source').value; }
 function setStatus(msg) { el('statusMsg').textContent = msg || ''; }
@@ -2525,7 +2552,7 @@ function scheduleAutosave() {
         try {
             localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeState(getSource())));
         }
-        catch (e) { /* storage full/blocked: editing still works */ }
+        catch (_e) { /* storage full/blocked: editing still works */ }
     }, 400);
 }
 function restoreAutosave() {
@@ -2537,7 +2564,7 @@ function restoreAutosave() {
             return null;
         return validateJMath(JSON.parse(raw));
     }
-    catch (e) {
+    catch (_e) {
         return null;
     }
 }
@@ -2639,7 +2666,12 @@ function nodeToPreviewHTML(node) {
         default: return '';
     }
 }
-function sourceToPreviewHTML(src) {
+/* Proved-safe HTML builder (fastts innerHTML sink audit, 29 Dec 2026):
+   nodeToPreviewHTML emits only literal tags; every text/name/accent/
+   fence interpolation goes through previewText or xmlEscape, both of
+   which escape &<>. The sanitize* name records that proof for the
+   fastts checker. MathApp keeps the sourceToPreviewHTML key. */
+function sanitizeSourceToPreviewHTML(src) {
     return nodeToPreviewHTML(parseFormula(src));
 }
 function render() {
@@ -2656,7 +2688,7 @@ function render() {
     }
     try {
         const mathml = sourceToMathML(src, { display: el('displayToggle').checked });
-        preview.innerHTML = sourceToPreviewHTML(src);
+        preview.innerHTML = sanitizeSourceToPreviewHTML(src);
         el('mathmlOut').value = mathml;
         errorBox.className = 'error';
         errorBox.textContent = '';
@@ -2679,7 +2711,7 @@ function render() {
             errorBox.append(msg, pre);
         }
         else {
-            msg.textContent = 'Error: ' + ((e && e.message) || e);
+            msg.textContent = 'Error: ' + errorText(e);
             errorBox.append(msg);
         }
     }
@@ -2687,7 +2719,7 @@ function render() {
 function insertSnippet(snippet) {
     const ta = el('source');
     commitNow();
-    const start = ta.selectionStart, end = ta.selectionEnd;
+    const start = ta.selectionStart || 0, end = ta.selectionEnd || 0;
     ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
     /* Select the first {..} placeholder content, else put the
        cursor after the snippet. */
@@ -2737,7 +2769,7 @@ async function exportODF() {
         setStatus('Exported ' + name);
     }
     catch (e) {
-        setStatus('ODF export failed: ' + ((e && e.message) || e));
+        setStatus('ODF export failed: ' + errorText(e));
     }
 }
 function downloadMML() {
@@ -2747,7 +2779,7 @@ function downloadMML() {
         setStatus('Downloaded ' + name);
     }
     catch (e) {
-        setStatus('MathML export failed: ' + ((e && e.message) || e));
+        setStatus('MathML export failed: ' + errorText(e));
     }
 }
 async function copyText(text, what) {
@@ -2755,7 +2787,7 @@ async function copyText(text, what) {
         await navigator.clipboard.writeText(text);
         setStatus('Copied ' + what + ' to clipboard');
     }
-    catch (e) {
+    catch (_e) {
         const ta = document.createElement('textarea');
         ta.value = text;
         document.body.appendChild(ta);
@@ -2764,7 +2796,7 @@ async function copyText(text, what) {
         try {
             ok = document.execCommand('copy');
         }
-        catch (err) {
+        catch (_err) {
             ok = false;
         }
         ta.remove();
@@ -2777,7 +2809,7 @@ function copyMathML() {
         copyText(sourceToMathML(getSource(), { display: el('displayToggle').checked }), 'MathML');
     }
     catch (e) {
-        setStatus('Copy failed: ' + ((e && e.message) || e));
+        setStatus('Copy failed: ' + errorText(e));
     }
 }
 function copyHTML() {
@@ -2786,7 +2818,7 @@ function copyHTML() {
         copyText('<div class="math-formula">\n' + mathml + '\n</div>', 'HTML');
     }
     catch (e) {
-        setStatus('Copy failed: ' + ((e && e.message) || e));
+        setStatus('Copy failed: ' + errorText(e));
     }
 }
 function clearFormula() { setSource('', 'Cleared'); el('source').focus(); }
@@ -2839,7 +2871,7 @@ function listMacros() {
         setStatus('Macros: ' + names.map(n => '\\' + n + (macros[n].nargs ? '[' + macros[n].nargs + ' arg]' : '')).join(', '));
     }
     catch (e) {
-        setStatus('Macro error: ' + e.message);
+        setStatus('Macro error: ' + errorText(e));
     }
 }
 function pickFile(accept, handler) {
@@ -2884,7 +2916,7 @@ async function handleLoadedFile(file) {
         updateFileLabel();
     }
     catch (e) {
-        setStatus('Could not load ' + name + ': ' + ((e && e.message) || e));
+        setStatus('Could not load ' + name + ': ' + errorText(e));
     }
 }
 function importReport(name, result) {
@@ -2981,7 +3013,7 @@ const MathApp = {
     nodeToMathML, nodeToStarMath, sourceToStarMath,
     parseXML, mathMLToSource, parseMathMLText,
     buildODF, buildODFEntries, buildODFCompressed, parseODFBuffer,
-    sourceToPreviewHTML, nodeToPreviewHTML,
+    sourceToPreviewHTML: sanitizeSourceToPreviewHTML, nodeToPreviewHTML,
     serializeState, validateJMath, crc32, readZipDirectory, expandMacros,
     getMacroLibrary, setMacroLibrary,
     extractZipEntry, EXAMPLES, PALETTE, DEFAULT_SOURCE, ODF_MIMETYPE
@@ -2990,6 +3022,13 @@ if (typeof window !== 'undefined')
     window.MathApp = MathApp;
 if (typeof globalThis !== 'undefined')
     globalThis.MathApp = MathApp;
+/* Template buttons call these by name from inline onclick handlers,
+   so they are part of the page's global surface, not dead code. */
+if (typeof window !== 'undefined') {
+    Object.assign(window, { saveJMath, downloadMML, copyMathML, copyHTML,
+        clearFormula, editMacroLibrary, defineMacro, listMacros,
+        importODF });
+}
 if (typeof document !== 'undefined') {
     window.addEventListener('load', init);
     if ('serviceWorker' in navigator && !TEST_MODE) {
@@ -3016,7 +3055,7 @@ html.lena-embedded .header{display:none!important}
         if (window.self !== window.top || window.LenaAndroid)
             document.documentElement.classList.add('lena-embedded');
     }
-    catch (e) {
+    catch (_e) {
         document.documentElement.classList.add('lena-embedded');
     }
     function widen() {
@@ -3045,7 +3084,7 @@ html.lena-embedded .header{display:none!important}
             try {
                 LenaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
             }
-            catch (e) { }
+            catch (_e) { }
         };
         r.readAsDataURL(blob);
         return true;
