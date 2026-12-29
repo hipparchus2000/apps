@@ -7,7 +7,7 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function isValidDateStr(s){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s+'T00:00:00Z');
-  return !isNaN(d) && d.toISOString().slice(0,10) === s;
+  return !isNaN(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
 // Coerce a raw value (usually a string from the UI/CSV, or an already-typed
 // value) to a column type. Returns {ok, value} or {ok:false, error}.
@@ -338,7 +338,8 @@ function tableToJSON(table){
 
 /* ---- SQL subset: tokenizer, parser, executor (no eval) ---- */
 class SqlError extends Error {
-  constructor(msg, pos){ super(pos!==undefined ? msg+' (at character '+(pos+1)+')' : msg); this.pos = pos; }
+  pos: any;
+  constructor(msg, pos?){ super(pos!==undefined ? msg+' (at character '+(pos+1)+')' : msg); this.pos = pos; }
 }
 const SQL_KEYWORDS = new Set(['SELECT','FROM','WHERE','JOIN','LEFT','INNER','ON','GROUP','BY','HAVING','ORDER','ASC','DESC','LIMIT','OFFSET','AS','AND','OR','NOT','LIKE','IN','IS','NULL','BETWEEN','DISTINCT','TRUE','FALSE','INSERT','INTO','VALUES','UPDATE','SET','DELETE','UNION','ALL','INTERSECT','EXCEPT','EXISTS']);
 const SQL_AGGS = new Set(['COUNT','SUM','AVG','MIN','MAX']);
@@ -1018,7 +1019,7 @@ function executeWrite(db, stmt, outer){
   }
   return {columns:['affected'], rows:[{affected}], affected, kind:stmt.kind};
 }
-function executeSelect(db, q, outer, singleRow){
+function executeSelect(db, q, outer, singleRow?){
   outer = outer || null;
   // Resolve tables/aliases.
   const sources = []; // {alias, table}
@@ -1320,7 +1321,7 @@ function odbXmlEsc(v){
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/\t/g,'&#9;').replace(/\n/g,'&#10;').replace(/\r/g,'&#13;');
 }
-function odbCheckXmlText(v, what, allowWs){
+function odbCheckXmlText(v, what, allowWs?){
   const s = String(v);
   for(let i=0;i<s.length;i++){
     const c = s.charCodeAt(i);
@@ -1692,7 +1693,7 @@ function odbXmlUnesc(v){
 function parseODBScript(script, contentXml, name, opts){
   if(typeof script!=='string' || script.length>ODB_LIMITS.script)
     throw new Error('Not a readable HSQLDB .odb (database/script missing or too large)');
-  const db = emptyDB(name||'Database');
+  const db: { queries?: any; tables?: any; warnings?: any[] } = emptyDB(name||'Database');
   const warnings = [];
   const typeBack = t=>{
     t = t.toUpperCase();
@@ -1852,7 +1853,40 @@ function parseODBScript(script, contentXml, name, opts){
   if(warnings.length) db.warnings = warnings;
   return db;
 }
-async function parseODBBytes(bytes, name){
+async function inflateCappedODBEntry(comp: Uint8Array, cap: number) {
+  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+    throw new Error('browser cannot capped-inflate compressed entries');
+  /* Bound every chunk delivered to this code to 64 KiB and abort
+     before retaining output past the declared size. The transform
+     slices decompressor output; retained total never exceeds cap. */
+  const stream = new Blob([comp as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        for (let i = 0; i < chunk.length; i += 65536)
+          controller.enqueue(chunk.subarray(i, i + 65536));
+      }
+    }));
+  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    if (res.value.length > 65536 || total + res.value.length > cap) {
+      await reader.cancel();
+      throw new Error('expands beyond its declared size');
+    }
+    total += res.value.length;
+    chunks.push(res.value);
+  }
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+  return data;
+}
+async function parseODBBytes(bytes: Uint8Array, name: string){
   if(!ArrayBuffer.isView(bytes) || bytes.length<22)
     throw new Error('Not an .odb file (too small to be a zip archive)');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -1901,8 +1935,7 @@ async function parseODBBytes(bytes, name){
     let out;
     if(e.method===0) out = dec.decode(data);
     else if(e.method===8 && typeof DecompressionStream!=='undefined'){
-      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      out = await new Response(stream).text();
+      out = dec.decode(await inflateCappedODBEntry(data, Math.min(e.usize, ODB_LIMITS.script)));
     } else throw new Error('Cannot inflate .odb entry '+fname+' (method '+e.method+')');
     if(out.length>ODB_LIMITS.script)
       throw new Error('.odb entry '+fname+' decompresses too large');

@@ -6,17 +6,15 @@
         let secondFunction = false;
         let currentMode = 'scientific'; // scientific, programmer
         let numberBase = 10; // 10, 16, 2
-        let pendingOperation = null;
-        let pendingValue = null;
+        let pendingOperation: string | null = null;
+        let pendingValue: number | null = null;
         let waitingForOperand = false;
-        let statisticalData = [];
+        let statisticalData: number[] = [];
         let parenthesesLevel = 0;
-        let operationStack = [];
-        let valueStack = [];
-        let lastResult = null;
+        let lastResult: number | null = null;
         let isLCD = false;
         let displayMode = 'normal'; // normal, sci, eng
-        let fixedDecimals = null; // null = auto, or number of decimals
+        let fixedDecimals: number | null = null; // null = auto, or number of decimals
         let enteringExponent = false; // true when entering exponent after EE
 
         const scientificButtons = [
@@ -112,7 +110,7 @@
             {text: '+', class: 'btn-operator', action: 'add', secondary: ''}
         ];
 
-        function setMode(mode) {
+        function setMode(mode: string) {
             currentMode = mode;
             document.querySelectorAll('.mode-btn').forEach(btn => {
                 if (btn.textContent.includes(mode.toUpperCase())) {
@@ -134,9 +132,9 @@
 
         function toggleDisplay() {
             isLCD = !isLCD;
-            const displayEl = document.getElementById('display');
-            const secondaryEl = document.getElementById('secondary-display');
-            const calculatorEl = document.querySelector('.calculator');
+            const displayEl = document.getElementById('display') as LenaControl;
+            const secondaryEl = document.getElementById('secondary-display') as LenaControl;
+            const calculatorEl = document.querySelector('.calculator') as LenaControl;
             if (isLCD) {
                 displayEl.classList.add('lcd');
                 secondaryEl.classList.add('lcd');
@@ -149,17 +147,17 @@
         }
 
         function updateModeIndicators() {
-            document.getElementById('ind-deg').classList.toggle('active', angleMode === 'deg');
-            document.getElementById('ind-rad').classList.toggle('active', angleMode === 'rad');
-            document.getElementById('ind-grad').classList.toggle('active', angleMode === 'grad');
-            document.getElementById('ind-hex').classList.toggle('active', numberBase === 16);
-            document.getElementById('ind-bin').classList.toggle('active', numberBase === 2);
-            document.getElementById('ind-2nd').classList.toggle('active', secondFunction);
+            (document.getElementById('ind-deg') as LenaControl).classList.toggle('active', angleMode === 'deg');
+            (document.getElementById('ind-rad') as LenaControl).classList.toggle('active', angleMode === 'rad');
+            (document.getElementById('ind-grad') as LenaControl).classList.toggle('active', angleMode === 'grad');
+            (document.getElementById('ind-hex') as LenaControl).classList.toggle('active', numberBase === 16);
+            (document.getElementById('ind-bin') as LenaControl).classList.toggle('active', numberBase === 2);
+            (document.getElementById('ind-2nd') as LenaControl).classList.toggle('active', secondFunction);
         }
 
         function renderButtons() {
             const buttons = currentMode === 'scientific' ? scientificButtons : programmerButtons;
-            const grid = document.getElementById('button-grid');
+            const grid = document.getElementById('button-grid') as LenaControl;
             grid.innerHTML = '';
 
             buttons.forEach(btn => {
@@ -185,8 +183,8 @@
                 }
 
                 // Disable digits >= base in programmer mode
-                if (currentMode === 'programmer' && !isNaN(btn.action)) {
-                    const digit = parseInt(btn.action);
+                if (currentMode === 'programmer' && !isNaN(Number(btn.action))) {
+                    const digit = parseInt(btn.action, 10);
                     if (digit >= numberBase) {
                         button.disabled = true;
                         button.style.opacity = '0.3';
@@ -198,8 +196,8 @@
         }
 
         function updateDisplay() {
-            const displayEl = document.getElementById('display');
-            const secondaryEl = document.getElementById('secondary-display');
+            const displayEl = document.getElementById('display') as LenaControl;
+            const secondaryEl = document.getElementById('secondary-display') as LenaControl;
 
             if (currentMode === 'programmer' && numberBase !== 10) {
                 const num = parseFloat(display);
@@ -224,7 +222,7 @@
             }
         }
 
-        function handleButton(action) {
+        function handleButton(action: string) {
             if (action === 'toggle2nd') {
                 secondFunction = !secondFunction;
                 updateModeIndicators();
@@ -232,7 +230,7 @@
             }
 
             // Handle number and hex digit input
-            if (!isNaN(action) || 'ABCDEF'.includes(action)) {
+            if (!isNaN(Number(action)) || 'ABCDEF'.includes(action)) {
                 inputDigit(action);
                 secondFunction = false;
                 updateModeIndicators();
@@ -388,7 +386,7 @@
 
         // String(digit), not digit.toString(): digit is already a string,
         // and LenaOS's browser gives strings a non-callable toString.
-        function inputDigit(digit) {
+        function inputDigit(digit: string) {
             if (display === 'Error') { display = '0'; waitingForOperand = false; }
             if (waitingForOperand && !enteringExponent) {
                 display = String(digit);
@@ -430,8 +428,6 @@
             pendingOperation = null;
             pendingValue = null;
             waitingForOperand = false;
-            operationStack = [];
-            valueStack = [];
             parenthesesLevel = 0;
             statisticalData = [];
             displayMode = 'normal';
@@ -451,7 +447,7 @@
             return value;
         }
 
-        function handleOperator(op) {
+        function handleOperator(op: string) {
             parseDisplayValue(); // resets exponent-entry mode
 
             if (pendingOperation && !waitingForOperand) {
@@ -467,7 +463,7 @@
             const inputValue = parseDisplayValue();
 
             if (pendingOperation && pendingValue !== null) {
-                let result;
+                let result!: number;
                 switch(pendingOperation) {
                     case 'add':
                         result = pendingValue + inputValue;
@@ -482,19 +478,19 @@
                         result = pendingValue / inputValue;
                         break;
                     case 'and':
-                        result = pendingValue & inputValue;
+                        result = pendingValue! & inputValue;
                         break;
                     case 'or':
-                        result = pendingValue | inputValue;
+                        result = pendingValue! | inputValue;
                         break;
                     case 'xor':
-                        result = pendingValue ^ inputValue;
+                        result = pendingValue! ^ inputValue;
                         break;
                     case 'lshift':
-                        result = pendingValue << inputValue;
+                        result = pendingValue! << inputValue;
                         break;
                     case 'rshift':
-                        result = pendingValue >> inputValue;
+                        result = pendingValue! >> inputValue;
                         break;
                     case 'mod':
                         result = pendingValue % inputValue;
@@ -515,7 +511,7 @@
             }
         }
 
-        function handleTrig(func) {
+        function handleTrig(func: string) {
             let value = parseFloat(display);
 
             // Convert angle to radians if needed
@@ -527,7 +523,7 @@
                 }
             }
 
-            let result;
+            let result!: number;
             switch(func) {
                 case 'sin':
                     result = Math.sin(value);
@@ -562,9 +558,9 @@
             waitingForOperand = true;
         }
 
-        function handleFunction(func) {
+        function handleFunction(func: string) {
             const value = parseDisplayValue();
-            let result;
+            let result!: number;
 
             switch(func) {
                 case 'ln':
@@ -603,7 +599,7 @@
             waitingForOperand = true;
         }
 
-        function handleBinaryFunction(func) {
+        function handleBinaryFunction(func: string) {
             parseDisplayValue(); // resets exponent-entry mode
 
             if (pendingOperation && !waitingForOperand) {
@@ -615,7 +611,7 @@
             waitingForOperand = true;
         }
 
-        function handleBitwiseOperator(op) {
+        function handleBitwiseOperator(op: string) {
             const value = parseDisplayValue();
 
             if (op === 'not') {
@@ -627,23 +623,23 @@
 
             if (pendingOperation && !waitingForOperand) {
                 const inputValue = parseDisplayValue();
-                let result;
+                let result!: number;
 
                 switch(pendingOperation) {
                     case 'and':
-                        result = pendingValue & inputValue;
+                        result = pendingValue! & inputValue;
                         break;
                     case 'or':
-                        result = pendingValue | inputValue;
+                        result = pendingValue! | inputValue;
                         break;
                     case 'xor':
-                        result = pendingValue ^ inputValue;
+                        result = pendingValue! ^ inputValue;
                         break;
                     case 'lshift':
-                        result = pendingValue << inputValue;
+                        result = pendingValue! << inputValue;
                         break;
                     case 'rshift':
-                        result = pendingValue >> inputValue;
+                        result = pendingValue! >> inputValue;
                         break;
                 }
 
@@ -658,7 +654,7 @@
             }
         }
 
-        function handleParenthesis(paren) {
+        function handleParenthesis(paren: string) {
             // Simplified parenthesis handling
             if (paren === '(') {
                 parenthesesLevel++;
@@ -677,8 +673,8 @@
             waitingForOperand = true;
         }
 
-        function selectMemoryRegister(register) {
-            const index = parseInt(register.charAt(1));
+        function selectMemoryRegister(register: string) {
+            const index = parseInt(register.charAt(1), 10);
             if (secondFunction) {
                 currentMemoryIndex = index + 4;
             } else {
@@ -707,7 +703,7 @@
             waitingForOperand = true;
         }
 
-        function factorial(n) {
+        function factorial(n: number) {
             if (n < 0) return NaN;
             if (n === 0 || n === 1) return 1;
             let result = 1;
@@ -736,7 +732,7 @@
 
         function handleFIX() {
             // Get current display value as decimal places
-            const decimals = parseInt(display);
+            const decimals = parseInt(display, 10);
             if (!isNaN(decimals) && decimals >= 0 && decimals <= 9) {
                 fixedDecimals = decimals;
                 displayMode = 'fixed';
@@ -744,7 +740,7 @@
             }
         }
 
-        function formatResult(value) {
+        function formatResult(value: number) {
             if (isNaN(value) || !isFinite(value)) {
                 return 'Error';
             }
@@ -769,7 +765,7 @@
             return rounded.toString();
         }
 
-        function formatEngineering(value) {
+        function formatEngineering(value: number) {
             if (value === 0) return '0';
 
             const exponent = Math.floor(Math.log10(Math.abs(value)));

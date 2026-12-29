@@ -15,10 +15,14 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 let nextId = 1;
 function uid() { return 's' + (nextId++); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function num(v, d) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
+function num(v, d?) { const n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
 function round2(v) { return Math.round(v * 100) / 100; }
 
-const state = {
+// shapes is installed by Object.defineProperty below (current page's shapes).
+const state: { pages: { id: string; name: string; shapes: any[] }[]; pageIndex: number;
+  glueHighlight: any; selection: string[]; tool: string; zoom: number; fileName: string;
+  defaults: { fill: string; stroke: string; strokeWidth: number; opacity: number; fontSize: number };
+  snap: { enabled: boolean; grid: number; threshold: number }; guides: any[]; shapes?: any[] } = {
   pages: [{ id: 'p1', name: 'Page 1', shapes: [] }],
   pageIndex: 0,
   glueHighlight: null,   // {shapeId, glue, x, y} while connecting
@@ -68,7 +72,7 @@ function makeShape(type, props) {
   if ((type === 'image' || type === 'chart') && (!props || props.fill === undefined)) s.fill = 'none';
   return s;
 }
-function shapeById(id, shapes) {
+function shapeById(id, shapes?) {
   // NB: also called via .map(shapeById), where arg 2 is the index
   const list = Array.isArray(shapes) ? shapes : state.shapes;
   for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -78,7 +82,7 @@ function selectedShapes() { return state.selection.map(shapeById).filter(Boolean
 
 /* ---------- geometry ---------- */
 function centre(s) { return { x: s.x + s.w / 2, y: s.y + s.h / 2 }; }
-function lineEndpoints(s, shapes) {
+function lineEndpoints(s, shapes?) {
   if (s.type === 'connector') return connectorEndpoints(s, shapes);
   return {
     p1: { x: s.flipX ? s.x + s.w : s.x,     y: s.flipY ? s.y + s.h : s.y },
@@ -126,7 +130,7 @@ function gluePoint(s, glue) {
 }
 /* Nearest glue point to p within threshold px (topmost shape
    first), or null. excludeId skips the connector being drawn. */
-function findGlueSnap(p, excludeId, threshold) {
+function findGlueSnap(p, excludeId, threshold?) {
   const th = threshold === undefined ? 16 : threshold;
   let best = null, bestDist = th;
   for (let i = state.shapes.length - 1; i >= 0; i--) {
@@ -144,7 +148,7 @@ function findGlueSnap(p, excludeId, threshold) {
   }
   return best;
 }
-function connectorEndpoints(s, shapes) {
+function connectorEndpoints(s, shapes?) {
   const a = s.fromId ? shapeById(s.fromId, shapes) : null;
   const b = s.toId ? shapeById(s.toId, shapes) : null;
   const aC = a ? centre(a) : (s.fromPoint || { x: s.x, y: s.y });
@@ -156,7 +160,7 @@ function connectorEndpoints(s, shapes) {
     p2: gb ? { x: gb.x, y: gb.y } : (b ? edgePoint(b, aC) : bC)
   };
 }
-function syncConnector(s, shapes) {
+function syncConnector(s, shapes?) {
   if (s.type !== 'connector') return;
   const e = connectorEndpoints(s, shapes);
   s.x = Math.min(e.p1.x, e.p2.x); s.y = Math.min(e.p1.y, e.p2.y);
@@ -187,7 +191,7 @@ function presetPoints(s) {
   function poly(list) {
     return list.map(function (q) { return P(q[0], q[1]).join(','); }).join(' ');
   }
-  function regular(n, rot) {
+  function regular(n, rot?) {
     const out = [];
     for (let i = 0; i < n; i++) {
       const a = (rot === undefined ? -Math.PI / 2 : rot) + i * 2 * Math.PI / n;
@@ -309,7 +313,7 @@ function formatChartData(data) {
     return d.label + ', ' + d.value;
   }).join('\n');
 }
-function insertChart(chartType, data, props) {
+function insertChart(chartType, data, props?) {
   const s = addShape('chart', Object.assign({
     chartType: CHART_TYPES.indexOf(chartType) !== -1 ? chartType : 'bar',
     chartData: cleanChartData(data), chartTitle: 'Chart',
@@ -521,7 +525,7 @@ function freehandProps(points) {
 /* Douglas-Peucker simplification: drop points within
    `tolerance` px of the line between their neighbours, so a
    shaky hand-drawn stroke becomes a clean path. */
-function simplifyPoints(points, tolerance) {
+function simplifyPoints(points, tolerance?) {
   if (points.length < 3) return points.slice();
   const tol = tolerance === undefined ? 1.5 : tolerance;
   const keep = new Array(points.length).fill(false);
@@ -541,11 +545,11 @@ function simplifyPoints(points, tolerance) {
   }
   return points.filter((_, i) => keep[i]);
 }
-function makeFreehandShape(points, options) {
+function makeFreehandShape(points, options?) {
   options = options || {};
   const simplified = options.simplify === false
     ? points : simplifyPoints(points, options.tolerance);
-  const props = freehandProps(simplified);
+  const props: { closed?: boolean; d?: string } = freehandProps(simplified);
   if (options.close && simplified.length > 2) {
     props.d += ' Z';
     props.closed = true;
@@ -596,7 +600,7 @@ function addShape(type, props) {
   syncConnector(s);
   return s;
 }
-function expandGroup(ids) {
+function expandGroup(ids: string[]): string[] {
   const out = new Set(ids);
   for (const id of ids) {
     const s = shapeById(id);
@@ -738,7 +742,7 @@ function duplicateShapes(ids) {
 }
 /* ---------- pages ---------- */
 let nextPageId = 2;
-function addPage(name) {
+function addPage(name?) {
   const pg = { id: 'p' + (nextPageId++),
     name: String(name || 'Page ' + (state.pages.length + 1)), shapes: [] };
   state.pages.splice(state.pageIndex + 1, 0, pg);
@@ -746,7 +750,7 @@ function addPage(name) {
   state.selection = [];
   return pg;
 }
-function duplicatePage(index) {
+function duplicatePage(index?) {
   const src = state.pages[index === undefined ? state.pageIndex : index];
   if (!src) return null;
   const pg = { id: 'p' + (nextPageId++), name: src.name + ' copy',
@@ -757,7 +761,7 @@ function duplicatePage(index) {
   syncAllConnectors();
   return pg;
 }
-function deletePage(index) {
+function deletePage(index?) {
   if (state.pages.length <= 1) return false;
   const i = index === undefined ? state.pageIndex : index;
   if (i < 0 || i >= state.pages.length) return false;
@@ -944,7 +948,7 @@ function restoreAutosave() {
   } catch (e) { return false; }
 }
 /* ---------- rendering ---------- */
-const $ = id => document.getElementById(id);
+const $ = (id: string): LenaControl => document.getElementById(id) as LenaControl;
 const svgEl = $('canvas');
 function el(name, attrs, parent) {
   const n = document.createElementNS(SVGNS, name);
@@ -1210,7 +1214,7 @@ function renderPageTabs() {
       if (window.confirm('Delete page "' + currentPage().name + '"?')) {
         deletePage(); recordHistory(); render();
       }
-    }]].forEach(function (pair) {
+    }]].forEach(function (pair: [string, () => void]) {
     const b = document.createElement('button');
     b.textContent = pair[0];
     b.addEventListener('click', pair[1]);
@@ -1244,7 +1248,7 @@ function svgPoint(ev) {
 let drag = null; // {kind, start, origBox, origShapes, shape, handle, moved}
 function setTool(tool) {
   state.tool = tool;
-  document.querySelectorAll('#tools button').forEach(b =>
+  document.querySelectorAll('#tools button').forEach((b: LenaControl) =>
     b.classList.toggle('active', b.dataset.tool === tool));
   svgEl.style.cursor = tool === 'select' ? 'default' : 'crosshair';
 }
@@ -1254,7 +1258,7 @@ svgEl.addEventListener('pointerdown', (ev) => {
   const p = svgPoint(ev);
   svgEl.setPointerCapture && ev.pointerId !== undefined &&
     svgEl.setPointerCapture(ev.pointerId);
-  const handle = ev.target && ev.target.dataset ? ev.target.dataset.handle : null;
+  const handle = ev.target && (ev.target as LenaControl).dataset ? (ev.target as LenaControl).dataset.handle : null;
   if (handle && state.selection.length) {
     const shapes = selectedShapes();
     drag = { kind: handle === 'rotate' ? 'rotate' : 'resize', handle,
@@ -1328,7 +1332,7 @@ svgEl.addEventListener('pointerdown', (ev) => {
   }
   // shape-drawing tools (start point snapped)
   const sp = snapPoint(p, []);
-  const drawProps = { x: sp.x, y: sp.y, w: 1, h: 1 };
+  const drawProps: { h: number; preset?: string; w: number; x: any; y: any } = { x: sp.x, y: sp.y, w: 1, h: 1 };
   if (state.tool === 'preset') drawProps.preset = $('presetSelect').value;
   const s = addShape(state.tool, drawProps);
   state.selection = [s.id];
@@ -1542,30 +1546,30 @@ function applyProp(fn) {
 }
 $('propFill').addEventListener('input', e => {
   $('propFillNone').checked = false;
-  applyProp(s => { s.fill = e.target.value; });
+  applyProp(s => { s.fill = (e.target as LenaControl).value; });
 });
 $('propFillNone').addEventListener('change', e =>
-  applyProp(s => { s.fill = e.target.checked ? 'none' : $('propFill').value; }));
+  applyProp(s => { s.fill = (e.target as LenaControl).checked ? 'none' : $('propFill').value; }));
 $('propStroke').addEventListener('input', e => {
   $('propStrokeNone').checked = false;
-  applyProp(s => { s.stroke = e.target.value; });
+  applyProp(s => { s.stroke = (e.target as LenaControl).value; });
 });
 $('propStrokeNone').addEventListener('change', e =>
-  applyProp(s => { s.stroke = e.target.checked ? 'none' : $('propStroke').value; }));
+  applyProp(s => { s.stroke = (e.target as LenaControl).checked ? 'none' : $('propStroke').value; }));
 $('propStrokeWidth').addEventListener('change', e =>
-  applyProp(s => { s.strokeWidth = clamp(num(e.target.value, 2), 0, 40); }));
+  applyProp(s => { s.strokeWidth = clamp(num((e.target as LenaControl).value, 2), 0, 40); }));
 $('propOpacity').addEventListener('input', e =>
-  applyProp(s => { s.opacity = clamp(num(e.target.value, 100) / 100, 0.05, 1); }));
+  applyProp(s => { s.opacity = clamp(num((e.target as LenaControl).value, 100) / 100, 0.05, 1); }));
 $('propFontSize').addEventListener('change', e =>
-  applyProp(s => { s.fontSize = clamp(num(e.target.value, 20), 6, 200); }));
+  applyProp(s => { s.fontSize = clamp(num((e.target as LenaControl).value, 20), 6, 200); }));
 $('propRotation').addEventListener('change', e => {
-  if (state.selection.length) { setRotation(state.selection, num(e.target.value)); recordHistory(); render(); }
+  if (state.selection.length) { setRotation(state.selection, num((e.target as LenaControl).value)); recordHistory(); render(); }
 });
 $('propText').addEventListener('change', e => {
   const s = selectedShapes()[0];
   if (s) {
-    if (s.type === 'chart') s.chartTitle = e.target.value;
-    else s.text = e.target.value;
+    if (s.type === 'chart') s.chartTitle = (e.target as LenaControl).value;
+    else s.text = (e.target as LenaControl).value;
     recordHistory(); render();
   }
 });
@@ -1583,7 +1587,7 @@ $('btnChartApply').addEventListener('click', () => {
 $('chartType').addEventListener('change', e => {
   const s = selectedShapes()[0];
   if (s && s.type === 'chart') {
-    s.chartType = e.target.value; recordHistory(); render();
+    s.chartType = (e.target as LenaControl).value; recordHistory(); render();
   }
 });
 $('btnInsertChart').addEventListener('click', () => {
@@ -1593,8 +1597,8 @@ $('btnInsertChart').addEventListener('click', () => {
 });
 $('btnInsertImage').addEventListener('click', () => $('imageInput').click());
 $('imageInput').addEventListener('change', (ev) => {
-  const file = ev.target.files[0];
-  ev.target.value = '';
+  const file = (ev.target as LenaControl).files[0];
+  (ev.target as LenaControl).value = '';
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
@@ -1620,7 +1624,7 @@ $('imageInput').addEventListener('change', (ev) => {
   reader.readAsDataURL(file);
 });
 /* ---------- toolbar / keyboard ---------- */
-document.querySelectorAll('#tools button').forEach(b =>
+document.querySelectorAll('#tools button').forEach((b: LenaControl) =>
   b.addEventListener('click', () => setTool(b.dataset.tool)));
 function act(fn) { return () => { fn(); recordHistory(); render(); }; }
 $('btnUndo').addEventListener('click', undo);
@@ -1649,7 +1653,7 @@ $('btnSnap').addEventListener('click', () => {
   setStatus('Snap ' + (state.snap.enabled ? 'on (grid ' + state.snap.grid + 'px + shape edges)' : 'off') + '.');
 });
 $('snapGrid').addEventListener('change', (ev) => {
-  state.snap.grid = clamp(num(ev.target.value, 20), 1, 200);
+  state.snap.grid = clamp(num((ev.target as LenaControl).value, 20), 1, 200);
   render();
 });
 $('btnNew').addEventListener('click', () => {
@@ -1660,7 +1664,7 @@ $('btnNew').addEventListener('click', () => {
   recordHistory(); render(); setStatus('New drawing.');
 });
 document.addEventListener('keydown', (ev) => {
-  const tag = (ev.target && ev.target.tagName) || '';
+  const tag = (ev.target && (ev.target as LenaControl).tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = ev.ctrlKey || ev.metaKey;
   if (mod && ev.key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
@@ -1794,7 +1798,6 @@ function readZipDirectory(bytes) {
   for (let i = bytes.length - 22; i >= min; i--) {
     if (view.getUint32(i, true) === 0x06054b50) {
       if (i + 22 + view.getUint16(i + 20, true) === bytes.length) { eocd = i; break; }
-      if (eocd === -1) eocd = i;
     }
   }
   if (eocd < 0) throw new Error('Not a zip/ODG file (no end-of-central-directory record)');
@@ -1807,7 +1810,7 @@ function readZipDirectory(bytes) {
   for (let n = 0; n < count; n++) {
     if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
       throw new Error('Corrupt zip central directory');
-    const entry = {
+    const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
       flags: view.getUint16(off + 8, true),
       method: view.getUint16(off + 10, true),
       crc: view.getUint32(off + 16, true),
@@ -1821,11 +1824,46 @@ function readZipDirectory(bytes) {
     if (entry.compSize === 0xFFFFFFFF || entry.uncompSize === 0xFFFFFFFF ||
         entry.localOffset === 0xFFFFFFFF)
       throw new Error('ZIP64 files are not supported');
+    if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+      throw new Error('Corrupt zip central directory (truncated entry)');
     entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
     entries.set(entry.name, entry);
     off += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
+}
+async function inflateCappedEntry(comp: Uint8Array, cap: number) {
+  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+    throw new Error('browser cannot capped-inflate compressed entries');
+  /* Bound every chunk delivered to this code to 64 KiB and abort
+     before retaining output past the declared size. The transform
+     slices decompressor output; retained total never exceeds cap. */
+  const stream = new Blob([comp as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        for (let i = 0; i < chunk.length; i += 65536)
+          controller.enqueue(chunk.subarray(i, i + 65536));
+      }
+    }));
+  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    if (res.value.length > 65536 || total + res.value.length > cap) {
+      await reader.cancel();
+      throw new Error('expands beyond its declared size');
+    }
+    total += res.value.length;
+    chunks.push(res.value);
+  }
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+  return data;
 }
 async function extractZipEntry(bytes, entry) {
   if (entry.flags & 1) throw new Error('Encrypted zip entries are not supported');
@@ -1845,9 +1883,7 @@ async function extractZipEntry(bytes, entry) {
   } else if (entry.method === 8) {
     if (typeof DecompressionStream === 'undefined')
       throw new Error('This browser cannot inflate compressed ODG entries (no DecompressionStream)');
-    const stream = new Blob([comp]).stream()
-        .pipeThrough(new DecompressionStream('deflate-raw'));
-    data = new Uint8Array(await new Response(stream).arrayBuffer());
+    data = await inflateCappedEntry(comp, entry.uncompSize);
   } else {
     throw new Error('Unsupported zip compression method ' + entry.method);
   }
@@ -2170,7 +2206,7 @@ async function exportOdgBytes() {
    first draw:page. Groups become groupId groups; unknown
    elements are counted and reported as skipped.
    ============================================================ */
-function localName(el) { return el.localName || String(el.tagName || '').split(':').pop(); }
+function localName(el: Node & { localName?: string; tagName?: string }) { return el.localName || String(el.tagName || '').split(':').pop(); }
 function attr(el, name) {
   if (!el || !el.attributes) return null;
   for (let i = 0; i < el.attributes.length; i++) {
@@ -2180,11 +2216,11 @@ function attr(el, name) {
   }
   return null;
 }
-function childEls(el, name) {
-  return Array.from(el.childNodes).filter(n =>
-    n.nodeType === 1 && (name === undefined || localName(n) === name));
+function childEls(el: Element, name?: string): Element[] {
+  return Array.from(el.childNodes).filter((n): n is Element =>
+    n.nodeType === 1 && (name === undefined || localName(n as Element) === name));
 }
-function elsByLocal(root, name) {
+function elsByLocal(root: Element | Document, name: string): Element[] {
   if (root.getElementsByTagNameNS)
     return Array.from(root.getElementsByTagNameNS('*', name));
   return Array.from(root.getElementsByTagName(name));
@@ -2233,7 +2269,7 @@ function odgTextOf(el) {
   if (!paras.length) return '';
   return paras.map(p => {
     let t = '';
-    (function walk(node) {
+    (function walk(node: Node) {
       for (const n of node.childNodes) {
         if (n.nodeType === 3) t += n.nodeValue;
         else if (n.nodeType === 1) {
@@ -2311,7 +2347,7 @@ async function importOdgBytes(bytes) {
   function styleProps(el) {
     const st = resolveStyle(styleMap, attr(el, 'style-name'));
     const g = st.graphic, t = st.text;
-    const props = {};
+    const props: { _markerEnd?: any; fill?: string; fontColor?: any; fontSize?: number; opacity?: number; stroke?: string; strokeWidth?: number } = {};
     if (g['fill'] === 'none') props.fill = 'none';
     else if (g['fill-color']) props.fill = g['fill-color'];
     if (g['stroke'] === 'none') props.stroke = 'none';
@@ -2349,7 +2385,7 @@ async function importOdgBytes(bytes) {
   }
   function addFrom(el, type, extra, groupId) {
     const tr = parseTransform(attr(el, 'transform'));
-    const props = styleProps(el);
+    const props: { _markerEnd?: any } = styleProps(el);
     const markerEnd = props._markerEnd; delete props._markerEnd;
     const s = makeShape(type, Object.assign({}, props, extra || {}));
     if (markerEnd && type === 'line') s.type = 'arrow';
@@ -2430,7 +2466,7 @@ async function importOdgBytes(bytes) {
         } else if (/line/i.test(gtype)) {
           addFrom(child, 'line', Object.assign(box, {}), groupId);
         } else {
-          const presetMap = [
+          const presetMap: [RegExp, string][] = [
             [/star/i, 'star'], [/diamond/i, 'diamond'],
             [/pentagon/i, 'pentagon'], [/hexagon/i, 'hexagon'],
             [/octagon/i, 'octagon'], [/triangle/i, 'triangle'],
@@ -2510,8 +2546,8 @@ function exportSvgString() {
   // build a detached tree with the same renderer and serialise it
   const holder = document.createElementNS(SVGNS, 'svg');
   // (XMLSerializer adds xmlns for the SVG namespace itself)
-  holder.setAttribute('width', PAGE_W);
-  holder.setAttribute('height', PAGE_H);
+  holder.setAttribute('width', String(PAGE_W));
+  holder.setAttribute('height', String(PAGE_H));
   holder.setAttribute('viewBox', '0 0 ' + PAGE_W + ' ' + PAGE_H);
   arrowDefs(holder);
   // marker fill context-stroke is not portable; use a plain fill
@@ -2740,8 +2776,8 @@ $('btnExportSvg').addEventListener('click', () => {
 var _eo=$('btnExportOdg'); if(_eo)_eo.addEventListener('click', saveNative);
 $('btnOpen').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', async (ev) => {
-  const file = ev.target.files[0];
-  ev.target.value = '';
+  const file = (ev.target as LenaControl).files[0];
+  (ev.target as LenaControl).value = '';
   if (!file) return;
   try {
     const lower = file.name.toLowerCase();

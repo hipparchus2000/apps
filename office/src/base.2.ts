@@ -1,7 +1,7 @@
 
 (function(){
 'use strict';
-const $ = id=>document.getElementById(id);
+const $ = (id: string): LenaControl => document.getElementById(id) as LenaControl;
 const esc = s=>String(s===null||s===undefined?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AUTOSAVE_KEY = 'jbase-autosave-v1';
 let db, view='data', currentTable=null, sortCol=null, sortDesc=false;
@@ -24,7 +24,7 @@ function updateUndoButtons(){
   $('btn-redo').disabled = !redoStack.length;
 }
 // Run a mutation with undo + autosave + rerender; errors shown, state kept.
-function mutate(fn, okMsg){
+function mutate(fn, okMsg?){
   const before = snapshot();
   try {
     const r = fn();
@@ -84,13 +84,13 @@ function renderSidebar(){
   $('query-list').innerHTML = db.queries.map(q=>
     '<button class="item" data-query="'+esc(q.name)+'">'+esc(q.name)+'</button>').join('')
     || '<p class="note">No saved queries.</p>';
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
-  document.querySelectorAll('#table-list [data-table]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-view]').forEach((b: LenaControl)=>b.classList.toggle('active', b.dataset.view===view));
+  document.querySelectorAll('#table-list [data-table]').forEach((b: LenaControl)=>b.onclick=()=>{
     currentTable = b.dataset.table; sortCol=null; formIndex=0; formIsNew=false;
     if(view==='query'||view==='help') view='data';
     renderAll();
   });
-  document.querySelectorAll('#query-list [data-query]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#query-list [data-query]').forEach((b: LenaControl)=>b.onclick=()=>{
     const q = db.queries.find(x=>x.name===b.dataset.query);
     if(q){ $('sql').value = q.sql; $('query-name').value = q.name; view='query'; renderAll(); runCurrentQuery(); }
   });
@@ -132,11 +132,11 @@ function renderData(){
   h += '</tbody></table>';
   if(!idx.length) h += '<p class="note">No rows match.</p>';
   $('data-grid').innerHTML = h;
-  $('data-grid').querySelectorAll('[data-sort]').forEach(th=>th.onclick=()=>{
+  $('data-grid').querySelectorAll('[data-sort]').forEach((th: LenaControl)=>th.onclick=()=>{
     if(sortCol===th.dataset.sort) sortDesc=!sortDesc; else { sortCol=th.dataset.sort; sortDesc=false; }
     renderData();
   });
-  $('data-grid').querySelectorAll('input[data-row]').forEach(inp=>{
+  $('data-grid').querySelectorAll('input[data-row]').forEach((inp: LenaControl)=>{
     inp.onchange = ()=>{
       const i = +inp.dataset.row, colName = inp.dataset.col;
       const col = t.columns.find(c=>c.name===colName);
@@ -145,7 +145,7 @@ function renderData(){
       mutate(()=>updateRow(db, t.name, i, raw));
     };
   });
-  $('data-grid').querySelectorAll('[data-del-row]').forEach(b=>b.onclick=()=>{
+  $('data-grid').querySelectorAll('[data-del-row]').forEach((b: LenaControl)=>b.onclick=()=>{
     if(confirm('Delete row '+(+b.dataset.delRow+1)+' from '+t.name+'?'))
       mutate(()=>deleteRow(db, t.name, +b.dataset.delRow), 'Row deleted.');
   });
@@ -166,16 +166,16 @@ function renderDesign(){
   h += '</tbody></table>';
   $('design-grid').innerHTML = h;
   const g = $('design-grid');
-  g.querySelectorAll('[data-rename-col]').forEach(b=>b.onclick=()=>{
+  g.querySelectorAll('[data-rename-col]').forEach((b: LenaControl)=>b.onclick=()=>{
     const old = b.dataset.renameCol;
-    const inp = g.querySelector('[data-colname="'+CSS.escape(old)+'"]');
+    const inp: LenaControl = g.querySelector('[data-colname="'+CSS.escape(old)+'"]') as LenaControl;
     mutate(()=>renameColumn(db, t.name, old, inp.value), 'Column renamed. Note: saved queries mentioning "'+old+'" are not rewritten.');
   });
-  g.querySelectorAll('[data-del-col]').forEach(b=>b.onclick=()=>{
+  g.querySelectorAll('[data-del-col]').forEach((b: LenaControl)=>b.onclick=()=>{
     if(confirm('Delete column "'+b.dataset.delCol+'" and all its data?'))
       mutate(()=>deleteColumn(db, t.name, b.dataset.delCol), 'Column deleted.');
   });
-  g.querySelectorAll('[data-coltype]').forEach(sel=>sel.onchange=()=>{
+  g.querySelectorAll('[data-coltype]').forEach((sel: LenaControl)=>sel.onchange=()=>{
     const col = sel.dataset.coltype, newType = sel.value;
     const oldType = t.columns.find(c=>c.name===col).type;
     if(newType===oldType) return;
@@ -188,10 +188,10 @@ function renderDesign(){
       return warnings;
     }, 'Column "'+col+'" is now '+newType+'.');
   });
-  g.querySelectorAll('[data-colpk]').forEach(cb=>cb.onchange=()=>{
+  g.querySelectorAll('[data-colpk]').forEach((cb: LenaControl)=>cb.onchange=()=>{
     mutate(()=>setColumnFlags(db, t.name, cb.dataset.colpk, {pk:cb.checked}));
   });
-  g.querySelectorAll('[data-colreq]').forEach(cb=>cb.onchange=()=>{
+  g.querySelectorAll('[data-colreq]').forEach((cb: LenaControl)=>cb.onchange=()=>{
     mutate(()=>setColumnFlags(db, t.name, cb.dataset.colreq, {required:cb.checked}));
   });
 }
@@ -276,7 +276,7 @@ function renderAll(){
   updateUndoButtons();
 }
 // ---- wiring ----
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ view=b.dataset.view; showMsg('','ok'); renderAll(); });
+document.querySelectorAll('[data-view]').forEach((b: LenaControl)=>b.onclick=()=>{ view=b.dataset.view; showMsg('','ok'); renderAll(); });
 $('filter').oninput = renderData;
 $('btn-add-row').onclick = ()=>{
   const t = curTable(); if(!t) return;
@@ -343,7 +343,7 @@ $('builder-table').onchange = renderBuilder;
 $('btn-builder-gen').onclick = ()=>{
   const t = db.tables.find(x=>x.name===$('builder-table').value);
   if(!t){ showMsg('No table to build a query from.','error'); return; }
-  const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map(c=>c.value);
+  const cols = Array.from(document.querySelectorAll('.builder-col:checked')).map((c: LenaControl)=>c.value);
   let sql = 'SELECT '+(cols.length&&cols.length<t.columns.length ? cols.join(', ') : '*')+'\nFROM '+t.name;
   const condVal = $('builder-cond-val').value.trim();
   if(condVal){
@@ -401,7 +401,7 @@ $('btn-save').onclick = ()=>{
 };
 $('btn-open').onclick = ()=>$('file-open').click();
 $('file-open').onchange = e=>{
-  const f = e.target.files[0]; e.target.value='';
+  const f = (e.target as LenaControl).files[0]; (e.target as LenaControl).value='';
   if(!f) return;
   (async()=>{
     try {
@@ -421,7 +421,7 @@ $('file-open').onchange = e=>{
 };
 $('btn-csv-new').onclick = ()=>$('file-csv-new').click();
 $('file-csv-new').onchange = e=>{
-  const f = e.target.files[0]; e.target.value='';
+  const f = (e.target as LenaControl).files[0]; (e.target as LenaControl).value='';
   if(!f) return;
   f.text().then(text=>{
     const base = f.name.replace(/\.csv$/i,'').replace(/[^\w ]+/g,' ').trim()||'Imported';
@@ -440,7 +440,7 @@ $('btn-csv-append').onclick = ()=>{
   $('file-csv-append').click();
 };
 $('file-csv-append').onchange = e=>{
-  const f = e.target.files[0]; e.target.value='';
+  const f = (e.target as LenaControl).files[0]; (e.target as LenaControl).value='';
   const t = curTable();
   if(!f || !t) return;
   f.text().then(text=>{

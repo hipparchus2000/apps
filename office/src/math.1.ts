@@ -106,7 +106,7 @@ const MATRIX_ENVS = {
     array: ['', ''], eqnarray: ['', '']
 };
 /* reverse maps: character -> command (first command wins) */
-function reverseMap(obj, extra) {
+function reverseMap(obj, extra?) {
     const m = {};
     for (const k in obj) {
         const v = typeof obj[k] === 'string' ? obj[k] : obj[k][0];
@@ -152,6 +152,7 @@ function xmlAttr(s) { return xmlEscape(s).replace(/"/g, '&quot;'); }
    Errors carry a character position.
    ============================================================ */
 class ParseError extends Error {
+  pos: any;
     constructor(message, pos) {
         super(message);
         this.name = 'ParseError';
@@ -160,10 +161,12 @@ class ParseError extends Error {
 }
 
 class Parser {
+  i: any;
+  src: any;
     constructor(src) { this.src = String(src); this.i = 0; }
     eof() { return this.i >= this.src.length; }
     peek() { return this.src[this.i]; }
-    error(message, pos) {
+    error(message, pos?) {
         throw new ParseError(message, pos === undefined ? this.i : pos);
     }
     skipSpaces() { while (!this.eof() && /\s/.test(this.peek())) this.i++; }
@@ -654,7 +657,7 @@ function setMacroLibrary(text) {
     } catch (e) { /* storage unavailable */ }
     return getMacroLibrary();
 }
-function expandMacros(src, options) {
+function expandMacros(src, options?) {
     const macros = {};
     if (!options || options.useLibrary !== false) {
         const library = getMacroLibrary();
@@ -712,7 +715,7 @@ function parseFormula(src) { return new Parser(expandMacros(src).text).parse(); 
    AST -> MathML. prefix '' for HTML/.mml, 'math:' for ODF.
    variant (mathvariant) is inherited down to token elements.
    ============================================================ */
-function nodeToMathML(node, prefix, variant) {
+function nodeToMathML(node, prefix, variant?) {
     const p = prefix || '';
     const el = (name, attrs, inner) =>
         '<' + p + name + (attrs || '') + '>' + inner + '</' + p + name + '>';
@@ -956,7 +959,7 @@ function sourceToStarMath(src) {
 }
 /* TeX-like source -> <math> MathML string.
    opts: {prefix, display (default true), annotation (default true)} */
-function sourceToMathML(src, opts) {
+function sourceToMathML(src, opts?) {
     opts = opts || {};
     const p = opts.prefix || '';
     const ast = parseFormula(src);
@@ -1490,8 +1493,7 @@ function readZipDirectory(bytes) {
             if (i + 22 + view.getUint16(i + 20, true) === bytes.length) {
                 eocd = i; break;
             }
-            if (eocd === -1) eocd = i;
-        }
+              }
     }
     if (eocd < 0)
         throw new Error('Not a zip/ODF file (no end-of-central-directory record)');
@@ -1504,7 +1506,7 @@ function readZipDirectory(bytes) {
     for (let n = 0; n < count; n++) {
         if (off + 46 > bytes.length || view.getUint32(off, true) !== 0x02014b50)
             throw new Error('Corrupt zip central directory');
-        const entry = {
+        const entry: { compSize: number; crc: number; flags: number; localOffset: number; method: number; name?: string; uncompSize: number } = {
             flags: view.getUint16(off + 8, true),
             method: view.getUint16(off + 10, true),
             crc: view.getUint32(off + 16, true),
@@ -1519,11 +1521,46 @@ function readZipDirectory(bytes) {
             entry.uncompSize === 0xFFFFFFFF ||
             entry.localOffset === 0xFFFFFFFF)
             throw new Error('ZIP64 ODF files are not supported');
-        entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+        if (off + 46 + nameLen + extraLen + commentLen > bytes.length)
+      throw new Error('Corrupt zip central directory (truncated entry)');
+    entry.name = dec.decode(bytes.subarray(off + 46, off + 46 + nameLen));
         entries.set(entry.name, entry);
         off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+async function inflateCappedEntry(comp: Uint8Array, cap: number) {
+  if (typeof DecompressionStream === 'undefined' || typeof TransformStream === 'undefined')
+    throw new Error('browser cannot capped-inflate compressed entries');
+  /* Bound every chunk delivered to this code to 64 KiB and abort
+     before retaining output past the declared size. The transform
+     slices decompressor output; retained total never exceeds cap. */
+  const stream = new Blob([comp as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        for (let i = 0; i < chunk.length; i += 65536)
+          controller.enqueue(chunk.subarray(i, i + 65536));
+      }
+    }));
+  if (!stream.getReader) throw new Error('browser cannot capped-inflate compressed entries');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    if (res.value.length > 65536 || total + res.value.length > cap) {
+      await reader.cancel();
+      throw new Error('expands beyond its declared size');
+    }
+    total += res.value.length;
+    chunks.push(res.value);
+  }
+  const data = new Uint8Array(total);
+  let pos = 0;
+  for (const ch of chunks) { data.set(ch, pos); pos += ch.length; }
+  return data;
 }
 async function extractZipEntry(bytes, entry) {
     if (entry.flags & 1) throw new Error('Encrypted ODF entries are not supported');
@@ -1546,9 +1583,7 @@ async function extractZipEntry(bytes, entry) {
                 '(no DecompressionStream) — try a current Chrome, Edge, ' +
                 'Firefox or Safari');
         try {
-            const stream = new Blob([comp]).stream()
-                .pipeThrough(new DecompressionStream('deflate-raw'));
-            data = new Uint8Array(await new Response(stream).arrayBuffer());
+            data = await inflateCappedEntry(comp, entry.uncompSize);
         } catch (e) {
             throw new Error('Could not inflate ODF entry ' + entry.name +
                             ': ' + ((e && e.message) || e));
@@ -1650,7 +1685,7 @@ async function parseODFBuffer(bytes) {
     const content = new TextDecoder().decode(
         await extractZipEntry(bytes, entries.get('content.xml')));
     const root = parseXML(content);
-    const result = mathMLToSource(root);
+    const result: { source?: any; warnings?: any[] } = mathMLToSource(root);
     const math = findElement(root, 'math');
     const annotation = math && xmlChildEls(math).length &&
         findElement(math, 'annotation');
@@ -1701,7 +1736,7 @@ const EXAMPLES = [
     ['Macros', '\\newcommand{\\vect}[1]{\\mathbf{#1}}\\newcommand{\\R}{\\mathbb{R}} \\vect{v} \\in \\R^3, \\quad \\vect{F} = m\\vect{a}'],
     ['Text & fonts', '\\mathbf{F} = m\\mathbf{a} \\quad \\text{(Newton, } \\approx 1687\\text{)}']
 ];
-const PALETTE = [
+const PALETTE: [string, string[][]][] = [
     ['Structures', [
         ['a/b', '\\frac{a}{b}', 'Fraction'], ['sqrt', '\\sqrt{x}', 'Square root'],
         ['root', '\\sqrt[n]{x}', 'Nth root'], ['x^n', 'x^{n}', 'Superscript'],
@@ -1755,7 +1790,7 @@ let undoStack = [], redoStack = [];
 let lastCommitted = '';
 let commitTimer = null, autosaveTimer = null;
 
-function el(id) { return document.getElementById(id); }
+function el(id: string): LenaControl { return document.getElementById(id) as LenaControl; }
 function getSource() { return el('source').value; }
 function setStatus(msg) { el('statusMsg').textContent = msg || ''; }
 function updateFileLabel() { el('statusFile').textContent = currentFileName; }
@@ -2238,7 +2273,7 @@ const MathApp = {
     extractZipEntry, EXAMPLES, PALETTE, DEFAULT_SOURCE, ODF_MIMETYPE
 };
 if (typeof window !== 'undefined') window.MathApp = MathApp;
-if (typeof globalThis !== 'undefined') globalThis.MathApp = MathApp;
+if (typeof globalThis !== 'undefined') (globalThis as any).MathApp = MathApp;
 if (typeof document !== 'undefined') {
     window.addEventListener('load', init);
     if ('serviceWorker' in navigator && !TEST_MODE) {
