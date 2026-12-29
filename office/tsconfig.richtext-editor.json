@@ -1,0 +1,1 @@
+{"compilerOptions":{"noEmit":true,"noImplicitAny":true,"strict":true},"extends":"./tsconfig.json","include":["src/globals.d.ts","src/richtext-editor.0.ts","src/richtext-editor.1.ts","src/richtext-editor.2.ts"]}
