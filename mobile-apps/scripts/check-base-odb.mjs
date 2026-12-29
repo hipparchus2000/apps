@@ -35,7 +35,7 @@ function loadBase() {
     .map(m => m[1]).find(s => s.includes("CORE-BEGIN"));
   const ctx = vm.createContext({
     console, TextEncoder, TextDecoder, Blob, Response,
-    DecompressionStream, module: { exports: {} },
+    DecompressionStream, TransformStream, module: { exports: {} },
   });
   vm.runInContext(core, ctx);
   return ctx.module.exports;

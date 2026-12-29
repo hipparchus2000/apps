@@ -42,7 +42,7 @@ function loadApp() {
   const ctx = vm.createContext({
     console, setTimeout, clearTimeout, setInterval, clearInterval,
     TextEncoder, TextDecoder, Blob, Response, CompressionStream,
-    DecompressionStream, URL, alert() {}, prompt: () => null,
+    DecompressionStream, TransformStream, URL, alert() {}, prompt: () => null,
     confirm: () => true, FileReader: class {},
     location: { search: "" }, navigator: {},
     localStorage: { getItem: () => null, setItem() {} },

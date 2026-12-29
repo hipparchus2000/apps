@@ -18,6 +18,7 @@ const suites = [
   'check-office-first-run.mjs',
   'check-ooxml-matrix.mjs',
   'check-ooxml-fuzz.mjs',
+  'check-ooxml-proof-gaps.mjs',
   ...(quick ? [] : ['check-ooxml-corpus.mjs']),
 ];
 let failed = 0;

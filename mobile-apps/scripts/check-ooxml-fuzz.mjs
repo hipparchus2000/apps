@@ -53,7 +53,7 @@ if (!isMainThread) {
     const ctx = vm.createContext({
       console, setTimeout, clearTimeout, setInterval, clearInterval,
       TextEncoder, TextDecoder, Blob, Response, CompressionStream,
-      DecompressionStream, URL, btoa, atob, alert() {}, prompt: () => null,
+      DecompressionStream, TransformStream, URL, btoa, atob, alert() {}, prompt: () => null,
       confirm: () => true, FileReader: class {},
       location: { search: "?test" },
       navigator: { sendBeacon: () => { netCount++; return false; } },
