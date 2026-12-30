@@ -31,7 +31,7 @@ button{min-height:44px}
 #power{position:absolute;top:0;bottom:0;left:0;width:0%;background:linear-gradient(to right,#3cb371,#ffd23f 65%,#e33);transition:width .03s linear}
 #powerwrap.cancel #power{background:repeating-linear-gradient(45deg,#888 0 10px,#666 10px 20px)}
 #powerwrap .tick{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.55)}
-#powerlabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;letter-spacing:.5px;text-shadow:0 1px 3px #000,0 0 6px #000}
+#powerlabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(11px,3.2vw,15px);font-weight:900;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;box-sizing:border-box;text-shadow:0 1px 3px #000,0 0 6px #000}
 #result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(8,25,35,.38);border-radius:12px}
 #result.show{display:flex}
 #resultCard{background:rgba(255,248,225,.97);color:#4a1430;border-radius:16px;padding:22px 30px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45);max-width:88%}
@@ -458,7 +458,7 @@ if(typeof document!=='undefined'){
 var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 var holeIdx=Math.max(0,Math.min(8,(parseInt((location.search.match(/hole=(\d+)/)||[])[1],10)||1)-1)),strokes=[],curStrokes=0,aim=0,power=0,charging=false,
     rolling=false,topView=false,time0=performance.now()/1000,lastT=time0,
-    ball=null,sinkT=0,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null,
+    ball=null,sinkT=0,dragging=false,camYaw=0,camPos=null,cam=null,camDt=0.016,dragStart=null,holeState={},
     dragPoint=null,dragDist=0,holeDone=false,resultTimer=null,trail=[],trailTick=0,
     soundOn=true,audioCtx=null,powerShown=-1;
 try{soundOn=localStorage.getItem('crazy-golf-sound')!=='off';}catch(e){}
@@ -947,7 +947,7 @@ function frame(){
     if(++trailTick%2===0){trail.push({x:ball.x,y:ball.y,z:ball.z});
       if(trail.length>36)trail.shift();}
     if(ev==='holed'){
-      rolling=false;holeDone=true;sinkT=0.0001;strokes[holeIdx]=curStrokes;
+      rolling=false;holeDone=true;sinkT=0.0001;strokes[holeIdx]=curStrokes;delete holeState[holeIdx];
       holeSound();status();showResult();
     }else if(ev==='stopped'||(Math.hypot(ball.vx,ball.vy)<0.001&&ball.vz===0)){
       rolling=false;power=0;trail=[];
@@ -979,20 +979,43 @@ function showResult(){
     (last?' Round complete — par for the course is 27.':'');
   document.getElementById('nextHoleBtn').textContent=last?'Play again':'Next hole ▶';
   document.getElementById('replayBtn').style.display=last?'none':'';
-  say(title+' '+curStrokes+' strokes on hole '+(holeIdx+1)+'.');
+  say(curStrokes>hole().par+1
+    ? title+' on hole '+(holeIdx+1)+'.'
+    : title+' — '+curStrokes+(curStrokes===1?' stroke':' strokes')+
+      ' on hole '+(holeIdx+1)+'.');
   resultTimer=setTimeout(function(){
     document.getElementById('result').className='show';
     document.getElementById('nextHoleBtn').focus();
   },750);
 }
-function goHole(idx){
-  holeIdx=Math.max(0,Math.min(8,idx));resetBall();status();holeIntro();
+function saveHoleState(){
+  if(holeDone||strokes[holeIdx]!=null){delete holeState[holeIdx];return;}
+  if(curStrokes>0||rolling)
+    holeState[holeIdx]={curStrokes:curStrokes,aim:aim,rolling:rolling,
+      ball:ball?{x:ball.x,y:ball.y,z:ball.z,vx:ball.vx,vy:ball.vy,vz:ball.vz,holed:ball.holed}:null};
+  else delete holeState[holeIdx];
+}
+function goHole(idx,forceReset){
+  saveHoleState();
+  holeIdx=Math.max(0,Math.min(8,idx));
+  var saved=forceReset?null:holeState[holeIdx];
+  resetBall();
+  if(saved&&strokes[holeIdx]==null){
+    curStrokes=saved.curStrokes;aim=saved.aim;rolling=!!saved.rolling;
+    if(saved.ball)ball=saved.ball;
+    camYaw=aim;camPos=null;
+  }
+  status();
+  if(saved&&curStrokes>0)
+    say('Hole '+(holeIdx+1)+': '+hole().name+' — back where you left it, '+
+      curStrokes+(curStrokes===1?' stroke':' strokes')+' taken.');
+  else holeIntro();
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
 }
 function nextHole(){
   ensureAudio();
   if(holeIdx<8)goHole(holeIdx+1);
-  else{strokes=[];goHole(0);}
+  else{strokes=[];holeState={};goHole(0,true);}
 }
 function doPutt(){
   if(rolling||ball.holed||holeDone)return;
@@ -1071,9 +1094,9 @@ document.getElementById('viewBtn').onclick=function(){
              :'3D view: drag back for power, sideways to aim.');};
 document.getElementById('prevBtn').onclick=function(){goHole(holeIdx-1);};
 document.getElementById('nextBtn').onclick=function(){goHole(holeIdx+1);};
-document.getElementById('newBtn').onclick=function(){strokes=[];goHole(0);};
+document.getElementById('newBtn').onclick=function(){strokes=[];holeState={};goHole(0,true);};
 document.getElementById('nextHoleBtn').onclick=nextHole;
-document.getElementById('replayBtn').onclick=function(){strokes[holeIdx]=null;goHole(holeIdx);};
+document.getElementById('replayBtn').onclick=function(){strokes[holeIdx]=null;delete holeState[holeIdx];goHole(holeIdx,true);};
 document.getElementById('helpBtn').onclick=function(){
   document.getElementById('helpPanel').classList.toggle('show');};
 var soundBtn=document.getElementById('soundBtn');

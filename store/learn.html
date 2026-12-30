@@ -16,6 +16,7 @@ canvas{background:#000;border:1px solid #33404e;max-width:100%;touch-action:none
 .small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}.card{background:#0d1116;border:1px solid #2a3644;border-radius:10px;padding:12px;margin:10px 0}
 .gridbtn{display:grid;gap:2px}.gridbtn button{padding:6px 0;background:#0d1116;color:#d7e0e8;border:1px solid #33404e;cursor:pointer;font:inherit}
 .gridbtn button.on{background:#2e7d5b;color:#fff}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea{max-width:100%;box-sizing:border-box}.gridbtn{max-width:100%}.gridbtn button{min-width:0}table{display:block;overflow-x:auto;max-width:100%}canvas,img{max-width:100%}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -24,7 +25,7 @@ canvas{background:#000;border:1px solid #33404e;max-width:100%;touch-action:none
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"Flashcards": ["Tarjetas"], "Typing": ["Mecanografía"], "Dictionary": ["Diccionario"], "Maths": ["Matemáticas"], "Geography": ["Geografía"], "Languages": ["Idiomas"], "Code & reference": ["Código y referencia"], "Exam maker": ["Creador de exámenes"], "Young learners": ["Pequeños estudiantes"], "Coverage": ["Cobertura"], "Flashcards with spaced repetition, typing tutor, dictionary, maths, geography, languages, coding exercises, exam maker and young-learner games — one offline page.": ["Tarjetas con repetición espaciada, tutor de mecanografía, diccionario, matemáticas, geografía, idiomas, ejercicios de programación, creador de exámenes y juegos para pequeños estudiantes: una página sin conexión."], "Flashcards with spaced repetition": ["Tarjetas con repetición espaciada"], "Add a card": ["Añadir una tarjeta"], "Typing tutor": ["Tutor de mecanografía"], "Key drill": ["Práctica de teclas"], "Dictionary, thesaurus & word tools": ["Diccionario, tesauro y herramientas de palabras"], "Anagram solver": ["Solucionador de anagramas"], "Word finder (pattern)": ["Buscador de palabras (patrón)"], "Maths practice": ["Práctica de matemáticas"], "Fractions (kbruch spirit)": ["Fracciones (espíritu kbruch)"], "Mental arithmetic": ["Cálculo mental"], "Algebra & geometry solver": ["Solucionador de álgebra y geometría"], "Function plotter (GeoGebra-lite)": ["Graficador de funciones (GeoGebra-lite)"], "Capitals quiz": ["Cuestionario de capitales"], "Flags quiz": ["Cuestionario de banderas"], "Country lookup": ["Consulta de países"], "Vocabulary drill": ["Práctica de vocabulario"], "Verb conjugation": ["Conjugación de verbos"], "Listen & repeat": ["Escucha y repite"], "Programming & reference": ["Programación y referencia"], "Coding exercises": ["Ejercicios de programación"], "Sorting visualiser": ["Visualizador de ordenación"], "Reference tables": ["Tablas de referencia"], "Text study (bring your own text)": ["Estudio de texto (trae tu propio texto)"], "Letters & numbers": ["Letras y números"], "Counting game": ["Juego de contar"], "Shapes & colours": ["Formas y colores"], "Coverage — what Learn does and does not do": ["Cobertura: qué hace y qué no hace Learn"], "New counting game": ["Nuevo juego de contar"], "New shape": ["Nueva forma"], "Check": ["Comprobar"], "New question": ["Nueva pregunta"], "Numerator": ["Numerador"], "Denominator": ["Denominador"], "Calculate": ["Calcular"], "Conjugate": ["Conjugar"], "Verb": ["Verbo"], "Make on-screen exam": ["Crear examen en pantalla"], "Printable version": ["Versión imprimible"], "Shuffle questions": ["Mezclar preguntas"], "Mark exam": ["Corregir examen"], "Regular Spanish -ar/-er/-ir present tense, and French -er verbs. Irregulars are noted, not faked.": ["Presente regular en español (-ar/-er/-ir) y verbos franceses en -er. Los irregulares se indican, no se inventan."]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -45,16 +46,14 @@ function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
 var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
 function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
+  var lead=(orig.match(/^\s*/)||[''])[0],trail=(orig.match(/\s*$/)||[''])[0];
+  var core=orig.trim().replace(/\s+/g,' ');
+  for(var i=0;i<KEYS.length;i++){var key=KEYS[i];
+    if(key.toLowerCase()===core.toLowerCase()){
+      var t=(PHRASES[key]&&PHRASES[key][lang])||core;
+      if(core===core.toUpperCase()&&core!==core.toLowerCase())t=t.toUpperCase();
+      return lead+t+trail;}}
+  return orig;}
 function translate(orig){
   if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
   var ck=lang+'\u0000'+orig;
@@ -386,7 +385,7 @@ What is 7 × 8?
 <section id="tab-kids"><h2>Young learners</h2>
 <h3>Letters &amp; numbers</h3>
 <p class="small">Tap a letter or number to hear it (if speech is available) and see a word.</p>
-<div class="gridbtn" id="alphaGrid" style="grid-template-columns:repeat(9,52px);max-width:500px"></div>
+<div class="gridbtn" id="alphaGrid" style="grid-template-columns:repeat(9,minmax(0,1fr));width:min(500px,100%)"></div>
 <p id="alphaOut" style="font-size:20px"></p>
 <h3>Counting game</h3>
 <p id="countQ" style="font-size:30px"></p>
@@ -479,7 +478,11 @@ function solveQuadratic(a,b,c){if(a===0){if(b===0)return {type:'none'};
  if(disc===0)return {type:'repeated',roots:[-b/(2*a)]};
  var s=Math.sqrt(disc);
  return {type:'two',roots:[(-b+s)/(2*a),(-b-s)/(2*a)]};}
-function geometry(shape,x,y){switch(shape){
+function geometry(shape,x,y){
+ var needsY=(shape==='triangle'||shape==='rectangle'||shape==='cylinder');
+ if(!isFinite(x)||x<=0||(needsY&&(!isFinite(y)||y<=0)))
+  return {error:'Enter positive measurements: '+(needsY?'x and y must both be greater than zero.':'x (radius) must be greater than zero.')};
+ switch(shape){
  case 'circle':return {area:Math.PI*x*x,circumference:2*Math.PI*x};
  case 'triangle':return {area:x*y/2};
  case 'rectangle':return {area:x*y,perimeter:2*(x+y)};
@@ -508,7 +511,45 @@ de:'hello|hallo;thank you|danke;please|bitte;yes|ja;no|nein;water|Wasser;house|H
 cy:'hello|helo;good morning|bore da;thank you|diolch;please|os gwelwch yn dda;yes|ie;no|na;water|dŵr;house|tŷ;dog|ci;cat|cath;book|llyfr;morning|bore;night|nos;friend|ffrind;sea|môr;sun|haul;moon|lleuad;bread|bara;cheese|caws;good|da;big|mawr'};
 function vocabList(lang){return VOCAB[lang].split(';').map(function(e){
  var p=e.split('|');return {en:p[0],tr:p[1]};});}
+var IRREGULAR_ES={ser:['soy','eres','es','somos','sois','son'],
+ estar:['estoy','estás','está','estamos','estáis','están'],
+ ir:['voy','vas','va','vamos','vais','van'],
+ tener:['tengo','tienes','tiene','tenemos','tenéis','tienen'],
+ hacer:['hago','haces','hace','hacemos','hacéis','hacen'],
+ poder:['puedo','puedes','puede','podemos','podéis','pueden'],
+ querer:['quiero','quieres','quiere','queremos','queréis','quieren'],
+ decir:['digo','dices','dice','decimos','decís','dicen'],
+ saber:['sé','sabes','sabe','sabemos','sabéis','saben'],
+ venir:['vengo','vienes','viene','venimos','venís','vienen'],
+ salir:['salgo','sales','sale','salimos','salís','salen'],
+ poner:['pongo','pones','pone','ponemos','ponéis','ponen'],
+ ver:['veo','ves','ve','vemos','veis','ven'],
+ dar:['doy','das','da','damos','dais','dan'],
+ haber:['he','has','ha','hemos','habéis','han'],
+ conocer:['conozco','conoces','conoce','conocemos','conocéis','conocen']};
+var IRREGULAR_FR={être:['suis','es','est','sommes','êtes','sont'],
+ avoir:['ai','as','a','avons','avez','ont'],
+ aller:['vais','vas','va','allons','allez','vont'],
+ faire:['fais','fais','fait','faisons','faites','font'],
+ pouvoir:['peux','peux','peut','pouvons','pouvez','peuvent'],
+ vouloir:['veux','veux','veut','voulons','voulez','veulent'],
+ dire:['dis','dis','dit','disons','dites','disent'],
+ venir:['viens','viens','vient','venons','venez','viennent'],
+ savoir:['sais','sais','sait','savons','savez','savent'],
+ voir:['vois','vois','voit','voyons','voyez','voient']};
 function conjugate(lang,verb){verb=String(verb).toLowerCase().trim();
+ if(lang==='es'&&IRREGULAR_ES[verb]){
+  var pr=['yo','tú','él/ella','nosotros','vosotros','ellos'];
+  return {irregular:true,
+   note:'Irregular verb — these are the real irregular forms, not regularised.',
+   forms:pr.map(function(p,i){return p+' '+IRREGULAR_ES[verb][i];})};}
+ if(lang==='fr'&&IRREGULAR_FR[verb]){
+  var prf=['je','tu','il/elle','nous','vous','ils/elles'];
+  var formsI=prf.map(function(p,i){return p+' '+IRREGULAR_FR[verb][i];});
+  if(/^[aeiouh]/.test(IRREGULAR_FR[verb][0]))formsI[0]="j'"+IRREGULAR_FR[verb][0];
+  return {irregular:true,
+   note:'Irregular verb — these are the real irregular forms, not regularised.',
+   forms:formsI};}
  if(lang==='es'){var endings={'ar':['o','as','a','amos','áis','an'],
    'er':['o','es','e','emos','éis','en'],
    'ir':['o','es','e','imos','ís','en']};
@@ -520,6 +561,8 @@ function conjugate(lang,verb){verb=String(verb).toLowerCase().trim();
   var stemF=verb.slice(0,-2);
   var formsF=['je '+stemF+'e','tu '+stemF+'es','il/elle '+stemF+'e',
    'nous '+stemF+'ons','vous '+stemF+'ez','ils/elles '+stemF+'ent'];
+  if(/g$/.test(stemF))formsF[3]='nous '+stemF+'eons';
+  if(/c$/.test(stemF))formsF[3]='nous '+stemF.slice(0,-1)+'çons';
   if(/^[aeiouh]/.test(stemF))formsF[0]="j'"+stemF+'e';
   return {forms:formsF};}
  return {error:'Unknown language.'};}
@@ -741,9 +784,15 @@ function newFrac(){var ops=['+','-','×','÷'];
  $('fracNum').value=$('fracDen').value='';}
 $('fracNew').onclick=newFrac;newFrac();
 $('fracGo').onclick=function(){if(!frac)return;
- var given=simplifyFrac(parseInt($('fracNum').value,10)||0,
-  parseInt($('fracDen').value,10)||1);
- fracScore.n++;
+ if(frac.counted){$('fracMsg').textContent=
+  'Already checked — press New question. Score '+fracScore.ok+'/'+fracScore.n;return;}
+ var rawN=$('fracNum').value.trim(),rawD=$('fracDen').value.trim();
+ var num=Number(rawN),den=Number(rawD);
+ if(!rawN||!rawD||!Number.isInteger(num)||!Number.isInteger(den)||den===0){
+  $('fracMsg').textContent=
+   'Enter a whole-number numerator and a non-zero denominator first.';return;}
+ var given=simplifyFrac(num,den);
+ frac.counted=true;fracScore.n++;
  var ok=given[0]===frac.ans[0]&&given[1]===frac.ans[1];
  if(ok)fracScore.ok++;
  $('fracMsg').textContent=(ok?'Correct!':'It is '+frac.ans[0]+'/'+frac.ans[1]+'.')+
@@ -775,7 +824,7 @@ $('algGo').onclick=function(){var r=solveQuadratic(
    Math.abs(r.imag).toFixed(3)+'i':'No solution.';};
 $('geoGo').onclick=function(){var r=geometry($('geoShape').value,
  parseFloat($('geoX').value),parseFloat($('geoY').value));
- $('geoOut').textContent=Object.keys(r).map(function(k){
+ $('geoOut').textContent=r.error||Object.keys(r).map(function(k){
   return k+': '+r[k].toFixed(3);}).join('\n');};
 $('plotGo').onclick=function(){var cv=$('plotCv'),ctx=cv.getContext('2d');
  var from=parseFloat($('plotFrom').value),to=parseFloat($('plotTo').value);
@@ -843,7 +892,7 @@ $('langStart').onclick=function(){var lang=$('langSel').value;
   function(v){return distractors(vocab.map(function(x){return x.tr;}),v.tr,4);},
   $('langQ'),$('langOpts'),$('langMsg'));};
 $('conjGo').onclick=function(){var r=conjugate($('conjLang').value,$('conjVerb').value);
- $('conjOut').textContent=r.error||r.forms.join('\n');};
+ $('conjOut').textContent=r.error||((r.note?r.note+'\n':'')+r.forms.join('\n'));};
 $('sayGo').onclick=function(){try{
  var u=new SpeechSynthesisUtterance($('sayIn').value);
  u.lang=$('sayLang').value;speechSynthesis.speak(u);
@@ -905,9 +954,21 @@ $('studyGo').onclick=function(){if(!studyText){
   'No matches.';};
 /* Exam maker */
 var examQuestions=[];
+function examProblems(qs){var bad=[];
+ qs.forEach(function(q,i){
+  var n=q.options.filter(function(o){return o.correct;}).length;
+  if(q.options.length<2)bad.push('question '+(i+1)+' needs at least two options');
+  else if(n===0)bad.push('question '+(i+1)+' has no correct option marked with *');
+  else if(n>1)bad.push('question '+(i+1)+' has '+n+' options marked correct; mark exactly one with *');});
+ return bad;}
 $('examMake').onclick=function(){examQuestions=parseExam($('examIn').value);
  if(!examQuestions.length){$('examResult').textContent=
   'No questions parsed. Check the format.';return;}
+ var problems=examProblems(examQuestions);
+ if(problems.length){$('examOut').innerHTML='';
+  $('examMark').style.display='none';
+  $('examResult').textContent='Cannot make the exam yet: '+
+   problems.join('; ')+'.';return;}
  $('examOut').innerHTML=examQuestions.map(function(q,i){
   return '<div class="card"><p><b>'+(i+1)+'. '+esc(q.question)+'</b></p>'+
    q.options.map(function(o,j){
@@ -922,8 +983,8 @@ $('examMark').onclick=function(){var answers=examQuestions.map(function(_,i){
  $('examResult').textContent='Score: '+r.score+'/'+r.total+' ('+r.pct+'%)\n'+
   examQuestions.map(function(q,i){
    var correct=q.options.findIndex(function(o){return o.correct;});
-   return (i+1)+'. '+(answers[i]===correct?'✓':'✗ correct answer: '+
-    q.options[correct].text);}).join('\n');};
+   return (i+1)+'. '+(answers[i]===correct?'✓':
+    '✗ correct answer: '+(correct>=0?q.options[correct].text:'(none marked)'));}).join('\n');};
 $('examPrint').onclick=function(){var qs=parseExam($('examIn').value);
  var w=window.open('','_blank');
  if(!w){$('examResult').textContent='Popup blocked; allow popups to print.';return;}

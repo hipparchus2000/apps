@@ -15,6 +15,7 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .msg{border:1px solid #2a3644;border-radius:8px;padding:10px;margin:8px 0}
 mark{background:#2e7d5b;color:#fff}.del{background:#5b2e2e}.add{background:#1e4634}
 .preview{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:14px;overflow:auto;max-height:460px}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}input,select,textarea,button{max-width:100%}input[type=file]{width:100%}textarea{width:100%}table{width:100%;table-layout:fixed;max-width:100%}td,th,label,p,div{overflow-wrap:anywhere}canvas{height:auto}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -23,7 +24,7 @@ mark{background:#2e7d5b;color:#fff}.del{background:#5b2e2e}.add{background:#1e46
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"TextTools": ["Herramientas de texto"], "Text, markup and structured-data toolbox: editor, regex, diff, JSON/YAML/TOML/XML/CSV, Markdown and LaTeX-lite preview, encoding, statistics, templates and spell-check. One offline page, no libraries; converters cover the common subsets and say where they stop.": ["Caja de herramientas de texto, marcado y datos estructurados: editor, regex, diff, JSON/YAML/TOML/XML/CSV, vista previa Markdown y LaTeX-lite, codificación, estadísticas, plantillas y corrector ortográfico. Una página sin conexión, sin bibliotecas; los conversores cubren los subconjuntos comunes y dicen dónde se detienen."], "Editor": ["Editor"], "Regex": ["Regex"], "Diff & merge": ["Diff y fusión"], "Structured data": ["Datos estructurados"], "Markup": ["Marcado"], "Encoding & stats": ["Codificación y estadísticas"], "Template merge": ["Fusión de plantillas"], "Spell & search": ["Ortografía y búsqueda"], "Coverage": ["Cobertura"], "Plain-text editor": ["Editor de texto sin formato"], "File name": ["Nombre de archivo"], "Download": ["Descargar"], "Find": ["Buscar"], "Replace": ["Reemplazar"], "regex": ["regex"], "Replace all": ["Reemplazar todo"], "Sort lines": ["Ordenar líneas"], "Sort reverse": ["Ordenar al revés"], "Remove duplicate lines": ["Eliminar líneas duplicadas"], "Trim trailing space": ["Recortar espacios finales"], "UPPERCASE": ["MAYÚSCULAS"], "lowercase": ["minúsculas"], "Title Case": ["Mayúsculas de título"], "Wrap at": ["Ajustar a"], "Wrap": ["Ajustar"], "To CRLF (DOS)": ["A CRLF (DOS)"], "To LF (Unix)": ["A LF (Unix)"], "ASCII banner": ["Letrero ASCII"], "Text": ["Texto"], "Make banner": ["Crear letrero"], "Box it": ["Enmarcar"], "Regex tester": ["Probador de regex"], "Pattern": ["Patrón"], "Flags": ["Indicadores"], "Test": ["Probar"], "Replace with": ["Reemplazar con"], "Common patterns…": ["Patrones comunes…"], "Email address": ["Dirección de correo"], "URL": ["URL"], "IPv4 address": ["Dirección IPv4"], "ISO date": ["Fecha ISO"], "Hex colour": ["Color hexadecimal"], "UK postcode": ["Código postal del Reino Unido"], "Number": ["Número"], "Quoted string": ["Cadena entre comillas"], "Original (A)": ["Original (A)"], "Changed (B)": ["Cambiado (B)"], "Unified diff": ["Diff unificado"], "Word diff": ["Diff de palabras"], "Download .patch": ["Descargar .patch"], "Three-way merge check": ["Comprobación de fusión a tres bandas"], "Their version": ["Su versión"], "Merge A(base) + B(mine) + theirs": ["Fusionar A(base) + B(mío) + suyo"], "Structured data: JSON / YAML / TOML / XML / CSV": ["Datos estructurados: JSON / YAML / TOML / XML / CSV"], "From": ["Desde"], "To": ["Hasta"], "Convert": ["Convertir"], "Validate only": ["Solo validar"], "Pretty-print (same format)": ["Formato bonito (mismo formato)"], "Download result": ["Descargar resultado"], "Result": ["Resultado"], "Query (JSONPath-lite)": ["Consulta (JSONPath-lite)"], "Path": ["Ruta"], "Query the input (parsed as From format)": ["Consultar la entrada (analizada como formato de origen)"], "Markdown / LaTeX-lite preview": ["Vista previa Markdown / LaTeX-lite"], "Format": ["Formato"], "Markdown": ["Markdown"], "LaTeX-lite": ["LaTeX-lite"], "Preview": ["Vista previa"], "Download HTML": ["Descargar HTML"], "Encoding & text statistics": ["Codificación y estadísticas de texto"], "Base64 encode": ["Codificar Base64"], "Base64 decode": ["Decodificar Base64"], "Hex encode": ["Codificar hexadecimal"], "Hex decode": ["Decodificar hexadecimal"], "URL encode": ["Codificar URL"], "URL decode": ["Decodificar URL"], "HTML entities": ["Entidades HTML"], "ROT13": ["ROT13"], "Reverse": ["Invertir"], "Statistics": ["Estadísticas"], "Byte/charset inspector": ["Inspector de bytes/conjunto de caracteres"], "Open a file to see its BOM, guessed encoding and first bytes.": ["Abre un archivo para ver su BOM, codificación estimada y primeros bytes."], "Template / data merge": ["Plantilla / fusión de datos"], "Data format": ["Formato de datos"], "JSON array": ["Matriz JSON"], "CSV": ["CSV"], "Merge": ["Fusionar"], "Download all (.txt)": ["Descargar todo (.txt)"], "Spell & grammar check (lite)": ["Corrección ortográfica y gramatical (ligera)"], "Check": ["Comprobar"], "Add word": ["Añadir palabra"], "Add to my dictionary": ["Añadir a mi diccionario"], "Show my dictionary": ["Mostrar mi diccionario"], "Search in text (full-text lite)": ["Buscar en el texto (texto completo ligero)"], "Query": ["Consulta"], "Search the editor text + spell text": ["Buscar en el texto del editor + texto ortográfico"], "Coverage — what TextTools does and does not do": ["Cobertura — qué hace y qué no hace Herramientas de texto"], "Debian text function": ["Función de texto de Debian"], "In TextTools": ["En Herramientas de texto"], "No matches.": ["Sin coincidencias."], "Wrap width must be a whole number of at least 1.": ["El ancho de ajuste debe ser un número entero de al menos 1."]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -54,7 +55,7 @@ function phraseFallback(orig){
   });
   return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
 }
-function translate(orig){
+function translate(orig,exactOnly){
   if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
   var ck=lang+'\u0000'+orig;
   if(CACHE[ck]!==undefined)return CACHE[ck];
@@ -69,7 +70,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=exactOnly?orig:phraseFallback(orig);
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -83,12 +84,12 @@ try{
     });
   }
 }catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1};
 var applying=false, sel=null, titleOrig=null;
 function trText(node){
   var cur=node.nodeValue;
   if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
+  var next=translate(node._lenaosOrig,!!(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('pre')));
   node._lenaosApplied=next;
   if(next!==cur)node.nodeValue=next;
 }
@@ -224,7 +225,7 @@ else init();
 <button class="plain" id="edupper">UPPERCASE</button>
 <button class="plain" id="edlower">lowercase</button>
 <button class="plain" id="edtitle">Title Case</button>
-<label>Wrap at <input id="edwrapn" size="4" value="72"></label>
+<label>Wrap at <input id="edwrapn" type="number" min="1" step="1" size="4" value="72"></label>
 <button class="plain" id="edwrap">Wrap</button>
 <button class="plain" id="eddos">To CRLF (DOS)</button>
 <button class="plain" id="edunix">To LF (Unix)</button>
@@ -440,7 +441,7 @@ function boxText(text){
  return[top].concat(lines.map(function(l){return '│ '+l.padEnd(w)+' │';}),[bottom]).join('\n');}
 var RX_LIBRARY={
  email:'[\\w.+-]+@[\\w-]+\\.[\\w.]+',url:'https?://[^\\s<>"\']+',
- ipv4:'\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b',date:'\\b\\d{4}-\\d{2}-\\d{2}\\b',
+ ipv4:'\\b(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\b',date:'\\b\\d{4}-\\d{2}-\\d{2}\\b',
  hexcolour:'#[0-9a-fA-F]{3,8}\\b',
  postcode:'\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b',
  number:'-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?',quoted:'"([^"\\\\]|\\\\.)*"'};
@@ -472,11 +473,26 @@ function unifiedDiff(a,b,nameA,nameB){
  ops.forEach(function(op){out.push(op.type+op.text);});
  return out.join('\n');}
 function wordDiff(a,b){
- var A=String(a).split(/(\s+)/),B=String(b).split(/(\s+)/);
- var ops=diffLines(A.join('\n'),B.join('\n'));
- return ops.map(function(op){
-  if(op.type===' ')return esc(op.text);
-  return '<span class="'+(op.type==='-'?'del':'add')+'">'+esc(op.text)+'</span>';}).join('');}
+ var A=String(a).split(/(\s+)/).filter(function(t){return t!=='';});
+ var B=String(b).split(/(\s+)/).filter(function(t){return t!=='';});
+ var n=A.length,m=B.length,dp=[],i,j;
+ for(i=0;i<=n;i++)dp.push(new Array(m+1).fill(0));
+ for(i=n-1;i>=0;i--)for(j=m-1;j>=0;j--)
+  dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+ var out=[],prevType='';i=0;j=0;
+ function emit(type,text){
+  if(/^\s+$/.test(text)){out.push(esc(text));prevType=' ';return;}
+  if((prevType==='-'&&type==='+')||(prevType==='+'&&type==='-'))out.push(' ');
+  prevType=type;
+  if(type===' ')out.push(esc(text));
+  else out.push('<span class="'+(type==='-'?'del':'add')+'">'+esc(text)+'</span>');}
+ while(i<n&&j<m){
+  if(A[i]===B[j]){emit(' ',A[i]);i++;j++;}
+  else if(dp[i+1][j]>=dp[i][j+1]){emit('-',A[i]);i++;}
+  else{emit('+',B[j]);j++;}}
+ while(i<n)emit('-',A[i++]);
+ while(j<m)emit('+',B[j++]);
+ return out.join('');}
 function merge3(base,mine,theirs){
  var baseLines=String(base).split('\n');var n=baseLines.length;
  function analyse(other){
@@ -715,7 +731,10 @@ function emitData(value,format){
   return toCsv(value);}
  throw new Error('Unknown format '+format);}
 function queryPath(value,path){
- var tokens=String(path).replace(/^\$/,'').match(/\.[\w-]+|\[\d+\]|\[\*\]/g)||[];
+ var p=String(path==null?'':path).trim();
+ if(!/^\$(?:\.[\w-]+|\[\d+\]|\[\*\])*$/.test(p))
+  throw new Error('Invalid path "'+p+'": use $ followed by .key, [index] or [*], e.g. $.author.name');
+ var tokens=p.replace(/^\$/,'').match(/\.[\w-]+|\[\d+\]|\[\*\]/g)||[];
  var current=[value];
  tokens.forEach(function(t){
   var next=[];
@@ -735,11 +754,22 @@ function inferSchema(v,depth){
   return{type:'object',fields:o};}
  return typeOf(v);}
 /* Markdown subset */
+function safeUrl(u,isImage){
+ var t=String(u==null?'':u).trim().replace(/&amp;/g,'&').replace(/[\u0000-\u0020\u007f]/g,'');
+ if(!t)return null;
+ var m=/^([a-z][a-z0-9+.-]*):/i.exec(t);
+ if(!m)return t;
+ var scheme=m[1].toLowerCase();
+ if(scheme==='http'||scheme==='https'||scheme==='mailto'||scheme==='tel')return t;
+ if(isImage&&scheme==='data'&&/^data:image\/(png|gif|jpe?g|webp);/i.test(t))return t;
+ return null;}
 function mdInline(s){
  return esc(s)
   .replace(/`([^`]+)`/g,'<code>$1</code>')
-  .replace(/!\[([^\]]*)\]\(([^)]+)\)/g,'<img alt="$1" src="$2">')
-  .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2">$1</a>')
+  .replace(/!\[([^\]]*)\]\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g,function(m,alt,src){
+   var u=safeUrl(src,true);return u?'<img alt="'+alt+'" src="'+esc(u)+'">':alt;})
+  .replace(/\[([^\]]+)\]\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g,function(m,text,href){
+   var u=safeUrl(href,false);return u?'<a href="'+esc(u)+'">'+text+'</a>':text;})
   .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
   .replace(/\*([^*]+)\*/g,'<em>$1</em>')
   .replace(/~~([^~]+)~~/g,'<del>$1</del>');}
@@ -786,7 +816,8 @@ function renderLatexLite(text){
     .replace(/\\textit\{([^}]*)\}/g,'<em>$1</em>')
     .replace(/\\emph\{([^}]*)\}/g,'<em>$1</em>')
     .replace(/\\texttt\{([^}]*)\}/g,'<code>$1</code>')
-    .replace(/\\href\{([^}]*)\}\{([^}]*)\}/g,'<a href="$1">$2</a>')
+    .replace(/\\href\{([^}]*)\}\{([^}]*)\}/g,function(m,href,text){
+     var u=safeUrl(href,false);return u?'<a href="'+esc(u)+'">'+esc(text)+'</a>':esc(text);})
     .replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g,function(m,body){
      return '<ul>'+body.split(/\\item/).slice(1)
       .map(function(it){return '<li>'+esc(it.trim())+'</li>';}).join('')+'</ul>';})
@@ -809,7 +840,10 @@ function b64DecodeText(s){var bin=atob(String(s).replace(/\s+/g,''));
  return new TextDecoder().decode(bytes);}
 function hexEncodeText(s){return Array.prototype.map.call(new TextEncoder().encode(s),
  function(b){return b.toString(16).padStart(2,'0');}).join(' ');}
-function hexDecodeText(s){var clean=String(s).replace(/[^0-9a-fA-F]/g,'');
+function hexDecodeText(s){var raw=String(s).replace(/\s+/g,'');
+ if(raw&&(!/^[0-9a-fA-F]+$/.test(raw)||raw.length%2))
+  throw new Error('Invalid hex: use an even number of hex digits (0-9, a-f), spaces allowed.');
+ var clean=raw;
  var bytes=new Uint8Array(clean.length/2);
  for(var i=0;i<bytes.length;i++)bytes[i]=parseInt(clean.substr(i*2,2),16);
  return new TextDecoder().decode(bytes);}
@@ -921,9 +955,13 @@ $('edtrim').onclick=function(){edTransform(function(t){
 $('edupper').onclick=function(){edTransform(function(t){return t.toUpperCase();});};
 $('edlower').onclick=function(){edTransform(function(t){return t.toLowerCase();});};
 $('edtitle').onclick=function(){edTransform(function(t){
- return t.replace(/\b\w/g,function(c){return c.toUpperCase();});});};
-$('edwrap').onclick=function(){edTransform(function(t){
- return wrapText(t,Math.max(20,+$('edwrapn').value||72));});};
+ return t.replace(/[A-Za-z][A-Za-z']*/g,function(w){
+  return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();});});};
+$('edwrap').onclick=function(){var raw=$('edwrapn').value.trim(),width=Number(raw);
+ if(!/^\d+$/.test(raw)||width<1){
+  $('edout').textContent='Wrap width must be a whole number of at least 1.';return;}
+ edTransform(function(t){return wrapText(t,width);});
+ $('edout').textContent='Wrapped at '+width+' characters.';};
 $('eddos').onclick=function(){edTransform(function(t){
  return t.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n');});};
 $('edunix').onclick=function(){edTransform(function(t){return t.replace(/\r\n/g,'\n');});};
@@ -970,7 +1008,7 @@ $('datago').onclick=function(){
   $('dataout').value=emitData(v,$('datato').value);
   $('datamsg').textContent='Converted '+$('datafrom').value+' → '+$('datato').value+
    '. Schema: '+JSON.stringify(inferSchema(v));}
- catch(e){$('datamsg').textContent='Error: '+e.message;}};
+ catch(e){$('dataout').value='';$('datamsg').textContent='Error: '+e.message;}};
 $('datavalidate').onclick=function(){
  try{var v=parseData($('datain').value,$('datafrom').value);
   $('datamsg').textContent='Valid '+$('datafrom').value+'. Schema: '+JSON.stringify(inferSchema(v));}
@@ -979,8 +1017,9 @@ $('dataformat').onclick=function(){
  try{var v=parseData($('datain').value,$('datafrom').value);
   $('dataout').value=emitData(v,$('datafrom').value);
   $('datamsg').textContent='Pretty-printed as '+$('datafrom').value+'.';}
- catch(e){$('datamsg').textContent='Error: '+e.message;}};
+ catch(e){$('dataout').value='';$('datamsg').textContent='Error: '+e.message;}};
 $('datadl').onclick=function(){
+ if(!$('dataout').value){$('datamsg').textContent='Nothing to download: convert successfully first.';return;}
  var ext={json:'json',yaml:'yaml',toml:'toml',xml:'xml',csv:'csv'}[$('datato').value];
  download('data.'+ext,$('dataout').value);};
 $('qgo').onclick=function(){
@@ -1013,7 +1052,9 @@ document.querySelectorAll('[data-enc]').forEach(function(b){
    else if(op==='urld')$('encout').textContent=decodeURIComponent(s);
    else if(op==='htmle')$('encout').textContent=esc(s);
    else if(op==='rot13')$('encout').textContent=rot13(s);
-   else if(op==='reverse')$('encout').textContent=s.split('').reverse().join('');
+   else if(op==='reverse')$('encout').textContent=(window.Intl&&Intl.Segmenter?
+     Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(s),
+      function(x){return x.segment;}):Array.from(s)).reverse().join('');
   }catch(e){$('encout').textContent='Error: '+e.message;}};});
 $('statsgo').onclick=function(){var s=textStats($('encin').value);
  $('encout').textContent='Characters: '+s.chars+'\nWords: '+s.words+

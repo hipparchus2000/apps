@@ -16,6 +16,7 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .msg{border:1px solid #2a3644;border-radius:8px;padding:10px;margin:8px 0}
 .bar{height:14px;background:#0d1116;border:1px solid #33404e;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:#2e7d5b;width:0}
 canvas{border:1px solid #33404e;background:#0d1116;max-width:100%}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}input,select,textarea,button{max-width:100%}input[type=file]{width:100%}textarea{width:100%}table{width:100%;table-layout:fixed;max-width:100%}td,th,label,p,div{overflow-wrap:anywhere}canvas{height:auto}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -24,7 +25,7 @@ canvas{border:1px solid #33404e;background:#0d1116;max-width:100%}
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"Web": ["Web"], "Web, internet services and downloads toolbox: download queue, torrent files, URL and HTTP tools, bookmarks, page saving, feeds/podcasts and small-web formats. Runs locally; fetching other sites only works where those sites allow it (CORS) — the app says so plainly when they do not.": ["Caja de herramientas web, de servicios de internet y descargas: cola de descargas, archivos torrent, herramientas URL y HTTP, marcadores, guardado de páginas, fuentes/podcasts y formatos de web pequeña. Funciona localmente; obtener otros sitios solo funciona donde esos sitios lo permiten (CORS), y la aplicación lo dice claramente cuando no."], "Downloads": ["Descargas"], "Torrent": ["Torrent"], "URL tools": ["Herramientas URL"], "HTTP": ["HTTP"], "Bookmarks": ["Marcadores"], "Page saver": ["Guardar página"], "Feeds & podcasts": ["Fuentes y podcasts"], "Local web": ["Web local"], "Coverage": ["Cobertura"], "Nothing loaded yet.": ["Aún no se ha cargado nada."], "Download manager (lite)": ["Gestor de descargas (ligero)"], "Download all": ["Descargar todo"], "History (this browser)": ["Historial (este navegador)"], "Clear history": ["Borrar historial"], "Torrent files & magnet links": ["Archivos torrent y enlaces magnet"], "No torrent loaded.": ["Ningún torrent cargado."], "Copy magnet link": ["Copiar enlace magnet"], "Magnet link": ["Enlace magnet"], "Parse magnet": ["Analizar magnet"], "Create a .torrent": ["Crear un .torrent"], "Files": ["Archivos"], "Name": ["Nombre"], "Tracker": ["Rastreador"], "Piece size": ["Tamaño de pieza"], "Create .torrent": ["Crear .torrent"], "URL": ["URL"], "Parse": ["Analizar"], "Strip tracking parameters": ["Quitar parámetros de seguimiento"], "Percent-encode": ["Codificar porcentaje"], "Percent-decode": ["Decodificar porcentaje"], "Query-string builder": ["Creador de cadena de consulta"], "Build query string": ["Crear cadena de consulta"], "Slug maker": ["Creador de slug"], "Title": ["Título"], "Make slug": ["Crear slug"], "HTTP explainer": ["Explicador HTTP"], "Explain response": ["Explicar respuesta"], "Status code": ["Código de estado"], "Look up": ["Consultar"], "Header": ["Cabecera"], "Explain header": ["Explicar cabecera"], "curl builder / live check": ["Creador curl / comprobación en vivo"], "Method": ["Método"], "Extra header": ["Cabecera extra"], "Build curl command": ["Crear comando curl"], "Fetch it (CORS permitting)": ["Obtenerlo (si CORS lo permite)"], "Search": ["Buscar"], "Remove duplicates": ["Eliminar duplicados"], "Export HTML": ["Exportar HTML"], "Export JSON": ["Exportar JSON"], "Add bookmark": ["Añadir marcador"], "Folder": ["Carpeta"], "Add": ["Añadir"], "Page saver / archiver": ["Guardar / archivar página"], "Fetch page": ["Obtener página"], "Analyse": ["Analizar"], "Download snapshot .html": ["Descargar instantánea .html"], "Download text .md": ["Descargar texto .md"], "Read RSS/Atom (file, paste, or CORS-permitting URL), list podcast enclosures with durations, and import/export OPML subscription lists.": ["Lee RSS/Atom (archivo, pegar o URL si CORS lo permite), enumera adjuntos de podcast con duraciones e importa/exporta listas de suscripciones OPML."], "Feed URL": ["URL de la fuente"], "Fetch URL": ["Obtener URL"], "Read feed": ["Leer fuente"], "Read as OPML": ["Leer como OPML"], "Export OPML": ["Exportar OPML"], "Subscribe to these": ["Suscribirse a estas"], "My subscriptions": ["Mis suscripciones"], "Export my subscriptions (OPML)": ["Exportar mis suscripciones (OPML)"], "Local web: pastebin, issues, small-web, image maps": ["Web local: pastebin, incidencias, web pequeña, mapas de imagen"], "Pastebin (no server)": ["Pastebin (sin servidor)"], "Make paste link": ["Crear enlace de pegado"], "Load paste from this page's URL fragment": ["Cargar pegado desde el fragmento URL de esta página"], "Issue tracker (local)": ["Registro de incidencias (local)"], "Labels": ["Etiquetas"], "Add issue": ["Añadir incidencia"], "Export issues (.md)": ["Exportar incidencias (.md)"], "Gemtext / small-web renderer": ["Representador Gemtext / web pequeña"], "Render gemtext": ["Representar gemtext"], "Image-map authoring": ["Creación de mapas de imagen"], "Link for next area": ["Enlace para la siguiente zona"], "Clear areas": ["Borrar zonas"], "Coverage — what Web does and does not do": ["Cobertura — qué hace y qué no hace Web"], "Debian web function": ["Función web de Debian"], "In Web": ["En Web"]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -55,7 +56,7 @@ function phraseFallback(orig){
   });
   return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
 }
-function translate(orig){
+function translate(orig,exactOnly){
   if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
   var ck=lang+'\u0000'+orig;
   if(CACHE[ck]!==undefined)return CACHE[ck];
@@ -70,7 +71,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=exactOnly?orig:phraseFallback(orig);
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -84,12 +85,12 @@ try{
     });
   }
 }catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1};
 var applying=false, sel=null, titleOrig=null;
 function trText(node){
   var cur=node.nodeValue;
   if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
+  var next=translate(node._lenaosOrig,!!(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('pre')));
   node._lenaosApplied=next;
   if(next!==cur)node.nodeValue=next;
 }
@@ -307,7 +308,12 @@ else init();
 <textarea id="feedin" placeholder="…or paste feed / OPML XML here"></textarea><br>
 <button class="act" id="feedgo">Read feed</button>
 <button class="plain" id="opmlgo">Read as OPML</button>
+<button class="plain" id="opmlexport">Export OPML</button>
+<button class="plain" id="opmlsubscribe">Subscribe to these</button>
 <div id="feedout"></div>
+<h3>My subscriptions</h3>
+<div id="sublist"></div>
+<button class="plain" id="subexport">Export my subscriptions (OPML)</button>
 </section>
 
 <section id="tab-local"><h2>Local web: pastebin, issues, small-web, image maps</h2>
@@ -361,6 +367,29 @@ else init();
 'use strict';
 /* ---------- pure helpers ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function safeWebUrl(u,schemes){
+ var t=String(u==null?'':u).trim();
+ if(!t||/[\s\u0000-\u001f\u007f]/.test(t))return null;
+ try{var url=new URL(t);
+  return (schemes||['http:','https:']).indexOf(url.protocol)>=0?t:null;}
+ catch(e){return null;}}
+function shellQuote(v){return "'"+String(v).replace(/'/g,"'\\''")+"'";}
+function buildCurl(url,method,header){
+ var u=safeWebUrl(url);
+ if(!u)throw new Error('Enter a valid http:// or https:// URL first.');
+ var m=['GET','HEAD','POST'].indexOf(method)>=0?method:'GET';
+ var cmd='curl -i -X '+m+' '+shellQuote(u);
+ var h=String(header||'').trim();
+ if(h){
+  if(/[\r\n]/.test(h)||h.indexOf(':')<1)
+   throw new Error('Extra header must look like "Accept: application/json" (one line, with a colon).');
+  cmd+=' -H '+shellQuote(h);}
+ return cmd;}
+function attrValue(tag,name){
+ var m=new RegExp('\\b'+name+'\\s*=\\s*(?:"([^"]*)"|'+"'([^']*)'"+'|([^\\s>]+))','i').exec(tag);
+ if(!m)return null;
+ var v=m[1]!==undefined?m[1]:(m[2]!==undefined?m[2]:m[3]);
+ return v.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'");}
 function fmtBytes(n){if(n<1024)return n+' B';var u=['KB','MB','GB','TB'];var i=-1;
  do{n/=1024;i++;}while(n>=1024&&i<u.length-1);return n.toFixed(n<10?1:0)+' '+u[i];}
 /* bencode */
@@ -490,13 +519,14 @@ function parseBookmarksHtml(html){
  var out=[];var folder='';
  String(html).split(/\r?\n/).forEach(function(line){
   var h=line.match(/<H3[^>]*>([^<]+)<\/H3>/i);if(h)folder=h[1].trim();
-  var a=line.match(/<A\s+[^>]*HREF="([^"]+)"[^>]*>([^<]*)<\/A>/i);
-  if(a)out.push({title:a[2].trim()||a[1],url:a[1],folder:folder});});
+  var a=line.match(/<A\b[^>]*>([^<]*)<\/A>/i);
+  if(a){var href=attrValue(line,'href');
+   if(href)out.push({title:a[1].trim()||href,url:href,folder:folder});}});
  return out;}
 function bookmarksToHtml(list){
  return '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n'+
  '<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n'+
- list.map(function(b){return '    <DT><A HREF="'+esc(b.url)+'">'+esc(b.title)+'</A>';}).join('\n')+
+ list.filter(function(b){return safeWebUrl(b.url,['http:','https:','ftp:','mailto:']);}).map(function(b){return '    <DT><A HREF="'+esc(b.url)+'">'+esc(b.title)+'</A>';}).join('\n')+
  '\n</DL><p>\n';}
 function dedupeBookmarks(list){var seen={},out=[];
  list.forEach(function(b){var k=b.url.replace(/\/$/,'').toLowerCase();
@@ -506,7 +536,8 @@ function htmlToText(html){
   .replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'')
   .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,function(m,n,t){
    return '\n\n'+'#'.repeat(+n)+' '+t.replace(/<[^>]+>/g,'').trim()+'\n';})
-  .replace(/<a\s+[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,function(m,href,t){
+  .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi,function(m,t){
+   var href=attrValue(m,'href')||'';
    var txt=t.replace(/<[^>]+>/g,'').trim();return txt?txt+' ('+href+')':href;})
   .replace(/<li[^>]*>/gi,'\n- ').replace(/<\/(p|div|tr|section|article)>/gi,'\n\n')
   .replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'')
@@ -514,8 +545,8 @@ function htmlToText(html){
   .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&')
   .replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();}
 function extractLinks(html){var links=[],images=[];var m;
- var re=/<a\s+[^>]*href="([^"]+)"/gi;while((m=re.exec(html)))links.push(m[1]);
- re=/<img\s+[^>]*src="([^"]+)"/gi;while((m=re.exec(html)))images.push(m[1]);
+ var re=/<a\b[^>]*>/gi;while((m=re.exec(html))){var h=attrValue(m[0],'href');if(h)links.push(h);}
+ re=/<img\b[^>]*>/gi;while((m=re.exec(html))){var src=attrValue(m[0],'src');if(src)images.push(src);}
  return{links:links,images:images};}
 function pageTitle(html){var m=String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
  return m?m[1].replace(/\s+/g,' ').trim():'(untitled page)';}
@@ -523,25 +554,41 @@ function xmlText(block,tag){
  var m=block.match(new RegExp('<'+tag+'[^>]*>([\\s\\S]*?)</'+tag+'>','i'));if(!m)return'';
  return m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]+>/g,'')
   .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&').trim();}
-function parseFeed(xml){xml=String(xml);var isAtom=/<feed[\s>]/i.test(xml);
+function parseFeed(xml){xml=String(xml==null?'':xml);
+ if(!xml.trim())throw new Error('No feed XML given: paste RSS or Atom XML first.');
+ var isAtom=/<feed[\s>]/i.test(xml),isRss=/<rss[\s>]/i.test(xml);
+ if(!isAtom&&!isRss)
+  throw new Error('Not a feed: no <rss> or <feed> root element found. Check the XML is complete.');
+ if(isAtom&&!/<\/feed\s*>/i.test(xml))throw new Error('Malformed Atom feed: missing </feed>.');
+ if(isRss&&!/<\/rss\s*>/i.test(xml))throw new Error('Malformed RSS feed: missing </rss>.');
  var blocks=xml.match(isAtom?/<entry[\s>][\s\S]*?<\/entry>/gi:/<item[\s>][\s\S]*?<\/item>/gi)||[];
  var items=blocks.map(function(b){
-  var enc=b.match(/<enclosure[^>]*url="([^"]*)"[^>]*>/i);
-  var encType=b.match(/<enclosure[^>]*type="([^"]*)"/i);
+  var encTag=(b.match(/<enclosure\b[^>]*>/i)||[])[0]||'';
+  var enc=attrValue(encTag,'url'),encType=attrValue(encTag,'type');
   var link=xmlText(b,'link');
-  if(!link){var lm=b.match(/<link[^>]*href="([^"]*)"/i);link=lm?lm[1]:'';}
+  if(!link){var lm=(b.match(/<link\b[^>]*>/i)||[])[0]||'';link=attrValue(lm,'href')||'';}
   return{title:xmlText(b,'title')||'(untitled)',link:link,
    date:xmlText(b,'pubDate')||xmlText(b,'published')||xmlText(b,'updated'),
    duration:xmlText(b,'itunes:duration'),
-   enclosure:enc?enc[1]:'',enclosureType:encType?encType[1]:''};});
+   enclosure:enc||'',enclosureType:encType||''};});
  return{title:xmlText(xml.split(/<item[\s>]|<entry[\s>]/i)[0],'title')||'(untitled feed)',
   format:isAtom?'Atom':'RSS',items:items};}
-function parseOpml(xml){var out=[];var re=/<outline[^>]*>/gi;var m;
- while((m=re.exec(String(xml)))){
-  var url=(m[0].match(/xmlUrl="([^"]*)"/i)||[])[1];
-  var text=(m[0].match(/text="([^"]*)"/i)||m[0].match(/title="([^"]*)"/i)||[])[1];
+function parseOpml(xml){xml=String(xml==null?'':xml);
+ if(!/<opml[\s>]/i.test(xml))
+  throw new Error('Not OPML: no <opml> root element found.');
+ var out=[];var re=/<outline\b[^>]*>/gi;var m;
+ while((m=re.exec(xml))){
+  var url=attrValue(m[0],'xmlUrl');
+  var text=attrValue(m[0],'text')||attrValue(m[0],'title');
   if(url)out.push({name:text||url,url:url});}
  return out;}
+function buildOpml(subs){
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n'+
+  ' <head><title>Subscriptions</title></head>\n <body>\n'+
+  (subs||[]).map(function(x){
+   return '  <outline text="'+esc(x.name||x.url)+'" title="'+esc(x.name||x.url)+
+    '" type="rss" xmlUrl="'+esc(x.url)+'"/>';}).join('\n')+
+  '\n </body>\n</opml>\n';}
 function renderGemtext(text){
  var out=[];var pre=false;
  String(text).split(/\r?\n/).forEach(function(line){
@@ -549,8 +596,12 @@ function renderGemtext(text){
   if(pre){out.push(esc(line));return;}
   var m;
   if((m=line.match(/^(#{1,3})\s+(.*)$/)))out.push('<h'+m[1].length+'>'+esc(m[2])+'</h'+m[1].length+'>');
-  else if((m=line.match(/^=>\s*(\S+)(?:\s+(.*))?$/)))
-   out.push('<p><a href="'+esc(m[1])+'">'+esc(m[2]||m[1])+'</a></p>');
+  else if((m=line.match(/^=>\s*(\S+)(?:\s+(.*))?$/))){
+   var label=m[2]||m[1];
+   var scheme=/^([a-z][a-z0-9+.-]*):/i.exec(m[1]);
+   var ok=!scheme||['gemini','gopher','http','https'].indexOf(scheme[1].toLowerCase())>=0;
+   out.push(ok?'<p><a href="'+esc(m[1])+'">'+esc(label)+'</a></p>'
+    :'<p>'+esc(label)+' <span class="small">(blocked unsafe link: '+esc(m[1])+')</span></p>');}
   else if((m=line.match(/^\*\s+(.*)$/)))out.push('<p>• '+esc(m[1])+'</p>');
   else if((m=line.match(/^>\s?(.*)$/)))out.push('<blockquote>'+esc(m[1])+'</blockquote>');
   else if(line.trim())out.push('<p>'+esc(line)+'</p>');});
@@ -599,11 +650,22 @@ $('dlgo').onclick=function(){
  var urls=$('dlurls').value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);
  $('dlout').innerHTML='';
  urls.forEach(function(url){
+  var validUrl=safeWebUrl(url);
   var row=document.createElement('div');row.className='msg';
   row.innerHTML='<b>'+esc(url)+'</b><div class="bar"><i></i></div><span class="small">starting…</span> ';
   var cancel=document.createElement('button');cancel.className='plain';cancel.textContent='Cancel';
   row.appendChild(cancel);$('dlout').appendChild(row);
   var bar=row.querySelector('i'),label=row.querySelector('span');
+  if(!validUrl){
+   cancel.remove();
+   var scheme=/^([a-z][a-z0-9+.-]*):/i.exec(url);
+   label.textContent=scheme?
+    'Failed: unsupported scheme "'+scheme[1]+':" — only http:// and https:// can be downloaded here.'
+    :'Failed: not a valid URL — enter a full http:// or https:// address.';
+   var h0=dlHistory();h0.unshift({when:new Date().toLocaleString(),url:url,
+    result:scheme?'failed (unsupported scheme)':'failed (invalid URL)'});
+   localStorage.setItem('web-dl',JSON.stringify(h0.slice(0,50)));showDlHistory();
+   return;}
   var ctrl=new AbortController();cancel.onclick=function(){ctrl.abort();};
   var started=Date.now(),received=0,chunks=[];
   fetch(url,{signal:ctrl.signal}).then(function(resp){
@@ -622,10 +684,12 @@ $('dlgo').onclick=function(){
     var blob=new Blob(chunks,{type:resp.headers.get('Content-Type')||'application/octet-stream'});
     var name=(new URL(url).pathname.split('/').pop())||'download';
     download(name,blob);bar.style.width='100%';
+    cancel.remove();
     label.textContent='Done: '+fmtBytes(received)+' saved as '+name;
     var h=dlHistory();h.unshift({when:new Date().toLocaleString(),url:url,result:fmtBytes(received)});
     localStorage.setItem('web-dl',JSON.stringify(h.slice(0,50)));showDlHistory();});
   }).catch(function(e){
+   cancel.remove();
    label.textContent=(e.name==='AbortError'?'Cancelled.':
     'Failed ('+e.message+'). Likely CORS: the server did not allow this page to read the response. '+
     'A native manager (aria2/uGet) or right-click → Save link as will work.');
@@ -716,11 +780,11 @@ $('statusgo').onclick=function(){var c=+$('statusin').value;
  $('lookupout').textContent=c+' '+(STATUS_TEXT[c]||'(no standard text)')+'\n'+statusClass(c);};
 $('headergo').onclick=function(){$('lookupout').textContent=
  $('headerin').value+': '+explainHeader($('headerin').value);};
-$('curlgo').onclick=function(){var url=$('curlurl').value.trim();
- var cmd='curl -i -X '+$('curlmethod').value+' '+JSON.stringify(url);
- if($('curlheader').value)cmd+=' -H '+JSON.stringify($('curlheader').value);
- $('curlout').textContent=cmd;};
-$('livego').onclick=function(){var url=$('curlurl').value.trim();if(!url)return;
+$('curlgo').onclick=function(){
+ try{$('curlout').textContent=buildCurl($('curlurl').value,$('curlmethod').value,$('curlheader').value);}
+ catch(e){$('curlout').textContent='Error: '+e.message;}};
+$('livego').onclick=function(){var url=safeWebUrl($('curlurl').value);
+ if(!url){$('curlout').textContent='Error: enter a valid http:// or https:// URL first.';return;}
  $('curlout').textContent='Fetching…';
  fetch(url,{method:$('curlmethod').value}).then(function(resp){
   var lines=['HTTP '+resp.status+' '+resp.statusText,statusClass(resp.status),'Readable headers:'];
@@ -736,18 +800,33 @@ function saveBm(b){localStorage.setItem('web-bm',JSON.stringify(b));}
 function showBm(){var q=$('bmsearch').value.toLowerCase();var list=loadBm();
  var shown=list.filter(function(b){return !q||(b.title+' '+b.url+' '+b.folder).toLowerCase().indexOf(q)>=0;});
  $('bmlist').innerHTML='<p class="small">'+list.length+' bookmark(s) stored, '+shown.length+' shown.</p>'+
-  shown.slice(0,500).map(function(b){return '<div class="msg"><a href="'+esc(b.url)+
-   '" target="_blank" rel="noopener">'+esc(b.title)+'</a> <span class="small">'+
-   esc(b.folder)+' '+esc(b.url)+'</span></div>';}).join('');}
+  shown.slice(0,500).map(function(b){
+   var ok=safeWebUrl(b.url,['http:','https:','ftp:','mailto:']);
+   var title=ok?'<a href="'+esc(b.url)+'" target="_blank" rel="noopener">'+esc(b.title)+'</a>'
+    :'<b>'+esc(b.title)+'</b> <span class="small">(unsafe/invalid URL, not linked)</span>';
+   return '<div class="msg">'+title+' <span class="small">'+
+    esc(b.folder)+' '+esc(b.url)+'</span></div>';}).join('');}
 showBm();
 $('bmsearch').oninput=showBm;
+function validBookmark(b){
+ return b&&safeWebUrl(b.url,['http:','https:','ftp:','mailto:'])?b:null;}
 $('bmfile').onchange=function(){if(this.files[0])readFile(this.files[0],function(t,name){
- var added=/^\s*[[{]/.test(t)?JSON.parse(t):parseBookmarksHtml(t);
- var all=loadBm().concat(added);saveBm(all);showBm();
- $('bmout').textContent=name+': imported '+added.length+', '+all.length+' stored.';});};
-$('bmadd').onclick=function(){var all=loadBm();
- all.push({title:$('bmtitle').value||$('bmurl').value,url:$('bmurl').value,folder:$('bmfolder').value});
- saveBm(all);showBm();};
+ try{
+  var parsed=/^\s*[[{]/.test(t)?JSON.parse(t):parseBookmarksHtml(t);
+  if(!Array.isArray(parsed))parsed=[parsed];
+  var added=parsed.filter(validBookmark);
+  var all=loadBm().concat(added);saveBm(all);showBm();
+  $('bmout').textContent=name+': imported '+added.length+
+   (parsed.length-added.length?', skipped '+(parsed.length-added.length)+' invalid/unsafe':'')+
+   ', '+all.length+' stored.';
+ }catch(e){$('bmout').textContent='Import failed: '+e.message;}});};
+$('bmadd').onclick=function(){var url=$('bmurl').value.trim();
+ if(!safeWebUrl(url,['http:','https:','ftp:','mailto:'])){
+  $('bmout').textContent='Not added: enter a valid http://, https://, ftp:// or mailto: URL.';
+  return;}
+ var all=loadBm();
+ all.push({title:$('bmtitle').value.trim()||url,url:url,folder:$('bmfolder').value});
+ saveBm(all);showBm();$('bmout').textContent='Added bookmark: '+url;};
 $('bmdedupe').onclick=function(){var before=loadBm();var after=dedupeBookmarks(before);
  saveBm(after);showBm();$('bmout').textContent='Removed '+(before.length-after.length)+' duplicate(s).';};
 $('bmexport').onclick=function(){download('bookmarks.html',bookmarksToHtml(loadBm()),'text/html');};
@@ -779,24 +858,66 @@ $('savemd').onclick=function(){var html=$('savein').value;
   '# '+pageTitle(html)+'\n\n'+htmlToText(html)+'\n','text/markdown');};
 
 /* feeds */
+var currentSubs=[];
 function renderFeed(feed){
  $('feedout').innerHTML='<h3>'+esc(feed.title)+' ('+feed.format+', '+feed.items.length+' items)</h3>'+
   feed.items.map(function(it){return '<div class="msg"><b>'+esc(it.title)+'</b> '+
    '<span class="small">'+esc(it.date)+(it.duration?' · '+esc(it.duration):'')+'</span>'+
-   (it.link?'<br><a href="'+esc(it.link)+'" target="_blank" rel="noopener">'+esc(it.link)+'</a>':'')+
+   (it.link?(safeWebUrl(it.link)?'<br><a href="'+esc(it.link)+'" target="_blank" rel="noopener">'+esc(it.link)+'</a>'
+     :'<br><span class="small">'+esc(it.link)+' (not linked: unsafe/invalid URL)</span>'):'')+
    (it.enclosure?'<br><span class="small">Enclosure ('+esc(it.enclosureType)+'): '+
-    '<a href="'+esc(it.enclosure)+'" target="_blank" rel="noopener">'+esc(it.enclosure)+'</a></span>':'')+
+    (safeWebUrl(it.enclosure)?'<a href="'+esc(it.enclosure)+'" target="_blank" rel="noopener">'+esc(it.enclosure)+'</a>'
+     :esc(it.enclosure)+' (not linked)')+'</span>':'')+
    '</div>';}).join('');}
+function feedError(e){
+ $('feedout').innerHTML='<p>Could not read feed: '+esc(e.message)+'</p>';}
+function loadSubs(){try{return JSON.parse(localStorage.getItem('web-subs')||'[]');}catch(e){return[];}}
+function saveSubs(x){localStorage.setItem('web-subs',JSON.stringify(x));}
+function renderSubs(){
+ var subs=loadSubs(),el=$('sublist');
+ el.innerHTML=subs.length?subs.map(function(x,i){
+  return '<div class="msg"><b>'+esc(x.name)+'</b> <span class="small">'+esc(x.url)+'</span> '+
+   '<button class="plain" data-unsub="'+i+'">Unsubscribe</button></div>';}).join('')
+  :'<p class="small">No subscriptions yet. Read an OPML list, then “Subscribe to these”.</p>';
+ el.querySelectorAll('[data-unsub]').forEach(function(b){
+  b.onclick=function(){var x=loadSubs();x.splice(+b.getAttribute('data-unsub'),1);
+   saveSubs(x);renderSubs();};});}
+renderSubs();
 $('feedfile').onchange=function(){if(this.files[0])readFile(this.files[0],function(t){
- $('feedin').value=t;renderFeed(parseFeed(t));});};
-$('feedgo').onclick=function(){renderFeed(parseFeed($('feedin').value));};
-$('opmlgo').onclick=function(){var subs=parseOpml($('feedin').value);
- $('feedout').innerHTML='<h3>'+subs.length+' subscription(s)</h3>'+subs.map(function(s){
-  return '<div class="msg"><b>'+esc(s.name)+'</b> <span class="small">'+esc(s.url)+'</span></div>';}).join('');};
-$('feedfetch').onclick=function(){var url=$('feedurl').value.trim();if(!url)return;
+ $('feedin').value=t;try{renderFeed(parseFeed(t));}catch(e){feedError(e);}});};
+$('feedgo').onclick=function(){
+ try{renderFeed(parseFeed($('feedin').value));}catch(e){feedError(e);}};
+$('opmlgo').onclick=function(){
+ try{currentSubs=parseOpml($('feedin').value);
+  $('feedout').innerHTML='<h3>'+currentSubs.length+' subscription(s) in this OPML</h3>'+
+   currentSubs.map(function(x){
+    return '<div class="msg"><b>'+esc(x.name)+'</b> <span class="small">'+esc(x.url)+'</span></div>';}).join('')+
+   '<p class="small">Use “Export OPML” to download this list, or “Subscribe to these” to keep it under My subscriptions.</p>';
+ }catch(e){feedError(e);}};
+$('opmlexport').onclick=function(){
+ var subs=currentSubs;
+ if(!subs.length){try{subs=parseOpml($('feedin').value);}catch(e){feedError(e);return;}}
+ if(!subs.length){$('feedout').innerHTML='<p>No subscriptions to export: read an OPML list first.</p>';return;}
+ download('subscriptions.opml',buildOpml(subs),'text/x-opml');};
+$('opmlsubscribe').onclick=function(){
+ var subs=currentSubs;
+ if(!subs.length){try{subs=parseOpml($('feedin').value);}catch(e){feedError(e);return;}}
+ if(!subs.length){$('feedout').innerHTML='<p>Nothing to subscribe to: read an OPML list first.</p>';return;}
+ var mine=loadSubs(),added=0;
+ subs.forEach(function(x){
+  if(safeWebUrl(x.url)&&!mine.some(function(y){return y.url===x.url;})){
+   mine.push({name:x.name,url:x.url});added++;}});
+ saveSubs(mine);renderSubs();
+ $('feedout').innerHTML='<p>Subscribed: '+added+' new, '+mine.length+' total under My subscriptions.</p>';};
+$('subexport').onclick=function(){
+ var subs=loadSubs();
+ if(!subs.length){$('feedout').innerHTML='<p>No subscriptions to export yet.</p>';return;}
+ download('my-subscriptions.opml',buildOpml(subs),'text/x-opml');};
+$('feedfetch').onclick=function(){var url=safeWebUrl($('feedurl').value);
+ if(!url){$('feedout').innerHTML='<p>Enter a valid http:// or https:// feed URL.</p>';return;}
  $('feedout').innerHTML='<p class="small">Fetching…</p>';
  fetch(url).then(function(r){return r.text();}).then(function(t){
-  $('feedin').value=t;renderFeed(parseFeed(t));})
+  $('feedin').value=t;try{renderFeed(parseFeed(t));}catch(e){feedError(e);}})
  .catch(function(e){$('feedout').innerHTML='<p>Fetch failed ('+esc(e.message)+'). Likely CORS — '+
   'download the feed and open the file instead.</p>';});};
 
@@ -865,9 +986,9 @@ function handleAny(file){
   showTorrent(new Uint8Array(buf),name);},true);return;}
  readFile(file,function(t,name){
   if(/NETSCAPE-Bookmark/i.test(t)||/<A\s+[^>]*HREF=/i.test(t)){
-   var added=parseBookmarksHtml(t);var all=loadBm().concat(added);saveBm(all);showBm();
+   var added=parseBookmarksHtml(t).filter(validBookmark);var all=loadBm().concat(added);saveBm(all);showBm();
    $('identify').textContent=name+': '+added.length+' bookmark(s) imported — see Bookmarks tab.';}
-  else if(/<(rss|feed)[\s>]/i.test(t)){renderFeed(parseFeed(t));
+  else if(/<(rss|feed)[\s>]/i.test(t)){try{renderFeed(parseFeed(t));}catch(e){feedError(e);}
    $('identify').textContent=name+': feed parsed — see Feeds tab.';}
   else if(/<html[\s>]/i.test(t)){$('savein').value=t;analysePage(t,name);
    $('identify').textContent=name+': HTML page — see Page saver tab.';}
