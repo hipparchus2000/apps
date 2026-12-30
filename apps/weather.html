@@ -2,715 +2,330 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Single-file weather log for your area: optional browser location or place search saved in local storage, Aberystwyth fallback, manual observations, sample data only if you load it, optional online refresh, .jweather JSON">
-<meta name="theme-color" content="#117a65">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Weather: live forecast from Open-Meteo, favourite places, hourly and 7-day graphic forecast. No account, no key.">
+<meta name="theme-color" content="#0b3d66">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Weather">
 <link rel="manifest" href="./weather.manifest.json">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='12' fill='%23117a65'/%3E%3Ccircle cx='34' cy='34' r='16' fill='%23f9e79f'/%3E%3Cellipse cx='58' cy='64' rx='30' ry='18' fill='white'/%3E%3Cellipse cx='40' cy='70' rx='22' ry='14' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b3d66'/%3E%3Ccircle cx='34' cy='34' r='16' fill='%23ffd54d'/%3E%3Cellipse cx='58' cy='64' rx='30' ry='18' fill='white'/%3E%3Cellipse cx='40' cy='70' rx='22' ry='14' fill='white'/%3E%3C/svg%3E">
 <title>Weather</title>
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
-body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:#f5f5f5; min-height:100vh; display:flex; flex-direction:column; }
-.toolbar { background:#117a65; color:#fff; padding:8px 10px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-.toolbar button, .panel button { background:#148f77; color:#fff; border:none; padding:7px 11px; border-radius:4px; cursor:pointer; font-size:13px; }
-.toolbar button:hover, .panel button:hover { background:#0e6655; }
-.panel button.secondary { background:#95a5a6; }
-.panel button.danger { background:#c0392b; }
-.toolbar .title { font-weight:700; margin-right:8px; font-size:17px; }
-.toolbar .sep { width:1px; align-self:stretch; background:#48c9b0; margin:2px 2px; }
-.main { flex:1; display:flex; min-height:0; }
-.content { flex:1; padding:14px; background:#fff; overflow:auto; min-width:0; }
-.sidebar { width:330px; background:#e8f8f5; border-left:1px solid #a3e4d7; padding:14px; overflow:auto; }
-h2 { color:#0e6655; font-size:20px; margin-bottom:10px; }
-h3 { color:#0e6655; font-size:14px; margin:14px 0 6px; }
-.banner { background:#fef9e7; border:2px solid #f39c12; color:#7e5109; border-radius:6px; padding:10px 12px; margin-bottom:12px; font-size:14px; line-height:1.5; }
-.banner.live { background:#eafaf1; border-color:#27ae60; color:#1e8449; }
-.msg { padding:9px 12px; border-radius:4px; margin-bottom:10px; font-size:14px; display:none; white-space:pre-wrap; }
-.msg.error { display:block; background:#fdedec; border:1px solid #e6b0aa; color:#922b21; }
-.msg.ok { display:block; background:#eafaf1; border:1px solid #a9dfbf; color:#1e8449; }
-.current { display:flex; gap:18px; flex-wrap:wrap; align-items:center; background:#e8f8f5; border:1px solid #a3e4d7; border-radius:8px; padding:16px; margin-bottom:14px; }
-.big-temp { font-size:52px; font-weight:700; color:#0e6655; }
-.cond { font-size:20px; font-weight:600; }
-.detail { font-size:14px; color:#444; line-height:1.6; }
-table { border-collapse:collapse; width:100%; margin-bottom:12px; }
-th { background:#e8f8f5; border:1px solid #a3e4d7; padding:7px 8px; text-align:left; font-size:13px; }
-td { border:1px solid #d5d8dc; padding:6px 8px; font-size:13px; vertical-align:top; }
-td button { padding:3px 8px; font-size:12px; }
-label { display:block; font-size:13px; font-weight:600; color:#0e6655; margin:9px 0 3px; }
-input[type=text], input[type=number], input[type=datetime-local], select, textarea { width:100%; padding:7px 8px; border:1px solid #bdc3c7; border-radius:4px; font-size:14px; font-family:inherit; }
-textarea { min-height:55px; }
-.row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-.note { font-size:13px; color:#555; line-height:1.5; }
-.tag { font-size:10px; font-weight:700; border-radius:3px; padding:1px 5px; color:#fff; background:#f39c12; }
-.tag.manual { background:#148f77; }
-.tag.online { background:#2471a3; }
-.status-bar { background:#117a65; color:#d1f2eb; padding:5px 12px; font-size:13px; }
-@media (max-width:850px) { .main { flex-direction:column; } .sidebar { width:auto; border-left:none; border-top:1px solid #a3e4d7; } }
-
-/* screenshot-review fixes: heading clipping, badge overlap, degree glyph */
-h2 { line-height:1.45; padding-top:5px; }
-h3 { line-height:1.45; padding-top:3px; }
-.toolbar .title { line-height:1.45; }
-.big-temp { line-height:1.25; padding-top:6px; }
-.cond { line-height:1.45; }
-.tag { display:inline-block; margin:3px 4px 3px 0; line-height:1.6; vertical-align:middle; }
-sup { font-size:55%; }
-</style>
-<style id="lenaos-style-review">
-/* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
-   each app keeps its own layout and colours: typography, control feel,
-   visible keyboard focus (only 8 of 80 pages had any), selection and
-   scrollbars. No sizing/layout rules that could break game boards. */
-:root { --lenaos-accent: #2563eb; }
-body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
-button, input, select, textarea { font: inherit; }
-button { cursor: pointer; border-radius: 8px; transition: filter .12s ease, transform .05s ease; }
-button:hover { filter: brightness(1.06); }
-button:active { transform: translateY(1px); }
-input, select, textarea { border-radius: 8px; }
-:focus-visible {
-  outline: 3px solid var(--lenaos-accent) !important;
-  outline-offset: 2px;
-}
-::selection { background: rgba(37, 99, 235, .28); }
-* { scrollbar-width: thin; }
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--card:rgba(255,255,255,.14);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.22);--ink:#fff;--dim:rgba(255,255,255,.78)}
+body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);min-height:100vh;background:linear-gradient(180deg,#2e7fc2,#7ec3ee 55%,#cfeafb);transition:background .8s}
+body.night{background:linear-gradient(180deg,#06182e,#123a63 55%,#2c5f8a)}
+body.grey{background:linear-gradient(180deg,#546e7e,#8aa5b5 55%,#c3d3dc)}
+body.rain{background:linear-gradient(180deg,#274b63,#4a7a99 55%,#93b8cc)}
+body.sunset{background:linear-gradient(180deg,#3a4a8c,#c96f4a 60%,#f2b879)}
+.wrap{max-width:880px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;letter-spacing:.02em;margin-right:auto}
+.search{position:relative;flex:1;min-width:180px;max-width:340px}
+.search input{width:100%;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.18);color:#fff;font-size:15px;outline:none}
+.search input::placeholder{color:var(--dim)}
+.results{position:absolute;top:46px;left:0;right:0;background:#fff;color:#123;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:20;display:none}
+.results button{display:block;width:100%;text-align:left;padding:11px 14px;border:0;background:#fff;font-size:14px;cursor:pointer}
+.results button:hover{background:#eef6fc}
+.results small{color:#678}
+.iconbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.18);color:#fff;font-size:17px;cursor:pointer}
+.favs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:#fff;font-size:14px;cursor:pointer}
+.chip.on{background:#fff;color:#0b3d66;font-weight:700}
+.chip .x{border:0;background:transparent;color:inherit;opacity:.55;font-size:14px;cursor:pointer;padding:0 4px}
+.hero{text-align:center;padding:26px 10px 8px}
+.place{font-size:30px;font-weight:700}
+.region{color:var(--dim);font-size:15px;margin-top:2px}
+.heroicon{margin:6px auto -6px;width:120px;height:120px}
+.bigtemp{font-size:104px;font-weight:200;line-height:1;letter-spacing:-.03em}
+.cond{font-size:21px;font-weight:600}
+.hilo{color:var(--dim);font-size:16px;margin-top:4px}
+.updated{color:var(--dim);font-size:12.5px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin-top:16px;backdrop-filter:blur(8px)}
+.card h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--dim);font-weight:700;margin-bottom:12px}
+.hourly{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.hour{flex:0 0 58px;text-align:center;font-size:13.5px}
+.hour .t{color:var(--dim);font-size:12.5px}
+.hour svg{width:34px;height:34px;margin:5px auto 2px;display:block}
+.hour .temp{font-weight:700;font-size:15px}
+.hour .pop{color:#bfe3ff;font-size:11.5px;min-height:14px}
+.curve{width:100%;height:64px;display:block;margin-top:2px}
+.day{display:grid;grid-template-columns:52px 34px 44px 1fr 44px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.14);font-size:15px}
+.day:first-of-type{border-top:0}
+.day svg{width:30px;height:30px}
+.day .lo{color:var(--dim);text-align:right}
+.day .hi{font-weight:700}
+.bar{height:6px;border-radius:3px;background:rgba(0,0,0,.22);position:relative}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#57b6f2,#ffd54d,#ff8a5c)}
+.day .pop{grid-column:2;color:#bfe3ff;font-size:11.5px;margin-top:-6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.tile{background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:15px 17px}
+.tile h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);margin-bottom:7px}
+.tile .v{font-size:27px;font-weight:600}
+.tile .s{color:var(--dim);font-size:13px;margin-top:3px;line-height:1.45}
+details.card summary{cursor:pointer;font-size:15px;font-weight:600}
+.obsform{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+.obsform input,.obsform select{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.18);color:#fff;font-size:14px}
+.obsform select option{color:#123}
+.btn{padding:9px 16px;border-radius:999px;border:0;background:#fff;color:#0b3d66;font-weight:700;font-size:14px;cursor:pointer}
+.obs{font-size:14px;color:var(--dim);line-height:1.7}
+.obs b{color:#fff}
+.foot{margin-top:22px;color:var(--dim);font-size:12.5px;text-align:center;line-height:1.6}
+.foot a{color:#fff}
+.err{display:none;background:rgba(160,30,30,.35);border:1px solid rgba(255,255,255,.4);border-radius:14px;padding:12px 16px;margin-top:14px;font-size:14.5px}
+@media(max-width:560px){.bigtemp{font-size:84px}.place{font-size:25px}.heroicon{width:96px;height:96px}}
 </style>
 </head>
 <body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<div class="wrap">
+  <div class="top">
+    <h1>Weather</h1>
+    <div class="search">
+      <input id="q" type="search" placeholder="Search a place…" autocomplete="off" aria-label="Search a place">
+      <div class="results" id="results"></div>
+    </div>
+    <button class="iconbtn" id="geo" title="Use my location" aria-label="Use my location">◎</button>
+    <button class="iconbtn" id="star" title="Save as favourite" aria-label="Save as favourite">☆</button>
+  </div>
+  <div class="favs" id="favs"></div>
+  <div class="err" id="err"></div>
+
+  <section class="hero">
+    <div class="place" id="place">—</div>
+    <div class="region" id="region"></div>
+    <div class="heroicon" id="heroicon"></div>
+    <div class="bigtemp" id="bigtemp">--°</div>
+    <div class="cond" id="cond">Loading forecast…</div>
+    <div class="hilo" id="hilo"></div>
+    <div class="updated" id="updated"></div>
+  </section>
+
+  <section class="card" id="hourcard" hidden>
+    <h2>Next 24 hours</h2>
+    <div class="hourly" id="hourly"></div>
+    <svg class="curve" id="curve" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </section>
+
+  <section class="card" id="daycard" hidden>
+    <h2>7-day forecast</h2>
+    <div id="days"></div>
+  </section>
+
+  <div class="grid" id="tiles"></div>
+
+  <details class="card">
+    <summary>My observations</summary>
+    <p style="color:var(--dim);font-size:13.5px;margin-top:8px">Your own readings, kept on this device only. The forecast above is the main event; this is the notebook.</p>
+    <div class="obsform">
+      <input id="obstemp" type="number" step="0.1" placeholder="Temp °C" style="width:110px">
+      <select id="obscond"><option>Clear</option><option>Sunny intervals</option><option>Cloudy</option><option>Drizzle</option><option>Rain</option><option>Heavy rain</option><option>Snow</option><option>Fog</option><option>Windy</option></select>
+      <input id="obsnote" type="text" placeholder="Note (optional)" style="flex:1;min-width:140px">
+      <button class="btn" id="obsadd">Record</button>
+    </div>
+    <div class="obs" id="obslist"></div>
+  </details>
+
+  <p class="foot">Forecast data: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) — free, no account, no key.<br>Favourites and observations stay in this browser.</p>
+</div>
+
 <script>
-(function(){
 'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Es läuft nichts","Rien en lecture","Nada a tocar","Niente in riproduzione","Niets aan het spelen","Nic nie gra","Ничего не играет","没有正在播放","再生中はありません"],"Nothing playing.":["Nada en reproducción.","Es läuft nichts.","Rien en lecture.","Nada a tocar.","Niente in riproduzione.","Niets aan het spelen.","Nic nie gra.","Ничего не играет.","没有正在播放。","再生中はありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"Add manual observation":["Añadir observación manual","Manuelle Beobachtung hinzufügen","Ajouter une observation manuelle","Adicionar observação manual","Aggiungi osservazione manuale","Handmatige observatie toevoegen","Dodaj ręczną obserwację","Добавить наблюдение вручную","添加手动观测","手動観測を追加"],"Add observation":["Añadir observación","Beobachtung hinzufügen","Ajouter une observation","Adicionar observação","Aggiungi osservazione","Waarneming toevoegen","Dodaj obserwację","Добавить наблюдение","添加观察","観察を追加"],"Clear":["Borrar","Löschen","Effacer","Limpar","Cancella","Wissen","Wyczyść","Очистить","清除","クリア"],"Clear sample data":["Borrar datos de ejemplo","Beispieldaten löschen","Effacer les données d'exemple","Limpar dados de exemplo","Cancella dati di esempio","Voorbeeldgegevens wissen","Wyczyść dane przykładowe","Очистить примерные данные","清除示例数据","サンプルデータを消去"],"Cloudy":["Nublado","Bewölkt","Nuageux","Nublado","Nuvoloso","Bewolkt","Pochmurno","Облачно","多云","曇り"],"Condition":["Condición","Bedingung","Condition","Condição","Condizione","Voorwaarde","Warunek","Условие","条件","条件"],"Date and time":["Fecha y hora","Datum und Uhrzeit","Date et heure","Data e hora","Data e ora","Datum en tijd","Data i godzina","Дата и время","日期和时间","日時"],"Drizzle":["Llovizna","Nieselregen","Bruine","Chuvisco","Pioggerella","Motregen","Mżawka","Морось","毛毛雨","霧雨"],"Export .jweather":["Exportar .jweather",".jweather exportieren","Exporter .jweather","Exportar .jweather","Esporta .jweather",".jweather exporteren","Eksportuj .jweather","Экспорт .jweather","导出 .jweather",".jweatherをエクスポート"],"Fog":["Niebla","Nebel","Brouillard","Nevoeiro","Nebbia","Mist","Mgła","Туман","雾","霧"],"Heavy rain":["Lluvia intensa","Starker Regen","Forte pluie","Chuva forte","Pioggia intensa","Zware regen","Ulewny deszcz","Сильный дождь","大雨","大雨"],"Humidity (%)":["Humedad (%)","Luftfeuchtigkeit (%)","Humidité (%)","Humidade (%)","Umidità (%)","Luchtvochtigheid (%)","Wilgotność (%)","Влажность (%)","湿度 (%)","湿度 (%)"],"Import .jweather":["Importar .jweather",".jweather importieren","Importer .jweather","Importar .jweather","Importa .jweather",".jweather importeren","Importuj .jweather","Импорт .jweather","导入 .jweather",".jweatherをインポート"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Latitude (for optional online refresh)":["Latitud (para actualización en línea opcional)","Breitengrad (für optionale Online-Aktualisierung)","Latitude (pour l’actualisation en ligne facultative)","Latitude (para atualização online opcional)","Latitudine (per aggiornamento online facoltativo)","Breedtegraad (voor optionele online verversing)","Szerokość geograficzna (dla opcjonalnego odświeżania online)","Широта (для необязательного онлайн-обновления)","纬度（用于可选的在线刷新）","緯度（任意のオンライン更新用）"],"Load sample data":["Cargar datos de ejemplo","Beispieldaten laden","Charger des données d'exemple","Carregar dados de exemplo","Carica dati di esempio","Voorbeeldgegevens laden","Wczytaj dane przykładowe","Загрузить примерные данные","加载示例数据","サンプルデータを読み込む"],"Longitude":["Longitud","Längengrad","Longitude","Longitude","Longitudine","Lengtegraad","Długość geograficzna","Долгота","经度","経度"],"Notes":["Notas","Notizen","Notes","Notas","Note","Notities","Notatki","Заметки","笔记","メモ"],"Observations (newest first)":["Observaciones (más recientes primero)","Beobachtungen (neueste zuerst)","Observations (plus récentes d'abord)","Observações (mais recentes primeiro)","Osservazioni (più recenti prima)","Waarnemingen (nieuwste eerst)","Obserwacje (najnowsze najpierw)","Наблюдения (сначала новые)","观测记录（最新优先）","観測（新しい順）"],"Overcast":["Cubierto","Bedeckt","Couvert","Encoberto","Coperto","Zwaar bewolkt","Zachmurzenie","Пасмурно","阴天","曇天"],"Partly cloudy":["Parcialmente nublado","Teilweise bewölkt","Partiellement nuageux","Parcialmente nublado","Parzialmente nuvoloso","Gedeeltelijk bewolkt","Częściowe zachmurzenie","Переменная облачность","多云","晴れ時々曇り"],"Place":["Lugar","Ort","Lieu","Local","Luogo","Plaats","Miejsce","Место","地点","場所"],"Place name":["Nombre del lugar","Ortsname","Nom du lieu","Nome do local","Nome del luogo","Plaatsnaam","Nazwa miejsca","Название места","地点名称","場所の名前"],"Pressure (hPa)":["Presión (hPa)","Druck (hPa)","Pression (hPa)","Pressão (hPa)","Pressione (hPa)","Druk (hPa)","Ciśnienie (hPa)","Давление (hPa)","气压 (hPa)","気圧 (hPa)"],"Rain":["Lluvia","Regen","Pluie","Chuva","Pioggia","Regen","Deszcz","Дождь","雨","雨"],"Refresh online (optional)":["Actualizar en línea (opcional)","Online aktualisieren (optional)","Actualiser en ligne (facultatif)","Atualizar online (opcional)","Aggiorna online (facoltativo)","Online verversen (optioneel)","Odśwież online (opcjonalnie)","Обновить онлайн (необязательно)","在线刷新（可选）","オンライン更新（任意）"],"Save place":["Guardar lugar","Ort speichern","Enregistrer le lieu","Salvar local","Salva luogo","Plaats opslaan","Zapisz miejsce","Сохранить место","保存地点","場所を保存"],"Search for a place":["Buscar un lugar","Ort suchen","Rechercher un lieu","Pesquisar um lugar","Cerca un luogo","Zoek een plaats","Wyszukaj miejsce","Найти место","搜索地点","場所を検索"],"Search places":["Buscar lugares","Orte suchen","Rechercher des lieux","Pesquisar locais","Cerca luoghi","Plaatsen zoeken","Szukaj miejsc","Поиск мест","搜索地点","場所を検索"],"Snow":["Nieve","Schnee","Neige","Neve","Neve","Sneeuw","Śnieg","Снег","雪","雪"],"Sunny":["Soleado","Sonnig","Ensoleillé","Ensolarado","Soleggiato","Zonnig","Słonecznie","Солнечно","晴天","晴れ"],"Temperature (deg C)":["Temperatura (grados C)","Temperatur (Grad C)","Température (degrés C)","Temperatura (graus C)","Temperatura (gradi C)","Temperatuur (graden C)","Temperatura (stopnie C)","Температура (градусы C)","温度（摄氏度）","温度（摂氏）"],"This app is local-first: it works fully offline from observations you enter yourself. Nothing is fetched unless you press \"Refresh online\" or search for a place. On first run the browser may ask to use your location; if you decline, the place falls back to Aberystwyth (52.41, -4.09). Your chosen place is stored in this browser's local storage. No sample data is loaded unless you press \"Load sample data\"; sample rows are invented, labelled SAMPLE, and never live weather.":["Esta aplicación prioriza lo local: funciona totalmente sin conexión a partir de las observaciones que introduces tú mismo. No se obtiene nada a menos que pulses \"Actualizar en línea\" o busques un lugar. En el primer uso, el navegador puede pedir usar tu ubicación; si la rechazas, el lugar pasa a ser Aberystwyth (52.41, -4.09). El lugar elegido se guarda en el almacenamiento local de este navegador. No se cargan datos de ejemplo a menos que pulses \"Cargar datos de ejemplo\"; las filas de ejemplo son inventadas, están etiquetadas SAMPLE y nunca son meteorología en vivo.","Diese App ist local-first: Sie funktioniert vollständig offline mit Beobachtungen, die Sie selbst eingeben. Es wird nichts abgerufen, es sei denn, Sie drücken auf \"Online aktualisieren\" oder suchen nach einem Ort. Beim ersten Start fragt der Browser möglicherweise nach Ihrem Standort; wenn Sie ablehnen, wird der Ort auf Aberystwyth (52.41, -4.09) zurückgesetzt. Ihr gewählter Ort wird im lokalen Speicher dieses Browsers gespeichert. Es werden keine Beispieldaten geladen, es sei denn, Sie drücken auf \"Beispieldaten laden\"; Beispielzeilen sind erfunden, mit SAMPLE gekennzeichnet und niemals Live-Wetter.","Cette application est local-first : elle fonctionne entièrement hors ligne à partir des observations que vous saisissez vous-même. Rien n'est récupéré sauf si vous appuyez sur \"Actualiser en ligne\" ou recherchez un lieu. Au premier lancement, le navigateur peut demander à utiliser votre position ; si vous refusez, le lieu revient à Aberystwyth (52.41, -4.09). Le lieu choisi est stocké dans le stockage local de ce navigateur. Aucune donnée d'exemple n'est chargée sauf si vous appuyez sur \"Charger les données d'exemple\" ; les lignes d'exemple sont inventées, étiquetées SAMPLE et ne sont jamais de la météo en direct.","Esta aplicação é local-first: funciona totalmente offline a partir de observações que introduz você mesmo. Nada é obtido a menos que prima \"Atualizar online\" ou pesquise um lugar. Na primeira utilização, o navegador pode pedir para usar a sua localização; se recusar, o lugar passa a ser Aberystwyth (52.41, -4.09). O lugar escolhido fica guardado no armazenamento local deste navegador. Nenhum dado de exemplo é carregado a menos que prima \"Carregar dados de exemplo\"; as linhas de exemplo são inventadas, estão marcadas SAMPLE e nunca são meteorologia em direto.","Questa app è local-first: funziona completamente offline dalle osservazioni che inserisci tu stesso. Non viene recuperato nulla a meno che tu non prema \"Aggiorna online\" o cerchi un luogo. Al primo avvio il browser potrebbe chiedere di usare la tua posizione; se rifiuti, il luogo torna ad Aberystwyth (52.41, -4.09). Il luogo scelto è memorizzato nell'archiviazione locale di questo browser. Nessun dato di esempio viene caricato a meno che tu non prema \"Carica dati di esempio\"; le righe di esempio sono inventate, etichettate SAMPLE e non sono mai meteo in tempo reale.","Deze app is local-first: hij werkt volledig offline op basis van waarnemingen die je zelf invoert. Er wordt niets opgehaald, tenzij je op \"Online vernieuwen\" drukt of een plaats zoekt. Bij het eerste gebruik kan de browser vragen je locatie te gebruiken; als je weigert, valt de plaats terug op Aberystwyth (52.41, -4.09). Je gekozen plaats wordt opgeslagen in de lokale opslag van deze browser. Er worden geen voorbeeldgegevens geladen, tenzij je op \"Voorbeeldgegevens laden\" drukt; voorbeeldrijen zijn verzonnen, gemarkeerd als SAMPLE en nooit live weer.","Ta aplikacja działa w modelu local-first: działa w pełni offline na podstawie obserwacji, które sam wprowadzasz. Nic nie jest pobierane, chyba że naciśniesz „Odśwież online” lub wyszukasz miejsce. Przy pierwszym uruchomieniu przeglądarka może poprosić o użycie Twojej lokalizacji; jeśli odmówisz, miejscem zastępczym będzie Aberystwyth (52.41, -4.09). Wybrane miejsce jest przechowywane w pamięci lokalnej tej przeglądarki. Żadne przykładowe dane nie są wczytywane, chyba że naciśniesz „Wczytaj przykładowe dane”; przykładowe wiersze są wymyślone, oznaczone SAMPLE i nigdy nie są pogodą na żywo.","Это приложение работает по принципу local-first: оно полностью работает офлайн на основе наблюдений, которые вы вводите сами. Ничего не загружается, если только вы не нажмёте «Обновить онлайн» или не найдёте место. При первом запуске браузер может запросить использование вашего местоположения; если вы откажетесь, местом по умолчанию станет Aberystwyth (52.41, -4.09). Выбранное место хранится в локальном хранилище этого браузера. Примерные данные не загружаются, если только вы не нажмёте «Загрузить примерные данные»; примерные строки выдуманы, помечены SAMPLE и никогда не являются погодой в реальном времени.","此应用以本地优先：它完全离线工作，基于您自己输入的观测数据。除非您按下“在线刷新”或搜索地点，否则不会获取任何内容。首次运行时，浏览器可能会询问是否使用您的位置；如果您拒绝，地点将回退到 Aberystwyth (52.41, -4.09)。您选择的地点存储在此浏览器的本地存储中。除非您按下“加载示例数据”，否则不会加载示例数据；示例行是虚构的，标记为 SAMPLE，绝不是实时天气。","このアプリはローカルファーストです：自分で入力した観測データを使って完全にオフラインで動作します。「オンラインで更新」を押すか場所を検索しない限り、何も取得されません。初回起動時にブラウザが位置情報の使用を尋ねる場合があります。拒否すると、場所は Aberystwyth (52.41, -4.09) に戻ります。選択した場所はこのブラウザのローカルストレージに保存されます。「サンプルデータを読み込む」を押さない限りサンプルデータは読み込まれません。サンプル行は作り物で、SAMPLE と表示され、決してライブの天気ではありません。"],"Thunderstorm":["Tormenta","Gewitter","Orage","Trovoada","Temporale","Onweersbui","Burza","Гроза","雷暴","雷雨"],"Use my location":["Usar mi ubicación","Meinen Standort verwenden","Utiliser ma position","Usar a minha localização","Usa la mia posizione","Mijn locatie gebruiken","Użyj mojej lokalizacji","Использовать моё местоположение","使用我的位置","現在地を使用"],"Use your browser location, search for a place, or type coordinates. The chosen place is saved in local storage on this device.":["Usa la ubicación de tu navegador, busca un lugar o escribe coordenadas. El lugar elegido se guarda en el almacenamiento local de este dispositivo.","Nutze deinen Browserstandort, suche einen Ort oder gib Koordinaten ein. Der gewählte Ort wird im lokalen Speicher dieses Geräts gespeichert.","Utilisez la localisation de votre navigateur, recherchez un lieu ou saisissez des coordonnées. Le lieu choisi est enregistré dans le stockage local de cet appareil.","Usa a localização do navegador, pesquisa um lugar ou escreve coordenadas. O lugar escolhido é guardado no armazenamento local deste dispositivo.","Usa la posizione del browser, cerca un luogo o inserisci le coordinate. Il luogo scelto viene salvato nella memoria locale di questo dispositivo.","Gebruik je browserlocatie, zoek een plaats of typ coördinaten. De gekozen plaats wordt opgeslagen in de lokale opslag van dit apparaat.","Użyj lokalizacji przeglądarki, wyszukaj miejsce lub wpisz współrzędne. Wybrane miejsce jest zapisywane w pamięci lokalnej tego urządzenia.","Используйте местоположение браузера, найдите место или введите координаты. Выбранное место сохраняется в локальном хранилище этого устройства.","使用浏览器位置、搜索地点或输入坐标。所选地点保存在此设备的本地存储中。","ブラウザの位置情報を使うか、場所を検索するか、座標を入力してください。選んだ場所はこのデバイスのローカルストレージに保存されます。"],"Weather":["Tiempo","Wetter","Météo","Tempo","Meteo","Weer","Pogoda","Погода","天气","天気"],"Wind (km/h)":["Viento (km/h)","Wind (km/h)","Vent (km/h)","Vento (km/h)","Vento (km/h)","Wind (km/h)","Wiatr (km/h)","Ветер (км/ч)","风速 (km/h)","風 (km/h)"],"Windy":["Ventoso","Windig","Venteux","Ventoso","Ventoso","Winderig","Wietrznie","Ветрено","多风","風が強い"],"e.g. -4.09":["p. ej. -4.09","z. B. -4.09","par ex. -4.09","ex.: -4.09","ad es. -4.09","bijv. -4.09","np. -4.09","например -4.09","例如 -4.09","例：-4.09"],"e.g. 11.5":["p. ej. 11.5","z. B. 11.5","par ex. 11.5","p. ex. 11.5","ad es. 11.5","bijv. 11.5","np. 11.5","напр. 11.5","例如 11.5","例: 11.5"],"e.g. 52.41":["p. ej. 52.41","z. B. 52.41","par ex. 52.41","ex.: 52.41","es. 52.41","bijv. 52.41","np. 52.41","напр. 52.41","例如 52.41","例：52.41"],"e.g. Aberystwyth":["p. ej. Aberystwyth","z. B. Aberystwyth","par ex. Aberystwyth","ex. Aberystwyth","es. Aberystwyth","bijv. Aberystwyth","np. Aberystwyth","напр. Aberystwyth","例如 Aberystwyth","例：Aberystwyth"],"e.g. Cardiff, York, Paris":["p. ej. Cardiff, York, Paris","z. B. Cardiff, York, Paris","par ex. Cardiff, York, Paris","p. ex. Cardiff, York, Paris","ad es. Cardiff, York, Paris","bijv. Cardiff, York, Paris","np. Cardiff, York, Paris","напр. Cardiff, York, Paris","例如 Cardiff、York、Paris","例：Cardiff、York、Paris"],"e.g. read off garden thermometer":["p. ej. leer el termómetro del jardín","z. B. Gartenthermometer ablesen","par ex. relever le thermomètre du jardin","ex.: ler o termómetro do jardim","ad es. leggi il termometro da giardino","bijv. tuinthermometer aflezen","np. odczytaj termometr ogrodowy","например снять показания садового термометра","例如读取花园温度计","例：庭の温度計を読む"],"OFFLINE / LOCAL DATA — this is not live weather.":["SIN CONEXIÓN / DATOS LOCALES: esto no es el tiempo en directo.","OFFLINE / LOKALE DATEN — dies ist kein Live-Wetter.","HORS LIGNE / DONNÉES LOCALES — ce n'est pas la météo en direct.","OFFLINE / DADOS LOCAIS — isto não é meteorologia em direto.","OFFLINE / DATI LOCALI — non è meteo in tempo reale.","OFFLINE / LOKALE GEGEVENS — dit is geen live weer.","OFFLINE / DANE LOKALNE — to nie jest pogoda na żywo.","ОФЛАЙН / ЛОКАЛЬНЫЕ ДАННЫЕ — это не живая погода.","离线 / 本地数据——这不是实时天气。","オフライン／ローカルデータ — リアルタイムの天気ではありません。"],"Rows labelled SAMPLE are invented example data.":["Las filas marcadas SAMPLE son datos de ejemplo inventados.","Zeilen mit SAMPLE sind erfundene Beispieldaten.","Les lignes marquées SAMPLE sont des données d'exemple inventées.","As linhas marcadas SAMPLE são dados de exemplo inventados.","Le righe contrassegnate SAMPLE sono dati di esempio inventati.","Rijen met SAMPLE zijn verzonnen voorbeeldgegevens.","Wiersze oznaczone SAMPLE to wymyślone dane przykładowe.","Строки с пометкой SAMPLE — выдуманные примеры.","标有 SAMPLE 的行是虚构的示例数据。","SAMPLE と表示された行は作り物のサンプルデータです。"],"Press \"Refresh online\" to fetch current conditions, add your own observations on the right, or press \"Load sample data\" for invented example rows.":["Pulsa «Actualizar en línea» para obtener las condiciones actuales, añade tus observaciones a la derecha o pulsa «Cargar datos de ejemplo» para filas inventadas.","Drücke „Online aktualisieren“ für aktuelle Bedingungen, füge rechts eigene Beobachtungen hinzu oder drücke „Beispieldaten laden“ für erfundene Beispielzeilen.","Appuyez sur « Actualiser en ligne » pour les conditions actuelles, ajoutez vos observations à droite ou appuyez sur « Charger des données d'exemple » pour des lignes inventées.","Prime «Atualizar online» para as condições atuais, adiciona as tuas observações à direita ou prime «Carregar dados de exemplo» para linhas inventadas.","Premi «Aggiorna online» per le condizioni attuali, aggiungi le tue osservazioni a destra o premi «Carica dati di esempio» per righe inventate.","Druk op 'Online vernieuwen' voor actuele omstandigheden, voeg rechts eigen waarnemingen toe of druk op 'Voorbeeldgegevens laden' voor verzonnen rijen.","Naciśnij „Odśwież online”, aby pobrać bieżące warunki, dodaj własne obserwacje po prawej lub naciśnij „Wczytaj dane przykładowe” dla wymyślonych wierszy.","Нажмите «Обновить онлайн» для текущих условий, добавьте свои наблюдения справа или нажмите «Загрузить примерные данные» для выдуманных строк.","按“在线刷新”获取当前天气，在右侧添加自己的观测，或按“加载示例数据”查看虚构示例行。","「オンラインで更新」で現在の天気を取得し、右側に自分の観測を追加するか、「サンプルデータを読み込む」で作り物の行を表示してください。"],"No observations yet. Add a manual observation to get started.":["Aún no hay observaciones. Añade una manual para empezar.","Noch keine Beobachtungen. Füge eine manuelle Beobachtung hinzu, um zu beginnen.","Aucune observation pour le moment. Ajoutez-en une manuelle pour commencer.","Ainda sem observações. Adiciona uma manual para começar.","Nessuna osservazione. Aggiungine una manuale per iniziare.","Nog geen waarnemingen. Voeg een handmatige waarneming toe om te beginnen.","Brak obserwacji. Dodaj ręczną obserwację, aby zacząć.","Наблюдений пока нет. Добавьте вручную, чтобы начать.","尚无观测。添加一条手动观测即可开始。","まだ観測がありません。手動で追加して開始してください。"],"No observations yet for":["Aún no hay observaciones para","Noch keine Beobachtungen für","Aucune observation pour le moment pour","Ainda sem observações para","Nessuna osservazione per","Nog geen waarnemingen voor","Brak obserwacji dla","Наблюдений пока нет для","尚无观测地点：","まだ観測がありません："]};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
+var $=function(id){return document.getElementById(id)};
+var LS_FAV='lena-weather-favourites',LS_CUR='lena-weather-current',LS_OBS='lena-weather-observations',LS_CACHE='lena-weather-cache';
+var DEFAULT={name:'Aberystwyth',region:'Wales, United Kingdom',lat:52.4155,lon:-4.0829,tz:'Europe/London'};
+var current=load(LS_CUR,DEFAULT), favs=load(LS_FAV,[DEFAULT]), obs=load(LS_OBS,[]);
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function r0(n){return Math.round(n)}
+
+/* WMO weather codes -> label + icon kind */
+function wmo(code,day){
+  var m={0:['Clear sky','sun'],1:['Mainly clear','sun'],2:['Partly cloudy','part'],3:['Overcast','cloud'],
+  45:['Fog','fog'],48:['Freezing fog','fog'],51:['Light drizzle','drizzle'],53:['Drizzle','drizzle'],55:['Heavy drizzle','drizzle'],
+  56:['Freezing drizzle','drizzle'],57:['Freezing drizzle','drizzle'],61:['Light rain','rain'],63:['Rain','rain'],65:['Heavy rain','rain'],
+  66:['Freezing rain','rain'],67:['Freezing rain','rain'],71:['Light snow','snow'],73:['Snow','snow'],75:['Heavy snow','snow'],
+  77:['Snow grains','snow'],80:['Light showers','rain'],81:['Showers','rain'],82:['Violent showers','rain'],
+  85:['Snow showers','snow'],86:['Snow showers','snow'],95:['Thunderstorm','storm'],96:['Thunderstorm, hail','storm'],99:['Thunderstorm, hail','storm']};
+  var v=m[code]||['—','cloud'];
+  if(!day&&(v[1]==='sun'))return[v[0],'moon'];
+  if(!day&&v[1]==='part')return[v[0],'partnight'];
+  return v;
 }
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
+function icon(kind){
+  var sun='<circle cx="38" cy="38" r="17" fill="#ffd54d"/><g stroke="#ffd54d" stroke-width="5" stroke-linecap="round"><path d="M38 6v9M38 61v9M6 38h9M61 38h9M15 15l7 7M54 54l7 7M61 15l-7 7M22 54l-7 7"/></g>';
+  var moon='<path d="M52 12a26 26 0 1 0 14 40A30 30 0 0 1 52 12z" fill="#f4ead0"/>';
+  var cloud='<ellipse cx="42" cy="54" rx="26" ry="17" fill="#fff"/><ellipse cx="28" cy="62" rx="18" ry="13" fill="#eaf3fa"/>';
+  var drops='<g stroke="#8fd0ff" stroke-width="5" stroke-linecap="round"><path d="M30 74l-4 10M46 74l-4 10M62 74l-4 10"/></g>';
+  var body='';
+  if(kind==='sun')body=sun;
+  else if(kind==='moon')body=moon;
+  else if(kind==='part')body='<g transform="translate(-8,-10) scale(.82)">'+sun+'</g>'+cloud;
+  else if(kind==='partnight')body='<g transform="translate(-6,-8) scale(.8)">'+moon+'</g>'+cloud;
+  else if(kind==='cloud')body='<ellipse cx="48" cy="42" rx="24" ry="16" fill="#dfeaf2"/>'+cloud;
+  else if(kind==='rain')body=cloud+drops;
+  else if(kind==='drizzle')body=cloud+'<g fill="#8fd0ff"><circle cx="30" cy="80" r="3.4"/><circle cx="46" cy="86" r="3.4"/><circle cx="62" cy="80" r="3.4"/></g>';
+  else if(kind==='snow')body=cloud+'<g fill="#fff" font-size="17" font-family="sans-serif"><text x="22" y="90">✳</text><text x="40" y="96">✳</text><text x="58" y="90">✳</text></g>';
+  else if(kind==='fog')body=cloud+'<g stroke="#e8f2f8" stroke-width="5" stroke-linecap="round"><path d="M22 78h48M28 90h36"/></g>';
+  else if(kind==='storm')body=cloud+'<path d="M46 66 34 88h10l-6 14 20-26H47l7-10z" fill="#ffd54d"/>';
+  else body=cloud;
+  return '<svg viewBox="0 0 92 100" role="img" aria-hidden="true">'+body+'</svg>';
 }
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
+function compass(deg){return['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]}
+function hhmm(iso){return iso?iso.slice(11,16):'—'}
+
+function renderFavs(){
+  $('favs').innerHTML=favs.map(function(f,i){
+    var on=f.name===current.name&&Math.abs(f.lat-current.lat)<.01;
+    return '<span class="chip'+(on?' on':'')+'" data-i="'+i+'">'+esc(f.name)+'<button class="x" data-x="'+i+'" aria-label="Remove '+esc(f.name)+'">×</button></span>';
+  }).join('');
+  var isFav=favs.some(function(f){return f.name===current.name&&Math.abs(f.lat-current.lat)<.01});
+  $('star').textContent=isFav?'★':'☆';
 }
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if(node.id==='lenaosLang'||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  if(sel)sel.value=override?lang:'';
-  apply();
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  sel=document.createElement('select');
-  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
-  var auto=document.createElement('option');auto.value='';auto.textContent='🌐 Auto';sel.appendChild(auto);
-  LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
-  sel.value=override?lang:'';
-  sel.onchange=function(){
-    if(sel.value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};apply();}
-    else setLang(sel.value,true);
-  };
-  document.body.appendChild(sel);
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
+$('favs').addEventListener('click',function(e){
+  var x=e.target.getAttribute('data-x');
+  if(x!==null){favs.splice(+x,1);save(LS_FAV,favs);renderFavs();return}
+  var chip=e.target.closest('.chip');if(!chip)return;
+  current=favs[+chip.getAttribute('data-i')];save(LS_CUR,current);renderFavs();fetchForecast();
 });
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
+$('star').addEventListener('click',function(){
+  var i=favs.findIndex(function(f){return f.name===current.name&&Math.abs(f.lat-current.lat)<.01});
+  if(i>=0)favs.splice(i,1);else favs.push(current);
+  save(LS_FAV,favs);renderFavs();
+});
+
+/* search via Open-Meteo geocoding (no key) */
+var searchTimer=null;
+$('q').addEventListener('input',function(){
+  clearTimeout(searchTimer);var q=$('q').value.trim();
+  if(q.length<2){$('results').style.display='none';return}
+  searchTimer=setTimeout(function(){
+    fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name='+encodeURIComponent(q))
+    .then(function(r){return r.json()}).then(function(d){
+      var res=d.results||[];
+      $('results').innerHTML=res.length?res.map(function(p,i){
+        return '<button data-i="'+i+'">'+esc(p.name)+' <small>'+esc([p.admin1,p.country].filter(Boolean).join(', '))+'</small></button>';
+      }).join(''):'<button disabled>No places found</button>';
+      $('results').style.display='block';
+      $('results').querySelectorAll('button[data-i]').forEach(function(b){
+        b.addEventListener('click',function(){
+          var p=res[+b.getAttribute('data-i')];
+          current={name:p.name,region:[p.admin1,p.country].filter(Boolean).join(', '),lat:p.latitude,lon:p.longitude,tz:p.timezone||'auto'};
+          save(LS_CUR,current);$('results').style.display='none';$('q').value='';
+          renderFavs();fetchForecast();
+        });
       });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script>
-
-<div class="toolbar">
-  <span class="title">Weather</span>
-  <button id="btn-refresh">Refresh online (optional)</button>
-  <button id="btn-load-sample">Load sample data</button>
-  <button id="btn-clear-sample">Clear sample data</button>
-  <span class="sep"></span>
-  <button id="btn-export">Export .jweather</button>
-  <button id="btn-import">Import .jweather</button>
-  <input type="file" id="file-import" accept=".jweather,.json,application/json" hidden>
-</div>
-<div class="main">
-  <div class="content panel">
-    <div class="msg" id="msg"></div>
-    <div class="banner" id="banner"></div>
-    <h2 id="place-title">Weather</h2>
-    <div class="current" id="current"></div>
-    <h3>Observations (newest first)</h3>
-    <div id="obs-table"></div>
-    <p class="note" id="summary"></p>
-    <p class="note" style="margin-top:8px">This app is local-first: it works fully offline from observations you enter yourself.
-    Nothing is fetched unless you press "Refresh online" or search for a place. On first run the
-    browser may ask to use your location; if you decline, the place falls back to Aberystwyth
-    (52.41, -4.09). Your chosen place is stored in this browser's local storage. No sample data is loaded unless you
-    press "Load sample data"; sample rows are invented, labelled SAMPLE, and never live weather.</p>
-  </div>
-  <div class="sidebar panel">
-    <h2>Place</h2>
-    <p class="note">Use your browser location, search for a place, or type coordinates.
-    The chosen place is saved in local storage on this device.</p>
-    <div class="row"><button id="btn-my-location" type="button">Use my location</button></div>
-    <label>Search for a place <input type="text" id="place-search" placeholder="e.g. Cardiff, York, Paris"></label>
-    <div class="row"><button id="btn-search-place" type="button">Search places</button></div>
-    <div id="place-results" class="row" aria-live="polite"></div>
-    <label>Place name <input type="text" id="place" placeholder="e.g. Aberystwyth"></label>
-    <label>Latitude (for optional online refresh) <input type="number" id="lat" step="any" placeholder="e.g. 52.41"></label>
-    <label>Longitude <input type="number" id="lon" step="any" placeholder="e.g. -4.09"></label>
-    <div class="row"><button id="btn-save-place">Save place</button></div>
-
-    <h3 style="margin-top:20px">Add manual observation</h3>
-    <label>Date and time <input type="datetime-local" id="ob-when"></label>
-    <label>Temperature (deg C) <input type="number" id="ob-temp" step="any" placeholder="e.g. 11.5"></label>
-    <label>Condition
-      <select id="ob-cond">
-        <option>Clear</option><option>Sunny</option><option>Partly cloudy</option><option>Cloudy</option>
-        <option>Overcast</option><option>Fog</option><option>Drizzle</option><option>Rain</option>
-        <option>Heavy rain</option><option>Snow</option><option>Thunderstorm</option><option>Windy</option>
-      </select>
-    </label>
-    <label>Humidity (%) <input type="number" id="ob-hum" step="any" min="0" max="100"></label>
-    <label>Wind (km/h) <input type="number" id="ob-wind" step="any" min="0"></label>
-    <label>Pressure (hPa) <input type="number" id="ob-pres" step="any"></label>
-    <label>Notes <textarea id="ob-notes" placeholder="e.g. read off garden thermometer"></textarea></label>
-    <div class="row"><button id="btn-add-obs">Add observation</button></div>
-  </div>
-</div>
-<div class="status-bar"><span id="status"></span></div>
-<script>
-/*CORE-BEGIN*/
-'use strict';
-function numOrNull(v){
-  if (v === null || v === undefined || v === '') return null;
-  var n = Number(v);
-  return isFinite(n) ? n : NaN;
-}
-function cToF(c){ return c === null || c === undefined ? null : c * 9 / 5 + 32; }
-function validateObservation(raw){
-  raw = raw || {};
-  var when = String(raw.when || '');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(when)) throw new Error('Observation needs a date and time');
-  var temp = numOrNull(raw.tempC);
-  if (temp === null || isNaN(temp)) throw new Error('Temperature (deg C) must be a number');
-  if (temp < -90 || temp > 60) throw new Error('Temperature (deg C) looks out of range: ' + temp);
-  var hum = numOrNull(raw.humidity), wind = numOrNull(raw.windKmh), pres = numOrNull(raw.pressureHpa);
-  if (isNaN(hum)) throw new Error('Humidity must be a number');
-  if (hum !== null && (hum < 0 || hum > 100)) throw new Error('Humidity must be 0–100%');
-  if (isNaN(wind) || (wind !== null && wind < 0)) throw new Error('Wind must be a number, 0 or more');
-  if (isNaN(pres)) throw new Error('Pressure must be a number');
-  var source = ['sample', 'manual', 'online'].indexOf(raw.source) !== -1 ? raw.source : 'manual';
-  return { id: String(raw.id || ''), when: when.slice(0, 16), tempC: temp,
-    condition: String(raw.condition || '—'), humidity: hum, windKmh: wind, pressureHpa: pres,
-    notes: String(raw.notes || ''), source: source };
-}
-function sortObservations(obs){
-  return obs.slice().sort(function(a, b){ return a.when < b.when ? 1 : (a.when > b.when ? -1 : 0); });
-}
-function latestObservation(obs){
-  var s = sortObservations(obs);
-  return s.length ? s[0] : null;
-}
-function hasSample(obs){
-  for (var i = 0; i < obs.length; i++) if (obs[i].source === 'sample') return true;
-  return false;
-}
-function summarise(obs){
-  if (!obs.length) return null;
-  var temps = obs.map(function(o){ return o.tempC; });
-  var sum = temps.reduce(function(a, b){ return a + b; }, 0);
-  return { count: obs.length, minC: Math.min.apply(null, temps),
-    maxC: Math.max.apply(null, temps), avgC: sum / temps.length };
-}
-/* Invented example rows. Always labelled SAMPLE in the UI; fixed past dates
-   so they cannot be mistaken for current conditions. */
-function sampleWeather(){
-  return { format: 'jweather', version: 1, place: 'Example Town (sample)', lat: null, lon: null,
-    observations: [
-      validateObservation({ id: 'sample-1', when: '2026-01-01T09:00', tempC: 6, condition: 'Cloudy',
-        humidity: 81, windKmh: 18, pressureHpa: 1008, notes: 'SAMPLE invented data', source: 'sample' }),
-      validateObservation({ id: 'sample-2', when: '2026-01-01T15:00', tempC: 9, condition: 'Partly cloudy',
-        humidity: 72, windKmh: 22, pressureHpa: 1012, notes: 'SAMPLE invented data', source: 'sample' }),
-      validateObservation({ id: 'sample-3', when: '2026-01-02T09:00', tempC: 4, condition: 'Rain',
-        humidity: 90, windKmh: 30, pressureHpa: 998, notes: 'SAMPLE invented data', source: 'sample' })
-    ] };
-}
-function emptyWeather(){
-  return { format: 'jweather', version: 1, place: '', lat: null, lon: null, observations: [] };
-}
-/* First-run default: Aberystwyth, no observations. Sample data is opt-in
-   via the "Load sample data" button, never seeded automatically. */
-function defaultWeather(){
-  return { format: 'jweather', version: 1, place: 'Aberystwyth', lat: 52.41, lon: -4.09, observations: [] };
-}
-function serializeWeather(data){
-  return JSON.stringify({ format: 'jweather', version: 1, place: data.place || '',
-    lat: data.lat, lon: data.lon, observations: sortObservations(data.observations) }, null, 2);
-}
-function deserializeWeather(text){
-  var o;
-  try { o = JSON.parse(text); } catch (e) { throw new Error('Not valid JSON: ' + e.message); }
-  if (!o || o.format !== 'jweather') throw new Error('Not a .jweather file (missing format:"jweather")');
-  if (o.version !== 1) throw new Error('Unsupported .jweather version: ' + o.version);
-  if (!Array.isArray(o.observations)) throw new Error('.jweather file has no observations array');
-  var obs = o.observations.map(function(x, i){
-    try { return validateObservation(x); }
-    catch (err) { throw new Error('Observation ' + (i + 1) + ': ' + err.message); }
-  });
-  obs.forEach(function(x, i){ if (!x.id) x.id = 'imported-' + (i + 1); });
-  var lat = numOrNull(o.lat), lon = numOrNull(o.lon);
-  return { format: 'jweather', version: 1, place: String(o.place || ''),
-    lat: isNaN(lat) ? null : lat, lon: isNaN(lon) ? null : lon,
-    observations: sortObservations(obs) };
-}
-/* Map an Open-Meteo current-weather JSON response to an observation.
-   Pure, so it can be tested without any network. */
-function observationFromOpenMeteo(json, whenStr){
-  if (!json || !json.current) throw new Error('Online response had no current weather');
-  var c = json.current;
-  var codes = { 0:'Clear', 1:'Mainly clear', 2:'Partly cloudy', 3:'Overcast', 45:'Fog', 48:'Fog',
-    51:'Drizzle', 53:'Drizzle', 55:'Drizzle', 61:'Rain', 63:'Rain', 65:'Heavy rain',
-    71:'Snow', 73:'Snow', 75:'Snow', 80:'Rain showers', 81:'Rain showers', 82:'Heavy rain showers',
-    95:'Thunderstorm', 96:'Thunderstorm', 99:'Thunderstorm' };
-  return validateObservation({
-    id: 'online-' + Date.now(),
-    when: String(c.time || whenStr || '').slice(0, 16),
-    tempC: c.temperature_2m,
-    condition: codes[c.weather_code] || ('Weather code ' + c.weather_code),
-    humidity: c.relative_humidity_2m,
-    windKmh: c.wind_speed_10m,
-    pressureHpa: c.surface_pressure,
-    notes: 'Fetched online from Open-Meteo',
-    source: 'online'
-  });
-}
-/* Place helpers: pure, so location/search handling can be tested. */
-function validatePlace(raw){
-  raw = raw || {};
-  var lat = numOrNull(raw.lat), lon = numOrNull(raw.lon);
-  if (lat === null || isNaN(lat) || lat < -90 || lat > 90) throw new Error('Latitude must be -90 to 90');
-  if (lon === null || isNaN(lon) || lon < -180 || lon > 180) throw new Error('Longitude must be -180 to 180');
-  return { place: String(raw.place || '').trim() || 'My location', lat: lat, lon: lon,
-    source: String(raw.source || 'manual') };
-}
-function placeFromGeocodingResult(r){
-  if (!r) throw new Error('No place result');
-  var parts = [r.name, r.admin1, r.country].filter(function(x){ return !!x; });
-  return validatePlace({ place: parts.join(', '), lat: r.latitude, lon: r.longitude, source: 'search' });
-}
-function placeFromCoords(lat, lon){
-  var p = validatePlace({ place: '', lat: lat, lon: lon, source: 'geolocation' });
-  p.place = 'My location (' + (Math.round(p.lat * 100) / 100) + ', ' + (Math.round(p.lon * 100) / 100) + ')';
-  return p;
-}
-/*CORE-END*/
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { cToF: cToF, validateObservation: validateObservation,
-    sortObservations: sortObservations, latestObservation: latestObservation, hasSample: hasSample,
-    summarise: summarise, sampleWeather: sampleWeather, emptyWeather: emptyWeather,
-    defaultWeather: defaultWeather,
-    serializeWeather: serializeWeather, deserializeWeather: deserializeWeather,
-    observationFromOpenMeteo: observationFromOpenMeteo, validatePlace: validatePlace,
-    placeFromGeocodingResult: placeFromGeocodingResult, placeFromCoords: placeFromCoords };
-}
-</script>
-<script>
-(function(){
-'use strict';
-function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-var KEY = 'jweather-autosave-v1';
-var PLACE_KEY = 'jweather-place-v1';
-var hadSavedPlace = false;
-var data = null;
-try {
-  var saved = window.localStorage.getItem(KEY);
-  if (saved) data = deserializeWeather(saved);
-} catch (e) { data = null; }
-if (!data) data = defaultWeather(); /* first run: Aberystwyth, empty; sample is opt-in */
-/* Migrate the old auto-seeded sample: exactly the three invented rows and
-   the sample place name, nothing the user added. Replace with defaults. */
-if (data.place === 'Example Town (sample)' && data.observations.length === 3 &&
-    data.observations.every(function(o){ return o.source === 'sample'; })) {
-  data = defaultWeather();
-}
-/* A place the user chose (location, search or manual) wins over defaults
-   and survives reloads via local storage. */
-try {
-  var savedPlace = window.localStorage.getItem(PLACE_KEY);
-  if (savedPlace) {
-    var sp = validatePlace(JSON.parse(savedPlace));
-    data.place = sp.place; data.lat = sp.lat; data.lon = sp.lon; hadSavedPlace = true;
-  }
-} catch (e) { hadSavedPlace = false; }
-
-function showMsg(text, kind){
-  var m = $('msg'); m.textContent = text || '';
-  m.className = 'msg' + (text ? ' ' + (kind || 'ok') : '');
-}
-function autosave(){
-  try {
-    window.localStorage.setItem(KEY, serializeWeather(data));
-    $('status').textContent = data.observations.length + ' observation(s) — autosaved to this browser (offline data)';
-  } catch (e) {
-    $('status').textContent = data.observations.length + ' observation(s) — autosave unavailable (' + e.message + '); export a .jweather file';
-  }
-}
-function savePlace(p, message){
-  var v = validatePlace(p);
-  data.place = v.place; data.lat = v.lat; data.lon = v.lon; hadSavedPlace = true;
-  try { window.localStorage.setItem(PLACE_KEY, JSON.stringify(v)); } catch (e) {}
-  autosave(); render();
-  if (message) showMsg(message, 'ok');
-}
-function fmtNum(v, unit){
-  return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + unit;
-}
-/* Temperature for innerHTML: superscript 'o' instead of the degree glyph,
-   which some browser fonts (LenaOS) do not have. */
-function fmtTemp(v, unit){
-  return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + '<sup>o</sup>' + unit;
-}
-function tag(source){
-  if (source === 'sample') return '<span class="tag">SAMPLE</span>';
-  if (source === 'online') return '<span class="tag online">ONLINE</span>';
-  return '<span class="tag manual">MANUAL</span>';
-}
-function render(){
-  var latest = latestObservation(data.observations);
-  var sample = hasSample(data.observations);
-  var banner = $('banner');
-  if (latest && latest.source === 'online'){
-    banner.className = 'banner live';
-    banner.textContent = 'Latest reading was fetched online from Open-Meteo at ' + latest.when.replace('T', ' ') +
-      '. Older rows may be manual or sample — check each row label.';
-  } else {
-    banner.className = 'banner';
-    var T = function(x){ return window.lenaosI18n ? window.lenaosI18n.translate(x) : x; };
-    banner.textContent = T('OFFLINE / LOCAL DATA — this is not live weather.') + ' ' +
-      (sample ? T('Rows labelled SAMPLE are invented example data.') + ' ' : '') +
-      (!latest ? T('No observations yet for') + ' ' + (data.place || 'this place') + '. ' : '') +
-      T('Press "Refresh online" to fetch current conditions, add your own observations on the right, or press "Load sample data" for invented example rows.');
-  }
-  $('place-title').textContent = data.place ? 'Weather — ' + data.place : 'Weather (no place set)';
-  if (document.activeElement !== $('place')) $('place').value = data.place || '';
-  if (document.activeElement !== $('lat')) $('lat').value = data.lat === null ? '' : data.lat;
-  if (document.activeElement !== $('lon')) $('lon').value = data.lon === null ? '' : data.lon;
-
-  if (!latest){
-    $('current').innerHTML = '<div class="detail">No observations yet. Add a manual observation to get started.</div>';
-  } else {
-    $('current').innerHTML =
-      '<div class="big-temp">' + fmtTemp(latest.tempC, 'C') + '</div>' +
-      '<div><div class="cond">' + esc(latest.condition) + '</div>' +
-      '<div>' + tag(latest.source) + '</div>' +
-      '<div class="detail">' + esc(latest.when.replace('T', ' ')) +
-      (latest.source === 'sample' ? ' — SAMPLE, not current weather' : '') + '<br>' +
-      fmtTemp(cToF(latest.tempC), 'F') + ' · Humidity ' + fmtNum(latest.humidity, '%') +
-      ' · Wind ' + fmtNum(latest.windKmh, ' km/h') + ' · Pressure ' + fmtNum(latest.pressureHpa, ' hPa') +
-      (latest.notes ? '<br>' + esc(latest.notes) : '') + '</div></div>';
-  }
-
-  var obs = sortObservations(data.observations), html = '', i, o;
-  if (!obs.length) html = '<p class="note">No observations.</p>';
-  else {
-    html = '<table><tr><th>When</th><th>Source</th><th>Temp</th><th>Condition</th><th>Humidity</th><th>Wind</th><th>Pressure</th><th>Notes</th><th></th></tr>';
-    for (i = 0; i < obs.length; i++){
-      o = obs[i];
-      html += '<tr><td>' + esc(o.when.replace('T', ' ')) + '</td><td>' + tag(o.source) + '</td><td>' +
-        fmtTemp(o.tempC, 'C') + '</td><td>' + esc(o.condition) + '</td><td>' + fmtNum(o.humidity, '%') +
-        '</td><td>' + fmtNum(o.windKmh, ' km/h') + '</td><td>' + fmtNum(o.pressureHpa, ' hPa') +
-        '</td><td>' + esc(o.notes) + '</td><td><button type="button" class="danger" data-del="' +
-        esc(o.id) + '">Delete</button></td></tr>';
-    }
-    html += '</table>';
-  }
-  $('obs-table').innerHTML = html;
-  var btns = $('obs-table').getElementsByTagName('button');
-  for (i = 0; i < btns.length; i++) btns[i].onclick = (function(id){
-    return function(){
-      data.observations = data.observations.filter(function(x){ return x.id !== id; });
-      autosave(); render(); showMsg('Observation deleted.', 'ok');
-    };
-  })(btns[i].getAttribute('data-del'));
-
-  var s = summarise(data.observations);
-  $('summary').textContent = s ? ('Summary of ' + s.count + ' stored observation(s): min ' +
-    fmtNum(s.minC, ' deg C') + ', max ' + fmtNum(s.maxC, ' deg C') + ', average ' + fmtNum(s.avgC, ' deg C') +
-    (sample ? ' (includes SAMPLE rows)' : '') + '.') : '';
-}
-function download(name, text){
-  try {
-    var blob = new Blob([text], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function(){ try { URL.revokeObjectURL(a.href); } catch (e) {} }, 1000);
-  } catch (e) { showMsg('Export failed: ' + e.message, 'error'); }
-}
-function nowLocalInput(){
-  var d = new Date();
-  function p(n){ return (n < 10 ? '0' : '') + n; }
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
-}
-
-$('btn-save-place').onclick = function(){
-  var lat = $('lat').value === '' ? null : Number($('lat').value);
-  var lon = $('lon').value === '' ? null : Number($('lon').value);
-  if ((lat !== null && (isNaN(lat) || lat < -90 || lat > 90)) ||
-      (lon !== null && (isNaN(lon) || lon < -180 || lon > 180))){
-    showMsg('Latitude must be -90 to 90 and longitude -180 to 180.', 'error'); return;
-  }
-  if (lat === null || lon === null){ showMsg('Enter latitude and longitude, use your location, or search for a place.', 'error'); return; }
-  savePlace({ place: $('place').value.trim(), lat: lat, lon: lon, source: 'manual' },
-    'Place saved in local storage.');
-};
-function useMyLocation(firstRun){
-  if (!navigator.geolocation){
-    if (!firstRun) showMsg('This browser has no geolocation. Search for a place instead; showing ' + data.place + '.', 'error');
-    return;
-  }
-  if (!firstRun) showMsg('Asking the browser for your location...', 'ok');
-  navigator.geolocation.getCurrentPosition(function(pos){
-    try {
-      savePlace(placeFromCoords(pos.coords.latitude, pos.coords.longitude),
-        'Location saved in local storage. Press "Refresh online" for current conditions.');
-    } catch (e) { showMsg('Location failed: ' + e.message, 'error'); }
-  }, function(err){
-    /* Denied/unavailable: keep the Aberystwyth fallback, remember that we
-       asked so first-run does not prompt every visit. The button retries. */
-    if (firstRun) {
-      try { window.localStorage.setItem(PLACE_KEY, JSON.stringify(
-        { place: data.place, lat: data.lat, lon: data.lon, source: 'fallback' })); } catch (e) {}
-    } else {
-      showMsg('Location not available (' + (err && err.message ? err.message : 'permission denied') +
-        '). Search for a place instead; showing ' + data.place + '.', 'error');
-    }
-  }, { timeout: 10000, maximumAge: 600000 });
-}
-$('btn-my-location').onclick = function(){ useMyLocation(false); };
-$('btn-search-place').onclick = function(){
-  var q = $('place-search').value.trim();
-  if (!q){ showMsg('Type a place name to search.', 'error'); return; }
-  if (typeof fetch !== 'function'){ showMsg('This browser has no fetch, so place search is unavailable.', 'error'); return; }
-  showMsg('Searching for "' + q + '"...', 'ok');
-  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) +
-        '&count=5&language=en&format=json')
-  .then(function(resp){ if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
-  .then(function(json){
-    var results = (json && json.results) || [];
-    var box = $('place-results'); box.innerHTML = '';
-    if (!results.length){ showMsg('No places found for "' + q + '".', 'error'); return; }
-    showMsg('Choose a place to save it in local storage.', 'ok');
-    results.forEach(function(r){
-      var p;
-      try { p = placeFromGeocodingResult(r); } catch (e) { return; }
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'secondary'; b.textContent = p.place;
-      b.onclick = function(){
-        savePlace(p, 'Place saved in local storage: ' + p.place + '. Press "Refresh online" for current conditions.');
-        box.innerHTML = '';
-      };
-      box.appendChild(b);
-    });
-  }).catch(function(e){
-    showMsg('Place search failed (' + e.message + ') — you may be offline. Type coordinates instead.', 'error');
-  });
-};
-$('place-search').addEventListener('keydown', function(ev){
-  if (ev.key === 'Enter'){ ev.preventDefault(); $('btn-search-place').click(); }
+    }).catch(function(){$('results').style.display='none'});
+  },280);
 });
-$('btn-add-obs').onclick = function(){
-  try {
-    var o = validateObservation({
-      id: 'manual-' + Date.now() + '-' + Math.floor(Math.random() * 1000000),
-      when: $('ob-when').value, tempC: $('ob-temp').value, condition: $('ob-cond').value,
-      humidity: $('ob-hum').value, windKmh: $('ob-wind').value, pressureHpa: $('ob-pres').value,
-      notes: $('ob-notes').value, source: 'manual' });
-    data.observations.push(o);
-    autosave(); render(); showMsg('Manual observation added.', 'ok');
-  } catch (e) { showMsg(e.message, 'error'); }
-};
-$('btn-load-sample').onclick = function(){
-  if (hasSample(data.observations)){ showMsg('Sample data is already loaded.', 'ok'); return; }
-  data.observations = data.observations.concat(sampleWeather().observations);
-  autosave(); render();
-  showMsg('Sample data loaded — invented example rows, labelled SAMPLE, not live weather.', 'ok');
-};
-$('btn-clear-sample').onclick = function(){
-  var before = data.observations.length;
-  data.observations = data.observations.filter(function(o){ return o.source !== 'sample'; });
-  if (data.place.indexOf('(sample)') !== -1){
-    var d = defaultWeather(); data.place = d.place; data.lat = d.lat; data.lon = d.lon;
-  }
-  autosave(); render();
-  showMsg(before === data.observations.length ? 'No sample data to clear.' : 'Sample data cleared.', 'ok');
-};
-$('btn-refresh').onclick = function(){
-  /* The ONLY network use in this app, and only on this explicit press. */
-  if (data.lat === null || data.lon === null){
-    showMsg('Set and save latitude/longitude first, then press Refresh online. Showing local/offline data meanwhile.', 'error');
-    return;
-  }
-  if (typeof fetch !== 'function'){
-    showMsg('This browser has no fetch, so online refresh is unavailable. Showing local/offline data.', 'error');
-    return;
-  }
-  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(data.lat) +
-    '&longitude=' + encodeURIComponent(data.lon) +
-    '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,surface_pressure';
-  showMsg('Trying to fetch current weather from Open-Meteo...', 'ok');
-  fetch(url).then(function(resp){
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return resp.json();
-  }).then(function(json){
-    var o = observationFromOpenMeteo(json, nowLocalInput());
-    data.observations.push(o);
-    autosave(); render();
-    showMsg('Online reading added (' + o.when.replace('T', ' ') + ', ' + o.tempC + ' deg C, ' + o.condition + ').', 'ok');
-  }).catch(function(e){
-    showMsg('Online refresh failed (' + e.message + ') — you may be offline. Showing local/offline data; nothing was changed.', 'error');
-  });
-};
-$('btn-export').onclick = function(){ download('weather.jweather', serializeWeather(data)); };
-$('btn-import').onclick = function(){ $('file-import').click(); };
-$('file-import').onchange = function(){
-  var f = this.files && this.files[0]; if (!f) return;
-  var reader = new FileReader();
-  reader.onload = function(){
-    try {
-      data = deserializeWeather(String(reader.result));
-      autosave(); render();
-      showMsg('Imported ' + data.observations.length + ' observation(s).', 'ok');
-    } catch (e) { showMsg('Import failed: ' + e.message, 'error'); }
-  };
-  reader.onerror = function(){ showMsg('Could not read that file.', 'error'); };
-  reader.readAsText(f);
-  this.value = '';
-};
-$('ob-when').value = nowLocalInput();
-window.addEventListener('lenaos-languagechange', function(){ render(); });
-autosave(); render();
-if (!hadSavedPlace) useMyLocation(true); /* first run: user's area, else Aberystwyth */
-try {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./weather-sw.js');
-} catch (e) {}
-})();
-</script>
+document.addEventListener('click',function(e){if(!e.target.closest('.search'))$('results').style.display='none'});
 
+$('geo').addEventListener('click',function(){
+  if(!navigator.geolocation){showErr('This browser has no geolocation. Search for a place instead.');return}
+  navigator.geolocation.getCurrentPosition(function(pos){
+    current={name:'My location',region:pos.coords.latitude.toFixed(3)+', '+pos.coords.longitude.toFixed(3),
+      lat:pos.coords.latitude,lon:pos.coords.longitude,tz:'auto'};
+    save(LS_CUR,current);renderFavs();fetchForecast();
+  },function(){showErr('Location was not shared. Search for a place instead.')});
+});
+
+function showErr(msg){var e=$('err');e.textContent=msg;e.style.display=msg?'block':'none'}
+
+function fetchForecast(){
+  showErr('');
+  $('place').textContent=current.name;$('region').textContent=current.region||'';
+  var url='https://api.open-meteo.com/v1/forecast?latitude='+current.lat+'&longitude='+current.lon+
+   '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl'+
+   '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'+
+   '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max'+
+   '&timezone='+encodeURIComponent(current.tz||'auto')+'&forecast_days=7';
+  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+  .then(function(d){save(LS_CACHE,{place:current,at:Date.now(),data:d});render(d,false)})
+  .catch(function(){
+    var c=load(LS_CACHE,null);
+    if(c&&c.place.name===current.name){render(c.data,true)}
+    else{$('cond').textContent='No forecast available';showErr('Could not reach Open-Meteo. Check the connection and try again.')}
+  });
+}
+
+function render(d,stale){
+  var c=d.current,day=c.is_day===1,w=wmo(c.weather_code,day);
+  document.body.className=!day?'night':(w[1]==='rain'||w[1]==='storm'||w[1]==='drizzle')?'rain':(w[1]==='cloud'||w[1]==='fog')?'grey':'';
+  $('heroicon').innerHTML=icon(w[1]);
+  $('bigtemp').textContent=r0(c.temperature_2m)+'°';
+  $('cond').textContent=w[0]+' · feels like '+r0(c.apparent_temperature)+'°';
+  $('hilo').textContent='H '+r0(d.daily.temperature_2m_max[0])+'°   L '+r0(d.daily.temperature_2m_min[0])+'°';
+  $('updated').textContent=(stale?'Offline — showing last forecast from ':'Updated ')+
+    new Date(stale?load(LS_CACHE,{}).at:Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+
+    ' · '+d.timezone.replace('_',' ');
+
+  /* hourly: from current hour, 24 entries */
+  var nowIso=c.time.slice(0,13),start=d.hourly.time.findIndex(function(t){return t.slice(0,13)===nowIso});
+  if(start<0)start=0;
+  var hours=[];
+  for(var i=start;i<Math.min(start+24,d.hourly.time.length);i++){
+    hours.push({t:d.hourly.time[i],temp:d.hourly.temperature_2m[i],code:d.hourly.weather_code[i],
+      pop:d.hourly.precipitation_probability?d.hourly.precipitation_probability[i]:null,day:d.hourly.is_day[i]===1});
+  }
+  $('hourly').innerHTML=hours.map(function(h,j){
+    return '<div class="hour"><div class="t">'+(j===0?'Now':hhmm(h.t))+'</div>'+icon(wmo(h.code,h.day)[1])+
+      '<div class="temp">'+r0(h.temp)+'°</div><div class="pop">'+(h.pop>=20?h.pop+'%':'')+'</div></div>';
+  }).join('');
+  /* temperature curve */
+  var temps=hours.map(function(h){return h.temp}),mn=Math.min.apply(null,temps),mx=Math.max.apply(null,temps),rg=Math.max(1,mx-mn);
+  var pts=temps.map(function(t,j){return (j/(temps.length-1)*100).toFixed(1)+','+(52-(t-mn)/rg*44).toFixed(1)}).join(' ');
+  $('curve').setAttribute('viewBox','0 0 100 60');
+  $('curve').innerHTML='<polyline points="'+pts+'" fill="none" stroke="#ffd54d" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>'+
+    '<polygon points="0,60 '+pts+' 100,60" fill="rgba(255,213,77,.16)"/>';
+  $('hourcard').hidden=false;
+
+  /* daily */
+  var lo=Math.min.apply(null,d.daily.temperature_2m_min),hi=Math.max.apply(null,d.daily.temperature_2m_max),span=Math.max(1,hi-lo);
+  $('days').innerHTML=d.daily.time.map(function(t,j){
+    var name=j===0?'Today':new Date(t+'T12:00:00').toLocaleDateString([],{weekday:'short'});
+    var l=((d.daily.temperature_2m_min[j]-lo)/span*100).toFixed(1),wd=((d.daily.temperature_2m_max[j]-d.daily.temperature_2m_min[j])/span*100).toFixed(1);
+    var pop=d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[j]:null;
+    return '<div class="day"><span>'+name+'</span>'+icon(wmo(d.daily.weather_code[j],true)[1])+
+      '<span class="lo">'+r0(d.daily.temperature_2m_min[j])+'°</span>'+
+      '<span class="bar"><i style="left:'+l+'%;width:'+wd+'%"></i></span>'+
+      '<span class="hi">'+r0(d.daily.temperature_2m_max[j])+'°</span>'+
+      (pop>=20?'<span class="pop">'+pop+'% rain</span>':'')+'</div>';
+  }).join('');
+  $('daycard').hidden=false;
+
+  /* detail tiles */
+  var uv=d.daily.uv_index_max?d.daily.uv_index_max[0]:null;
+  var uvWord=uv==null?'—':uv<3?'Low':uv<6?'Moderate':uv<8?'High':uv<11?'Very high':'Extreme';
+  var tiles=[
+    ['Wind',r0(c.wind_speed_10m)+' km/h','From the '+compass(c.wind_direction_10m)+' · gusts '+r0(c.wind_gusts_10m)+' km/h'],
+    ['Humidity',r0(c.relative_humidity_2m)+'%','Relative humidity now'],
+    ['Pressure',r0(c.pressure_msl)+' hPa','Mean sea level'],
+    ['UV index',uv==null?'—':uv.toFixed(1),uvWord+' at today’s peak'],
+    ['Sunrise',hhmm(d.daily.sunrise[0]),'Sunset '+hhmm(d.daily.sunset[0])],
+    ['Rain chance',(d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[0]+'%':'—'),'Highest chance today']
+  ];
+  $('tiles').innerHTML=tiles.map(function(t){
+    return '<div class="tile"><h3>'+t[0]+'</h3><div class="v">'+t[1]+'</div><div class="s">'+t[2]+'</div></div>';
+  }).join('');
+}
+
+/* observations (secondary) */
+function renderObs(){
+  $('obslist').innerHTML=obs.length?obs.slice(-8).reverse().map(function(o){
+    return '<div><b>'+esc(o.when)+'</b> · '+esc(o.place)+' · '+esc(o.temp)+'°C · '+esc(o.cond)+(o.note?' · '+esc(o.note):'')+'</div>';
+  }).join(''):'No observations yet.';
+}
+$('obsadd').addEventListener('click',function(){
+  var t=$('obstemp').value;if(t===''){$('obstemp').focus();return}
+  obs.push({when:new Date().toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),
+    place:current.name,temp:t,cond:$('obscond').value,note:$('obsnote').value.trim()});
+  save(LS_OBS,obs);$('obstemp').value='';$('obsnote').value='';renderObs();
+});
+
+renderFavs();renderObs();fetchForecast();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
+  navigator.serviceWorker.register('./weather-sw.js').catch(function(){});
+}
+</script>
 </body>
 </html>

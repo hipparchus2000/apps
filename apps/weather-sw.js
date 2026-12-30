@@ -2,7 +2,7 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'weather-v1';
+const CACHE_NAME = 'weather-v2';
 const urlsToCache = [
   './weather.html',
   './weather.manifest.json'
@@ -29,6 +29,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  // Never intercept cross-origin API calls (Open-Meteo forecast/geocoding).
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   const isHTML = request.mode === 'navigate' ||
     (request.headers.get('accept') || '').includes('text/html') ||

@@ -1,11 +1,11 @@
 {
   "name": "Weather App",
   "short_name": "Weather",
-  "description": "Single-file weather log: manual observations, labelled sample data, .jweather JSON",
+  "description": "Live graphic forecast from Open-Meteo (free, no key): favourite places, hourly and 7-day forecast, observations notebook",
   "start_url": "./weather.html",
   "display": "standalone",
-  "background_color": "#f5f5f5",
-  "theme_color": "#117a65",
+  "background_color": "#2e7fc2",
+  "theme_color": "#0b3d66",
   "orientation": "any",
   "icons": [
     {
