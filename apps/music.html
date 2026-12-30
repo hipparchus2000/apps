@@ -12,7 +12,7 @@ body.drag{outline:4px dashed #27ae60;outline-offset:-4px}
 .bar{background:#1e8449;color:#fff;padding:6px 8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .bar button{background:#27ae60;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:13px}
 .bar button:hover{background:#229954}.bar button.on{background:#145a32;outline:2px solid #abebc6}
-.note{font-size:12px;background:#f9e79f;padding:5px 10px;color:#555}
+#nowPanel[hidden]{display:none}
 #main{flex:1;display:flex;min-height:0}
 #side{width:300px;flex:0 0 300px;overflow:auto;padding:12px;background:#dff0e5;border-right:1px solid #bcd8c6;text-align:center}
 #art{width:240px;height:240px;max-width:100%;object-fit:cover;border-radius:8px;background:#145a32;box-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -60,14 +60,12 @@ body.drag{outline:4px dashed #27ae60;outline-offset:-4px}
 .bar details{display:inline-block}.bar summary{cursor:pointer;background:#27ae60;border-radius:4px;padding:6px 10px;font-size:13px;list-style:none}
 .bar details[open]{flex-basis:100%}
 .bar details .moreRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
-.note summary{cursor:pointer;font-weight:600}
 @media (max-width:720px){
  body{height:100dvh}
  .bar{padding:5px 92px 5px 6px;gap:4px;flex-wrap:nowrap;overflow-x:auto}
  .bar b{display:none}
  .bar button,.bar summary{padding:7px 9px;font-size:13px;white-space:nowrap}
  .lenaos-lang{top:5px!important;right:5px!important;font-size:12px!important;max-width:86px}
- .note{padding:4px 8px;font-size:11px}
  #viewSwitch{display:flex;gap:0;padding:6px 8px 0}
  #viewSwitch button{flex:1;padding:9px;border:1px solid #27ae60;background:#fff;color:#145a32;font-size:14px;font-weight:600}
  #viewSwitch button:first-child{border-radius:8px 0 0 8px}
@@ -282,13 +280,14 @@ else init();
 </div></details>
 <input type="file" id="impIn" accept=".jmusic,application/json" style="display:none"></div>
 <div id="viewSwitch" role="tablist"><button id="btnViewList" class="on">Playlist</button><button id="btnViewViz">Visualisation</button></div>
-<details class="note"><summary>Local only — files never uploaded. Tap for details.</summary>Local only — audio files play from your device and are never uploaded. ID3 title/artist/album/art are read in this page. File contents are not saved (re-add files after reloading; only playlist details are remembered). Drop MP3s and an .m3u together, or add a whole folder: playlist entries are matched to files by name, unmatched ones show as <span class="badge miss">MISSING</span>.</details>
 <div id="main">
 <div id="side">
+<div id="nowPanel" hidden>
 <img id="art" alt="Album art">
-<div id="nowTitle">Nothing playing</div>
-<div id="nowMeta">Add MP3 files to begin.</div>
+<div id="nowTitle"></div>
+<div id="nowMeta"></div>
 <div id="nowSub"></div>
+</div>
 <canvas id="viz" width="272" height="170" title="Click to change visualisation"></canvas>
 <div id="vizLabel">Visualisations start when music plays. Click the picture to change mode.</div>
 </div>
@@ -809,13 +808,11 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   }
   function updateNow(t) {
     if (!t) {
-      $('art').src = placeholderArt({ title: 'Music' });
-      $('nowTitle').textContent = 'Nothing playing';
-      $('nowMeta').textContent = 'Add MP3 files to begin.';
-      $('nowSub').textContent = '';
+      $('nowPanel').hidden = true;
       $('now').textContent = 'Nothing playing.';
       return;
     }
+    $('nowPanel').hidden = false;
     $('art').src = t.artUrl || placeholderArt(t);
     $('nowTitle').textContent = (t.kind === 'sample' ? '[SAMPLE] ' : '') + trackTitle(t);
     $('nowMeta').textContent = t.artist || (t.kind === 'sample' ? 'Generated tone' : 'Unknown artist');
