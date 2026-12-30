@@ -124,7 +124,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=core.split(/\s+/).length<=3?phraseFallback(orig):orig; /* no word-by-word garbling of untranslated sentences */
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -327,15 +327,33 @@ function renderRead(){var R=$('read');
  $('rUnread').onclick=function(){m.read=false;store();render();};
  $('rDel').onclick=function(){mail=mail.filter(function(x){return x.id!==m.id;});selId=null;store();render();status('Message deleted (locally).');};}
 function renderCompose(R){R.innerHTML='<div class="compose"><h2>'+(composing.id?'Edit draft':'New message')+'</h2>'
- +'<input id="cTo" placeholder="To" value="'+esc(composing.to)+'">'
+ +'<input id="cTo" placeholder="To (name@example.com, comma-separate several)" value="'+esc(composing.to)+'" aria-label="Recipient email address">'
  +'<input id="cSub" placeholder="Subject" value="'+esc(composing.subject)+'">'
  +'<textarea id="cBody" placeholder="Message…">'+esc(composing.body)+'</textarea>'
  +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button id="cSend">Send → local Outbox</button>'
  +'<button id="cDraft">Save draft</button><button id="cCancel">Cancel</button></div>'
  +'<div style="font-size:12px;color:#666">No server is connected: “Send” only queues the message in this browser’s Outbox. It is not delivered anywhere.</div></div>';
  function collect(){return {to:$('cTo').value.trim(),subject:$('cSub').value,body:$('cBody').value};}
+ function validAddress(a){
+  var m=/<([^<>]+)>/.exec(a); if(m)a=m[1].trim();
+  if(a.length>254||/\s/.test(a))return false;
+  var parts=a.split('@'); if(parts.length!==2)return false;
+  var local=parts[0],domain=parts[1];
+  if(!local||local.length>64||local[0]==='.'||local.slice(-1)==='.'||local.indexOf('..')>=0)return false;
+  if(!/^[A-Za-z0-9.!#$%&'*+\-/=?^_`{|}~]+$/.test(local))return false;
+  var labels=domain.split('.');
+  if(labels.length<2)return false;
+  return labels.every(function(l){
+   return /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(l);})&&
+   /^[A-Za-z]{2,}$/.test(labels[labels.length-1]);}
  function save(dest){var c=collect();
-  if(dest==='outbox'&&!c.to){status('Add a recipient before queueing to the Outbox.');return;}
+  if(dest==='outbox'&&!c.to){status('Add a recipient before queueing to the Outbox.');$('cTo').focus();return;}
+  if(dest==='outbox'){
+   var bad=c.to.split(/[,;]/).map(function(a){return a.trim();})
+    .filter(function(a){return a&&!validAddress(a);});
+   if(bad.length){status('Invalid recipient address: '+bad.join(', ')+
+    ' — use a full address like name@example.com. Not queued.');
+    $('cTo').setAttribute('aria-invalid','true');$('cTo').focus();return;}}
   if(composing.id)mail=mail.filter(function(x){return x.id!==composing.id;});
   var m={id:uid(),folder:dest,from:'you (local)',to:c.to,subject:c.subject,body:c.body,date:Date.now(),read:true,sample:false};
   mail.push(m);folder=dest;selId=m.id;composing=null;store();render();

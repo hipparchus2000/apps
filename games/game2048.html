@@ -484,7 +484,8 @@ if(typeof document!=='undefined'&&document.getElementById&&document.getElementBy
     var k=e.key;
     if(helpOverlay.className==='show'){
       if(k==='Escape'||k==='Enter'){closeHelp();e.preventDefault();return;}
-      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D'].indexOf(k)>=0)closeHelp();
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','W','A','S','D'].indexOf(k)>=0){
+        closeHelp();e.preventDefault();return; /* dismiss only; no blind move */}
       else return;
     }
     if(k==='ArrowUp'||k==='w'||k==='W'){doMove('up');e.preventDefault();}
@@ -531,7 +532,10 @@ if(typeof document!=='undefined'&&document.getElementById&&document.getElementBy
       grid=d.grid;score=d.score||0;history=d.history||[];won=!!d.won;restored=true;
     }
   }catch(e){}
-  if(restored)render();else newGame();
+  if(restored){render();
+    if(!Game2048Logic.canMove(grid))
+      status.textContent='Game over — score '+score+'. Undo or start again.';
+  }else newGame();
   updateHints();
   if(lsGet('game2048-seen-help')!=='1')openHelp();
   if('serviceWorker' in navigator){

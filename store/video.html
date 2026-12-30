@@ -15,6 +15,18 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .drop.over{border-color:#2e7d5b;color:#fff}canvas{background:#000;border:1px solid #33404e;max-width:100%}
 video{max-width:100%;background:#000;border:1px solid #33404e}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
 img.thumb{max-width:180px;max-height:140px;border:1px solid #33404e;margin:4px}
+
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,iframe{max-width:100%}input,select,textarea,pre{max-width:100%}
+label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
+table{width:100%;max-width:100%;table-layout:fixed}
+@media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
+
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,iframe{max-width:100%}input,select,textarea,pre{max-width:100%}
+label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
+table{width:100%;max-width:100%;table-layout:fixed}
+@media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -467,15 +479,18 @@ $('plfiles').onchange=function(){playlist=Array.from(this.files);plIdx=0;
  if(playlist.length)loadVideoFile(playlist[0]);};
 function plNext(){if(plIdx+1<playlist.length){plIdx++;loadVideoFile(playlist[plIdx]);vid.play();}}
 $('plnext').onclick=plNext;vid.onended=function(){if(playlist.length)plNext();};
-$('vplay').onclick=function(){vid.paused?vid.play():vid.pause();};
-$('vback').onclick=function(){vid.currentTime=Math.max(0,vid.currentTime-10);};
-$('vfwd').onclick=function(){vid.currentTime+=10;};
-$('vframeb').onclick=function(){vid.pause();vid.currentTime=Math.max(0,vid.currentTime-1/30);};
-$('vframef').onclick=function(){vid.pause();vid.currentTime+=1/30;};
+function hasMedia(){return !!(curName&&vid.src);}
+function needMedia(action){if(hasMedia())return false;
+ $('vinfo').textContent='No file loaded — open a video or audio file first to '+action+'.';return true;}
+$('vplay').onclick=function(){if(needMedia('play'))return;vid.paused?vid.play():vid.pause();};
+$('vback').onclick=function(){if(needMedia('seek'))return;vid.currentTime=Math.max(0,vid.currentTime-10);};
+$('vfwd').onclick=function(){if(needMedia('seek'))return;vid.currentTime+=10;};
+$('vframeb').onclick=function(){if(needMedia('step frames'))return;vid.pause();vid.currentTime=Math.max(0,vid.currentTime-1/30);};
+$('vframef').onclick=function(){if(needMedia('step frames'))return;vid.pause();vid.currentTime+=1/30;};
 $('vspeed').onchange=function(){vid.playbackRate=parseFloat(this.value);};
-$('vsetin').onclick=function(){$('vin').value=vid.currentTime.toFixed(2);};
-$('vsetout').onclick=function(){$('vout').value=vid.currentTime.toFixed(2);};
-$('vgoin').onclick=function(){vid.currentTime=parseFloat($('vin').value)||0;vid.play();};
+$('vsetin').onclick=function(){if(needMedia('set trim points'))return;$('vin').value=vid.currentTime.toFixed(2);};
+$('vsetout').onclick=function(){if(needMedia('set trim points'))return;$('vout').value=vid.currentTime.toFixed(2);};
+$('vgoin').onclick=function(){if(needMedia('play the trim range'))return;vid.currentTime=parseFloat($('vin').value)||0;vid.play();};
 vid.ontimeupdate=function(){var a=parseFloat($('vin').value),b=parseFloat($('vout').value);
  if($('vloop').checked&&isFinite(b)&&vid.currentTime>=b){vid.currentTime=a||0;}};
 $('vgrab').onclick=function(){if(!vid.videoWidth){$('vinfo').textContent='No video frame to grab.';return;}
@@ -483,17 +498,25 @@ $('vgrab').onclick=function(){if(!vid.videoWidth){$('vinfo').textContent='No vid
  c.getContext('2d').drawImage(vid,0,0);
  c.toBlob(function(bl){download((curName||'frame')+'-'+vid.currentTime.toFixed(2)+'s.png',bl);},'image/png');};
 $('vrecord').onclick=function(){
+ if(needMedia('record a trim range'))return;
  if(!vid.captureStream||typeof MediaRecorder==='undefined'){$('vinfo').textContent='captureStream/MediaRecorder not supported in this browser.';return;}
- var a=parseFloat($('vin').value)||0,b=parseFloat($('vout').value)||vid.duration;
- vid.currentTime=a;var rec=new MediaRecorder(vid.captureStream()),chunks=[];
+ var a=parseFloat($('vin').value),b=parseFloat($('vout').value);
+ if(!isFinite(a)||a<0)a=0;if(!isFinite(b))b=vid.duration;
+ if(!isFinite(b)||b<=a){$('vinfo').textContent='Set a trim out point after the trim in point before recording.';return;}
+ var rec,chunks=[];
+ try{vid.currentTime=a;rec=new MediaRecorder(vid.captureStream());rec.start();}
+ catch(e){$('vinfo').textContent='Could not record this file: '+(e&&e.message?e.message:e);return;}
  rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
  rec.onstop=function(){download('clip-'+a+'-'+b+'.webm',new Blob(chunks,{type:'video/webm'}));
   $('vinfo').textContent='Recorded trim range '+a+'s–'+b+'s to WebM.';};
- rec.start();vid.play();
- var iv=setInterval(function(){if(vid.currentTime>=b||vid.ended){clearInterval(iv);vid.pause();rec.stop();}},200);};
+ var playP=vid.play();if(playP&&playP.catch)playP.catch(function(){});
+ var iv=setInterval(function(){if(vid.currentTime>=b||vid.ended){clearInterval(iv);vid.pause();
+  if(rec.state!=='inactive')rec.stop();}},200);};
 function bmKey(){return 'video-bookmarks:'+(curName||'none');}
 function getBM(){try{return JSON.parse(localStorage.getItem(bmKey())||'[]');}catch(e){return[];}}
-function renderBookmarks(){var list=getBM(),div=$('bmlist');div.innerHTML='';
+function renderBookmarks(){var div=$('bmlist');div.innerHTML='';
+ if(!hasMedia()){div.textContent='No file loaded — bookmarks are kept per file.';return;}
+ var list=getBM();
  list.forEach(function(bm,i){var row=document.createElement('div');
   row.textContent=fmtTime(bm.t)+' — '+bm.name+' ';
   var go=document.createElement('button');go.className='plain';go.textContent='Go';
@@ -502,10 +525,10 @@ function renderBookmarks(){var list=getBM(),div=$('bmlist');div.innerHTML='';
   del.onclick=function(){var l=getBM();l.splice(i,1);localStorage.setItem(bmKey(),JSON.stringify(l));renderBookmarks();};
   row.appendChild(go);row.appendChild(del);div.appendChild(row);});
  if(!list.length)div.textContent='No bookmarks for this file yet.';}
-$('bmadd').onclick=function(){var l=getBM();
+$('bmadd').onclick=function(){if(needMedia('add a bookmark'))return;var l=getBM();
  l.push({t:+vid.currentTime.toFixed(2),name:$('bmname').value||('mark '+(l.length+1))});
  l.sort(function(x,y){return x.t-y.t;});localStorage.setItem(bmKey(),JSON.stringify(l));renderBookmarks();};
-$('bmexport').onclick=function(){download('bookmarks.json',JSON.stringify({file:curName,bookmarks:getBM()},null,1),'application/json');};
+$('bmexport').onclick=function(){if(needMedia('export bookmarks'))return;download('bookmarks.json',JSON.stringify({file:curName,bookmarks:getBM()},null,1),'application/json');};
 renderBookmarks();
 /* subtitles */
 function curCues(){return transformSubs(parseSubs($('subin').value),

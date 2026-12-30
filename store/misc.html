@@ -14,6 +14,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2a3644;
 .small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 canvas{background:#000;border:1px solid #33404e;max-width:100%}
 .spin{display:inline-block;animation:spin 2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+*{box-sizing:border-box}input,select,textarea{max-width:100%}input[type=file]{max-width:100%}table{max-width:100%;width:100%}td,th{overflow-wrap:anywhere}img,canvas{max-width:100%;height:auto}@media(max-width:600px){body{padding:8px}section{padding:10px}td,th{padding:4px 6px}label{overflow-wrap:anywhere}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -68,7 +69,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=core.split(/\s+/).length<=3?phraseFallback(orig):orig; /* no word-by-word garbling of untranslated sentences */
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)

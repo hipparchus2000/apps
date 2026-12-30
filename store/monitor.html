@@ -12,6 +12,7 @@ input,select,textarea{background:#0d1116;color:#d7e0e8;border:1px solid #33404e;
 textarea{width:96%;min-height:90px}pre{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-word;max-height:440px}
 table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
+input,select,textarea{max-width:100%;box-sizing:border-box}.gridbtn{max-width:100%}.gridbtn button{min-width:0}table{display:block;overflow-x:auto;max-width:100%}canvas,img{max-width:100%}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -332,8 +333,10 @@ function seriesStats(values){
  var sum=nums.reduce(function(s,v){return s+v;},0);
  function pct(p){var idx=Math.min(sorted.length-1,
    Math.floor(p/100*sorted.length));return sorted[idx];}
+ var mid=sorted.length>>1;
+ var median=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
  return {n:nums.length,min:sorted[0],max:sorted[sorted.length-1],
-  mean:sum/nums.length,median:pct(50),p95:pct(95),last:nums[nums.length-1]};}
+  mean:sum/nums.length,median:median,p95:pct(95),last:nums[nums.length-1]};}
 function parseMetricsCsv(text){
  var rows=parseCsv(text);
  if(rows.length<2)return {error:'need a header row plus data'};
@@ -389,19 +392,24 @@ function errorBudget(pct,windowDays,downtimeMin){
   usedPct:allowed?downtimeMin/allowed*100:100,
   exhausted:remaining<0};}
 function alertRules(o){
- var name=o.metric.replace(/[^A-Za-z0-9_]/g,'_');
+ var name=String(o.metric||'metric').replace(/[^A-Za-z0-9_:]/g,'_');
+ if(!/^[A-Za-z_:]/.test(name))name='metric_'+name;
+ o={metric:name,op:['>','>=','<','<='].indexOf(o.op)>=0?o.op:'>',
+  threshold:isFinite(+o.threshold)?+o.threshold:0,
+  forMin:Math.max(1,Math.round(+o.forMin)||1),
+  severity:o.severity==='critical'?'critical':'warning'};
  return '# Prometheus\n'+
   'groups:\n  - name: monitor-app\n    rules:\n'+
   '      - alert: '+name+'High\n'+
-  '        expr: '+o.metric+' '+o.op+' '+o.threshold+'\n'+
+  '        expr: '+name+' '+o.op+' '+o.threshold+'\n'+
   '        for: '+o.forMin+'m\n'+
   '        labels:\n          severity: '+o.severity+'\n'+
-  '        annotations:\n          summary: "'+o.metric+' '+o.op+' '+
+  '        annotations:\n          summary: "'+name+' '+o.op+' '+
   o.threshold+' for '+o.forMin+'m"\n\n'+
   '# Nagios / monitoring-plugins check (example)\n'+
   'define service {\n  use generic-service\n  host_name myhost\n'+
-  '  service_description '+o.metric+'\n'+
-  '  check_command check_nrpe!check_metric!'+o.metric+'!'+
+  '  service_description '+name+'\n'+
+  '  check_command check_nrpe!check_metric!'+name+'!'+
   o.threshold+'\n  max_check_attempts '+Math.max(1,o.forMin)+'\n}\n\n'+
   '# monit\ncheck program '+name+' with path /usr/local/bin/check-'+name+'\n'+
   '  if status != 0 for '+Math.max(1,o.forMin)+' cycles then alert\n';}
@@ -525,7 +533,7 @@ $('csvsample').onclick=function(){
   var load=(cpu/28).toFixed(2);
   lines.push(String(9+Math.floor(i/6)).padStart(2,'0')+':'+
    String((i%6)*10).padStart(2,'0')+','+cpu+','+mem+','+load);}
- $('csvin').value=lines.join('\n');};
+ $('csvin').value=lines.join('\n');$('csvgo').onclick();};
 $('csvgo').onclick=function(){
  var r=parseMetricsCsv($('csvin').value);
  if(r.error){$('csvout').textContent='Error: '+r.error;return;}
@@ -604,7 +612,8 @@ $('pssample').onclick=function(){
  'www-data  3100  4.2  1.8 400000 140000 ?        S    08:00   2:44 nginx: worker\n'+
  'jeff      3301  0.0  0.0      0     0 ?        Z    10:01   0:00 [python3] <defunct>\n'+
  'root      3400  0.5  0.4 200000 30000 ?        D    10:05   0:31 rsync /mnt/backup\n'+
- 'jeff      3500  2.1  0.9 300000 70000 pts/0    Ss+  10:10   0:05 bash\n';};
+ 'jeff      3500  2.1  0.9 300000 70000 pts/0    Ss+  10:10   0:05 bash\n';
+ $('psgo').onclick();};
 $('psgo').onclick=function(){
  var procs=parsePs($('psin').value);
  if(!procs.length){$('psout').textContent=
@@ -615,8 +624,9 @@ $('psgo').onclick=function(){
   p.cpu.toFixed(1).padStart(5)+'% cpu  '+p.mem.toFixed(1).padStart(5)+
   '% mem  '+p.stat.padEnd(5)+' '+p.user+'  '+p.cmd.slice(0,60);}
  var lines=[r.count+' processes. Total %CPU '+r.totalCpu.toFixed(1)+
-  ' (≈'+r.cpuPerCore.toFixed(1)+'% of one core each across '+cores+
-  ' cores; ps %CPU is per-core, so >100 is possible for threaded apps).',
+  ' ('+r.totalCpu.toFixed(1)+'% of one core in total; ≈'+
+  r.cpuPerCore.toFixed(1)+'% of the whole '+cores+
+  '-core capacity; ps %CPU is per-core, so >100 is possible for threaded apps).',
   'Total %MEM '+r.totalMem.toFixed(1)+'.',
   'By user: '+Object.keys(r.users).map(function(u){
    return u+'='+r.users[u];}).join('  '),'',
@@ -636,9 +646,15 @@ $('psgo').onclick=function(){
   'kill -TERM <pid> first, kill -9 only if it ignores you.');
  $('psout').textContent=lines.join('\n');};
 $('loadgo').onclick=function(){
- var r=interpretLoad(parseFloat($('load1').value)||0,
-  parseFloat($('load5').value)||0,parseFloat($('load15').value)||0,
-  parseInt($('loadcores').value)||1);
+ var raw=[$('load1').value,$('load5').value,$('load15').value,$('loadcores').value]
+  .map(function(v){return v.trim();});
+ var vals=raw.map(Number);
+ if(raw.some(function(v){return v==='';})||vals.some(function(v){return !isFinite(v);})||
+    vals[0]<0||vals[1]<0||vals[2]<0||!Number.isInteger(vals[3])||vals[3]<1){
+  $('loadout').textContent=
+   'Enter load averages of 0 or more and a whole number of cores (1 or more).';
+  return;}
+ var r=interpretLoad(vals[0],vals[1],vals[2],vals[3]);
  $('loadout').textContent='1-minute load is '+r.ratio.toFixed(2)+
   '× core count, trend '+r.trend+'.\n'+r.verdict+
   '\nRemember: load counts runnable + uninterruptible (D-state) tasks, '+
@@ -748,8 +764,14 @@ $('netgo').onclick=function(){
  $('netout').textContent=lines.join('\n');};
 
 /* SLA & alerts */
+function readSlaPct(outId){var raw=$('slapct').value.trim(),pct=Number(raw);
+ if(!raw||!isFinite(pct)||pct<=0||pct>100){
+  $(outId).textContent=
+   'Enter an SLA target above 0 and at most 100 (for example 99.9).';
+  return null;}
+ return pct;}
 $('slago').onclick=function(){
- var pct=parseFloat($('slapct').value)||99.9;
+ var pct=readSlaPct('slaout');if(pct===null)return;
  var d=allowedDowntime(pct);
  $('slaout').textContent=pct+'% uptime allows:\n'+
   '  per day:   '+d.perDayMin.toFixed(1)+' minutes\n'+
@@ -761,7 +783,7 @@ $('slago').onclick=function(){
   }).join('   ');};
 $('slago').onclick();
 $('ebgo').onclick=function(){
- var pct=parseFloat($('slapct').value)||99.9;
+ var pct=readSlaPct('ebout');if(pct===null)return;
  var r=errorBudget(pct,parseFloat($('ebdays').value)||30,
   parseFloat($('ebdown').value)||0);
  $('ebout').textContent='Budget for '+$('ebdays').value+' days at '+
@@ -770,11 +792,22 @@ $('ebgo').onclick=function(){
   (r.exhausted?('OVER by '+Math.abs(r.remainingMin).toFixed(1)+
    ' minutes — freeze risky changes until the window rolls.'):
    r.remainingMin.toFixed(1)+' minutes remaining.');};
-function alertOpts(){return {metric:$('alertmetric').value||'metric',
- op:$('alertop').value,threshold:parseFloat($('alertthr').value)||0,
- forMin:parseInt($('alertfor').value)||1,severity:$('alertsev').value};}
+function alertOpts(){
+ var metric=$('alertmetric').value.trim();
+ var rawThr=$('alertthr').value.trim(),rawFor=$('alertfor').value.trim();
+ var thr=Number(rawThr),forMin=Number(rawFor);
+ if(!/^[A-Za-z_:][A-Za-z0-9_:]*$/.test(metric))
+  return {error:'Metric must be a Prometheus-style name: letters, digits, _ or :, not starting with a digit. Quotes, spaces and semicolons are not allowed.'};
+ if(!rawThr||!isFinite(thr))
+  return {error:'Enter a numeric threshold.'};
+ if(!rawFor||!Number.isInteger(forMin)||forMin<1)
+  return {error:'For minutes must be a whole number of 1 or more.'};
+ return {metric:metric,op:$('alertop').value,threshold:thr,
+  forMin:forMin,severity:$('alertsev').value};}
 $('alertgo').onclick=function(){
- $('alertout').value=alertRules(alertOpts())+
+ var opts=alertOpts();
+ if(opts.error){$('alertout').value='Error: '+opts.error;return;}
+ $('alertout').value=alertRules(opts)+
   '\n# Generated here only — install into Prometheus/Nagios/monit '+
   'yourself; this page sends no alerts.';};
 $('alertgo').onclick();
@@ -782,6 +815,7 @@ $('sergo').onclick=function(){
  var values=$('serin').value.split(/[,\s]+/).map(Number)
   .filter(function(v){return !isNaN(v);});
  var o=alertOpts();
+ if(o.error){$('serout').textContent='Error: '+o.error;return;}
  var r=evaluateRule(values,o.op,o.threshold,o.forMin);
  $('serout').textContent=values.length+' samples, '+r.breaches+
   ' breaching '+o.op+' '+o.threshold+'.\n'+
@@ -841,7 +875,8 @@ $('smartsample').onclick=function(){
  '194 Temperature_Celsius     0x0022   113   099   000    Old_age   Always       -       37\n'+
  '197 Current_Pending_Sector  0x0012   200   200   000    Old_age   Always       -       3\n'+
  '198 Offline_Uncorrectable   0x0010   200   200   000    Old_age   Offline      -       0\n'+
- '199 UDMA_CRC_Error_Count    0x0032   200   200   000    Old_age   Always       -       12\n';};
+ '199 UDMA_CRC_Error_Count    0x0032   200   200   000    Old_age   Always       -       12\n';
+ $('smartgo').onclick();};
 $('smartgo').onclick=function(){
  var r=parseSmart($('smartin').value);
  if(!r.attributes.length&&!r.overall&&r.percentUsed===undefined){

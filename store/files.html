@@ -69,7 +69,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=core.split(/\s+/).length<=3?phraseFallback(orig):orig; /* no word-by-word garbling of untranslated sentences */
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -405,6 +405,16 @@ function zipEntryData(bytes,entry){
  var nameLen=dv.getUint16(p+26,true),extraLen=dv.getUint16(p+28,true);
  var start=p+30+nameLen+extraLen;
  return bytes.slice(start,start+entry.compSize);}
+function dosDateTime(ms){
+ /* ZIP stores MS-DOS date/time: years 1980-2107, 2-second resolution.
+    Zero fields decode as the invalid 1980-00-00, so always write a
+    real, clamped timestamp. */
+ var d=new Date(ms||Date.now());
+ if(isNaN(d.getTime()))d=new Date();
+ var year=Math.max(1980,Math.min(2107,d.getFullYear()));
+ var dosDate=((year-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+ var dosTime=(d.getHours()<<11)|(d.getMinutes()<<5)|Math.floor(d.getSeconds()/2);
+ return{date:dosDate,time:dosTime};}
 function buildZip(files){
  /* files: [{name, data:Uint8Array, compressed:Uint8Array|null, method}] */
  var chunks=[],central=[];var offset=0;
@@ -413,8 +423,10 @@ function buildZip(files){
   var data=f.compressed||f.data;var method=f.compressed?8:0;
   var crc=crc32(f.data);
   var local=new DataView(new ArrayBuffer(30));
+  var dos=dosDateTime(f.lastModified||f.mtime);
   local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);
   local.setUint16(6,0x0800,true);local.setUint16(8,method,true);
+  local.setUint16(10,dos.time,true);local.setUint16(12,dos.date,true);
   local.setUint32(14,crc,true);
   local.setUint32(18,data.length,true);local.setUint32(22,f.data.length,true);
   local.setUint16(26,nameBytes.length,true);
@@ -422,6 +434,7 @@ function buildZip(files){
   var cen=new DataView(new ArrayBuffer(46));
   cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);cen.setUint16(6,20,true);
   cen.setUint16(8,0x0800,true);cen.setUint16(10,method,true);
+  cen.setUint16(12,dos.time,true);cen.setUint16(14,dos.date,true);
   cen.setUint32(16,crc,true);
   cen.setUint32(20,data.length,true);cen.setUint32(24,f.data.length,true);
   cen.setUint16(28,nameBytes.length,true);
@@ -646,7 +659,7 @@ $('makego').onclick=function(){
  if(!files.length){$('makeout').textContent='Pick at least one file.';return;}
  var format=$('makeformat').value;var base=$('makename').value||'archive';
  Promise.all(files.map(function(f){return f.arrayBuffer().then(function(b){
-  return{name:f.webkitRelativePath||f.name,data:new Uint8Array(b)};});}))
+  return{name:f.webkitRelativePath||f.name,data:new Uint8Array(b),lastModified:f.lastModified};});}))
  .then(function(items){
   if(format==='gz')return streamTransform(items[0].data,'gzip',false).then(function(out){
    download(items[0].name+'.gz',new Blob([out],{type:'application/gzip'}));
@@ -663,7 +676,7 @@ $('makego').onclick=function(){
   var jobs=items.map(function(it){
    if(format==='zip-store')return Promise.resolve(it);
    return streamTransform(it.data,'deflate-raw',false).then(function(comp){
-    return{name:it.name,data:it.data,compressed:comp.length<it.data.length?comp:null};});});
+    return{name:it.name,data:it.data,lastModified:it.lastModified,compressed:comp.length<it.data.length?comp:null};});});
   return Promise.all(jobs).then(function(zipped){
    var zip=buildZip(zipped);
    download(base+'.zip',new Blob([zip],{type:'application/zip'}));
@@ -757,7 +770,7 @@ $('renamedownload').onclick=function(){
  if(!mgrFiles.length){$('renameout').textContent='Pick files first.';return;}
  Promise.all(mgrFiles.map(function(f,i){
   return f.arrayBuffer().then(function(b){
-   return{name:renameWithPattern($('renamepattern').value,f,i),data:new Uint8Array(b)};});}))
+   return{name:renameWithPattern($('renamepattern').value,f,i),data:new Uint8Array(b),lastModified:f.lastModified};});}))
  .then(function(items){
   download('renamed.zip',new Blob([buildZip(items)],{type:'application/zip'}));
   $('renameout').textContent='Downloaded renamed.zip with '+items.length+

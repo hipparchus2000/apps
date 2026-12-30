@@ -173,7 +173,10 @@
         .dice-container {
             width: 100px;
             height: 100px;
+            /* 3D faces can project over the Roll button; never intercept clicks */
+            pointer-events: none;
         }
+        .dice, .face { pointer-events: none; }
 
         .dice {
             width: 100%;

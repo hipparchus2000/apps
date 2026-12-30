@@ -15,6 +15,12 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .drop.over{border-color:#2e7d5b;color:#fff}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
 .msg{border:1px solid #2a3644;border-radius:8px;padding:10px;margin:8px 0;cursor:pointer}.msg:hover{border-color:#2e7d5b}
 .badge{background:#2e7d5b;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px}
+
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,iframe{max-width:100%}input,select,textarea,pre{max-width:100%}
+label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
+table{width:100%;max-width:100%;table-layout:fixed}
+@media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -412,7 +418,7 @@ function explainAuth(text){
   ['spf','SPF (sending server authorised by the domain DNS)'],
   ['dmarc','DMARC (domain policy tying SPF/DKIM to the From: domain)'],
   ['arc','ARC (forwarding chain seals)']].forEach(function(pair){
-  var m=t.match(new RegExp(pair[0]+'\\s*=\\s*(\\w+)','i'));
+  var m=t.match(new RegExp('(?:^|[;\\s])'+pair[0]+'\\s*=\\s*(\\w+)','i'));
   if(m)out.push(pair[1]+': '+m[1].toUpperCase()+(m[1].toLowerCase()==='pass'?' — check passed at the receiving server.':
    m[1].toLowerCase()==='fail'?' — check FAILED; treat the sender with suspicion.':' — inconclusive.'));});
  if(/dkim-signature/i.test(t))out.push('A DKIM-Signature header is present; verifying it needs the public key from DNS and the exact original bytes, which this page cannot fetch.');
@@ -566,10 +572,14 @@ function showMessage(m){
 function loadMailText(text,name){
  mailbox=parseMbox(text);selected=mailbox[0]||null;
  $('identify').textContent=name+': '+mailbox.length+' message(s) parsed.';
- showMailbox(mailbox);if(selected)showMessage(selected);}
+ showMailbox(mailbox);if(selected)showMessage(selected);
+ else{$('mailview').textContent='No message selected.';$('mailraw').textContent='';}}
 function readFile(file,cb){var r=new FileReader();r.onload=function(){cb(r.result,file.name);};r.readAsText(file);}
 $('mailfile').onchange=function(){if(this.files[0])readFile(this.files[0],loadMailText);};
-$('mailsearchbtn').onclick=function(){showMailbox(searchMessages(mailbox,$('mailsearch').value));};
+$('mailsearchbtn').onclick=function(){var results=searchMessages(mailbox,$('mailsearch').value);
+ showMailbox(results);selected=results[0]||null;
+ if(selected)showMessage(selected);
+ else{$('mailview').textContent='No message selected.';$('mailraw').textContent='';}};
 $('mailsearch').onkeydown=function(e){if(e.key==='Enter')$('mailsearchbtn').click();};
 $('mailheaders').onclick=function(){if(!selected)return;
  var chain=receivedChain(selected.headers);
