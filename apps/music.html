@@ -19,7 +19,20 @@ body.drag{outline:4px dashed #454b54;outline-offset:-4px}
 #nowTitle{font-size:18px;font-weight:700;margin-top:10px;word-wrap:break-word}
 #nowMeta{font-size:14px;color:#343a42;margin-top:3px;word-wrap:break-word}
 #nowSub{font-size:12px;color:#626a75;margin-top:3px;min-height:15px}
-#viz{width:100%;height:170px;margin-top:12px;border-radius:8px;background:#101216;cursor:pointer;display:block}
+#viz{width:100%;height:min(42vh,340px);margin-top:12px;border-radius:8px;background:#101216;cursor:pointer;display:block}
+#vizWrap{position:relative}
+#btnVizFull{position:absolute;top:20px;right:8px;z-index:2;background:rgba(27,30,35,.82);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 11px;font-size:12px;cursor:pointer}
+#btnVizFull:hover{background:rgba(27,30,35,.95)}
+/* Fullscreen visualisation: native where available, fixed-overlay
+   fallback where it is not (iPhone Safari has no element fullscreen). */
+#vizWrap:fullscreen{background:#101216}
+#vizWrap:fullscreen #viz{height:100%;margin-top:0;border-radius:0}
+#vizWrap:fullscreen #vizLabel{position:absolute;left:0;right:0;bottom:10px;color:#c8ced6}
+#vizWrap:fullscreen #btnVizFull{top:12px}
+body.viz-full #vizWrap{position:fixed;inset:0;z-index:99998;background:#101216}
+body.viz-full #viz{height:100dvh;margin-top:0;border-radius:0}
+body.viz-full #vizLabel{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));color:#c8ced6}
+body.viz-full #btnVizFull{top:calc(12px + env(safe-area-inset-top))}
 #vizLabel{font-size:11px;color:#626a75;margin-top:4px}
 #list{flex:1;overflow:auto;padding:10px;min-width:0}
 .track{background:#fff;border:1px solid #ccd1d8;border-radius:5px;padding:7px 10px;margin-bottom:6px;cursor:pointer;font-size:14px;display:flex;gap:9px;align-items:center}
@@ -80,7 +93,7 @@ body.drag{outline:4px dashed #454b54;outline-offset:-4px}
  #art{width:132px;height:132px}
  #nowTitle{font-size:16px;margin-top:6px}
  #nowMeta{font-size:13px}
- #viz{height:min(38dvh,300px);margin-top:8px}
+ #viz{height:min(54dvh,460px);margin-top:8px}
  #list{padding:6px}
  .track{padding:6px 8px;margin-bottom:5px;font-size:13px;gap:7px}
  .track img.thumb{width:36px;height:36px;flex-basis:36px}
@@ -290,8 +303,11 @@ else init();
 <div id="nowMeta"></div>
 <div id="nowSub"></div>
 </div>
+<div id="vizWrap">
 <canvas id="viz" width="272" height="170" title="Click to change visualisation"></canvas>
+<button id="btnVizFull" title="Fullscreen visualisation" aria-label="Fullscreen visualisation">⛶ Fullscreen</button>
 <div id="vizLabel">Visualisations start when music plays. Click the picture to change mode.</div>
+</div>
 </div>
 <div id="list"></div>
 </div>
@@ -336,6 +352,54 @@ function cleanText(s) {
   /* Drop NULs / control chars taggers leave behind, collapse whitespace. */
   return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+/* ---- matching a re-added file to a remembered / playlist entry ----
+   Exact basename alone is not enough on iOS: the same song arrives as
+   "09 - Artist - Title.mp3" from a folder/M3U, "Title.mp3" from Files,
+   "Title (1).mp3" for a duplicate download, sometimes with no
+   extension or NFD unicode. Score identity from name, tags, size and
+   duration instead; >= 70 counts as the same track. */
+function normKey(s) {
+  var t = cleanText(s);
+  if (t.normalize) { try { t = t.normalize('NFC'); } catch (e) {} }
+  return t.toLowerCase().replace(/&/g, ' and ')
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9\u00c0-\u024f\u0400-\u04ff\u4e00-\u9fff\u3040-\u30ff]+/g, ' ')
+    .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+function stemKey(name) {
+  var s = stripExt(basename(name));
+  s = s.replace(/^\s*\d{1,3}\s*[.\-_)]\s*/, '');      /* "09 - ", "09. " */
+  s = s.replace(/\s*\(\d+\)\s*$/, '');                 /* iOS duplicate " (1)" */
+  s = s.replace(/\s+copy(\s+\d+)?\s*$/i, '');
+  return normKey(s);
+}
+function trackMatchScore(a, b) {
+  if (!a || !b) return 0;
+  var an = basename(a.path || a.name || '').toLowerCase();
+  var bn = basename(b.path || b.name || '').toLowerCase();
+  if (an && an === bn) return 100;
+  var as = stemKey(a.path || a.name || ''), bs = stemKey(b.path || b.name || '');
+  if (as && as === bs) return 90;
+  /* Stem ending in the other stem: "artist title" vs "title". */
+  if (as && bs && (as.slice(-(bs.length + 1)) === ' ' + bs ||
+                   bs.slice(-(as.length + 1)) === ' ' + as)) return 80;
+  var at = normKey(a.title || ''), bt = normKey(b.title || '');
+  if (!at || at !== bt) return 0;
+  var aa = normKey(a.artist || ''), ba = normKey(b.artist || '');
+  var al = normKey(a.album || ''), bl = normKey(b.album || '');
+  if (aa && ba && aa !== ba) return 0;                 /* same title, other artist */
+  if (al && bl && al !== bl && aa && ba) return 0;     /* same title+artist, other album */
+  var ad = +a.dur || 0, bd = +b.dur || 0;
+  var durOk = !ad || !bd || Math.abs(ad - bd) <= 2;
+  if (!durOk) return 0;
+  var sizeEq = a.size && b.size && +a.size === +b.size;
+  if (sizeEq) return 88;
+  if (aa && aa === ba && al && al === bl) return 86;
+  if (aa && aa === ba) return 82;
+  if (ad && bd && Math.abs(ad - bd) <= 1) return 76;
+  if (al && al === bl) return 74;
+  return 0;
 }
 function genreName(g) {
   var s = cleanText(g);
@@ -731,6 +795,7 @@ if (typeof module !== 'undefined' && module.exports) {
     basename: basename, stripExt: stripExt, genreName: genreName,
     trackTitle: trackTitle, trackLabel: trackLabel, placeholderArt: placeholderArt,
     isPlaylistName: isPlaylistName, isAudioName: isAudioName, exportData: exportData,
+    normKey: normKey, stemKey: stemKey, trackMatchScore: trackMatchScore,
     decodeUtf8: decodeUtf8, ID3_GENRES: ID3_GENRES };
 }
 
@@ -798,7 +863,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
         '<span class="nm"><div class="tt">' + badge + esc(trackLabel(t)) + '</div>' +
         '<div class="meta">' + esc(metaLine(t)) + '</div></span>' +
         '<span class="dur">' + (t.dur ? fmt(t.dur) : '') + '</span>' +
-        '<button title="Remove track">Delete</button>';
+        '<button title="Remove track">Remove</button>';
       d.onclick = function () { playAt(i); };
       d.getElementsByTagName('button')[0].onclick = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
@@ -859,9 +924,54 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function sizeViz() {
     try {
       var c = $('viz'), w = c.clientWidth || 272, h = c.clientHeight || 170;
-      if (c.width !== w) c.width = w;
-      if (c.height !== h) c.height = h;
+      /* Render at device resolution (capped) so the bigger /
+         fullscreen visualisation stays sharp on retina screens. */
+      var dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (c.width !== pw) c.width = pw;
+      if (c.height !== ph) c.height = ph;
     } catch (e) {}
+  }
+  function vizIsFull() {
+    return document.body.className.indexOf('viz-full') >= 0 ||
+      !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function syncVizFullBtn() {
+    var b = $('btnVizFull'), full = vizIsFull();
+    b.textContent = full ? '⛶ Minimise' : '⛶ Fullscreen';
+    b.title = full ? 'Minimise visualisation' : 'Fullscreen visualisation';
+    b.setAttribute('aria-label', b.title);
+    sizeViz();
+    if (!vizRunning && vizOn) drawViz(0.016);
+  }
+  function setVizFull(full) {
+    var wrap = $('vizWrap');
+    if (!full) {
+      document.body.className = document.body.className.replace(/\bviz-full\b/g, '').trim();
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitFullscreenElement && document.webkitExitFullscreen)
+          document.webkitExitFullscreen();
+      } catch (e) {}
+      syncVizFullBtn();
+      return;
+    }
+    /* Native fullscreen where the browser allows it; iPhone Safari
+       has no element fullscreen, so fall back to a fixed overlay
+       that fills the screen either way. */
+    var req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+    if (req) {
+      try {
+        var p = req.call(wrap);
+        if (p && p.catch) p.catch(function () {
+          document.body.className += ' viz-full'; syncVizFullBtn();
+        });
+        setTimeout(syncVizFullBtn, 60);
+        return;
+      } catch (e) {}
+    }
+    document.body.className += ' viz-full';
+    syncVizFullBtn();
   }
   function seedViz() {
     var i;
@@ -1269,13 +1379,31 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
              track: tags.track || '', year: tags.year || '', genre: tags.genre || '',
              dur: dur || 0, freq: 0, path: file.webkitRelativePath || file.name, artUrl: artUrl };
   }
-  function findMissingByName(name) {
-    var want = basename(name).toLowerCase();
+  function bestTrackMatch(kind, probe) {
+    var best = null, bestScore = 69;
     for (var i = 0; i < tracks.length; i++) {
-      var t = tracks[i];
-      if (t.kind === 'missing' && basename(t.path || t.name).toLowerCase() === want) return t;
+      if (tracks[i].kind !== kind) continue;
+      var s = trackMatchScore(tracks[i], probe);
+      if (s > bestScore) { bestScore = s; best = tracks[i]; }
     }
-    return null;
+    return best;
+  }
+  function findMissingFor(probe) { return bestTrackMatch('missing', probe); }
+  function findLoadedFor(probe) { return bestTrackMatch('file', probe); }
+  /* Fill EVERY missing entry this file satisfies, not just the first:
+     a playlist can hold duplicate remembered entries for one song,
+     and filling one left the others showing MISSING beside a loaded
+     copy of the same track. Sharers of one object URL are already
+     handled by removeAt/clear revocation checks. */
+  function fillAllMissing(fresh) {
+    if (!fresh || fresh.kind !== 'file' || !fresh.url) return 0;
+    var n = 0;
+    tracks.forEach(function (t) {
+      if (t.kind === 'missing' && trackMatchScore(t, fresh) >= 70) {
+        fillMissing(t, fresh); n++;
+      }
+    });
+    return n;
   }
   function fillMissing(missing, fresh) {
     /* A re-added file upgrades its remembered / M3U entry in place. */
@@ -1320,43 +1448,43 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
         readPlaylists();
       });
     }
-    /* 3. Merge: M3U order first (matched by basename), then leftovers. */
+    /* 3. Merge: M3U order first, then leftovers. Matching is by
+       trackMatchScore (name/tags/size/duration), not exact basename:
+       iOS hands back different names for the same song. */
     function merge() {
-      var added = 0, filled = 0, matched = 0, missing = 0, usedBatch = {};
-      function takeFromBatch(name) {
-        var want = basename(name).toLowerCase();
+      var added = 0, filled = 0, matched = 0, missing = 0, already = 0, usedBatch = {};
+      function takeFromBatch(probe) {
+        var best = -1, bestScore = 69;
         for (var i = 0; i < batch.length; i++) {
-          if (!usedBatch[i] && basename(batch[i].name).toLowerCase() === want) {
-            usedBatch[i] = true; return batch[i];
-          }
+          if (usedBatch[i]) continue;
+          var sc = trackMatchScore(batch[i], probe);
+          if (sc > bestScore) { bestScore = sc; best = i; }
         }
-        return null;
-      }
-      function findLoaded(name) {
-        var want = basename(name).toLowerCase();
-        for (var i = 0; i < tracks.length; i++) {
-          var t = tracks[i];
-          if (t.kind === 'file' && basename(t.path || t.name).toLowerCase() === want) return t;
-        }
-        return null;
+        if (best < 0) return null;
+        usedBatch[best] = true; return batch[best];
       }
       playlists.forEach(function (pl) {
         pl.entries.forEach(function (e) {
-          var fresh = takeFromBatch(e.basename);
+          var probe = { name: e.basename, path: e.path, title: e.title,
+                        artist: e.artist, album: e.album, dur: e.duration || 0, size: 0 };
+          var fresh = takeFromBatch(probe);
           if (fresh) {
             if (!fresh.title && e.title) fresh.title = e.title;
             if (!fresh.artist && e.artist) fresh.artist = e.artist;
             if (!fresh.album && e.album) fresh.album = e.album;
             if (!fresh.dur && e.duration) fresh.dur = e.duration;
             fresh.path = e.path;
-            var miss = findMissingByName(e.basename);
-            if (miss) { fillMissing(miss, fresh); filled++; }
+            var n = fillAllMissing(fresh);
+            if (n) filled += n;
+            else if (findLoadedFor(fresh)) already++;
             else { tracks.push(fresh); added++; }
             matched++;
             return;
           }
-          var loaded = findLoaded(e.basename);
+          var loaded = findLoadedFor(probe);
           if (loaded) {
+            var filledFromLoaded = fillAllMissing(loaded);
+            if (filledFromLoaded) { filled += filledFromLoaded; matched++; return; }
             /* Already in the playlist: add a playlist-order copy sharing
                the same object URL (revocation checks for sharers). */
             var copy = {};
@@ -1370,7 +1498,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
             tracks.push(copy); added++; matched++;
             return;
           }
-          if (!findMissingByName(e.basename)) {
+          if (!findMissingFor(probe)) {
             tracks.push({ id: uid(), name: e.basename || e.path, size: 0, kind: 'missing',
                           url: null, title: e.title || '', artist: e.artist || '',
                           album: e.album || '', track: '', year: '', genre: '',
@@ -1382,16 +1510,24 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       });
       batch.forEach(function (t, i) {
         if (usedBatch[i]) return;
-        var miss = findMissingByName(t.name);
-        if (miss) { fillMissing(miss, t); filled++; }
-        else { tracks.push(t); added++; }
+        var n = fillAllMissing(t);
+        if (n) { filled += n; return; }
+        /* Re-adding a file already loaded must not append a duplicate
+           beside its remembered entries. */
+        if (t.kind === 'file' && findLoadedFor(t)) { already++; return; }
+        tracks.push(t); added++;
       });
       store(); render();
+      var stillMissing = tracks.filter(function (t) { return t.kind === 'missing'; }).length;
       var msg = [];
       if (added) msg.push('added ' + added + ' track(s)');
       if (filled) msg.push('filled in ' + filled + ' missing entr' + (filled === 1 ? 'y' : 'ies'));
+      if (already) msg.push(already + ' already in the playlist');
       if (playlists.length) msg.push(matched + ' playlist entr' + (matched === 1 ? 'y' : 'ies') +
         ' matched to files, ' + missing + ' missing');
+      if (stillMissing) msg.push(stillMissing + ' remembered entr' +
+        (stillMissing === 1 ? 'y' : 'ies') + ' still missing — re-add ' +
+        (stillMissing === 1 ? 'its file' : 'their files'));
       if (ignored) msg.push(ignored + ' non-audio file(s) ignored');
       status(msg.length ? 'Done: ' + msg.join('; ') + '. Click a track to play.'
                         : 'Nothing added — no audio or .m3u files found.');
@@ -1454,7 +1590,8 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     vizOn = !vizOn;
     this.textContent = 'Visuals: ' + (vizOn ? 'on' : 'off');
     this.className = vizOn ? 'on' : '';
-    $('viz').style.display = vizOn ? 'block' : 'none';
+    $('vizWrap').style.display = vizOn ? 'block' : 'none';
+    if (!vizOn && vizIsFull()) setVizFull(false);
     if (vizOn && playing) startViz(); else stopViz();
     vizLabel();
   };
@@ -1464,6 +1601,16 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     seedViz(); vizLabel();
     if (!vizRunning) { vizTime += 0.5; drawViz(0.016); }
   };
+  $('btnVizFull').onclick = function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    setVizFull(!vizIsFull());
+  };
+  document.addEventListener('fullscreenchange', syncVizFullBtn);
+  document.addEventListener('webkitfullscreenchange', syncVizFullBtn);
+  window.addEventListener('resize', function () {
+    sizeViz();
+    if (!vizRunning && vizOn) drawViz(0.016);
+  });
   $('btnClear').onclick = function () {
     stopAll();
     var seen = {};
