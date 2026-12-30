@@ -114,7 +114,7 @@ function buildSelector(){
   if(sel||!document.body)return;
   sel=document.createElement('select');
   sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
-  var auto=document.createElement('option');auto.value='';auto.textContent='🌐 Auto';sel.appendChild(auto);
+  var auto=document.createElement('option');auto.value='';auto.textContent='🌐';auto.title='Auto';sel.appendChild(auto);
   LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel!.appendChild(o);});
   sel.value=override?lang:'';
   sel.onchange=function(){
