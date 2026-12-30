@@ -68,7 +68,7 @@ try{
   }
 }catch{}
 var SKIP: Record<string, number> ={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel: HTMLSelectElement | null = null, titleOrig: string | null = null;
+var applying=false, sel: HTMLDivElement | null = null, titleOrig: string | null = null;
 function trText(node: Node){
   var cur=node.nodeValue;
   if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
@@ -108,21 +108,61 @@ function apply(){
 function setLang(next: string,manual?: boolean){
   lang=norm(next)||'en';CACHE={};
   if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch{}}
-  if(sel)sel.value=override?lang:'';
+  syncSelector();
   apply();
+}
+function syncSelector(){
+  if(!sel)return;
+  var v=override?lang:'';
+  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
+    var on=chip.getAttribute('data-lang')===v;
+    chip.classList.toggle('is-active',on);
+    chip.setAttribute('aria-pressed',on?'true':'false');
+  });
 }
 function buildSelector(){
   if(sel||!document.body)return;
-  sel=document.createElement('select');
-  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
-  var auto=document.createElement('option');auto.value='';auto.textContent='🌐';auto.title='Auto';sel.appendChild(auto);
-  LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel!.appendChild(o);});
-  sel.value=override?lang:'';
-  sel.onchange=function(){
-    if(sel!.value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch{}lang=desktop();CACHE={};apply();}
-    else setLang(sel!.value,true);
+  if(!document.getElementById('lenaosLangStyle')){
+    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;font-size:19px;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+    (document.head||document.documentElement).appendChild(st);
+  }
+  sel=document.createElement('div');
+  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
+  var row=document.createElement('div');row.className='lenaos-lang-row';
+  var btn=document.createElement('button');
+  btn.type='button';btn.className='lenaos-lang';btn.textContent='🌐';
+  btn.setAttribute('aria-label','Language');btn.title='Language';
+  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+  row.appendChild(btn);
+  var ribbon=document.createElement('div');
+  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
+  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
+  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
+  function chip(value,label){
+    var c=document.createElement('button');
+    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
+    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
+    c.onclick=function(){
+      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
+      else setLang(value,true);
+      closeRibbon();
+    };
+    return c;
+  }
+  ribbon.appendChild(chip('','🌐 Auto'));
+  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
+  btn.onclick=function(){
+    var open=ribbon.hidden;
+    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
+    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
   };
-  document.body.appendChild(sel);
+  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
+  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
+  sel.appendChild(row);sel.appendChild(ribbon);
+  document.body.insertBefore(sel,document.body.firstChild);
+  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
+  document.body.style.paddingTop=(pt+39)+'px';
+  syncSelector();
 }
 window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
 window.addEventListener('message',function(ev){
