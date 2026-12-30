@@ -1,4 +1,4 @@
-const CACHE_NAME = 'backgammon-v1';
+const CACHE_NAME = 'backgammon-v2';
 const urlsToCache = [
   './backgammon.html',
   './backgammon.manifest.json'

@@ -79,7 +79,7 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;font-size:14px;border-radius:6px;padding:3px 6px;background:rgba(255,255,255,.92);color:#111}</style>
+<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;width:42px;max-width:42px;height:34px;font-size:17px;border:1px solid #c2c8d0;border-radius:6px;padding:0 0 0 9px;background:rgba(255,255,255,.92);color:#111;text-align:left;appearance:none;-webkit-appearance:none;cursor:pointer}</style>
 <script>
 (function(){
 'use strict';
@@ -192,8 +192,8 @@ function setLang(next,manual){
 function buildSelector(){
   if(sel||!document.body)return;
   sel=document.createElement('select');
-  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');
-  var auto=document.createElement('option');auto.value='';auto.textContent='🌐 Auto';sel.appendChild(auto);
+  sel.id='lenaosLang';sel.className='lenaos-lang';sel.setAttribute('aria-label','Language');sel.title='Language';
+  var auto=document.createElement('option');auto.value='';auto.textContent='🌐';auto.title='Auto';sel.appendChild(auto);
   LANGS.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=FLAGS[k];sel.appendChild(o);});
   sel.value=override?lang:'';
   sel.onchange=function(){
