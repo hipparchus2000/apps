@@ -3893,19 +3893,19 @@ document.querySelectorAll("button").forEach(function(b){
     var panel=document.createElement("span");panel.className="lo-panel";
     head.addEventListener("click",function(e){e.stopPropagation();
       var open=panel.classList.contains("open");
-      document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});
-      if(!open)panel.classList.add("open");
-      head.setAttribute("aria-expanded",String(!open));});
+      closeAll();
+      if(!open){panel.classList.add("open");head.setAttribute("aria-expanded","true");}});
     wrap.appendChild(head);wrap.appendChild(panel);
     b.parentNode.insertBefore(wrap,b);
     menus[g]=panel;
   }
   menus[g].appendChild(b);
 });
-document.addEventListener("click",function(){
-  document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});});
-document.addEventListener("keydown",function(e){if(e.key==="Escape")
-  document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});});
+function closeAll(){
+  document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});
+  document.querySelectorAll(".lo-menu>button").forEach(function(h){h.setAttribute("aria-expanded","false");});}
+document.addEventListener("click",closeAll);
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll();});
 })();
 </script>
 </body>
