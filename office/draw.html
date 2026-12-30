@@ -51,6 +51,15 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:#dfe3
 .handle { fill:#fff; stroke:#2471a3; stroke-width:1.5; }
 .selbox { fill:none; stroke:#2471a3; stroke-width:1.5; stroke-dasharray:5 3; pointer-events:none; }
 #textEdit { position:absolute; display:none; font:inherit; z-index:5; padding:2px; }
+@media (max-width:700px){
+  .main{flex-direction:column}
+  .tools{width:auto;flex-direction:row;flex-wrap:wrap;padding:6px}
+  .tools button{flex:1 1 auto;text-align:center;padding:8px 6px}
+  .canvas-wrap{flex:1;min-height:0;padding:8px}
+  .side{width:auto;max-height:190px;border-left:none;border-top:1px solid #bdc3c7}
+  #layers{min-height:0}
+  .toolbar input[type=range]{width:52px}
+}
 @media print {
   .toolbar, .tools, .side, .status, .pagetabs { display:none !important; }
   body { background:#fff; height:auto; overflow:visible; }
@@ -3767,6 +3776,8 @@ $('fileInput').addEventListener('change', async (ev) => {
 });
 /* ---------- init ---------- */
 function init() {
+    if (window.innerWidth && window.innerWidth < 700)
+        state.zoom = Math.max(0.2, Math.min(state.zoom, (window.innerWidth - 24) / PAGE_W));
     applyZoom();
     if (!TEST_MODE && restoreAutosave()) {
         setStatus('Restored autosaved drawing (' + state.shapes.length + ' shapes).');
@@ -3779,7 +3790,7 @@ function init() {
         addShape('connector', { fromId: a.id, toId: b.id, stroke: '#1a5276' });
         addShape('text', { x: 120, y: 60, w: 420, h: 44, text: 'Draw — pick a tool on the left',
             stroke: 'none', fontSize: 24 });
-        setStatus('Starter drawing. Autosaves as you work; Save keeps a .jdraw file.');
+        setStatus('Starter drawing. Autosaves as you work; Save keeps a .odg file.');
     }
     syncAllConnectors();
     recordHistory();

@@ -2597,29 +2597,14 @@ function errorLocation(src, pos) {
     const col = pos - before.lastIndexOf('\n');
     return { line, col };
 }
-/* AST -> plain HTML for the preview. Deliberately uses only
-   span/sup/sub/br and ASCII text names (alpha, pi, sum, int,
-   leq, inf, ...) so it renders in browsers with no MathML
-   support and no symbol-glyph font coverage. The generated
-   MathML itself is unchanged and still shown/exported below. */
-const PREVIEW_SYMBOL_NAMES = {
-    '−': '-', '–': '-', '×': 'x', '÷': '/', '±': '+/-', '∓': '-/+',
-    '≤': '<=', '≥': '>=', '≠': '!=', '≈': 'approx', '≡': 'equiv',
-    '∞': 'inf', '→': '->', '⇒': '=>', '←': '<-', '↔': '<->',
-    '⟨': '<', '⟩': '>', '′': "'", '…': '...', '⋯': '...', '·': '.',
-    '√': 'sqrt', '∑': 'sum', '∏': 'prod', '∫': 'int', '∮': 'oint',
-    '∈': 'in', '∉': 'not in', '∅': 'empty', '∀': 'for all',
-    '∃': 'exists', '∂': 'partial', '∇': 'nabla', '⟶': '-->',
-    '∣': '|', '∥': 'parallel', '⊥': 'perp', '∠': 'angle'
-};
+/* AST -> plain HTML for the preview. Uses span/sup/sub/br plus the
+   actual Unicode symbols (\u00b1, \u221a, \u2211, \u222b, Greek letters, ...)
+   so the preview reads as mathematics, not source text. These glyphs
+   are in every modern system font; no MathML support is needed for
+   this fallback rendering. The generated MathML itself is unchanged
+   and still shown/exported below. */
 function previewText(text) {
-    return String(text).split('').map(ch => {
-        if (ch.charCodeAt(0) < 128)
-            return xmlEscape(ch);
-        const name = PREVIEW_SYMBOL_NAMES[ch] || CHAR_TO_GREEK[ch] ||
-            CHAR_TO_BIGOP[ch] || CHAR_TO_SYMBOL[ch] || '';
-        return name ? ' ' + xmlEscape(name) + ' ' : '';
-    }).join('');
+    return String(text).split('').map(ch => xmlEscape(ch)).join('');
 }
 function nodeToPreviewHTML(node) {
     switch (node.t) {
@@ -2641,11 +2626,12 @@ function nodeToPreviewHTML(node) {
         case 'binom':
             return '(' + nodeToPreviewHTML({ t: 'frac', num: node.num, den: node.den }) + ')';
         case 'sqrt':
-            return 'sqrt(<span class="radicand">' +
-                nodeToPreviewHTML(node.child) + '</span>)';
+            return '\u221a<span class="radicand">' +
+                nodeToPreviewHTML(node.child) + '</span>';
         case 'root':
-            return 'root[' + nodeToPreviewHTML(node.index) + '](<span class="radicand">' +
-                nodeToPreviewHTML(node.child) + '</span>)';
+            return '<sup>' + nodeToPreviewHTML(node.index) +
+                '</sup>\u221a<span class="radicand">' +
+                nodeToPreviewHTML(node.child) + '</span>';
         case 'sup':
             return nodeToPreviewHTML(node.base) + '<sup>' +
                 nodeToPreviewHTML(node.sup) + '</sup>';

@@ -12,7 +12,7 @@ input,select,textarea{background:#0d1116;color:#d7e0e8;border:1px solid #33404e;
 textarea{width:96%;min-height:90px}pre{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all;max-height:420px}
 table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
-.ptable{display:grid;grid-template-columns:repeat(18,1fr);gap:2px}
+*{box-sizing:border-box}input,select,textarea{max-width:100%}.ptable{display:grid;grid-template-columns:repeat(18,minmax(30px,1fr));gap:2px;overflow-x:auto;padding-bottom:6px}.ptable button{min-height:34px}.ptable .gap{min-height:12px}@media (max-width:600px){body{padding:8px}section{padding:10px}input[size]{width:auto}}
 .ptable button{padding:4px 0;font-size:11px;background:#1c242e;color:#d7e0e8;border:1px solid #33404e;border-radius:4px;cursor:pointer;font-family:inherit}
 .ptable .gap{background:transparent;border:0}
 </style></head><body>
@@ -23,7 +23,7 @@ canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"Science": ["Ciencia", "Wissenschaft", "Science", "Ciência", "Scienza", "Wetenschap", "Nauka", "Наука", "科学", "科学"], "Graphing": ["Gráficas", "Graphen", "Graphiques", "Gráficos", "Grafici", "Grafieken", "Wykresy", "Графики", "绘图", "グラフ"], "Matrices & stats": ["Matrices y estadística", "Matrizen & Statistik", "Matrices et statistiques", "Matrizes e estatística", "Matrici e statistica", "Matrices & statistiek", "Macierze i statystyka", "Матрицы и статистика", "矩阵与统计", "行列と統計"], "Units & elements": ["Unidades y elementos", "Einheiten & Elemente", "Unités et éléments", "Unidades e elementos", "Unità ed elementi", "Eenheden & elementen", "Jednostki i pierwiastki", "Единицы и элементы", "单位与元素", "単位と元素"], "Chem & bio": ["Química y biología", "Chemie & Bio", "Chimie et bio", "Química e biologia", "Chimica e bio", "Chemie & bio", "Chemia i biologia", "Химия и биология", "化学与生物", "化学と生物"], "Astro & physics": ["Astronomía y física", "Astro & Physik", "Astro et physique", "Astro e física", "Astro e fisica", "Astro & natuurkunde", "Astro i fizyka", "Астрономия и физика", "天文与物理", "天文と物理"], "Coordinates": ["Coordenadas", "Koordinaten", "Coordonnées", "Coordenadas", "Coordinate", "Coördinaten", "Współrzędne", "Координаты", "坐标", "座標"], "Coverage": ["Cobertura", "Abdeckung", "Couverture", "Cobertura", "Copertura", "Dekking", "Zakres", "Охват", "覆盖范围", "カバレッジ"], "Graphing calculator, matrices, statistics, units and constants, the periodic table, chemistry balancing, astronomy, physics simulators, coordinate conversion and DNA/protein sequence tools. All local, all offline — and honest about what needs a cluster (see Coverage).": ["Calculadora gráfica, matrices, estadística, unidades y constantes, la tabla periódica, ajuste de ecuaciones químicas, astronomía, simuladores de física, conversión de coordenadas y herramientas de secuencias de ADN/proteínas. Todo local, todo sin conexión, y honesto sobre lo que necesita un clúster (véase Cobertura).", "Graphenrechner, Matrizen, Statistik, Einheiten und Konstanten, das Periodensystem, chemisches Ausgleichen, Astronomie, Physik-Simulatoren, Koordinatenumrechnung und DNA-/Protein-Sequenzwerkzeuge. Alles lokal, alles offline — und ehrlich darüber, was einen Cluster braucht (siehe Abdeckung).", "Calculatrice graphique, matrices, statistiques, unités et constantes, le tableau périodique, équilibrage chimique, astronomie, simulateurs de physique, conversion de coordonnées et outils de séquences ADN/protéines. Tout est local, tout est hors ligne — et honnête sur ce qui nécessite un cluster (voir Couverture).", "Calculadora gráfica, matrizes, estatística, unidades e constantes, a tabela periódica, balanceamento químico, astronomia, simuladores de física, conversão de coordenadas e ferramentas de sequências de DNA/proteínas. Tudo local, tudo offline — e honesto sobre o que precisa de um cluster (ver Cobertura).", "Calcolatrice grafica, matrici, statistica, unità e costanti, la tavola periodica, bilanciamento chimico, astronomia, simulatori di fisica, conversione di coordinate e strumenti per sequenze DNA/proteine. Tutto locale, tutto offline — e onesto su ciò che richiede un cluster (vedi Copertura).", "Grafische rekenmachine, matrices, statistiek, eenheden en constanten, het periodiek systeem, chemisch balanceren, astronomie, natuurkundesimulatoren, coördinatenomzetting en DNA-/eiwitsequentietools. Alles lokaal, alles offline — en eerlijk over wat een cluster nodig heeft (zie Dekking).", "Kalkulator graficzny, macierze, statystyka, jednostki i stałe, układ okresowy, bilansowanie chemiczne, astronomia, symulatory fizyki, przeliczanie współrzędnych i narzędzia sekwencji DNA/białek. Wszystko lokalnie, wszystko offline — i uczciwie o tym, co wymaga klastra (zob. Zakres).", "Графический калькулятор, матрицы, статистика, единицы и константы, периодическая таблица, уравнивание химических реакций, астрономия, физические симуляторы, преобразование координат и инструменты последовательностей ДНК/белков. Всё локально, всё офлайн — и честно о том, что требует кластера (см. Охват).", "图形计算器、矩阵、统计、单位与常数、元素周期表、化学配平、天文学、物理模拟器、坐标转换以及 DNA/蛋白质序列工具。全部本地运行、全部离线——并诚实说明哪些需要集群（见覆盖范围）。", "グラフ電卓、行列、統計、単位と定数、周期表、化学反応式のバランス、天文学、物理シミュレーター、座標変換、DNA／タンパク質配列ツール。すべてローカル、すべてオフライン——クラスターが必要なものについては正直に記しています（カバレッジ参照）。"], "Graphing calculator & plotting": ["Calculadora gráfica y trazado", "Graphenrechner & Plotten", "Calculatrice graphique et tracé", "Calculadora gráfica e plotagem", "Calcolatrice grafica e tracciamento", "Grafische rekenmachine & plotten", "Kalkulator graficzny i rysowanie", "Графический калькулятор и построение графиков", "图形计算器与绘图", "グラフ電卓とプロット"], "Evaluate / calculus (uses y1)": ["Evaluar / cálculo (usa y1)", "Auswerten / Analysis (nutzt y1)", "Évaluer / calcul (utilise y1)", "Avaliar / cálculo (usa y1)", "Valuta / calcolo (usa y1)", "Evalueren / calculus (gebruikt y1)", "Oblicz / rachunek (używa y1)", "Вычислить / анализ (использует y1)", "求值 / 微积分（使用 y1）", "評価／微積分（y1 を使用）"], "Plot data (CSV)": ["Trazar datos (CSV)", "Daten plotten (CSV)", "Tracer des données (CSV)", "Plotar dados (CSV)", "Traccia dati (CSV)", "Data plotten (CSV)", "Rysuj dane (CSV)", "График данных (CSV)", "绘制数据 (CSV)", "データのプロット (CSV)"], "Matrices, linear algebra & statistics": ["Matrices, álgebra lineal y estadística", "Matrizen, lineare Algebra & Statistik", "Matrices, algèbre linéaire et statistiques", "Matrizes, álgebra linear e estatística", "Matrici, algebra lineare e statistica", "Matrices, lineaire algebra & statistiek", "Macierze, algebra liniowa i statystyka", "Матрицы, линейная алгебра и статистика", "矩阵、线性代数与统计", "行列、線形代数と統計"], "Statistics": ["Estadística", "Statistik", "Statistiques", "Estatística", "Statistica", "Statistiek", "Statystyka", "Статистика", "统计", "統計"], "Number theory": ["Teoría de números", "Zahlentheorie", "Théorie des nombres", "Teoria dos números", "Teoria dei numeri", "Getaltheorie", "Teoria liczb", "Теория чисел", "数论", "整数論"], "Units, constants & periodic table": ["Unidades, constantes y tabla periódica", "Einheiten, Konstanten & Periodensystem", "Unités, constantes et tableau périodique", "Unidades, constantes e tabela periódica", "Unità, costanti e tavola periodica", "Eenheden, constanten & periodiek systeem", "Jednostki, stałe i układ okresowy", "Единицы, константы и периодическая таблица", "单位、常数与元素周期表", "単位、定数と周期表"], "Unit converter": ["Conversor de unidades", "Einheitenumrechner", "Convertisseur d'unités", "Conversor de unidades", "Convertitore di unità", "Eenhedenomzetter", "Przelicznik jednostek", "Конвертер единиц", "单位换算器", "単位換算"], "Physical constants": ["Constantes físicas", "Physikalische Konstanten", "Constantes physiques", "Constantes físicas", "Costanti fisiche", "Natuurkundige constanten", "Stałe fizyczne", "Физические константы", "物理常数", "物理定数"], "Periodic table (click an element)": ["Tabla periódica (haz clic en un elemento)", "Periodensystem (Element anklicken)", "Tableau périodique (cliquez sur un élément)", "Tabela periódica (clique num elemento)", "Tavola periodica (clicca un elemento)", "Periodiek systeem (klik op een element)", "Układ okresowy (kliknij pierwiastek)", "Периодическая таблица (нажмите на элемент)", "元素周期表（点击元素）", "周期表（元素をクリック）"], "Chemistry & biology": ["Química y biología", "Chemie & Biologie", "Chimie et biologie", "Química e biologia", "Chimica e biologia", "Chemie & biologie", "Chemia i biologia", "Химия и биология", "化学与生物学", "化学と生物学"], "Equation balancer": ["Ajuste de ecuaciones", "Gleichungsausgleicher", "Équilibreur d'équations", "Balanceador de equações", "Bilanciatore di equazioni", "Vergelijkingen balanceren", "Bilansowanie równań", "Уравнивание уравнений", "方程式配平", "反応式バランサー"], "Molar mass / composition": ["Masa molar / composición", "Molare Masse / Zusammensetzung", "Masse molaire / composition", "Massa molar / composição", "Massa molare / composizione", "Molaire massa / samenstelling", "Masa molowa / skład", "Молярная масса / состав", "摩尔质量 / 组成", "モル質量／組成"], "Astronomy & physics": ["Astronomía y física", "Astronomie & Physik", "Astronomie et physique", "Astronomia e física", "Astronomia e fisica", "Astronomie & natuurkunde", "Astronomia i fizyka", "Астрономия и физика", "天文学与物理学", "天文学と物理学"], "Sun & Moon": ["Sol y Luna", "Sonne & Mond", "Soleil et Lune", "Sol e Lua", "Sole e Luna", "Zon & Maan", "Słońce i Księżyc", "Солнце и Луна", "太阳与月亮", "太陽と月"], "Physics simulators": ["Simuladores de física", "Physik-Simulatoren", "Simulateurs de physique", "Simuladores de física", "Simulatori di fisica", "Natuurkundesimulatoren", "Symulatory fizyki", "Физические симуляторы", "物理模拟器", "物理シミュレーター"], "Equations": ["Ecuaciones", "Gleichungen", "Équations", "Equações", "Equazioni", "Vergelijkingen", "Równania", "Уравнения", "方程", "方程式"], "GIS & coordinates": ["SIG y coordenadas", "GIS & Koordinaten", "SIG et coordonnées", "SIG e coordenadas", "GIS e coordinate", "GIS & coördinaten", "GIS i współrzędne", "ГИС и координаты", "GIS 与坐标", "GIS と座標"], "Distance & bearing": ["Distancia y rumbo", "Entfernung & Peilung", "Distance et relèvement", "Distância e rumo", "Distanza e rilevamento", "Afstand & peiling", "Odległość i azymut", "Расстояние и азимут", "距离与方位角", "距離と方位"], "Coverage — what Science does and does not do": ["Cobertura: qué hace y qué no hace Ciencia", "Abdeckung — was Wissenschaft kann und was nicht", "Couverture — ce que Science fait et ne fait pas", "Cobertura — o que a Ciência faz e não faz", "Copertura — cosa fa e non fa Scienza", "Dekking — wat Wetenschap wel en niet doet", "Zakres — co Nauka robi, a czego nie", "Охват — что делает и чего не делает Наука", "覆盖范围——科学能做什么、不能做什么", "カバレッジ——科学ができること、できないこと"], "Plot": ["Trazar", "Plotten", "Tracer", "Plotar", "Traccia", "Plot", "Rysuj", "Построить", "绘图", "プロット"], "Download PNG": ["Descargar PNG", "PNG herunterladen", "Télécharger PNG", "Baixar PNG", "Scarica PNG", "PNG downloaden", "Pobierz PNG", "Скачать PNG", "下载 PNG", "PNGをダウンロード"], "Find root near x": ["Buscar raíz cerca de x", "Nullstelle nahe x finden", "Trouver la racine près de x", "Encontrar raiz perto de x", "Trova radice vicino a x", "Wortel nabij x vinden", "Znajdź pierwiastek blisko x", "Найти корень рядом с x", "求 x 附近的根", "x 付近の根を求める"], "Scatter + linear fit": ["Dispersión + ajuste lineal", "Streuung + linearer Fit", "Nuage + ajustement linéaire", "Dispersão + ajuste linear", "Dispersione + fit lineare", "Spreiding + lineaire fit", "Rozrzut + dopasowanie liniowe", "Рассеяние + линейная аппроксимация", "散点 + 线性拟合", "散布図＋線形フィット"], "Eigenvalues (2×2)": ["Valores propios (2×2)", "Eigenwerte (2×2)", "Valeurs propres (2×2)", "Valores próprios (2×2)", "Autovalori (2×2)", "Eigenwaarden (2×2)", "Wartości własne (2×2)", "Собственные значения (2×2)", "特征值 (2×2)", "固有値 (2×2)"], "Solve Ax=b": ["Resolver Ax=b", "Ax=b lösen", "Résoudre Ax=b", "Resolver Ax=b", "Risolvi Ax=b", "Ax=b oplossen", "Rozwiąż Ax=b", "Решить Ax=b", "解 Ax=b", "Ax=b を解く"], "Describe": ["Describir", "Beschreiben", "Décrire", "Descrever", "Descrivi", "Beschrijven", "Opisz", "Описать", "描述", "記述"], "Histogram": ["Histograma", "Histogramm", "Histogramme", "Histograma", "Istogramma", "Histogram", "Histogram", "Гистограмма", "直方图", "ヒストグラム"], "Linear regression": ["Regresión lineal", "Lineare Regression", "Régression linéaire", "Regressão linear", "Regressione lineare", "Lineaire regressie", "Regresja liniowa", "Линейная регрессия", "线性回归", "線形回帰"], "Factorise, primes, gcd helpers": ["Factorizar, primos, mcd", "Faktorisieren, Primzahlen, ggT", "Factoriser, premiers, pgcd", "Fatorar, primos, mdc", "Fattorizza, primi, mcd", "Factoriseren, priemgetallen, ggd", "Rozkład na czynniki, liczby pierwsze, NWD", "Разложение, простые числа, НОД", "因式分解、质数、最大公约数", "因数分解・素数・最大公約数"], "Convert": ["Convertir", "Umrechnen", "Convertir", "Converter", "Converti", "Omzetten", "Przelicz", "Преобразовать", "换算", "変換"], "Find": ["Buscar", "Finden", "Trouver", "Encontrar", "Trova", "Vinden", "Znajdź", "Найти", "查找", "検索"], "Balance": ["Ajustar", "Ausgleichen", "Équilibrer", "Balancear", "Bilancia", "Balanceren", "Bilansuj", "Уравнять", "配平", "バランス"], "Molar mass": ["Masa molar", "Molare Masse", "Masse molaire", "Massa molar", "Massa molare", "Molaire massa", "Masa molowa", "Молярная масса", "摩尔质量", "モル質量"], "Analyse FASTA": ["Analizar FASTA", "FASTA analysieren", "Analyser FASTA", "Analisar FASTA", "Analizza FASTA", "FASTA analyseren", "Analizuj FASTA", "Анализировать FASTA", "分析 FASTA", "FASTAを解析"], "Translate (frame +1)": ["Traducir (marco +1)", "Übersetzen (Rahmen +1)", "Traduire (cadre +1)", "Traduzir (quadro +1)", "Traduci (frame +1)", "Vertalen (frame +1)", "Translacja (ramka +1)", "Трансляция (рамка +1)", "翻译（框 +1）", "翻訳（フレーム +1）"], "Reverse complement": ["Complemento inverso", "Reverses Komplement", "Complément inverse", "Complemento reverso", "Complemento inverso", "Reverse complement", "Odwrotne dopełnienie", "Обратный комплемент", "反向互补", "逆相補"], "Find ORFs": ["Buscar ORF", "ORFs finden", "Trouver les ORF", "Encontrar ORFs", "Trova ORF", "ORF's vinden", "Znajdź ORF", "Найти ORF", "查找 ORF", "ORFを検索"], "Sunrise/sunset, moon phase": ["Salida/puesta del sol, fase lunar", "Sonnenauf-/untergang, Mondphase", "Lever/coucher du soleil, phase de la lune", "Nascer/pôr do sol, fase da lua", "Alba/tramonto, fase lunare", "Zonsopkomst/-ondergang, maanfase", "Wschód/zachód słońca, faza Księżyca", "Восход/закат, фаза Луны", "日出/日落、月相", "日の出／日の入り・月の満ち欠け"], "Run": ["Ejecutar", "Ausführen", "Exécuter", "Executar", "Esegui", "Uitvoeren", "Uruchom", "Запустить", "运行", "実行"], "Stop": ["Detener", "Stopp", "Arrêter", "Parar", "Ferma", "Stop", "Stop", "Стоп", "停止", "停止"], "Haversine distance": ["Distancia haversine", "Haversine-Entfernung", "Distance haversine", "Distância haversine", "Distanza haversine", "Haversine-afstand", "Odległość haversine", "Расстояние по гаверсинусу", "Haversine 距离", "ハバーサイン距離"], "Click an element.": ["Haz clic en un elemento.", "Klicken Sie auf ein Element.", "Cliquez sur un élément.", "Clique num elemento.", "Clicca un elemento.", "Klik op een element.", "Kliknij pierwiastek.", "Нажмите на элемент.", "点击一个元素。", "元素をクリックしてください。"], "Value": ["Valor", "Wert", "Valeur", "Valor", "Valore", "Waarde", "Wartość", "Значение", "值", "値"], "From": ["Desde", "Von", "De", "De", "Da", "Van", "Z", "Из", "从", "から"], "To": ["A", "Nach", "À", "Para", "A", "Naar", "Do", "В", "到", "へ"], "Search": ["Buscar", "Suche", "Recherche", "Pesquisar", "Cerca", "Zoeken", "Szukaj", "Поиск", "搜索", "検索"], "Equation": ["Ecuación", "Gleichung", "Équation", "Equação", "Equazione", "Vergelijking", "Równanie", "Уравнение", "方程式", "方程式"], "Formula": ["Fórmula", "Formel", "Formule", "Fórmula", "Formula", "Formule", "Wzór", "Формула", "化学式", "化学式"], "Date": ["Fecha", "Datum", "Date", "Data", "Data", "Datum", "Data", "Дата", "日期", "日付"], "Lat": ["Lat", "Breite", "Lat", "Lat", "Lat", "Breedte", "Szer.", "Широта", "纬度", "緯度"], "Lon": ["Lon", "Länge", "Lon", "Lon", "Lon", "Lengte", "Dł.", "Долгота", "经度", "経度"], "Sim": ["Simulación", "Simulation", "Simulation", "Simulação", "Simulazione", "Simulatie", "Symulacja", "Симуляция", "模拟", "シミュレーション"], "Pendulum": ["Péndulo", "Pendel", "Pendule", "Pêndulo", "Pendolo", "Slinger", "Wahadło", "Маятник", "单摆", "振り子"], "Projectile": ["Proyectil", "Projektil", "Projectile", "Projétil", "Proiettile", "Projectiel", "Pocisk", "Снаряд", "抛射体", "投射体"], "Orbit (two-body)": ["Órbita (dos cuerpos)", "Orbit (Zweikörper)", "Orbite (deux corps)", "Órbita (dois corpos)", "Orbita (due corpi)", "Baan (twee lichamen)", "Orbita (dwa ciała)", "Орбита (два тела)", "轨道（两体）", "軌道（二体）"], "Mass kg": ["Masa kg", "Masse kg", "Masse kg", "Massa kg", "Massa kg", "Massa kg", "Masa kg", "Масса кг", "质量 kg", "質量 kg"], "Velocity m/s": ["Velocidad m/s", "Geschwindigkeit m/s", "Vitesse m/s", "Velocidade m/s", "Velocità m/s", "Snelheid m/s", "Prędkość m/s", "Скорость м/с", "速度 m/s", "速度 m/s"]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -315,7 +315,7 @@ ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG</textarea><br>
 <button class="act" id="pgo">Run</button>
 <button class="plain" id="pstop">Stop</button><br>
 <canvas id="pcv" width="880" height="420"></canvas>
-<pre id="pout"></pre>
+<pre id="physout"></pre>
 <h3>Equations</h3>
 <label>Mass kg <input id="eqm" size="9" value="1"></label>
 <label>Velocity m/s <input id="eqv" size="9" value="10"></label>
@@ -439,13 +439,21 @@ function findRoot(f,x0){var x=x0;
  return x;}
 /* matrices */
 function parseMatrix(text){
- return text.trim().split(/[;\n]+/).filter(function(r){return r.trim();})
-  .map(function(r){return r.trim().split(/[\s,]+/).filter(Boolean).map(Number);});}
-function matMul(A,B){var n=A.length,m=B[0].length,k=B.length,out=[];
+ var rows=text.trim().split(/[;\n]+/).filter(function(r){return r.trim();})
+  .map(function(r){return r.trim().split(/[\s,]+/).filter(Boolean).map(function(x){
+   var v=Number(x);if(!isFinite(v))throw new Error('not a number: '+x);return v;});});
+ if(!rows.length||!rows[0].length)throw new Error('empty matrix');
+ rows.forEach(function(r){if(r.length!==rows[0].length)
+  throw new Error('ragged matrix: rows have different lengths');});
+ return rows;}
+function needSquare(A,what){if(!A.length||A.some(function(r){return r.length!==A.length;}))
+ throw new Error(what+' needs a square matrix ('+A.length+' rows, '+
+  (A[0]?A[0].length:0)+' columns)');}
+function matMul(A,B){if(!A.length||!B.length||A[0].length!==B.length)throw new Error('cannot multiply: A columns must equal B rows');var n=A.length,m=B[0].length,k=B.length,out=[];
  for(var i=0;i<n;i++){out.push([]);
   for(var j=0;j<m;j++){var s=0;for(var t=0;t<k;t++)s+=A[i][t]*B[t][j];out[i].push(s);}}
  return out;}
-function matDet(A){var n=A.length;
+function matDet(A){needSquare(A,'Determinant');var n=A.length;
  if(n===1)return A[0][0];
  if(n===2)return A[0][0]*A[1][1]-A[0][1]*A[1][0];
  var M=A.map(function(r){return r.slice();}),det=1;
@@ -457,7 +465,7 @@ function matDet(A){var n=A.length;
   for(var r2=i+1;r2<n;r2++){var f=M[r2][i]/M[i][i];
    for(var c=i;c<n;c++)M[r2][c]-=f*M[i][c];}}
  return det;}
-function matInverse(A){var n=A.length;
+function matInverse(A){needSquare(A,'Inverse');var n=A.length;
  var M=A.map(function(r,i){return r.slice().concat(
   Array.from({length:n},function(_,j){return i===j?1:0;}));});
  for(var i=0;i<n;i++){var piv=i;
@@ -470,7 +478,7 @@ function matInverse(A){var n=A.length;
  return M.map(function(r){return r.slice(n);});}
 function solveLinear(A,b){var inv=matInverse(A);if(!inv)return null;
  return inv.map(function(row){return row.reduce(function(s,v,i){return s+v*b[i];},0);});}
-function eigen2(A){var tr=A[0][0]+A[1][1],det=matDet(A);
+function eigen2(A){needSquare(A,'Eigenvalues');var tr=A[0][0]+A[1][1],det=matDet(A);
  var disc=tr*tr/4-det;
  if(disc<0)return [{re:tr/2,im:Math.sqrt(-disc)},{re:tr/2,im:-Math.sqrt(-disc)}];
  return [{re:tr/2+Math.sqrt(disc),im:0},{re:tr/2-Math.sqrt(disc),im:0}];}
@@ -551,21 +559,27 @@ var ELEMENTS=ELEMENTS_RAW.split(';').map(function(s){var p=s.split(',');
  return {z:+p[0],sym:p[1],name:p[2],mass:+p[3],group:+p[4],period:+p[5],cat:p[6]};});
 var BY_SYM={};ELEMENTS.forEach(function(e){BY_SYM[e.sym]=e;});
 function parseFormula(f){
+ f=String(f).trim();if(!f)throw new Error('empty formula');
  var i=0;
  function parseGroup(endChar){var counts={};
   while(i<f.length&&f[i]!==endChar){
    if(f[i]==='('||f[i]==='['){var close=f[i]==='('?')':']';i++;
-    var sub=parseGroup(close);i++;
+    var sub=parseGroup(close);
+    if(f[i]!==close)throw new Error('unbalanced brackets in formula');
+    if(!Object.keys(sub).length)throw new Error('empty bracket group in formula');
+    i++;
     var mult=readNum();
     Object.keys(sub).forEach(function(k){counts[k]=(counts[k]||0)+sub[k]*mult;});}
    else if(/[A-Z]/.test(f[i])){var sym=f[i++];
     if(i<f.length&&/[a-z]/.test(f[i]))sym+=f[i++];
     var n=readNum();counts[sym]=(counts[sym]||0)+n;}
-   else i++;}
+   else throw new Error('unexpected character in formula: '+f[i]);}
   return counts;}
  function readNum(){var s='';while(i<f.length&&/\d/.test(f[i]))s+=f[i++];
   return s?parseInt(s,10):1;}
- return parseGroup(null);}
+ var counts=parseGroup(null);
+ if(i<f.length)throw new Error('unbalanced brackets in formula');
+ return counts;}
 function molarMass(f){var counts=parseFormula(f),total=0,unknown=[];
  Object.keys(counts).forEach(function(sym){
   if(BY_SYM[sym])total+=BY_SYM[sym].mass*counts[sym];else unknown.push(sym);});
@@ -770,26 +784,36 @@ $('gdatago').onclick=function(){
 /* matrices */
 function getA(){return parseMatrix($('ma').value);}
 function getB(){return parseMatrix($('mb').value);}
-$('mdet').onclick=function(){$('mout').textContent='det(A) = '+matDet(getA());};
-$('minv').onclick=function(){var inv=matInverse(getA());
- $('mout').textContent=inv?('A⁻¹ =\n'+fmtMat(inv)):'Singular — no inverse.';};
-$('mtrans').onclick=function(){var A=getA();
+$('mdet').onclick=function(){try{$('mout').textContent='det(A) = '+matDet(getA());}catch(e){$('mout').textContent='Error: '+e.message;}};
+$('minv').onclick=function(){try{var inv=matInverse(getA());
+ $('mout').textContent=inv?('A⁻¹ =\n'+fmtMat(inv)):'Singular — no inverse.';}
+ catch(e){$('mout').textContent='Error: '+e.message;}};
+$('mtrans').onclick=function(){try{var A=getA();
  $('mout').textContent='Aᵀ =\n'+fmtMat(A[0].map(function(_,j){
-  return A.map(function(r){return r[j];});}));};
+  return A.map(function(r){return r[j];});}));}
+ catch(e){$('mout').textContent='Error: '+e.message;}};
 $('mmul').onclick=function(){try{$('mout').textContent='A×B =\n'+fmtMat(matMul(getA(),getB()));}
  catch(e){$('mout').textContent='Error: '+e.message;}};
-$('madd').onclick=function(){var A=getA(),B=getB();
+$('madd').onclick=function(){try{var A=getA(),B=getB();
+ if(A.length!==B.length||A[0].length!==B[0].length)
+  throw new Error('A and B must be the same size to add');
  $('mout').textContent='A+B =\n'+fmtMat(A.map(function(r,i){
-  return r.map(function(v,j){return v+B[i][j];});}));};
-$('meig').onclick=function(){var A=getA();
- if(A.length!==2){$('mout').textContent='2×2 only here.';return;}
+  return r.map(function(v,j){return v+B[i][j];});}));}
+ catch(e){$('mout').textContent='Error: '+e.message;}};
+$('meig').onclick=function(){var A;try{A=getA();}catch(e){
+  $('mout').textContent='Error: '+e.message;return;}
+ if(A.length!==2||A[0].length!==2){$('mout').textContent='2×2 only here.';return;}
  var e=eigen2(A);
  $('mout').textContent=e.map(function(v,i){return 'λ'+(i+1)+' = '+v.re+
   (v.im?' '+(v.im>0?'+':'−')+' '+Math.abs(v.im)+'i':'');}).join('\n');};
-$('msolve').onclick=function(){var b=$('mvec').value.split(/[\s,]+/).filter(Boolean).map(Number);
- var sol=solveLinear(getA(),b);
+$('msolve').onclick=function(){try{
+ var b=$('mvec').value.split(/[\s,]+/).filter(Boolean).map(Number);
+ if(b.some(function(v){return !isFinite(v);}))throw new Error('b vector is not all numbers');
+ var A=getA();if(b.length!==A.length)throw new Error('b must have '+A.length+' entries');
+ var sol=solveLinear(A,b);
  $('mout').textContent=sol?('x = ['+sol.map(function(v){
-  return (+v.toFixed(6));}).join(', ')+']'):'No unique solution.';};
+  return (+v.toFixed(6));}).join(', ')+']'):'No unique solution.';}
+ catch(e){$('mout').textContent='Error: '+e.message;}};
 $('sgo').onclick=function(){var d=describe(parseNumbers($('sdata').value));
  $('sout').textContent=d?('n='+d.n+' sum='+d.sum+'\nmean '+d.mean.toPrecision(6)+
   ' median '+d.median+' mode '+d.mode+' (×'+d.modeCount+')'+
@@ -818,12 +842,19 @@ $('rgo').onclick=function(){var pts=[];
  var reg=linRegress(pts);
  $('rout').textContent='y = '+reg.slope.toPrecision(6)+'x + '+reg.intercept.toPrecision(6)+
   '\nr = '+reg.r.toFixed(5)+', r² = '+reg.r2.toFixed(5)+', n = '+reg.n;};
-$('ntgo').onclick=function(){var n=parseInt($('ntn').value,10),m=parseInt($('ntm').value,10);
- var f=factorise(n);
- $('ntout').textContent=n+' = '+Object.keys(f).map(function(p){
-   return f[p]>1?p+'^'+f[p]:p;}).join(' × ')+
+$('ntgo').onclick=function(){
+ var ns=$('ntn').value.trim(),ms=$('ntm').value.trim();
+ if(!/^-?\d+$/.test(ns)){$('ntout').textContent='Enter an integer n.';return;}
+ var n=parseInt(ns,10),m=/^-?\d+$/.test(ms)?parseInt(ms,10):0;
+ var f=factorise(n),parts=Object.keys(f).map(function(p){
+   return f[p]>1?p+'^'+f[p]:p;});
+ var fac=(n===0)?'0 has no prime factorisation'
+  :(Math.abs(n)===1)?n+' = '+(n<0?'-1 × 1':'1 (unit, no prime factors)')
+  :n+' = '+(n<0?'-1 × ':'')+parts.join(' × ');
+ var g=m?gcd(n,m):0;
+ $('ntout').textContent=fac+
   '\nprime? '+(isPrime(n)?'yes':'no')+
-  (m?'\ngcd('+n+','+m+') = '+gcd(n,m)+', lcm = '+(n*m/gcd(n,m)):'');};
+  (m?'\ngcd('+n+','+m+') = '+g+', lcm = '+(g?Math.abs(n*m/g):0):'');};
 /* units */
 (function(){var names=[];
  Object.keys(UNITS).forEach(function(cat){
@@ -833,13 +864,16 @@ $('ntgo').onclick=function(){var n=parseInt($('ntn').value,10),m=parseInt($('ntm
   names.forEach(function(u){var o=document.createElement('option');
    o.value=u;o.textContent=u;sel.appendChild(o);});});
  $('ufrom').value='mile';$('uto').value='km';})();
-$('ugo').onclick=function(){var v=convertUnit(parseFloat($('uval').value),
-  $('ufrom').value,$('uto').value);
- $('uout').textContent=isFinite(v)?($('uval').value+' '+$('ufrom').value+' = '+
+$('ugo').onclick=function(){var raw=$('uval').value.trim(),num=Number(raw);
+ if(raw===''||!isFinite(num)){$('uout').textContent=
+  'Enter a number to convert (\''+$('uval').value+'\' is not a number).';return;}
+ var v=convertUnit(num,$('ufrom').value,$('uto').value);
+ $('uout').textContent=isFinite(v)?(raw+' '+$('ufrom').value+' = '+
   v.toPrecision(8)+' '+$('uto').value):
   'Those units are not in the same category.';};
 $('constants').innerHTML='<table>'+CONSTANTS.map(function(c){
  return '<tr><td>'+c[0]+'</td><td>'+c[1]+'</td></tr>';}).join('')+'</table>';
+function groupLabel(e){return ((e.z>=57&&e.z<=71)||(e.z>=89&&e.z<=103))?'f-block (no group number)':'group '+e.group;}
 var CAT_COLOURS={alkali:'#5b3a3a',alkaline:'#5b4a2a',transition:'#3a4a5b',metal:'#3a5b4a',
  metalloid:'#4a5b3a',nonmetal:'#2e5b4a',halogen:'#5b3a5b',noble:'#3a3a6b',
  lanthanide:'#5b3a4a',actinide:'#6b3a3a',unknown:'#444'};
@@ -848,46 +882,58 @@ var CAT_COLOURS={alkali:'#5b3a3a',alkaline:'#5b4a2a',transition:'#3a4a5b',metal:
   /* lanthanides/actinides already carry display group 3..17 in data for periods 6/7;
      main-block period 6/7 elements shift right naturally by group */
   var row=e.period;
-  if((e.z>=57&&e.z<=71)||(e.z>=89&&e.z<=103))row=e.period+2;
+  if((e.z>=57&&e.z<=71)||(e.z>=89&&e.z<=103))row=e.period+3;
   cells[row+','+e.group]=e;});
- for(var r=1;r<=9;r++){if(r===8)continue;
+ for(var r=1;r<=10;r++){if(r===8){for(var gc=1;gc<=18;gc++){
+   var gd=document.createElement('div');gd.className='gap';grid.appendChild(gd);}continue;}
   for(var c=1;c<=18;c++){var e=cells[r+','+c];
    if(!e){var d=document.createElement('div');d.className='gap';grid.appendChild(d);continue;}
    (function(e){var b=document.createElement('button');
     b.textContent=e.sym;b.title=e.z+' '+e.name;
     b.style.background=CAT_COLOURS[e.cat]||'#1c242e';
     b.onclick=function(){$('pout').textContent=e.z+' '+e.name+' ('+e.sym+')'+
-     '\natomic mass '+e.mass+' u\ngroup '+e.group+', period '+e.period+', '+e.cat;};
+     '\natomic mass '+e.mass+' u\n'+groupLabel(e)+', period '+e.period+', '+e.cat;};
     grid.appendChild(b);})(e);}}})();
 $('psearchgo').onclick=function(){var q=$('psearch').value.trim().toLowerCase();
  var e=ELEMENTS.find(function(el){return el.name.toLowerCase()===q||
   el.sym.toLowerCase()===q||String(el.z)===q;});
  $('pout').textContent=e?(e.z+' '+e.name+' ('+e.sym+'), mass '+e.mass+
-  ' u, group '+e.group+', period '+e.period+', '+e.cat):'Not found.';};
+  ' u, '+groupLabel(e)+', period '+e.period+', '+e.cat):'Not found.';};
 /* chem/bio */
+function bioRecords(){
+ var recs=parseFASTA($('bioin').value).filter(function(r){return r.seq.length;});
+ if(!recs.length)return {error:'No sequence found — paste a FASTA record or a DNA/RNA sequence.'};
+ for(var i=0;i<recs.length;i++){
+  var bad=recs[i].seq.replace(/[ACGTURYSWKMBDHVN]/g,'');
+  if(bad)return {error:'Invalid sequence character(s) \''+
+   Array.from(new Set(bad.split(''))).join('')+
+   '\' in '+(recs[i].name||'sequence')+
+   ' — only A C G T U and IUPAC ambiguity codes are allowed.'};}
+ return {recs:recs};}
 $('chgo').onclick=function(){try{
   $('chout').textContent=balanceEquation($('cheq').value).text;}
  catch(e){$('chout').textContent='Cannot balance: '+e.message;}};
-$('chmass').onclick=function(){var r=molarMass($('chformula').value);
+$('chmass').onclick=function(){try{var r=molarMass($('chformula').value);
  $('chmassout').textContent=$('chformula').value+': '+r.mass.toFixed(3)+' g/mol\n'+
   Object.keys(r.counts).map(function(s){return s+' ×'+r.counts[s]+
    (BY_SYM[s]?' ('+(BY_SYM[s].mass*r.counts[s]).toFixed(2)+' g, '+
     (100*BY_SYM[s].mass*r.counts[s]/r.mass).toFixed(1)+'%)':'');}).join('\n')+
-  (r.unknown.length?'\nunknown symbols: '+r.unknown.join(', '):'');};
+  (r.unknown.length?'\nunknown symbols: '+r.unknown.join(', '):'');}
+ catch(e){$('chmassout').textContent='Invalid formula: '+e.message;}};
 $('biofile').onchange=function(){var f=this.files[0];if(f)
  f.text().then(function(t){$('bioin').value=t;});};
-$('biogo').onclick=function(){var recs=parseFASTA($('bioin').value);
+$('biogo').onclick=function(){var br=bioRecords();if(br.error){$('bioout').textContent=br.error;return;}var recs=br.recs;
  $('bioout').textContent=recs.map(function(r){var s=seqStats(r.seq);
   return r.name+'\nlength '+s.length+'  GC '+(s.gc*100).toFixed(1)+'%\n'+
    Object.keys(s.counts).sort().map(function(k){
     return k+': '+s.counts[k];}).join('  ');}).join('\n\n');};
-$('biotrans').onclick=function(){var recs=parseFASTA($('bioin').value);
+$('biotrans').onclick=function(){var br=bioRecords();if(br.error){$('bioout').textContent=br.error;return;}var recs=br.recs;
  $('bioout').textContent=recs.map(function(r){
   return r.name+'\n'+translate(r.seq,0);}).join('\n\n');};
-$('biorev').onclick=function(){var recs=parseFASTA($('bioin').value);
+$('biorev').onclick=function(){var br=bioRecords();if(br.error){$('bioout').textContent=br.error;return;}var recs=br.recs;
  $('bioout').textContent=recs.map(function(r){
   return '>'+r.name+' reverse-complement\n'+revComp(r.seq);}).join('\n\n');};
-$('bioorf').onclick=function(){var recs=parseFASTA($('bioin').value);
+$('bioorf').onclick=function(){var br=bioRecords();if(br.error){$('bioout').textContent=br.error;return;}var recs=br.recs;
  $('bioout').textContent=recs.map(function(r){
   var orfs=findORFs(r.seq,5);
   return r.name+': '+orfs.length+' ORFs (≥5 aa)\n'+orfs.slice(0,10).map(function(o){
@@ -899,8 +945,15 @@ function fmtUTC(h){if(h===null)return '— (polar day/night)';
  var hh=Math.floor(h),mm=Math.round((h-hh)*60);
  if(mm===60){hh++;mm=0;}
  return String(hh%24).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' UTC';}
-$('ago').onclick=function(){var d=new Date($('adate').value+'T12:00:00Z');
+function validLatLon(lat,lon){return isFinite(lat)&&isFinite(lon)&&
+ lat>=-90&&lat<=90&&lon>=-180&&lon<=180;}
+$('ago').onclick=function(){
+ if(!$('adate').value){$('aout').textContent='Enter a date.';return;}
+ var d=new Date($('adate').value+'T12:00:00Z');
+ if(isNaN(d.getTime())){$('aout').textContent='That date is not valid.';return;}
  var lat=parseFloat($('alat').value),lon=parseFloat($('alon').value);
+ if(!validLatLon(lat,lon)){$('aout').textContent=
+  'Latitude must be -90 to 90 and longitude -180 to 180.';return;}
  var s=sunTimes(d,lat,lon),m=moonPhase(d);
  $('aout').textContent='Julian date '+julianDate(d).toFixed(2)+
   '\nsunrise '+fmtUTC(s.sunriseUTC)+'  solar noon '+fmtUTC(s.solarNoonUTC)+
@@ -913,11 +966,13 @@ var simTimer=null;
 $('pstop').onclick=function(){clearInterval(simTimer);};
 $('pgo').onclick=function(){clearInterval(simTimer);
  var kind=$('psim').value,p1=parseFloat($('pp1').value),
-     ang=parseFloat($('pp2').value)*Math.PI/180,g=parseFloat($('pp3').value)||9.81;
+     ang=parseFloat($('pp2').value)*Math.PI/180,g=parseFloat($('pp3').value);
+ if(kind!=='orbit'&&(!isFinite(p1)||p1<=0||!isFinite(ang)||!isFinite(g)||g<=0)){
+  $('physout').textContent='Enter positive length/speed and gravity, and a numeric angle.';return;}
  var cv=$('pcv'),x=cv.getContext('2d');
  if(kind==='pendulum'){var L=p1,theta=ang,omega=0,dt=0.005,trail=[];
   var period=2*Math.PI*Math.sqrt(L/g);
-  $('pout').textContent='Pendulum L='+L+' m, small-angle period '+period.toFixed(3)+
+  $('physout').textContent='Pendulum L='+L+' m, small-angle period '+period.toFixed(3)+
    ' s (integrated with full sin θ, so large angles run slower).';
   simTimer=setInterval(function(){
    for(var i=0;i<8;i++){var alpha=-(g/L)*Math.sin(theta);
@@ -933,7 +988,7 @@ $('pgo').onclick=function(){clearInterval(simTimer);
  else if(kind==='projectile'){var v=p1,t=0,dt2=0.02;
   var range=v*v*Math.sin(2*ang)/g,height=Math.pow(v*Math.sin(ang),2)/(2*g),
       flight=2*v*Math.sin(ang)/g;
-  $('pout').textContent='Projectile v='+v+' m/s at '+$('pp2').value+'°: range '+
+  $('physout').textContent='Projectile v='+v+' m/s at '+$('pp2').value+'°: range '+
    range.toFixed(2)+' m, max height '+height.toFixed(2)+' m, flight '+flight.toFixed(2)+
    ' s (no air resistance).';
   simTimer=setInterval(function(){t+=dt2;if(t>flight)t=0;
@@ -950,7 +1005,7 @@ $('pgo').onclick=function(){clearInterval(simTimer);
    x.strokeStyle='#8fa3b3';x.beginPath();
    x.moveTo(0,cv.height-40);x.lineTo(cv.width,cv.height-40);x.stroke();},30);}
  else{var px2=1,py2=0,vx=0,vy=0.85,dt3=0.002,trail2=[];
-  $('pout').textContent='Two-body orbit, GM=1 units, leapfrog integration. '+
+  $('physout').textContent='Two-body orbit, GM=1 units, leapfrog integration. '+
    'Try editing speed via Angle field? No — fixed demo orbit, energy should stay near-constant.';
   simTimer=setInterval(function(){
    for(var i=0;i<20;i++){var r=Math.hypot(px2,py2),a=-1/(r*r*r);
@@ -962,7 +1017,7 @@ $('pgo').onclick=function(){clearInterval(simTimer);
    trail2.forEach(function(p,i){i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]);});x.stroke();
    x.fillStyle='#e2c87e';x.beginPath();x.arc(cx,cy,10,0,7);x.fill();
    x.fillStyle='#7ee2a8';x.beginPath();x.arc(cx+px2*sc,cy+py2*sc,6,0,7);x.fill();},30);}};
-$('eqgo').onclick=function(){var m=parseFloat($('eqm').value),v=parseFloat($('eqv').value);
+$('eqgo').onclick=function(){var m=parseFloat($('eqm').value),v=parseFloat($('eqv').value);if(!isFinite(m)||!isFinite(v)||m<=0||v===0){$('eqout').textContent='Enter a positive mass and a non-zero velocity.';return;}
  var c=299792458,h=6.62607015e-34;
  $('eqout').textContent='kinetic energy ½mv² = '+(0.5*m*v*v)+' J'+
   '\nmomentum mv = '+(m*v)+' kg·m/s'+
@@ -970,11 +1025,17 @@ $('eqgo').onclick=function(){var m=parseFloat($('eqm').value),v=parseFloat($('eq
   '\nde Broglie λ = h/(mv) = '+(h/(m*v)).toExponential(4)+' m';};
 /* gis */
 $('gconv').onclick=function(){var lat=parseFloat($('glat').value),lon=parseFloat($('glon').value);
+ if(!validLatLon(lat,lon)){$('gconvout').textContent=
+  'Latitude must be -90 to 90 and longitude -180 to 180 (numbers only).';return;}
  $('gconvout').textContent='decimal '+lat+', '+lon+
   '\nDMS '+dms(lat)+', '+dms(lon)+
   '\nradians '+(lat*Math.PI/180).toFixed(6)+', '+(lon*Math.PI/180).toFixed(6);};
-$('gdist').onclick=function(){var r=haversine(parseFloat($('glat').value),
-  parseFloat($('glon').value),parseFloat($('glat2').value),parseFloat($('glon2').value));
+$('gdist').onclick=function(){
+ var la1=parseFloat($('glat').value),lo1=parseFloat($('glon').value),
+     la2=parseFloat($('glat2').value),lo2=parseFloat($('glon2').value);
+ if(!validLatLon(la1,lo1)||!validLatLon(la2,lo2)){$('gdistout').textContent=
+  'Both points need latitude -90 to 90 and longitude -180 to 180.';return;}
+ var r=haversine(la1,lo1,la2,lo2);
  $('gdistout').textContent='great-circle distance '+r.km.toFixed(2)+' km ('+
   (r.km*0.621371).toFixed(2)+' miles), initial bearing '+r.bearing.toFixed(1)+'°';};
 $('ggo').onclick();

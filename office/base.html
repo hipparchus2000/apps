@@ -61,7 +61,13 @@ table.grid .null { color:#aaa; font-style:italic; }
 .note p { margin-bottom:8px; }
 .builder-cols { line-height:1.9; margin-bottom:10px; }
 .builder-cols label { display:inline-block; margin:0 14px 8px 0; padding:2px 0; font-size:14px; line-height:1.6; }
-@media (max-width:700px) { .sidebar { width:150px; } }
+@media (max-width:700px) {
+  .main { flex-direction:column; }
+  .sidebar { width:100%; max-height:32vh; flex:none; border-right:none; border-bottom:1px solid #c9b3d6; }
+  .content { flex:1; min-height:0; padding:10px; }
+  table.grid { display:block; overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }
+  .panel .row input[type=text], .panel .row select { flex:1 1 140px; min-width:0; }
+}
 @media print {
   .toolbar, .sidebar, .status-bar, .no-print { display:none !important; }
   .main, .content { overflow:visible; padding:0; }
@@ -407,7 +413,7 @@ function buildSelector(){
     <section class="panel" id="panel-data">
       <h2 id="data-title">Table</h2>
       <div class="row no-print">
-        <input type="text" id="filter" placeholder="Filter rows (search all columns)…" size="34">
+        <input type="text" id="filter" placeholder="Filter rows" size="34">
         <button id="btn-add-row">+ Add row</button>
         <button id="btn-export-csv" class="secondary">Export CSV</button>
         <button id="btn-export-json" class="secondary">Export JSON</button>
@@ -3237,6 +3243,8 @@ if (typeof module !== 'undefined' && module.exports) {
             return '<span class="null">NULL</span>';
         if (typeof v === 'boolean')
             return v ? 'true' : 'false';
+        if (typeof v === 'number' && isFinite(v) && !Number.isInteger(v))
+            return esc(Number(v.toPrecision(10)));
         return esc(v);
     }
     /* Proved-safe HTML builder (fastts innerHTML sink audit, 29 Dec 2026):
