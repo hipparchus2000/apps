@@ -1658,6 +1658,7 @@ if (typeof document !== "undefined") {
       const mm = $("moreMenu") as any; if (mm) mm.open = false;
       $("tutorPanel").scrollIntoView({behavior:"smooth", block:"center"}); };
     $("tutorOpen").onclick = openTutor;
+    const ca = $("collapseAll") as any; if (ca) ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d as any) => d.open = false); const mm = $("moreMenu") as any; if (mm) mm.open = false; window.scrollTo({top:0,behavior:"smooth"}); };
     const chip = $("tutorChip"); if (chip) chip.onclick = openTutor;
     const sound = $("soundState");
     if (sound) sound.onclick = async ()=>{ const ac = await ensureAudio();

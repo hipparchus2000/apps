@@ -2056,6 +2056,7 @@ if (typeof document !== "undefined") {
             $("tutorPanel").scrollIntoView({ behavior: "smooth", block: "center" });
         };
         $("tutorOpen").onclick = openTutor;
+    const ca = $("collapseAll"); if (ca) ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d) => d.open = false); const mm = $("moreMenu"); if (mm) mm.open = false; window.scrollTo({top:0,behavior:"smooth"}); };
         const chip = $("tutorChip");
         if (chip)
             chip.onclick = openTutor;

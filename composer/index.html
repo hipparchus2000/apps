@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Chord-first composer: pick a chord, write a melody from its notes, get plain-words transition suggestions. MIDI, WAV and PDF score export.">
 <meta name="theme-color" content="#0c0918">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="composer-version" content="2026.12.30.2">
 <link rel="manifest" href="./composer.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
 <title>Composer — chord-first</title>
@@ -167,19 +169,20 @@ box-shadow:0 6px 20px rgba(227,75,169,.35)}
 #tutorText{color:#fff7e8}
 .tutor-hl{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,180,58,.18),0 18px 45px rgba(0,0,0,.4)}
 audio{max-width:100%}
-@media (max-width:640px){main{padding:14px 10px 104px;gap:14px}.panel{padding:14px}
+@media (max-width:640px){main{padding:78px 10px 24px;gap:14px}.panel{padding:14px}
 body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
 .grow{grid-template-columns:38px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.rlabel{font-size:13px}
 button,select,input{padding:8px 10px}
-/* transport: one compact sticky bottom bar, thumb reach */
-.bar-top{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;gap:6px;padding:8px 10px;
-border-bottom:0;border-top:1px solid rgba(255,180,58,.4);overflow-x:auto;scrollbar-width:none}
+/* transport: fixed top under dock, always visible; bottom hid behind Safari download banner */
+.bar-top{position:fixed;left:0;right:0;top:39px;bottom:auto;z-index:40;gap:6px;padding:8px 10px;
+border-top:0;border-bottom:1px solid rgba(255,180,58,.4);overflow-x:auto;scrollbar-width:none}
+#play{order:-2}#stop{order:-1}
 .bar-top::-webkit-scrollbar{display:none}
 .bar-top h1{font-size:16px}
 .bar-top input[type=text]{flex:0 1 104px;min-width:76px;padding:8px}
 .bar-top button,.bar-top input,.bar-top summary{padding:8px 10px;font-size:13.5px}
 #autosave{display:none}
-details.more-menu .menu{top:auto;bottom:calc(100% + 6px)}}
+details.more-menu .menu{top:calc(100% + 6px);bottom:auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
@@ -371,7 +374,7 @@ else init();
 </script>
 
 <div class="bar-top">
-  <h1>🎼 Composer</h1>
+  <h1>🎼 Composer <small style="font-size:11px">v30.2</small></h1>
   <input type="text" id="title" aria-label="Song title">
   <span id="autosave" aria-live="polite"></span>
   <button id="soundState" aria-pressed="false">🔇 Tap for sound</button>
@@ -383,6 +386,7 @@ else init();
     <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
     <button id="shareLink">🔗 Share link</button>
     <button id="tutorOpen">🎓 Tutor</button>
+    <button id="collapseAll">▴ Collapse all sections</button>
     <span>Export</span>
     <button data-export="wav">WAV audio</button>
     <button data-export="midi">MIDI file</button>
@@ -509,5 +513,5 @@ else init();
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></details>
 </main>
-<script type="module" src="./composer.js"></script>
+<script type="module" src="./composer.js?v=202612302"></script>
 </body></html>
