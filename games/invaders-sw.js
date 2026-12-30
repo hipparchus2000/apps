@@ -1,4 +1,4 @@
-const CACHE_NAME = 'space-invaders-v1';
+const CACHE_NAME = 'space-invaders-v2';
 const urlsToCache = [
   './invaders.html',
   './invaders.manifest.json'

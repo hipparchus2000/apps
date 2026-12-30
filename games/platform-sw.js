@@ -1,4 +1,4 @@
-const CACHE_NAME = 'platform-v1';
+const CACHE_NAME = 'platform-v2';
 const urlsToCache = [
   './platform.html',
   './platform.manifest.json'

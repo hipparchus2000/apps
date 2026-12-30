@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chess-v1';
+const CACHE_NAME = 'chess-v2';
 const urlsToCache = [
   './chess.html',
   './chess.manifest.json'

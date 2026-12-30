@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pool-v1';
+const CACHE_NAME = 'pool-v2';
 const urlsToCache = [
   './pool.html',
   './pool.manifest.json'

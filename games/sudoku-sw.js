@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sudoku-v1';
+const CACHE_NAME = 'sudoku-v2';
 const urlsToCache = [
   './sudoku.html',
   './sudoku.manifest.json'

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'game2048-v1';
+const CACHE_NAME = 'game2048-v2';
 const urlsToCache = [
   './game2048.html',
   './game2048.manifest.json'

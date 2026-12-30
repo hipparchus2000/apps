@@ -1,4 +1,4 @@
-const CACHE_NAME = 'snake-v1';
+const CACHE_NAME = 'snake-v2';
 const urlsToCache = [
   './snake.html',
   './snake.manifest.json'
