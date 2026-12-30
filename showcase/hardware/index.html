@@ -71,6 +71,13 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;te
 <a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-unix-v1/f00-unix.img"><svg class="ic"><use href="#i-sd"/></svg>Unix-like</a> <details class="q"><summary aria-label="How was Unix-like written without a C compiler?">?</summary><span class="pop">No C compiler. V6-style Unix-like system written natively in F00 assembly/tooling, simulator-first — a reimplementation, not V6 source. Genuine V6 runs on F64 (above).</span></details> <a class="dl" href="https://github.com/hipparchus2000/f00/releases/download/f00-rtos-sd-2026-12-29/f00-rtos-sd.img.xz"><svg class="ic"><use href="#i-sd"/></svg>RTOS (native)</a> <details class="q"><summary aria-label="Is the F00 RTOS FreeRTOS?">?</summary><span class="pop">Not FreeRTOS: no C compiler for F00, so the real kernel cannot be compiled. Native F00 assembly RTOS subset, kernel-only, no lwIP. Simulator-verified; timer IRQ in the 9 MHz PSRAM bitstream, hardware-untested.</span></details></div>
 </section>
 
+<h2>Home</h2>
+<section class="group">
+<div class="row"><span class="name">BuildingManager</span><span class="tag">Advisory</span>
+<span class="meta">No board: native Rust app that learns a house — heat-loss (UA) and thermal mass fitted from smart-meter half-hours and outside temperature, deterministic controller with hard safety limits, 7-day heating advisory. An LLM may suggest; it never drives the boiler.</span>
+<a class="dl" href="https://hipparchus2000.github.io/software/#home">Download / source</a> <a class="dl" href="https://github.com/hipparchus2000/BuildingManager">Repository</a></div>
+</section>
+
 <p class="note">Flags = in the released bitstream; struck through = target not yet in bitstream. Piranha loads its GGUF model from SD into DDR and is driven by host chat+server; no HDMI, keyboard or network by design. BareMetalMind is the standalone appliance around Piranha compute: GGUF and memory tools on SD, display, keyboard/USART and network, no CPU/OS. F64 SD images are emulator-verified, SD not in Tang fit. Hashes and caveats in each release. Write SD images raw, not as files. 29 Dec 2026.</p>
 </main>
 <footer>LenaOS Team</footer>
