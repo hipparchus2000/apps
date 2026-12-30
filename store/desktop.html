@@ -20,6 +20,8 @@ canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#
 .win .body{padding:9px;font-size:13px;color:#aebfcd}
 .win .bar button{background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0 3px}
 .keys button{min-width:38px;padding:9px 0}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}input,select,textarea,button{max-width:100%}input[type=file]{width:100%}textarea{width:100%}table{width:100%;table-layout:fixed;max-width:100%}td,th,label,p,div{overflow-wrap:anywhere}canvas{height:auto}
+.keys{display:flex;flex-wrap:wrap;gap:2px}.keys>div{display:flex;flex-wrap:wrap}#desk{width:100%}#readout{overflow-wrap:anywhere}.win{max-width:100%}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -28,7 +30,7 @@ canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"Desktop": ["Escritorio"], "Desktop, window management and accessibility tools in one page: a window-manager playground, a launcher/menu builder that exports real .desktop files, contrast/magnifier/reader/braille tools, a screenshot annotator, clipboard history and a theme builder. It plays at being a desktop inside the browser — it cannot manage your real windows or read your screen without your permission.": ["Herramientas de escritorio, gestión de ventanas y accesibilidad en una página: un patio de gestor de ventanas, un creador de lanzador/menú que exporta archivos .desktop reales, herramientas de contraste/lupa/lector/braille, un anotador de capturas, historial del portapapeles y un creador de temas. Simula un escritorio dentro del navegador: no puede gestionar tus ventanas reales ni leer tu pantalla sin tu permiso."], "Windows": ["Ventanas"], "Launcher": ["Lanzador"], "Accessibility": ["Accesibilidad"], "Screenshot": ["Captura de pantalla"], "Clipboard & theme": ["Portapapeles y tema"], "Coverage": ["Cobertura"], "Window-manager playground": ["Patio de gestor de ventanas"], "Drag title bars, click to focus, ☐ maximises, _ minimises to the taskbar, ✕ closes. Try the tiling layouts a real WM (i3, dwm, bspwm) would apply, and switch workspaces.": ["Arrastra las barras de título, haz clic para enfocar, ☐ maximiza, _ minimiza a la barra de tareas, ✕ cierra. Prueba las disposiciones en mosaico de un gestor real (i3, dwm, bspwm) y cambia de espacio de trabajo."], "Open window": ["Abrir ventana"], "Layout": ["Disposición"], "Floating": ["Flotante"], "Master + stack": ["Principal + pila"], "Columns": ["Columnas"], "Grid": ["Cuadrícula"], "Monocle (one full)": ["Monóculo (una completa)"], "Gap px": ["Hueco px"], "Master %": ["Principal %"], "Apply layout": ["Aplicar disposición"], "What would the config look like?": ["¿Cómo sería la configuración?"], "WM": ["Gestor"], "Generate config snippet": ["Generar fragmento de configuración"], "Launcher & menu builder": ["Creador de lanzador y menú"], "Name": ["Nombre"], "Command": ["Comando"], "Category": ["Categoría"], "Icon": ["Icono"], "run in terminal": ["ejecutar en terminal"], "autostart": ["inicio automático"], "Add entry": ["Añadir entrada"], "Load examples": ["Cargar ejemplos"], "Launcher search": ["Búsqueda del lanzador"], "Download all .desktop files (one text bundle)": ["Descargar todos los archivos .desktop (un paquete de texto)"], "Generate menu XML (Openbox style)": ["Generar XML de menú (estilo Openbox)"], "Exported files appear here too": ["Los archivos exportados también aparecen aquí"], "Pie / radial menu sketch": ["Boceto de menú circular / radial"], "Accessibility tools": ["Herramientas de accesibilidad"], "Contrast checker (WCAG)": ["Comprobador de contraste (WCAG)"], "Text": ["Texto"], "Background": ["Fondo"], "Check": ["Comprobar"], "Swap": ["Intercambiar"], "Large-text reader + speech": ["Lector de texto grande + voz"], "Size px": ["Tamaño px"], "Spacing": ["Espaciado"], "Rate": ["Velocidad"], "Show large": ["Mostrar grande"], "Speak": ["Hablar"], "Stop": ["Detener"], "Magnifier": ["Lupa"], "Zoom": ["Zoom"], "Braille translator (Grade 1, uncontracted)": ["Traductor braille (grado 1, sin contracciones)"], "Translate": ["Traducir"], "Keyboard tester & on-screen keyboard": ["Probador de teclado y teclado en pantalla"], "No key yet.": ["Aún ninguna tecla."], "Break / RSI reminder (Workrave style)": ["Recordatorio de descanso / RSI (estilo Workrave)"], "Work minutes": ["Minutos de trabajo"], "Break minutes": ["Minutos de descanso"], "Start": ["Empezar"], "Not running.": ["Sin funcionar."], "Screenshot annotator": ["Anotador de capturas de pantalla"], "Capture screen…": ["Capturar pantalla…"], "Tool": ["Herramienta"], "Pen": ["Bolígrafo"], "Box": ["Caja"], "Arrow": ["Flecha"], "Pixelate": ["Pixelar"], "Colour": ["Color"], "Width": ["Ancho"], "Undo": ["Deshacer"], "Download PNG": ["Descargar PNG"], "Clipboard history, theme & display": ["Historial del portapapeles, tema y pantalla"], "Clipboard history (guarded)": ["Historial del portapapeles (protegido)"], "Add to history": ["Añadir al historial"], "Read clipboard (asks permission)": ["Leer portapapeles (pide permiso)"], "Search": ["Buscar"], "Theme builder": ["Creador de temas"], "Surface": ["Superficie"], "Accent": ["Acento"], "Radius px": ["Radio px"], "Preview + export CSS": ["Vista previa + exportar CSS"], "Night colour temperature (redshift style)": ["Temperatura de color nocturna (estilo redshift)"], "Temperature K": ["Temperatura K"], "Show tint": ["Mostrar tinte"], "Notification tester": ["Probador de notificaciones"], "Title": ["Título"], "Body": ["Cuerpo"], "Send notification (asks permission)": ["Enviar notificación (pide permiso)"], "Coverage — what Desktop does and does not do": ["Cobertura — qué hace y qué no hace Escritorio"], "Debian desktop function": ["Función de escritorio de Debian"], "In Desktop": ["En Escritorio"], ".desktop": [".desktop"], "Utility": ["Utilidad"], "Development": ["Desarrollo"], "Office": ["Oficina"], "Graphics": ["Gráficos"], "AudioVideo": ["AudioVídeo"], "Network": ["Red"], "Game": ["Juego"], "System": ["Sistema"]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -49,7 +51,7 @@ function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
 var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
 function phraseFallback(orig){
-  var out=orig,subs=[];
+  var out=orig.replace(/\.desktop\b/gi,'\uE002'),subs=[];
   KEYS.forEach(function(key,ki){
     var re=REGEXES[ki];re.lastIndex=0;
     out=out.replace(re,function(m,pre,hit){
@@ -57,9 +59,9 @@ function phraseFallback(orig){
       if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
       subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
   });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
+  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];}).replace(/\uE002/g,'.desktop');
 }
-function translate(orig){
+function translate(orig,exactOnly){
   if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
   var ck=lang+'\u0000'+orig;
   if(CACHE[ck]!==undefined)return CACHE[ck];
@@ -74,7 +76,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=exactOnly?orig:phraseFallback(orig);
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -88,12 +90,12 @@ try{
     });
   }
 }catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1};
 var applying=false, sel=null, titleOrig=null;
 function trText(node){
   var cur=node.nodeValue;
   if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
+  var next=translate(node._lenaosOrig,!!(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('pre')));
   node._lenaosApplied=next;
   if(next!==cur)node.nodeValue=next;
 }
@@ -320,7 +322,7 @@ else init();
 <label>Surface <input type="color" id="thsurf" value="#1c242e"></label>
 <label>Text <input type="color" id="thtext" value="#d7e0e8"></label>
 <label>Accent <input type="color" id="thaccent" value="#2e7d5b"></label>
-<label>Radius px <input id="thradius" type="number" value="10"></label>
+<label>Radius px <input id="thradius" type="number" value="10" min="0" max="60"></label>
 <button class="act" id="thgo">Preview + export CSS</button>
 <div id="thprev" style="padding:16px;border-radius:10px;margin:8px 0"></div>
 <textarea id="thout"></textarea>
@@ -359,6 +361,8 @@ else init();
 /* ---------- pure logic ---------- */
 function tileLayout(kind,count,W,H,gap,masterPct){
  var out=[],i;
+ gap=Math.max(0,Math.min(40,isFinite(gap)?gap:8,Math.max(0,W/4),Math.max(0,H/4)));
+ masterPct=Math.max(20,Math.min(85,isFinite(masterPct)?masterPct:55));
  if(count<=0)return out;
  if(kind==='monocle'){for(i=0;i<count;i++)
   out.push({x:gap,y:gap,w:W-2*gap,h:H-2*gap});return out;}
@@ -414,9 +418,8 @@ function openboxMenu(apps){
   '<openbox_menu xmlns="http://openbox.org/3.4/menu">',
   ' <menu id="root-menu" label="Applications">'];
  apps.forEach(function(a){
-  out.push('  <item label="'+a.name.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+
-   '"><action name="Execute"><command>'+
-   a.cmd.replace(/&/g,'&amp;').replace(/</g,'&lt;')+
+  out.push('  <item label="'+esc(a.name)+
+   '"><action name="Execute"><command>'+esc(a.cmd)+
    '</command></action></item>');});
  out.push(' </menu>','</openbox_menu>');
  return out.join('\n');}
@@ -427,6 +430,11 @@ var BRAILLE={a:'⠁',b:'⠃',c:'⠉',d:'⠙',e:'⠑',f:'⠋',g:'⠛',h:'⠓',
  ':':'⠒',';':'⠆','(':'⠐⠣',')':'⠐⠜','/':'⠸⠌'};
 function toBraille(text){
  var out='',numMode=false;
+ text=String(text).replace(/ß/g,'ss').replace(/Æ/g,'AE').replace(/æ/g,'ae')
+  .replace(/Œ/g,'OE').replace(/œ/g,'oe').replace(/Ø/g,'O').replace(/ø/g,'o')
+  .replace(/Ð/g,'D').replace(/ð/g,'d').replace(/Þ/g,'TH').replace(/þ/g,'th')
+  .replace(/Ł/g,'L').replace(/ł/g,'l').replace(/Đ/g,'D').replace(/đ/g,'d')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  for(var i=0;i<text.length;i++){var ch=text[i];
   if(ch>='0'&&ch<='9'){
    if(!numMode){out+='⠼';numMode=true;}
@@ -434,7 +442,7 @@ function toBraille(text){
   if(ch===' '){numMode=false;out+='⠀';continue;}
   if(ch>='A'&&ch<='Z'){out+='⠠';ch=ch.toLowerCase();}
   numMode=false;
-  out+=BRAILLE[ch]||ch;}
+  out+=BRAILLE[ch]||(ch==='\n'?'\n':'⠿');}
  return out;}
 function kelvinToRgb(k){
  var t=k/100,r,g,b;
@@ -445,6 +453,7 @@ function kelvinToRgb(k){
  function cl(v){return Math.max(0,Math.min(255,Math.round(v)));}
  return {r:cl(r),g:cl(g),b:cl(b)};}
 function themeCss(t){
+ t=Object.assign({},t,{radius:Math.max(0,Math.min(60,isFinite(+t.radius)?+t.radius:10))});
  return ':root {\n  --bg: '+t.bg+';\n  --surface: '+t.surface+
   ';\n  --text: '+t.text+';\n  --accent: '+t.accent+
   ';\n  --radius: '+t.radius+'px;\n}\nbody { background: var(--bg); '+
@@ -474,6 +483,12 @@ function store(k,v){try{if(v===undefined)return JSON.parse(
  localStorage.getItem('desktop-'+k)||'null');
  localStorage.setItem('desktop-'+k,JSON.stringify(v));}catch(e){return null;}}
 
+function clampInput(id,min,max,fallback){
+ var el=$(id),v=parseFloat(el.value);
+ if(!isFinite(v))v=fallback;
+ v=Math.max(min,Math.min(max,v));
+ if(String(v)!==el.value.trim())el.value=v;
+ return v;}
 /* window playground */
 var wins=[],winSeq=0,workspace=1,zTop=10;
 var WIN_KINDS=[['Terminal','$ uname -a\nLenaOS playground 1.0'],
@@ -502,6 +517,10 @@ function renderWins(){
  desk.querySelectorAll('.win').forEach(function(el){el.remove();});
  wins.filter(function(w){return w.ws===workspace&&!w.min;})
  .forEach(function(w){
+  w.w=Math.min(w.w,Math.max(140,desk.clientWidth-4));
+  w.h=Math.min(w.h,Math.max(90,desk.clientHeight-4));
+  w.x=Math.max(0,Math.min(Math.max(0,desk.clientWidth-w.w),w.x));
+  w.y=Math.max(0,Math.min(Math.max(0,desk.clientHeight-w.h),w.y));
   var el=document.createElement('div');
   el.className='win'+(w.focus?' focus':'');
   el.style.left=w.x+'px';el.style.top=w.y+'px';
@@ -528,11 +547,15 @@ function renderWins(){
   bar.onpointerdown=function(e){
    if(e.target.tagName==='BUTTON')return;
    var sx=e.clientX-w.x,sy=e.clientY-w.y;
-   function mv(ev){w.x=Math.max(0,Math.min(desk.clientWidth-60,ev.clientX-sx));
-    w.y=Math.max(0,Math.min(desk.clientHeight-30,ev.clientY-sy));
+   function mv(ev){
+    w.x=Math.max(0,Math.min(Math.max(0,desk.clientWidth-w.w),ev.clientX-sx));
+    w.y=Math.max(0,Math.min(Math.max(0,desk.clientHeight-w.h),ev.clientY-sy));
     el.style.left=w.x+'px';el.style.top=w.y+'px';}
    function up(){document.removeEventListener('pointermove',mv);
-    document.removeEventListener('pointerup',up);renderWins();}
+    document.removeEventListener('pointerup',up);
+    if($('winlayout').value==='float'&&!w.max)
+     w.float={x:w.x,y:w.y,w:w.w,h:w.h};
+    renderWins();}
    document.addEventListener('pointermove',mv);
    document.addEventListener('pointerup',up);};
   desk.appendChild(el);});
@@ -542,28 +565,36 @@ function renderWins(){
   ' visible on workspace '+workspace+', layout='+$('winlayout').value+'.';}
 function addWin(){
  var kind=WIN_KINDS[winSeq%WIN_KINDS.length];winSeq++;
+ var fx=30+((winSeq*37)%300),fy=24+((winSeq*29)%200);
  var w={title:kind[0]+' '+winSeq,body:kind[1],ws:workspace,min:false,
-  focus:false,z:++zTop,x:30+((winSeq*37)%300),y:24+((winSeq*29)%200),
-  w:280,h:170};
+  focus:false,z:++zTop,x:fx,y:fy,w:280,h:170,
+  float:{x:fx,y:fy,w:280,h:170}};
  wins.push(w);focusWin(w);
  if($('winlayout').value!=='float')applyLayout();else renderWins();}
 function applyLayout(){
- var desk=$('desk');
+ var desk=$('desk'),kind=$('winlayout').value;
+ var gap=clampInput('wingap',0,40,8),master=clampInput('winmaster',20,85,55);
  var vis=wins.filter(function(w){return w.ws===workspace&&!w.min;});
- var rects=tileLayout($('winlayout').value,vis.length,
-  desk.clientWidth,desk.clientHeight,
-  Math.max(0,parseInt($('wingap').value)||0),
-  parseInt($('winmaster').value)||55);
+ if(kind==='float'){
+  vis.forEach(function(w,i){
+   var f=w.float||{x:30+i*37,y:24+i*29,w:280,h:170};
+   w.w=Math.min(f.w,Math.max(140,desk.clientWidth-8));
+   w.h=Math.min(f.h,Math.max(90,desk.clientHeight-8));
+   w.x=Math.max(0,Math.min(Math.max(0,desk.clientWidth-w.w),f.x));
+   w.y=Math.max(0,Math.min(Math.max(0,desk.clientHeight-w.h),f.y));
+   w.max=false;});
+  renderWins();return;}
+ var rects=tileLayout(kind,vis.length,
+  desk.clientWidth,desk.clientHeight,gap,master);
  vis.forEach(function(w,i){if(rects[i]){w.x=rects[i].x;w.y=rects[i].y;
-  w.w=rects[i].w;w.h=rects[i].h;}});
+  w.w=rects[i].w;w.h=rects[i].h;w.max=false;}});
  renderWins();}
 $('winadd').onclick=addWin;
-$('winapply').onclick=function(){
- if($('winlayout').value==='float')renderWins();else applyLayout();};
+$('winapply').onclick=function(){applyLayout();};
 $('winlayout').onchange=$('winapply').onclick;
 addWin();addWin();addWin();
 $('wmcfggo').onclick=function(){
- var gap=$('wingap').value,wm=$('wmcfg').value;
+ var gap=clampInput('wingap',0,40,8),wm=$('wmcfg').value;
  $('wmcfgout').value=wm==='openbox'?
   '<!-- ~/.config/openbox/rc.xml (fragment) -->\n<theme><name>Clearlooks</name></theme>\n'+
   '<desktops><number>4</number></desktops>\n'+
@@ -672,8 +703,8 @@ $('contrastswap').onclick=function(){var t=$('fgcol').value;
 doContrast();
 $('readgo').onclick=function(){
  var out=$('readout');
- out.style.fontSize=($('readsize').value||34)+'px';
- out.style.lineHeight=$('readspace').value||1.6;
+ out.style.fontSize=clampInput('readsize',14,120,34)+'px';
+ out.style.lineHeight=clampInput('readspace',1,3,1.6);
  out.textContent=$('readtext').value;};
 $('readgo').onclick();
 $('readspeak').onclick=function(){
@@ -681,7 +712,7 @@ $('readspeak').onclick=function(){
   $('readout').textContent='Speech synthesis is not available in this browser.';return;}
  speechSynthesis.cancel();
  var u=new SpeechSynthesisUtterance($('readtext').value);
- u.rate=parseFloat($('readrate').value)||1;
+ u.rate=clampInput('readrate',0.5,2,1);
  speechSynthesis.speak(u);};
 $('readstop').onclick=function(){
  if('speechSynthesis' in window)speechSynthesis.cancel();};
@@ -695,7 +726,7 @@ function magDraw(mx,my){
  var w=magImg.naturalWidth*s,h=magImg.naturalHeight*s;
  ctx.drawImage(magImg,0,0,w,h);
  if(mx===undefined)return;
- var zoom=parseFloat($('magzoom').value)||3,lens=110;
+ var zoom=clampInput('magzoom',1.5,10,3),lens=110;
  ctx.save();ctx.beginPath();ctx.arc(mx,my,lens,0,Math.PI*2);ctx.clip();
  ctx.imageSmoothingEnabled=false;
  ctx.drawImage(magImg,(mx-lens/zoom)/s,(my-lens/zoom)/s,
@@ -712,7 +743,10 @@ $('magcv').onpointermove=function(e){
  magDraw((e.clientX-r.left)*(this.width/r.width),
   (e.clientY-r.top)*(this.height/r.height));};
 $('braillego').onclick=function(){
- $('brailleout').textContent=toBraille($('braillein').value);};
+ var raw=$('braillein').value,out=toBraille(raw);
+ var accented=/[^\x00-\x7F]/.test(raw);
+ $('brailleout').textContent=out+(accented?
+  '\n(Accented letters are transliterated to their base letter, e.g. é → e; unsupported characters show as ⠿.)':'');};
 $('braillego').onclick();
 $('keybox').addEventListener('keydown',function(e){
  $('keyout').textContent='key="'+e.key+'"  code="'+e.code+
@@ -739,11 +773,12 @@ $('keybox').addEventListener('keydown',function(e){
   div2.appendChild(b);});
  osk.appendChild(div2);})();
 var breakTimer=null,breakPhase='work',breakLeft=0;
+function breakMinutes(id,fallback){return clampInput(id,1,480,fallback);}
 function breakTick(){
  breakLeft--;
  if(breakLeft<=0){
   breakPhase=breakPhase==='work'?'break':'work';
-  breakLeft=(breakPhase==='work'?$('breakwork').value:$('breakrest').value)*60;
+  breakLeft=(breakPhase==='work'?breakMinutes('breakwork',25):breakMinutes('breakrest',5))*60;
   if('Notification' in window&&Notification.permission==='granted')
    new Notification(breakPhase==='break'?'Time for a break':'Back to work');
  }
@@ -751,8 +786,13 @@ function breakTick(){
   ' — '+Math.floor(breakLeft/60)+':'+String(breakLeft%60).padStart(2,'0')+
   ' left. (This page cannot lock your screen; it can only nag.)';}
 $('breakgo').onclick=function(){
+ var work=parseFloat($('breakwork').value),rest=parseFloat($('breakrest').value);
+ if(!isFinite(work)||work<1||!isFinite(rest)||rest<1){
+  clearInterval(breakTimer);
+  $('breakout').textContent='Work and break minutes must both be at least 1.';
+  return;}
  clearInterval(breakTimer);breakPhase='work';
- breakLeft=($('breakwork').value||25)*60;
+ breakLeft=breakMinutes('breakwork',25)*60+1;
  breakTimer=setInterval(breakTick,1000);breakTick();};
 $('breakstop').onclick=function(){clearInterval(breakTimer);
  $('breakout').textContent='Stopped.';};
@@ -809,11 +849,11 @@ $('shotcv').onpointerdown=function(e){
  shotPushUndo();
  if(tool==='text'){
   ctx.fillStyle=$('shotcol').value;
-  ctx.font='bold '+Math.max(14,$('shotw').value*6)+'px sans-serif';
+  ctx.font='bold '+Math.max(14,clampInput('shotw',1,30,4)*6)+'px sans-serif';
   ctx.fillText($('shottext').value||'label',p.x,p.y);return;}
  shotStart=p;shotBase=this.toDataURL();
  if(tool==='pen'){ctx.strokeStyle=$('shotcol').value;
-  ctx.lineWidth=$('shotw').value;ctx.lineCap='round';
+  ctx.lineWidth=clampInput('shotw',1,30,4);ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(p.x,p.y);}};
 $('shotcv').onpointermove=function(e){
  if(!shotStart)return;
@@ -821,7 +861,7 @@ $('shotcv').onpointermove=function(e){
  if(tool==='pen'){ctx.lineTo(p.x,p.y);ctx.stroke();return;}
  var img=new Image(),cv=this;
  img.onload=function(){ctx.drawImage(img,0,0);
-  ctx.strokeStyle=$('shotcol').value;ctx.lineWidth=$('shotw').value;
+  ctx.strokeStyle=$('shotcol').value;ctx.lineWidth=clampInput('shotw',1,30,4);
   if(tool==='rect')ctx.strokeRect(shotStart.x,shotStart.y,
    p.x-shotStart.x,p.y-shotStart.y);
   else if(tool==='arrow'){ctx.beginPath();
@@ -897,7 +937,7 @@ $('clipsearch').oninput=renderClips;renderClips();
 $('thgo').onclick=function(){
  var t={bg:$('thbg').value,surface:$('thsurf').value,
   text:$('thtext').value,accent:$('thaccent').value,
-  radius:$('thradius').value};
+  radius:clampInput('thradius',0,60,10)};
  var prev=$('thprev');
  prev.style.background=t.bg;prev.style.color=t.text;
  prev.style.borderRadius=t.radius+'px';
@@ -910,7 +950,7 @@ $('thgo').onclick=function(){
   ratio.toFixed(2)+':1 '+(ratio>=4.5?'(AA pass)':'(below AA 4.5 — lighten text or darken bg)')+' */';};
 $('thgo').onclick();
 $('tempgo').onclick=function(){
- var k=parseInt($('tempk').value)||3400,rgb=kelvinToRgb(k);
+ var k=Math.round(clampInput('tempk',1000,12000,3400)),rgb=kelvinToRgb(k);
  $('tempout').style.background='rgb('+rgb.r+','+rgb.g+','+rgb.b+')';
  $('tempcmd').textContent=k+'K ≈ rgb('+rgb.r+','+rgb.g+','+rgb.b+')\n'+
   'On Debian:  redshift -O '+k+'    (one-shot)  or  redshift -l 52.4:-4.1  (Aberystwyth, follows the sun)';};

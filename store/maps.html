@@ -12,6 +12,7 @@ input,select,textarea{background:#0d1116;color:#d7e0e8;border:1px solid #33404e;
 textarea{width:96%;min-height:90px}pre{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all;max-height:420px}
 table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
+*{box-sizing:border-box}input,select,textarea{max-width:100%}input[type=file]{max-width:100%}table{max-width:100%;width:100%}td,th{overflow-wrap:anywhere}img,canvas{max-width:100%;height:auto}@media(max-width:600px){body{padding:8px}section{padding:10px}td,th{padding:4px 6px}label{overflow-wrap:anywhere}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -66,7 +67,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=core.split(/\s+/).length<=3?phraseFallback(orig):orig; /* no word-by-word garbling of untranslated sentences */
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -452,18 +453,26 @@ function osRef(east,north){
  return l1+l2+' '+String(Math.floor(e/100)).padStart(3,'0')+' '+
   String(Math.floor(n/100)).padStart(3,'0');}
 function osRefToEN(ref){
- var m=/^([A-Za-z]{2})\s*(\d*)\s*(\d*)$/.exec(String(ref).trim());
+ var m=/^([A-Za-z]{2})\s*(\d*)$/.exec(String(ref).replace(/\s+/g,''));
  if(!m)return null;
- var letters='ABCDEFGHJKLMNOPQRSTUVWXYZ';
+ var letters='ABCDEFGHJKLMNOPQRSTUVWXYZ'; /* no I, per OS convention */
  var l1=letters.indexOf(m[1][0].toUpperCase()),
      l2=letters.indexOf(m[1][1].toUpperCase());
  if(l1<0||l2<0)return null;
+ var digits=m[2];
+ if(digits.length%2!==0||digits.length>10)return null;
+ var half=digits.length/2;
  var e100=((l1-2)%5)*5+(l2%5);
  var n100=19-Math.floor(l1/5)*5-Math.floor(l2/5);
- var digits=m[2].length;
- var e=e100*100000+(digits?parseInt(m[2],10)*Math.pow(10,5-digits):0);
- var n=n100*100000+(m[3]?parseInt(m[3],10)*Math.pow(10,5-m[3].length):0);
+ if(e100<0||e100>6||n100<0||n100>12)return null;
+ var e=e100*100000+(half?parseInt(digits.slice(0,half),10)*Math.pow(10,5-half):0);
+ var n=n100*100000+(half?parseInt(digits.slice(half),10)*Math.pow(10,5-half):0);
+ /* round-trip: the 100km square must really carry these letters
+    (rejects e.g. ZZ, which arithmetically lands outside the grid) */
+ var back=osRef(e,n);
+ if(!back||back.slice(0,2)!==m[1].toUpperCase())return null;
  return {easting:e,northing:n};}
+
 function osToLatLon(east,north){
  var a=6377563.396,b=6356256.909,F0=0.9996012717;
  var lat0=49*RAD,lon0=-2*RAD,N0=-100000,E0=400000;
@@ -492,22 +501,36 @@ function osToLatLon(east,north){
 function dms(decimal){var sign=decimal<0?'-':'',a=Math.abs(decimal);
  var d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;
  return sign+d+'° '+m+"' "+s.toFixed(1)+'"';}
-function maidenhead(lat,lon){var lo=lon+180,la=lat+90;
+function maidenhead(lat,lon){var lo=Math.min(359.999999,Math.max(0,lon+180)),la=Math.min(179.999999,Math.max(0,lat+90));
  return String.fromCharCode(65+Math.floor(lo/20))+String.fromCharCode(65+Math.floor(la/10))+
   Math.floor((lo%20)/2)+Math.floor(la%10)+
   String.fromCharCode(65+Math.floor((lo%2)*12))+String.fromCharCode(65+Math.floor((la%1)*24));}
 /* ---- weather ---- */
+function splitCSVLine(line,sep){
+ var cells=[],cur='',inQ=false;
+ for(var i=0;i<line.length;i++){var c=line[i];
+  if(inQ){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++;}else inQ=false;}
+   else cur+=c;}
+  else if(c==='"'&&cur==='')inQ=true;
+  else if(c===sep){cells.push(cur);cur='';}
+  else cur+=c;}
+ cells.push(cur);return cells;}
 function parseCSV(text){
  var lines=text.trim().split(/\r?\n/).filter(function(l){return l.trim();});
  if(lines.length<2)return {headers:[],rows:[]};
  var sep=lines[0].indexOf('\t')>=0?'\t':lines[0].indexOf(';')>=0?';':',';
- var headers=lines[0].split(sep).map(function(h){return h.trim();});
+ var headers=splitCSVLine(lines[0],sep).map(function(h){return h.trim();});
  var rows=lines.slice(1).map(function(line){
-  var cells=line.split(sep),row={};
+  var cells=splitCSVLine(line,sep),row={};
   headers.forEach(function(h,i){var v=cells[i]!==undefined?cells[i].trim():'';
-   var num=parseFloat(v);row[h]=isFinite(num)&&v!==''?num:v;});
+   /* first column is the time/label: keep it verbatim as a string, so an
+      ISO timestamp is never truncated to its year and plotted as data.
+      Other columns are numeric only if the whole cell is a number. */
+   if(i===0)row[h]=v;
+   else row[h]=/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)?parseFloat(v):v;});
   return row;});
  return {headers:headers,rows:rows};}
+
 function beaufort(mph){
  var scale=[[1,'Calm'],[3,'Light air'],[7,'Light breeze'],[12,'Gentle breeze'],
   [18,'Moderate breeze'],[24,'Fresh breeze'],[31,'Strong breeze'],[38,'Near gale'],
@@ -698,7 +721,12 @@ $('mapcv').addEventListener('wheel',function(e){e.preventDefault();
 $('expgeo').onclick=function(){download('track.geojson',toGeoJSON(geoData),'application/geo+json');};
 $('expgpx').onclick=function(){download('track.gpx',toGPX(geoData),'application/gpx+xml');};
 /* coords */
-$('cgo').onclick=function(){var lat=parseFloat($('clat').value),lon=parseFloat($('clon').value);
+function validLatLon(lat,lon){
+ return isFinite(lat)&&isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;}
+function strictNum(v){v=String(v).trim();
+ return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)?parseFloat(v):NaN;}
+$('cgo').onclick=function(){var lat=strictNum($('clat').value),lon=strictNum($('clon').value);
+ if(!validLatLon(lat,lon)){$('cout').textContent='Invalid coordinates: latitude must be a number between -90 and 90, longitude between -180 and 180.';return;}
  var os=latLonToOS(lat,lon);
  $('cout').textContent='decimal '+lat+', '+lon+
   '\nDMS '+dms(lat)+', '+dms(lon)+
@@ -706,16 +734,21 @@ $('cgo').onclick=function(){var lat=parseFloat($('clat').value),lon=parseFloat($
   '\nOS easting/northing '+Math.round(os.easting)+', '+Math.round(os.northing)+
   (os.ref?'\nOS grid ref ≈ '+os.ref+' (approx datum shift)':'\noutside OS grid area');};
 $('cgridgo').onclick=function(){var en=osRefToEN($('cgrid').value);
- if(!en){$('cgridout').textContent='Bad grid reference (e.g. SN 584 816).';return;}
+ if(!en){$('cgridout').textContent='Bad grid reference: not a valid OS 100 km square / reference (e.g. SN 584 816). Letters exclude I.';return;}
  var ll=osToLatLon(en.easting,en.northing);
  $('cgridout').textContent=$('cgrid').value.toUpperCase()+' = E '+en.easting+', N '+en.northing+
   '\n≈ lat '+ll.lat.toFixed(5)+', lon '+ll.lon.toFixed(5)+' (approx datum shift)';};
-$('cdist').onclick=function(){var lat=parseFloat($('clat').value),lon=parseFloat($('clon').value),
-  lat2=parseFloat($('clat2').value),lon2=parseFloat($('clon2').value);
+$('cdist').onclick=function(){var lat=strictNum($('clat').value),lon=strictNum($('clon').value),
+  lat2=strictNum($('clat2').value),lon2=strictNum($('clon2').value);
+ if(!validLatLon(lat,lon)||!validLatLon(lat2,lon2)){$('cdistout').textContent='Invalid coordinates: latitude -90 to 90, longitude -180 to 180.';return;}
  $('cdistout').textContent='distance '+haversineKm(lat,lon,lat2,lon2).toFixed(3)+
   ' km, initial bearing '+bearingDeg(lat,lon,lat2,lon2).toFixed(1)+'°';};
-$('cdest').onclick=function(){var d=destination(parseFloat($('clat').value),
-  parseFloat($('clon').value),parseFloat($('cbear').value),parseFloat($('cdistkm').value));
+$('cdest').onclick=function(){
+ var lat=strictNum($('clat').value),lon=strictNum($('clon').value),
+  bear=strictNum($('cbear').value),distKm=strictNum($('cdistkm').value);
+ if(!validLatLon(lat,lon)||!isFinite(bear)||!isFinite(distKm)||distKm<0){
+  $('cdistout').textContent='Invalid input: latitude -90 to 90, longitude -180 to 180, bearing and a non-negative distance in km.';return;}
+ var d=destination(lat,lon,bear,distKm);
  $('cdistout').textContent='destination lat '+d.lat.toFixed(5)+', lon '+d.lon.toFixed(5);};
 /* clock */
 var ZONES=['Europe/London','Europe/Paris','Europe/Berlin','America/New_York',
@@ -749,16 +782,18 @@ $('tzgo').onclick=function(){
   '\n= '+guess.toLocaleString('en-GB',{timeZone:$('tzto').value,hour12:false})+
   ' '+$('tzto').value+
   '\n= '+guess.toISOString()+' (UTC)';};
-$('unixgo').onclick=function(){var s=parseFloat($('unix').value);
+$('unixgo').onclick=function(){var s=strictNum($('unix').value);
  var d=new Date(s*1000);
+ if(!isFinite(s)||isNaN(d.getTime())){
+  $('unixout').textContent='Invalid Unix seconds: enter a number (seconds since 1970-01-01 UTC), e.g. 1700000000.';return;}
  $('unixout').textContent=d.toISOString()+'\nlocal '+d.toLocaleString('en-GB',{hour12:false})+
   '\nJulian date '+(d.getTime()/86400000+2440587.5).toFixed(5);};
 $('unixnow').onclick=function(){$('unix').value=Math.floor(Date.now()/1000);$('unixgo').onclick();};
 /* weather */
 var weather={headers:[],rows:[]};
 function showWeather(name){
- var numeric=weather.headers.filter(function(h){
-  return weather.rows.some(function(r){return typeof r[h]==='number';});});
+ var numeric=weather.headers.filter(function(h,i){
+  return i>0&&weather.rows.some(function(r){return typeof r[h]==='number';});});
  var sel=$('wseries');sel.innerHTML='';
  numeric.forEach(function(h){var o=document.createElement('option');
   o.value=h;o.textContent=h;sel.appendChild(o);});

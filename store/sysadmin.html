@@ -12,6 +12,12 @@ input,select,textarea{background:#0d1116;color:#d7e0e8;border:1px solid #33404e;
 textarea{width:96%;min-height:90px}pre{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-word;max-height:440px}
 table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 canvas{background:#0d1116;border:1px solid #33404e;max-width:100%}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
+
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,iframe{max-width:100%}input,select,textarea,pre{max-width:100%}
+label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
+table{width:100%;max-width:100%;table-layout:fixed}
+@media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -757,17 +763,37 @@ $('chmodgo').onclick=function(){
  chmodState=parseInt(oct,8);
  $('chmodoct').value=oct;syncChmod();};
 syncChmod();
+function validAccountName(s){return /^[a-z_][a-z0-9_-]{0,31}$/.test(s);}
+function shellQuote(s){s=String(s);
+ return /^[A-Za-z0-9_@%+=:,\.\/-]+$/.test(s)?s:"'"+s.replace(/'/g,"'\\''")+"'";}
 $('uago').onclick=function(){
- var name=$('uaname').value.trim()||'user';
+ var name=$('uaname').value.trim(),errors=[];
+ if(!validAccountName(name))
+  errors.push('Username must start with a lowercase letter or _ and contain only lowercase letters, digits, _ and - (max 32 chars); got "'+name+'"');
+ if(name==='root')errors.push('Refusing to generate commands for root');
+ var shell=$('uashell').value;
+ if(['/bin/bash','/bin/sh','/usr/sbin/nologin','/bin/zsh'].indexOf(shell)<0)
+  errors.push('Shell must be one of the listed shells');
+ var uid=$('uauid').value.trim();
+ if(uid&&(!/^\d+$/.test(uid)||+uid<1||+uid>60000))
+  errors.push('UID must be a whole number from 1 to 60000');
+ var home=$('uahome').value.trim();
+ if(home&&(!/^\/[A-Za-z0-9._\/-]*$/.test(home)||home.indexOf('..')>=0))
+  errors.push('Home must be an absolute path using only letters, digits and . _ / - with no ..');
+ var groups=$('uagroups').value.split(',').map(function(g){return g.trim();})
+  .filter(Boolean);
+ groups.forEach(function(g){if(!validAccountName(g))
+  errors.push('Bad group name "'+g+'" (same rules as usernames)');});
+ if(errors.length){$('uaout').textContent='Cannot generate:\n'+
+  errors.map(function(e){return '• '+e;}).join('\n');return;}
  var lines=[];
  if($('uasystem').checked)
-  lines.push('sudo useradd --system --no-create-home --shell '+
-   $('uashell').value+' '+name);
+  lines.push('sudo useradd --system --no-create-home --shell '+shell+' '+name);
  else{
-  var cmd='sudo useradd -m -s '+$('uashell').value;
-  if($('uauid').value)cmd+=' -u '+$('uauid').value;
-  if($('uahome').value)cmd+=' -d '+$('uahome').value;
-  if($('uagroups').value)cmd+=' -G '+$('uagroups').value;
+  var cmd='sudo useradd -m -s '+shell;
+  if(uid)cmd+=' -u '+uid;
+  if(home)cmd+=' -d '+shellQuote(home);
+  if(groups.length)cmd+=' -G '+groups.join(',');
   cmd+=' '+name;
   lines.push(cmd,'sudo passwd '+name+'   # set password interactively',
    'id '+name+'   # verify');}
@@ -800,11 +826,18 @@ $('passwdgo').onclick=function(){
   return '  • '+i;}).join('\n'):'No issues spotted.');
  $('passwdout').textContent=lines.join('\n');};
 $('aclgo').onclick=function(){
+ var who=$('aclwho').value.trim(),path=$('aclpath').value.trim(),errors=[];
+ if(!/^[ug]:[a-z_][a-z0-9_-]{0,31}$/.test(who)&&!/^[a-z_][a-z0-9_-]{0,31}$/.test(who))
+  errors.push('User/group must be a name or u:name / g:name using only lowercase letters, digits, _ and -');
+ if(!path)errors.push('Path is required');
+ if(errors.length){$('aclout').textContent='Cannot generate:\n'+
+  errors.map(function(e){return '• '+e;}).join('\n');return;}
+ var qpath=shellQuote(path);
  $('aclout').textContent=
   'sudo setfacl '+($('acldefault').checked?'-d ':'')+'-m '+
-  $('aclwho').value+':'+$('aclperm').value+' '+$('aclpath').value+'\n'+
-  'getfacl '+$('aclpath').value+'   # inspect\n'+
-  'sudo setfacl -x '+$('aclwho').value+' '+$('aclpath').value+'   # remove';};
+  who+':'+$('aclperm').value+' '+qpath+'\n'+
+  'getfacl '+qpath+'   # inspect\n'+
+  'sudo setfacl -x '+who+' '+qpath+'   # remove';};
 
 /* services */
 function genUnit(){

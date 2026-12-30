@@ -346,7 +346,7 @@ else init();
 <h3>Disassembly-lite (6502 / Z80 / AVR subset)</h3>
 <label>CPU <select id="dcpu"><option value="6502">6502</option><option value="z80">Z80</option><option value="avr">AVR</option></select></label>
 <label>Hex bytes <input id="dbytes" size="44" value="A9 01 8D 00 02 4C 00 06"></label>
-<button class="act" id="dgo">Disassemble</button><pre id="dout"></pre>
+<button class="act" id="disgo">Disassemble</button><pre id="disout"></pre>
 <h3>CRC / checksum</h3>
 <label>Text <input id="crctext" size="30" value="123456789"></label>
 <button class="plain" id="crcgo">CRC16/32, sums</button><pre id="crcout"></pre>
@@ -772,7 +772,7 @@ $('nbgo').onclick=function(){var s=$('nbval').value.trim(),v;
  $('nbout').textContent='dec '+v+'\nhex 0x'+v.toString(16).toUpperCase()+
   '\noct 0o'+v.toString(8)+'\nbin '+v.toString(2).padStart(16,'0')+
   '\n~x = 0x'+((~v)>>>0).toString(16).toUpperCase()+'  popcount '+
-  v.toString(2).split('1').length-1;};
+  (v.toString(2).split('1').length-1);};
 /* PCB */
 var DEMO_GERBER='%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.5*%\n%ADD11R,1.6X0.8*%\n'+
  'D10*\nX10000000Y10000000D02*\nX90000000Y10000000D01*\nX90000000Y60000000D01*\n'+
@@ -938,9 +938,9 @@ $('hexparse').onclick=function(){var r=parseIntelHex($('hexin').value);
   (hexData.length>64?' …':'');};
 $('hexdlbin').onclick=function(){if(hexData)download('firmware.bin',hexData);};
 $('hexdlhex').onclick=function(){if(hexData)download('firmware.hex',toIntelHex(hexData,hexBase),'text/plain');};
-$('dgo').onclick=function(){var bytes=$('dbytes').value.trim().split(/[\s,]+/)
+$('disgo').onclick=function(){var bytes=$('dbytes').value.trim().split(/[\s,]+/)
   .map(function(s){return parseInt(s,16);}).filter(function(v){return isFinite(v);});
- $('dout').textContent=disassemble($('dcpu').value,new Uint8Array(bytes)).join('\n')+
+ $('disout').textContent=disassemble($('dcpu').value,new Uint8Array(bytes)).join('\n')+
   '\n(subset disassembler — unknown opcodes shown as DB/DW)';};
 $('crcgo').onclick=function(){var bytes=new TextEncoder().encode($('crctext').value);
  var sum=Array.from(bytes).reduce(function(a,b){return a+b;},0);

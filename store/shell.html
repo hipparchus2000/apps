@@ -15,6 +15,7 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 #term{background:#05080a;border:1px solid #2a3644;border-radius:10px;padding:12px;height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 #term .prompt{color:#7ee2a8}#term .err{color:#ff9a9a}
 #termin{width:96%;background:#05080a}
+input,select,textarea{max-width:100%;box-sizing:border-box}.gridbtn{max-width:100%}.gridbtn button{min-width:0}table{display:block;overflow-x:auto;max-width:100%}canvas,img{max-width:100%}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -387,7 +388,9 @@ function Shell(){
  this.history=[];}
 Shell.prototype.expandGlobs=function(args){
  var out=[],self=this;
- args.forEach(function(a){
+ args.forEach(function(a,ai){
+  if(ai>0&&['-name','-iname','-path','-ipath'].indexOf(args[ai-1])>=0){
+   out.push(a);return;}
   if(a.indexOf('*')<0&&a.indexOf('?')<0){out.push(a);return;}
   var slash=a.lastIndexOf('/');
   var dir=slash>=0?a.slice(0,slash)||'/':'.';
@@ -486,8 +489,15 @@ Shell.prototype.runCommand=function(args,stdin){
  case 'true':return ok('');
  case 'false':return fail('');
  case 'clear':return ok('\x1b[clear]\n');
- case 'history':return ok(this.history.map(function(h,i){
-   return '  '+(i+1)+'  '+h;}).join('\n')+'\n');
+ case 'history':{
+  if(rest[0]==='-c'){this.history=[];return ok('');}
+  var hFrom=0;
+  if(rest[0]!==undefined){var hn=parseInt(rest[0],10);
+   if(!isFinite(hn)||hn<0)return fail('history: bad count: '+rest[0]+'\n');
+   hFrom=Math.max(0,this.history.length-hn);}
+  var hLines=this.history.slice(hFrom).map(function(h,i){
+   return '  '+(hFrom+i+1)+'  '+h;});
+  return ok(hLines.length?hLines.join('\n')+'\n':'');}
  case 'env':return ok(Object.keys(this.env).filter(function(k){
    return k!=='?';}).map(function(k){return k+'='+self.env[k];})
    .join('\n')+'\n');
@@ -580,8 +590,7 @@ Shell.prototype.runCommand=function(args,stdin){
     if(!node)return;
     if(node.type==='file'){sources.push({name:abs,text:node.content});return;}
     Object.keys(node.children).sort().forEach(function(k){
-     walk((abs==='/'?'':abs)+'/'+k,node.children[k]);});})
-    (startAbs,fsNode(this.root,startAbs));
+     walk((abs==='/'?'':abs)+'/'+k,node.children[k]);});})(startAbs,fsNode(this.root,startAbs));
   }else if(gf.files.length>1){
    for(var gi=1;gi<gf.files.length;gi++){
     var gr=this.readFile(gf.files[gi]);
@@ -605,7 +614,7 @@ Shell.prototype.runCommand=function(args,stdin){
   var wl=linesOf(wi.text).length,
       ww=wi.text.trim()?wi.text.trim().split(/\s+/).length:0,
       wc2=wi.text.length;
-  var parts=[];
+  parts=[];
   if(wf.f.l)parts.push(wl);
   if(wf.f.w)parts.push(ww);
   if(wf.f.c)parts.push(wc2);
@@ -629,7 +638,7 @@ Shell.prototype.runCommand=function(args,stdin){
    return (uf.f.c?String(u.n).padStart(4)+' ':'')+u.line;})
    .join('\n')+(ul.length?'\n':''));}
  case 'head':case 'tail':{
-  var n=10,files=[];
+  n=10;var files=[];
   for(var hi=0;hi<rest.length;hi++){
    if(rest[hi]==='-n')n=parseInt(rest[++hi])||10;
    else if(/^-\d+$/.test(rest[hi]))n=parseInt(rest[hi].slice(1));
@@ -691,6 +700,8 @@ Shell.prototype.runCommand=function(args,stdin){
    if(rest[fi]==='-name')namePat=rest[++fi];
    if(rest[fi]==='-type')typeF=rest[++fi];}
   var fabs=resolvePath(this.cwd,start,this.home);
+  if(!fsNode(this.root,fabs))
+   return fail('find: '+start+': No such file or directory\n');
   var fout=[];
   (function walk(abs,node){
    if(!node)return;
@@ -699,9 +710,8 @@ Shell.prototype.runCommand=function(args,stdin){
       (!typeF||(typeF==='d')===(node.type==='dir')))
     fout.push(abs);
    if(node.type==='dir')Object.keys(node.children).sort()
-    .forEach(function(k){walk((abs==='/'?'':abs)+'/'+k,node.children[k]);});})
-   (fabs,fsNode(this.root,fabs));
-  return ok(fout.join('\n')+'\n');}
+    .forEach(function(k){walk((abs==='/'?'':abs)+'/'+k,node.children[k]);});})(fabs,fsNode(this.root,fabs));
+  return ok(fout.length?fout.join('\n')+'\n':'');}
  case 'tree':{
   var tabs2=resolvePath(this.cwd,rest[0]||'.',this.home);
   var tout2=[tabs2];
@@ -712,8 +722,7 @@ Shell.prototype.runCommand=function(args,stdin){
     var last=i===names.length-1;
     tout2.push(prefix+(last?'└── ':'├── ')+name+
      (node.children[name].type==='dir'?'/':''));
-    walk(node.children[name],prefix+(last?'    ':'│   '));});})
-   (fsNode(this.root,tabs2),'');
+    walk(node.children[name],prefix+(last?'    ':'│   '));});})(fsNode(this.root,tabs2),'');
   return ok(tout2.join('\n')+'\n');}
  case 'seq':{
   var a=1,b=parseInt(rest[0])||0,step=1;
@@ -737,12 +746,33 @@ Shell.prototype.runCommand=function(args,stdin){
   var idx=d.lastIndexOf('/');
   return ok((idx<0?'.':idx===0?'/':d.slice(0,idx))+'\n');}
  case 'du':{
-  var dabs=resolvePath(this.cwd,rest[0]||'.',this.home);
+  var df=flags(rest),dHuman=!!df.f.h,dSummary=!!df.f.s;
+  var dBad=Object.keys(df.f).filter(function(c){return 'hs'.indexOf(c)<0;});
+  if(dBad.length)return fail('du: unsupported option: -'+dBad[0]+
+   ' (supported: -h -s)\n');
   function size(node){if(!node)return 0;
    if(node.type==='file')return node.content.length;
    return Object.keys(node.children).reduce(function(s,k){
     return s+size(node.children[k]);},0);}
-  return ok(size(fsNode(this.root,dabs))+'\t'+dabs+'\n');}
+  function fmtSize(bytes){if(!dHuman)return String(bytes);
+   var units=['B','K','M','G'],v=bytes,u=0;
+   while(v>=1024&&u<units.length-1){v/=1024;u++;}
+   return (u?(Math.round(v*10)/10):v)+units[u];}
+  var dTargets=df.files.length?df.files:['.'],dOut=[],dStatus=0;
+  for(var di=0;di<dTargets.length;di++){
+   var dabs=resolvePath(this.cwd,dTargets[di],this.home);
+   var dnode=fsNode(this.root,dabs);
+   if(!dnode){dOut.push('du: cannot access '+dTargets[di]+
+     ': No such file or directory');dStatus=1;continue;}
+   if(dnode.type==='dir'&&!dSummary){
+    var self2=this;
+    (function walkDu(abs,node){
+     Object.keys(node.children).sort().forEach(function(k){
+      var child=node.children[k];
+      if(child.type==='dir')walkDu(abs+'/'+k,child);});
+     dOut.push(fmtSize(size(node))+'\t'+abs);})(dabs,dnode);
+   }else dOut.push(fmtSize(size(dnode))+'\t'+dabs);}
+  return {out:dOut.join('\n')+(dOut.length?'\n':''),status:dStatus};}
  case 'stat':{
   var st=fsNode(this.root,resolvePath(this.cwd,rest[0]||'.',this.home));
   if(!st)return fail('stat: cannot stat '+(rest[0]||'')+'\n');
@@ -843,9 +873,20 @@ function cronNext(expr,from,count){
  if(c.reboot)return [];
  var out=[],d=new Date(from.getTime());
  d.setSeconds(0,0);d.setMinutes(d.getMinutes()+1);
- var guard=0;
- while(out.length<(count||5)&&guard++<600000){
-  if(cronMatches(c,d))out.push(new Date(d.getTime()));
+ var limit=new Date(from.getTime());
+ limit.setFullYear(limit.getFullYear()+40);
+ while(out.length<(count||5)&&d<=limit){
+  if(c.month.indexOf(d.getMonth()+1)<0){
+   d=new Date(d.getFullYear(),d.getMonth()+1,1,0,0,0,0);continue;}
+  var domOk=c.dom.indexOf(d.getDate())>=0;
+  var dowOk=c.dow.indexOf(d.getDay())>=0;
+  var dayOk=(c.domRestricted&&c.dowRestricted)?(domOk||dowOk):
+   c.domRestricted?domOk:c.dowRestricted?dowOk:true;
+  if(!dayOk){d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,0,0,0,0);continue;}
+  if(c.hour.indexOf(d.getHours())<0){
+   d=new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+1,0,0,0);continue;}
+  if(c.minute.indexOf(d.getMinutes())<0){d.setMinutes(d.getMinutes()+1);continue;}
+  out.push(new Date(d.getTime()));
   d.setMinutes(d.getMinutes()+1);}
  return out;}
 function describeCronField(values,min,max,names){
@@ -1060,21 +1101,23 @@ $('termimport').onchange=function(){var f=this.files[0];if(!f)return;
 $('termreset').onclick=function(){sh=new Shell();store('fs',sh.root);
  $('term').innerHTML='';
  termPrint('Filesystem reset.\n');termPrint(promptText(),'prompt');};
+function shQuote(v){return "'"+String(v).replace(/'/g,"'\\''")+"'";}
 $('tmuxgo').onclick=function(){
  var name=$('tmuxname').value||'work';
  var wins=$('tmuxwins').value.split(',').map(function(s){return s.trim();})
   .filter(Boolean);
  var panes=Math.max(1,parseInt($('tmuxpanes').value)||1);
- var lines=['#!/bin/sh','# tmux session "'+name+'"',
-  'tmux new-session -d -s '+name+' -n '+(wins[0]||'main')];
+ var firstWin=wins[0]||'main';
+ var lines=['#!/bin/sh','# tmux session (names shell-quoted)',
+  'tmux new-session -d -s '+shQuote(name)+' -n '+shQuote(firstWin)];
  for(var i=1;i<panes;i++)
-  lines.push('tmux split-window -t '+name+':'+(wins[0]||'main')+
+  lines.push('tmux split-window -t '+shQuote(name+':'+firstWin)+
    (i%2?' -h':' -v'));
- if(panes>1)lines.push('tmux select-layout -t '+name+' tiled');
+ if(panes>1)lines.push('tmux select-layout -t '+shQuote(name)+' tiled');
  wins.slice(1).forEach(function(w){
-  lines.push('tmux new-window -t '+name+' -n '+w);});
- lines.push('tmux select-window -t '+name+':'+(wins[0]||'main'));
- lines.push('tmux attach -t '+name);
+  lines.push('tmux new-window -t '+shQuote(name)+' -n '+shQuote(w));});
+ lines.push('tmux select-window -t '+shQuote(name+':'+firstWin));
+ lines.push('tmux attach -t '+shQuote(name));
  lines.push('','# ~/.tmux.conf essentials:',
   'set -g mouse on','set -g history-limit 10000',
   'setw -g mode-keys vi','set -g base-index 1');
@@ -1165,7 +1208,8 @@ function showCron(){
   var next=cronNext(expr,new Date(),8);
   $('cronout').textContent=explainCron(expr)+'\n\nNext runs (local time):\n'+
    (next.length?next.map(function(d){return '  '+d.toLocaleString();})
-    .join('\n'):'  (at boot only)');
+    .join('\n'):(expr.trim()==='@reboot'?'  (at boot only)':
+     '  (no run in the next 40 years — check the expression)'));
  }catch(e){$('cronout').textContent='Error: '+e.message;}}
 $('crongo').onclick=showCron;showCron();
 $('cronbuild').onclick=function(){

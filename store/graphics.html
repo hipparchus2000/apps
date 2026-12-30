@@ -14,6 +14,7 @@ textarea{width:96%;min-height:90px}pre{background:#0d1116;border:1px solid #2a36
 table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 canvas{background:#fff;border:1px solid #33404e;max-width:100%;touch-action:none}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
 .swatch{display:inline-block;width:44px;height:44px;border:1px solid #33404e;margin:3px;vertical-align:top}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}input,select,textarea,button{max-width:100%}input[type=file]{width:100%}textarea{width:100%}table{width:100%;table-layout:fixed;max-width:100%}td,th,label,p,div{overflow-wrap:anywhere}canvas{height:auto}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -22,7 +23,7 @@ canvas{background:#fff;border:1px solid #33404e;max-width:100%;touch-action:none
 'use strict';
 var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
 var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
+var STRINGS={"Graphics": ["Gráficos"], "Vector drawing with SVG export, raster paint with layers, a 3D OBJ/STL viewer, a dimensioned 2D CAD sketch, colour palette and gradient tools, and fractal/pattern generation. All local, all offline.": ["Dibujo vectorial con exportación SVG, pintura rasterizada con capas, visor 3D OBJ/STL, boceto CAD 2D con dimensiones, herramientas de paletas y degradados de color, y generación de fractales y patrones. Todo local, todo sin conexión."], "Vector": ["Vectorial"], "Paint": ["Pintura"], "3D viewer": ["Visor 3D"], "CAD sketch": ["Boceto CAD"], "Colour": ["Color"], "Patterns": ["Patrones"], "Coverage": ["Cobertura"], "Vector drawing (SVG editor-lite)": ["Dibujo vectorial (editor SVG ligero)"], "Draw rectangles, ellipses, lines, freehand paths and text. Click a shape with Select to move it; Delete removes the selected shape. Export real SVG (re-openable here) or PNG.": ["Dibuja rectángulos, elipses, líneas, trazos libres y texto. Haz clic en una forma con Seleccionar para moverla; Eliminar borra la forma seleccionada. Exporta SVG real (reabrible aquí) o PNG."], "Select/move": ["Seleccionar/mover"], "Rectangle": ["Rectángulo"], "Ellipse": ["Elipse"], "Line": ["Línea"], "Freehand": ["Mano alzada"], "Text": ["Texto"], "Fill": ["Relleno"], "Stroke": ["Trazo"], "Stroke width": ["Grosor del trazo"], "No fill": ["Sin relleno"], "Undo": ["Deshacer"], "Delete selected": ["Eliminar selección"], "Clear": ["Borrar todo"], "Download SVG": ["Descargar SVG"], "Download PNG": ["Descargar PNG"], "Open SVG": ["Abrir SVG"], "Raster paint (layers-lite)": ["Pintura rasterizada (capas ligeras)"], "Brush, line, rectangle, ellipse, flood fill and eyedropper on stacked layers. Flatten to PNG, or save/load the layered project as JSON (layers as PNG data).": ["Pincel, línea, rectángulo, elipse, relleno y cuentagotas en capas apiladas. Aplana a PNG o guarda/carga el proyecto por capas como JSON (capas como datos PNG)."], "Brush": ["Pincel"], "Flood fill": ["Relleno"], "Eyedropper": ["Cuentagotas"], "Eraser": ["Borrador"], "Brush size": ["Tamaño del pincel"], "Layer": ["Capa"], "Add layer": ["Añadir capa"], "Delete layer": ["Eliminar capa"], "Hide layer": ["Ocultar capa"], "Download flattened PNG": ["Descargar PNG aplanado"], "Save project JSON": ["Guardar proyecto JSON"], "Load project / image": ["Cargar proyecto / imagen"], "3D viewer — OBJ / STL": ["Visor 3D — OBJ / STL"], "Load demo cube + pyramid": ["Cargar cubo + pirámide de demostración"], "Wireframe": ["Alambre"], "No model loaded.": ["Ningún modelo cargado."], "CAD 2D sketch with dimensions": ["Boceto CAD 2D con dimensiones"], "Units per grid square": ["Unidades por casilla"], "Unit name": ["Nombre de unidad"], "Snap to grid": ["Ajustar a la cuadrícula"], "Close profile": ["Cerrar perfil"], "Undo point": ["Deshacer punto"], "Download DXF": ["Descargar DXF"], "Click the canvas to place points.": ["Haz clic en el lienzo para colocar puntos."], "Colour palettes & gradients": ["Paletas y degradados de color"], "Base colour": ["Color base"], "Build palettes": ["Crear paletas"], "Download CSS variables": ["Descargar variables CSS"], "Gradient": ["Degradado"], "From": ["Desde"], "To": ["Hasta"], "Steps": ["Pasos"], "Make gradient": ["Crear degradado"], "Convert": ["Convertir"], "Hex": ["Hexadecimal"], "Fractals & patterns": ["Fractales y patrones"], "Kind": ["Tipo"], "Mandelbrot": ["Mandelbrot"], "Julia": ["Julia"], "Sierpinski carpet": ["Alfombra de Sierpinski"], "Cross-stitch chart from text": ["Gráfico de punto de cruz desde texto"], "Iterations": ["Iteraciones"], "Zoom": ["Zoom"], "Centre X": ["Centro X"], "Centre Y": ["Centro Y"], "Render": ["Representar"], "Coverage — what Graphics does and does not do": ["Cobertura — qué hace y qué no hace Gráficos"], "Debian function": ["Función de Debian"], "In Graphics": ["En Gráficos"], "{n} shapes.": ["{n} formas."], "Sierpinski carpet, depth {n} ({n}^{n} = {n} squares).": ["Alfombra de Sierpinski, profundidad {n} ({n}^{n} = {n} cuadrados)."], "Mandelbrot centre {n},{n} zoom {n} iterations {n}": ["Mandelbrot centro {n},{n} zoom {n} iteraciones {n}"], "Invalid hex colour: enter #rgb or #rrggbb.": ["Color hexadecimal no válido: introduce #rgb o #rrggbb."], "Gradient steps must be a whole number from 2 to 256.": ["Los pasos del degradado deben ser un número entero de 2 a 256."]};
 var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
 function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
 function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
@@ -53,7 +54,7 @@ function phraseFallback(orig){
   });
   return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
 }
-function translate(orig){
+function translate(orig,exactOnly){
   if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
   var ck=lang+'\u0000'+orig;
   if(CACHE[ck]!==undefined)return CACHE[ck];
@@ -68,7 +69,7 @@ function translate(orig){
       var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
     }
   }
-  if(out===null)out=phraseFallback(orig);
+  if(out===null)out=exactOnly?orig:phraseFallback(orig);
   CACHE[ck]=out;return out;
 }
 // Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
@@ -82,12 +83,12 @@ try{
     });
   }
 }catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1};
 var applying=false, sel=null, titleOrig=null;
 function trText(node){
   var cur=node.nodeValue;
   if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
+  var next=translate(node._lenaosOrig,!!(node.parentElement&&node.parentElement.closest&&node.parentElement.closest('pre')));
   node._lenaosApplied=next;
   if(next!==cur)node.nodeValue=next;
 }
@@ -218,7 +219,7 @@ else init();
 </div>
 <label>Fill <input type="color" id="vfill" value="#2e7d5b"></label>
 <label>Stroke <input type="color" id="vstroke" value="#101418"></label>
-<label>Stroke width <input id="vsw" size="3" value="2"></label>
+<label>Stroke width <input id="vsw" type="number" min="0.1" max="100" step="0.5" size="3" value="2"></label>
 <label><input type="checkbox" id="vnofill"> No fill</label>
 <label>Text <input id="vtext" value="LenaOS" size="14"></label>
 <button class="plain" id="vundo">Undo</button>
@@ -287,7 +288,7 @@ else init();
 <h3>Gradient</h3>
 <label>From <input type="color" id="gfrom" value="#101418"></label>
 <label>To <input type="color" id="gto" value="#7ee2a8"></label>
-<label>Steps <input id="gsteps" size="3" value="12"></label>
+<label>Steps <input id="gsteps" type="number" min="2" max="256" step="1" size="3" value="12"></label>
 <button class="act" id="ggo">Make gradient</button>
 <div id="gout"></div><pre id="gcss"></pre>
 <h3>Convert</h3>
@@ -325,8 +326,9 @@ else init();
 function $(id){return document.getElementById(id);}
 function download(name,data,type){var blob=(data instanceof Blob)?data:new Blob([data],{type:type||'application/octet-stream'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}
 /* ---- colour ---- */
-function hexToRgb(h){h=String(h).replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');
- var n=parseInt(h,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
+function hexToRgb(h){var m=/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(h==null?'':h).trim());
+ if(!m)return null;var x=m[1];if(x.length===3)x=x.split('').map(function(c){return c+c;}).join('');
+ var n=parseInt(x,16);return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
 function rgbToHex(r,g,b){return '#'+[r,g,b].map(function(v){return Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0');}).join('');}
 function rgbToHsl(r,g,b){r/=255;g/=255;b/=255;var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;
  if(mx===mn)return {h:0,s:0,l:l};var d=mx-mn,s=l>0.5?d/(2-mx-mn):d/(mx+mn),h;
@@ -338,7 +340,7 @@ function hslToRgb(h,s,l){h=((h%360)+360)%360/360;var r,g,b;
    if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}
   r=f(h+1/3);g=f(h);b=f(h-1/3);}
  return {r:Math.round(r*255),g:Math.round(g*255),b:Math.round(b*255)};}
-function palette(hex){var c=hexToRgb(hex),hsl=rgbToHsl(c.r,c.g,c.b);
+function palette(hex){var c=hexToRgb(hex);if(!c)return null;var hsl=rgbToHsl(c.r,c.g,c.b);
  function at(dh,s,l){var x=hslToRgb(hsl.h+dh,s===undefined?hsl.s:s,l===undefined?hsl.l:l);
   return rgbToHex(x.r,x.g,x.b);}
  return {base:hex,
@@ -348,10 +350,10 @@ function palette(hex){var c=hexToRgb(hex),hsl=rgbToHsl(c.r,c.g,c.b);
   tetradic:[hex,at(90),at(180),at(270)],
   shades:[0.15,0.3,0.45,0.6,0.75,0.9].map(function(l){return at(0,undefined,l);}),
   tints:[0.55,0.65,0.75,0.85,0.93].map(function(l){return at(0,undefined,l);})};}
-function gradient(a,b,steps){var A=hexToRgb(a),B=hexToRgb(b),out=[];
+function gradient(a,b,steps){var A=hexToRgb(a),B=hexToRgb(b),out=[];if(!A||!B)return out;
  for(var i=0;i<steps;i++){var t=steps===1?0:i/(steps-1);
   out.push(rgbToHex(A.r+(B.r-A.r)*t,A.g+(B.g-A.g)*t,A.b+(B.b-A.b)*t));}return out;}
-function luminance(hex){var c=hexToRgb(hex);
+function luminance(hex){var c=hexToRgb(hex);if(!c)return 0;
  function f(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
  return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);}
 function contrast(a,b){var x=luminance(a),y=luminance(b);
@@ -359,11 +361,12 @@ function contrast(a,b){var x=luminance(a),y=luminance(b);
 /* ---- vector shapes -> SVG ---- */
 function shapesToSVG(shapes,w,h){
  var body=shapes.map(function(s){
-  var common=' fill="'+(s.nofill?'none':s.fill)+'" stroke="'+s.stroke+'" stroke-width="'+s.sw+'"';
+  var sw=(isFinite(s.sw)&&s.sw>0)?Math.min(100,s.sw):2;
+  var common=' fill="'+(s.nofill?'none':s.fill)+'" stroke="'+s.stroke+'" stroke-width="'+sw+'"';
   if(s.type==='rect')return '<rect x="'+Math.min(s.x,s.x2)+'" y="'+Math.min(s.y,s.y2)+'" width="'+Math.abs(s.x2-s.x)+'" height="'+Math.abs(s.y2-s.y)+'"'+common+'/>';
   if(s.type==='ellipse')return '<ellipse cx="'+((s.x+s.x2)/2)+'" cy="'+((s.y+s.y2)/2)+'" rx="'+Math.abs(s.x2-s.x)/2+'" ry="'+Math.abs(s.y2-s.y)/2+'"'+common+'/>';
-  if(s.type==='line')return '<line x1="'+s.x+'" y1="'+s.y+'" x2="'+s.x2+'" y2="'+s.y2+'" stroke="'+s.stroke+'" stroke-width="'+s.sw+'"/>';
-  if(s.type==='path')return '<path d="M'+s.pts.map(function(p){return p[0]+' '+p[1];}).join(' L')+'" fill="none" stroke="'+s.stroke+'" stroke-width="'+s.sw+'"/>';
+  if(s.type==='line')return '<line x1="'+s.x+'" y1="'+s.y+'" x2="'+s.x2+'" y2="'+s.y2+'" stroke="'+s.stroke+'" stroke-width="'+sw+'"/>';
+  if(s.type==='path')return '<path d="M'+s.pts.map(function(p){return p[0]+' '+p[1];}).join(' L')+'" fill="none" stroke="'+s.stroke+'" stroke-width="'+sw+'"/>';
   if(s.type==='text')return '<text x="'+s.x+'" y="'+s.y+'" font-size="28" fill="'+s.fill+'">'+
     String(s.text).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</text>';
   return '';}).join('\n');
@@ -376,7 +379,7 @@ function parseSVGShapes(text){
  while((m=re.exec(text))){var tag=m[1],a=m[2];
   if(attr(a,'width','')==='100%')continue;
   var fill=attr(a,'fill','#000000'),stroke=attr(a,'stroke','#000000'),
-      sw=parseFloat(attr(a,'stroke-width','2'))||2,nofill=fill==='none';
+      swRaw=parseFloat(attr(a,'stroke-width','2')),sw=(isFinite(swRaw)&&swRaw>0)?Math.min(100,swRaw):2,nofill=fill==='none';
   if(tag==='rect')shapes.push({type:'rect',x:+attr(a,'x',0),y:+attr(a,'y',0),
     x2:+attr(a,'x',0)+ +attr(a,'width',0),y2:+attr(a,'y',0)+ +attr(a,'height',0),fill:fill,stroke:stroke,sw:sw,nofill:nofill});
   else if(tag==='ellipse'||tag==='circle'){var rx=+attr(a,'rx',attr(a,'r',10)),ry=+attr(a,'ry',attr(a,'r',10));
@@ -431,9 +434,9 @@ function meshStats(mesh){
   size:[mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]],volume:Math.abs(vol),area:area};}
 function demoMesh(){
  var v=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[0,2.2,0]];
- var q=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]],tris=[];
+ var q=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[0,4,7,3]],tris=[];
  q.forEach(function(f){tris.push([f[0],f[1],f[2]]);tris.push([f[0],f[2],f[3]]);});
- [[3,2,8],[2,6,8],[6,7,8],[7,3,8]].forEach(function(t){tris.push(t);});
+ [[2,3,8],[6,2,8],[7,6,8],[3,7,8]].forEach(function(t){tris.push(t);});
  return {verts:v,tris:tris};}
 /* ---- CAD ---- */
 function polyStats(pts,closed){
@@ -483,7 +486,12 @@ function toolPicker(id,cb){var box=$(id);
   b.classList.add('on');cb(b.dataset.tool);};});
  box.querySelector('button').classList.add('on');}
 /* vector */
-var shapes=[],vtool='select',vdrag=null,vsel=-1;
+var shapes=[],vtool='select',vdrag=null,vsel=-1,vHistory=[],vStrokeWarn='';
+function vPushHistory(){vHistory.push(JSON.stringify(shapes));if(vHistory.length>50)vHistory.shift();}
+function validStrokeWidth(){var el=$('vsw'),v=parseFloat(el.value);
+ if(!isFinite(v)||v<=0){el.value='2';return {sw:2,corrected:true};}
+ if(v>100){el.value='100';return {sw:100,corrected:true};}
+ return {sw:v,corrected:false};}
 try{shapes=JSON.parse(localStorage.getItem('graphics-vector')||'[]');}catch(e){}
 toolPicker('vtools',function(t){vtool=t;});
 function drawVector(){var cv=$('vcv'),x=cv.getContext('2d');
@@ -498,7 +506,7 @@ function drawVector(){var cv=$('vcv'),x=cv.getContext('2d');
   if(s.type!=='text'){if(!s.nofill&&s.type!=='line'&&s.type!=='path')x.fill();x.stroke();}
   if(i===vsel){x.strokeStyle='#e33';x.lineWidth=1;x.setLineDash([4,4]);
    var bb=shapeBox(s);x.strokeRect(bb[0]-4,bb[1]-4,bb[2]-bb[0]+8,bb[3]-bb[1]+8);x.setLineDash([]);}});
- $('vout').textContent=shapes.length+' shapes'+(vsel>=0?', selected #'+(vsel+1)+' ('+shapes[vsel].type+')':'')+'.';
+ $('vout').textContent=(vStrokeWarn?vStrokeWarn+' ':'')+shapes.length+' shapes'+(vsel>=0?', selected #'+(vsel+1)+' ('+shapes[vsel].type+')':'')+'.';
  try{localStorage.setItem('graphics-vector',JSON.stringify(shapes));}catch(e){}}
 function shapeBox(s){if(s.type==='path'){var xs=s.pts.map(function(p){return p[0];}),ys=s.pts.map(function(p){return p[1];});
   return [Math.min.apply(null,xs),Math.min.apply(null,ys),Math.max.apply(null,xs),Math.max.apply(null,ys)];}
@@ -510,12 +518,16 @@ $('vcv').addEventListener('pointerdown',function(e){var p=pos(this,e);
  if(vtool==='select'){vsel=-1;
   for(var i=shapes.length-1;i>=0;i--){var bb=shapeBox(shapes[i]);
    if(p[0]>=bb[0]-4&&p[0]<=bb[2]+4&&p[1]>=bb[1]-4&&p[1]<=bb[3]+4){vsel=i;break;}}
+  if(vsel>=0)vPushHistory();
   vdrag={last:p};drawVector();return;}
- if(vtool==='text'){shapes.push({type:'text',x:p[0],y:p[1],text:$('vtext').value,
+ if(vtool==='text'){vPushHistory();shapes.push({type:'text',x:p[0],y:p[1],text:$('vtext').value,
   fill:$('vfill').value,stroke:$('vstroke').value,sw:2,nofill:false});vsel=shapes.length-1;drawVector();return;}
+ var vw=validStrokeWidth();
  var s={type:vtool,x:p[0],y:p[1],x2:p[0],y2:p[1],pts:[p],
   fill:$('vfill').value,stroke:$('vstroke').value,
-  sw:parseFloat($('vsw').value)||2,nofill:$('vnofill').checked};
+  sw:vw.sw,nofill:$('vnofill').checked};
+ vPushHistory();
+ vStrokeWarn=vw.corrected?'Stroke width must be between 0.1 and 100; corrected to '+vw.sw+'.':'';
  shapes.push(s);vsel=shapes.length-1;vdrag={shape:s};drawVector();});
 $('vcv').addEventListener('pointermove',function(e){if(!vdrag)return;var p=pos(this,e);
  if(vdrag.shape){var s=vdrag.shape;
@@ -523,14 +535,17 @@ $('vcv').addEventListener('pointermove',function(e){if(!vdrag)return;var p=pos(t
  else if(vsel>=0){moveShape(shapes[vsel],p[0]-vdrag.last[0],p[1]-vdrag.last[1]);vdrag.last=p;}
  drawVector();});
 window.addEventListener('pointerup',function(){vdrag=null;});
-$('vundo').onclick=function(){shapes.pop();vsel=-1;drawVector();};
-$('vdel').onclick=function(){if(vsel>=0){shapes.splice(vsel,1);vsel=-1;drawVector();}};
-$('vclear').onclick=function(){shapes=[];vsel=-1;drawVector();};
+$('vundo').onclick=function(){if(!vHistory.length){$('vout').textContent='Nothing to undo. '+shapes.length+' shapes.';return;}
+ try{shapes=JSON.parse(vHistory.pop());}catch(e){shapes=[];}vsel=-1;drawVector();};
+$('vdel').onclick=function(){if(vsel>=0){vPushHistory();shapes.splice(vsel,1);vsel=-1;drawVector();}};
+$('vclear').onclick=function(){if(!shapes.length)return;
+ if(!window.confirm('Clear all '+shapes.length+' shapes? Undo can restore them.'))return;
+ vPushHistory();shapes=[];vsel=-1;drawVector();};
 $('vsvg').onclick=function(){download('drawing.svg',shapesToSVG(shapes,880,480),'image/svg+xml');};
 $('vpng').onclick=function(){var keep=vsel;vsel=-1;drawVector();
  $('vcv').toBlob(function(b){download('drawing.png',b);vsel=keep;drawVector();});};
 $('vopen').onchange=function(){var f=this.files[0];if(!f)return;
- f.text().then(function(t){shapes=parseSVGShapes(t);vsel=-1;drawVector();
+ f.text().then(function(t){vPushHistory();shapes=parseSVGShapes(t);vsel=-1;drawVector();
   $('vout').textContent='Opened '+f.name+': '+shapes.length+' shapes recognised (rect/ellipse/line/path/text).';});};
 drawVector();
 /* paint */
@@ -564,7 +579,7 @@ $('pcv').addEventListener('pointerdown',function(e){var p=pos(this,e),l=curLayer
   var tx=tmp.getContext('2d');layers.forEach(function(ly){if(!ly.hidden)tx.drawImage(ly.canvas,0,0);});
   var d=tx.getImageData(p[0],p[1],1,1).data;$('pcol').value=rgbToHex(d[0],d[1],d[2]);
   $('pout').textContent='Picked '+$('pcol').value;return;}
- if(ptool==='fill'){var img=x.getImageData(0,0,PW,PH),c=hexToRgb($('pcol').value);
+ if(ptool==='fill'){var img=x.getImageData(0,0,PW,PH),c=hexToRgb($('pcol').value)||{r:0,g:0,b:0};
   var n=floodFill(img.data,PW,PH,p[0],p[1],[c.r,c.g,c.b,255]);
   x.putImageData(img,0,0);drawPaint();$('pout').textContent='Filled '+n+' pixels.';return;}
  pdrag={start:p,last:p,snapshot:l.canvas.toDataURL()};
@@ -627,7 +642,7 @@ function drawMesh(){var cv=$('mcv'),x=cv.getContext('2d');
  var faces=mesh.tris.map(function(t){var p=t.map(function(i){return proj(mesh.verts[i]);});
    return {p:p,z:(p[0][2]+p[1][2]+p[2][2])/3};})
   .sort(function(a,b){return a.z-b.z;});
- var base=hexToRgb($('mcol').value);
+ var base=hexToRgb($('mcol').value)||{r:126,g:168,b:201};
  faces.forEach(function(f){
   x.beginPath();x.moveTo(f.p[0][0],f.p[0][1]);x.lineTo(f.p[1][0],f.p[1][1]);x.lineTo(f.p[2][0],f.p[2][1]);x.closePath();
   if($('mwired').checked){x.strokeStyle=$('mcol').value;x.stroke();}
@@ -718,12 +733,16 @@ $('ccss').onclick=function(){if(!lastPalette)$('cgo').onclick();
   if(Array.isArray(lastPalette[k]))lastPalette[k].forEach(function(c,i){
    css+='  --'+k+'-'+(i+1)+': '+c+';\n';});});
  download('palette.css',css+'}\n','text/css');};
-$('ggo').onclick=function(){var cols=gradient($('gfrom').value,$('gto').value,
-  Math.max(2,parseInt($('gsteps').value)||12));
+$('ggo').onclick=function(){var raw=$('gsteps').value.trim(),steps=Number(raw);
+ if(!/^\d+$/.test(raw)||steps<2||steps>256){$('gout').innerHTML='';
+  $('gcss').textContent='Gradient steps must be a whole number from 2 to 256.';return;}
+ var cols=gradient($('gfrom').value,$('gto').value,steps);
  var out=$('gout');out.innerHTML='';swatches(out,'gradient',cols);
  $('gcss').textContent='background: linear-gradient(90deg, '+$('gfrom').value+', '+$('gto').value+');\n'+
   cols.join(' ');};
-$('cconv').onclick=function(){var c=hexToRgb($('chex').value),h=rgbToHsl(c.r,c.g,c.b);
+$('cconv').onclick=function(){var c=hexToRgb($('chex').value);
+ if(!c){$('cconvout').textContent='Invalid hex colour: enter #rgb or #rrggbb.';return;}
+ var h=rgbToHsl(c.r,c.g,c.b);
  $('cconvout').textContent='RGB '+c.r+', '+c.g+', '+c.b+
   '\nHSL '+h.h.toFixed(1)+'°, '+(h.s*100).toFixed(1)+'%, '+(h.l*100).toFixed(1)+'%'+
   '\ncontrast on white '+contrast($('chex').value,'#ffffff').toFixed(2)+':1, on black '+

@@ -864,7 +864,8 @@ function explainQuery(sql,db){
     ["LIMIT","stop after N rows — combine with ORDER BY or the rows are arbitrary"]];
   clauses.forEach(function(c){if(upper.indexOf(c[0])>=0)lines.push(c[0].padEnd(9)+c[1]);});
   var whereCols=[];
-  var wm=sql.match(/where\s+([\s\S]*?)(group by|order by|limit|$)/i);
+  var noLiterals=sql.replace(/'(?:[^']|'')*'/g,"''");
+  var wm=noLiterals.match(/where\s+([\s\S]*?)(group by|order by|limit|$)/i);
   if(wm){var re=/(\w+)(?:\.(\w+))?\s*(=|<|>|<=|>=|<>|like|in)/gi,m;
     while((m=re.exec(wm[1])))whereCols.push(m[2]||m[1]);}
   if(whereCols.length)lines.push("","Index candidates from WHERE: "+Array.from(new Set(whereCols)).join(", ")+
@@ -888,12 +889,25 @@ function formatSql(sql){
     });
   return s.replace(/^\n/,"").replace(/,\s*/g,",\n  ");
 }
+function splitTopLevelCommas(s){
+  var parts=[],cur="",depth=0,quote=null;
+  for(var i=0;i<s.length;i++){var ch=s[i];
+    if(quote){cur+=ch;
+      if(ch===quote){if(s[i+1]===quote){cur+=s[++i];}else quote=null;}
+      continue;}
+    if(ch==="'"||ch==='"'||ch==="`"){quote=ch;cur+=ch;continue;}
+    if(ch==="(")depth++;
+    if(ch===")")depth--;
+    if(ch===","&&depth===0){parts.push(cur);cur="";continue;}
+    cur+=ch;}
+  if(cur.trim())parts.push(cur);
+  return parts;}
 function analyseDump(text){
   var tables={},inserts={},creates=0;
   var createRe=/CREATE TABLE (?:IF NOT EXISTS )?["'`]?(\w+)["'`]?\s*\(([\s\S]*?)\)\s*(?:ENGINE|;)/gi,m;
   while((m=createRe.exec(text))){
     creates++;
-    var cols=m[2].split(/,\n/).map(function(l){return l.trim();})
+    var cols=splitTopLevelCommas(m[2]).map(function(l){return l.trim();})
       .filter(function(l){return l&&!/^(PRIMARY|FOREIGN|UNIQUE|KEY|INDEX|CONSTRAINT|CHECK)/i.test(l);})
       .map(function(l){return l.replace(/^["'`]/,"").split(/[\s"`']/)[0];});
     tables[m[1]]=cols;

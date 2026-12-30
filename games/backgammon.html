@@ -894,6 +894,7 @@ else init();
                 if (targetPoint === to && isValidMove(from, to, 'white')) {
                     makeMove(from, to, 'white');
                     usedDice.push(i);
+                    renderDice(); // mark die used immediately, not after animation
                     selectedPoint = null;
 
                     // Wait for animation before updating dice and checking for turn end
@@ -930,6 +931,7 @@ else init();
                             if (!hasCheckerBehind) {
                                 makeMove(from, 25, 'white');
                                 usedDice.push(i);
+                                renderDice();
                                 selectedPoint = null;
 
                                 // Wait for animation before updating dice and checking for turn end

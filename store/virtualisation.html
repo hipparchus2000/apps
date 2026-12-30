@@ -12,6 +12,12 @@ input,select,textarea{background:#0d1116;color:#d7e0e8;border:1px solid #33404e;
 textarea{width:96%;min-height:110px}pre{background:#0d1116;border:1px solid #2a3644;border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all;max-height:440px}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2a3644;padding:5px 10px;text-align:left;vertical-align:top}
 .small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}
+img,video,canvas,iframe{max-width:100%}input,select,textarea,pre{max-width:100%}
+label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
+table{width:100%;max-width:100%;table-layout:fixed}
+@media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -477,16 +483,30 @@ function lintCompose(text){
   if(!findings.length)findings.push({level:"info",msg:"no common problems found by this short rule list"});
   return findings;
 }
+function defaultMachine(arch){return arch==="x86_64"?"q35":"virt";}
+function normaliseMachine(arch,machine){
+  machine=String(machine||"").trim();
+  if(!machine)return defaultMachine(arch);
+  if(arch!=="x86_64"&&/^(q35|pc|i440fx)/i.test(machine))return "virt";
+  if(arch==="x86_64"&&machine==="virt")return "q35";
+  return machine;}
+function shellQuote(s){s=String(s);
+  return /^[A-Za-z0-9_@%+=:,\.\/-]+$/.test(s)?s:"'"+s.replace(/'/g,"'\\''")+"'";}
+function xmlEsc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");}
+function rubyEsc(s){return String(s).replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/#\{/g,"\\#{");}
 function qemuCommand(o){
   var bin="qemu-system-"+o.arch,args=[bin];
-  if(o.machine)args.push("-machine "+o.machine);
+  args.push("-machine "+shellQuote(normaliseMachine(o.arch,o.machine)));
   if(o.kvm)args.push("-accel kvm -cpu host");
   else if(o.arch==="aarch64")args.push("-cpu cortex-a72");
   args.push("-smp "+o.cpus,"-m "+o.ram);
-  if(o.uefi)args.push("-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd",
-    "-drive if=pflash,format=raw,file=OVMF_VARS.fd");
-  if(o.disk)args.push("-drive file="+o.disk+",format=qcow2,if=virtio");
-  if(o.iso)args.push("-cdrom "+o.iso,"-boot d");
+  if(o.uefi){var fw=o.arch==="aarch64"?"/usr/share/AAVMF/AAVMF_CODE.fd":
+      o.arch==="arm"?"/usr/share/AAVMF/AAVMF32_CODE.fd":"/usr/share/OVMF/OVMF_CODE.fd";
+    args.push("-drive if=pflash,format=raw,readonly=on,file="+fw,
+    "-drive if=pflash,format=raw,file=OVMF_VARS.fd");}
+  if(o.disk)args.push("-drive file="+shellQuote(o.disk)+",format=qcow2,if=virtio");
+  if(o.iso)args.push("-cdrom "+shellQuote(o.iso),"-boot d");
   if(o.net==="user"){
     var fwd=o.fwd?(",hostfwd=tcp::"+o.fwd.split(":")[0]+"-:"+o.fwd.split(":")[1]):"";
     args.push("-netdev user,id=net0"+fwd,"-device virtio-net-pci,netdev=net0");
@@ -496,21 +516,22 @@ function qemuCommand(o){
   if(o.display==="gtk")args.push("-display gtk");
   else if(o.display==="vnc")args.push("-vnc :1");
   else if(o.display==="nographic")args.push("-nographic");
-  else if(o.display==="spice")args.push("-spice port=5930,disable-ticketing=on","-device qxl-vga");
+  else if(o.display==="spice")args.push("-spice port=5930,disable-ticketing=on",
+    "-device "+(o.arch==="x86_64"?"qxl-vga":"virtio-gpu-pci"));
   var lines=[];
   if(o.disk&&o.diskSize)lines.push("# create the disk first (thin-provisioned qcow2):",
-    "qemu-img create -f qcow2 "+o.disk+" "+o.diskSize+"G","");
+    "qemu-img create -f qcow2 "+shellQuote(o.disk)+" "+o.diskSize+"G","");
   lines.push("# run the VM:",args.join(" \\\n  "));
   if(o.kvm)lines.push("","# KVM needs: same-architecture Linux host, /dev/kvm access (kvm group), VT-x/AMD-V enabled.");
   if(o.net==="user"&&o.fwd)lines.push("# user networking: guest reachable at localhost:"+o.fwd.split(":")[0]+" → guest:"+o.fwd.split(":")[1]+"; guest can reach out via NAT.");
   return lines.join("\n");
 }
 function libvirtXml(o){
-  return["<domain type='kvm'>","  <name>"+o.name+"</name>",
+  return["<domain type='kvm'>","  <name>"+xmlEsc(o.name)+"</name>",
   "  <memory unit='MiB'>"+o.ram+"</memory>","  <vcpu>"+o.cpus+"</vcpu>",
-  "  <os>","    <type arch='x86_64' machine='q35'>hvm</type>","    <boot dev='hd'/>","  </os>",
+  "  <os>","    <type arch='"+xmlEsc(o.arch)+"' machine='"+xmlEsc(normaliseMachine(o.arch,o.machine))+"'>hvm</type>","    <boot dev='hd'/>","  </os>",
   "  <devices>","    <disk type='file' device='disk'>",
-  "      <driver name='qemu' type='qcow2'/>","      <source file='/var/lib/libvirt/images/"+o.disk+"'/>",
+  "      <driver name='qemu' type='qcow2'/>","      <source file='/var/lib/libvirt/images/"+xmlEsc(o.disk)+"'/>",
   "      <target dev='vda' bus='virtio'/>","    </disk>",
   "    <interface type='network'>","      <source network='default'/>","      <model type='virtio'/>","    </interface>",
   "    <graphics type='spice' autoport='yes'/>","    <console type='pty'/>","  </devices>","</domain>",
@@ -518,8 +539,8 @@ function libvirtXml(o){
 }
 function vagrantfile(o){
   return["Vagrant.configure(\"2\") do |config|",
-  "  config.vm.box = \""+o.box+"\"",
-  "  config.vm.hostname = \""+o.name+"\"",
+  "  config.vm.box = \""+rubyEsc(o.box)+"\"",
+  "  config.vm.hostname = \""+rubyEsc(o.name)+"\"",
   "  config.vm.network \"forwarded_port\", guest: 22, host: 2222, id: \"ssh\"",
   "  config.vm.provider \"virtualbox\" do |vb|",
   "    vb.memory = "+o.ram,"    vb.cpus = "+o.cpus,"  end","end",
@@ -683,16 +704,39 @@ el("composebuild").onclick=function(){
 el("composedl").onclick=function(){if(lastCompose)dl("compose.yaml",lastCompose,"text/plain");};
 el("composelint").onclick=function(){showFindings("composelintout",lintCompose(el("composelintin").value));};
 function vmOpts(){
-  return{arch:el("vmarch").value,machine:el("vmmachine").value.trim(),cpus:+el("vmcpus").value||2,
-    ram:+el("vmram").value||4096,disk:el("vmdisk").value.trim(),diskSize:+el("vmdisksize").value||0,
-    iso:el("vmiso").value.trim(),net:el("vmnet").value,fwd:el("vmfwd").value.trim(),
+  var errors=[];
+  function whole(id,label,min,max){
+    var raw=el(id).value.trim(),n=Number(raw);
+    if(!/^\d+$/.test(raw)||n<min||n>max){errors.push(label+" must be a whole number from "+min+" to "+max+" (got \""+raw+"\")");return min;}
+    return n;}
+  var arch=el("vmarch").value,machineRaw=el("vmmachine").value.trim();
+  if(machineRaw&&!/^[A-Za-z0-9_.,=-]+$/.test(machineRaw))
+    errors.push("Machine may only contain letters, digits and _ . , = -");
+  var machine=normaliseMachine(arch,machineRaw);
+  if(machine!==machineRaw)el("vmmachine").value=machine;
+  var fwd=el("vmfwd").value.trim();
+  if(el("vmnet").value==="user"&&fwd){
+    var fp=fwd.split(":");
+    if(fp.length!==2||!/^\d+$/.test(fp[0])||!/^\d+$/.test(fp[1])||
+       +fp[0]<1||+fp[0]>65535||+fp[1]<1||+fp[1]>65535)
+      errors.push("Forward host port must be host:guest with ports 1-65535 (got \""+fwd+"\")");}
+  return{arch:arch,machine:machine,cpus:whole("vmcpus","CPUs",1,256),
+    ram:whole("vmram","RAM MB",128,1048576),disk:el("vmdisk").value.trim(),
+    diskSize:whole("vmdisksize","Disk GB (create)",0,100000),
+    iso:el("vmiso").value.trim(),net:el("vmnet").value,fwd:fwd,
     display:el("vmdisplay").value,kvm:el("vmkvm").checked,uefi:el("vmuefi").checked,
-    name:el("vmname").value.trim()||"testvm",box:el("vmbox").value.trim()};
+    name:el("vmname").value.trim()||"testvm",box:el("vmbox").value.trim(),
+    error:errors.join("; ")};
 }
-el("vmgo").onclick=function(){el("vmout").textContent=qemuCommand(vmOpts());};
+el("vmarch").onchange=function(){
+  var m=el("vmmachine").value.trim();
+  if(!m||/^(q35|pc|i440fx|virt)$/i.test(m))el("vmmachine").value=defaultMachine(this.value);};
+el("vmgo").onclick=function(){var o=vmOpts();
+  el("vmout").textContent=o.error?"Cannot generate: "+o.error+".":qemuCommand(o);};
 el("vmxml").onclick=function(){
   var o=vmOpts();
-  el("vmxmlout").textContent="libvirt XML:\n"+libvirtXml(o)+"\n\nVagrantfile:\n"+vagrantfile(o);
+  el("vmxmlout").textContent=o.error?"Cannot generate: "+o.error+".":
+    "libvirt XML:\n"+libvirtXml(o)+"\n\nVagrantfile:\n"+vagrantfile(o);
 };
 el("cigo").onclick=function(){
   el("ciout").textContent=cloudInit({hostname:el("cihost").value.trim(),user:el("ciuser").value.trim(),
