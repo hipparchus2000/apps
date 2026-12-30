@@ -1,5 +1,5 @@
 // Composer service worker: network-first HTML, cache fallback offline.
-const CACHE_NAME = 'composer-v3';
+const CACHE_NAME = 'composer-v4';
 const urlsToCache = ['./index.html', './composer.js', './composer.manifest.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(urlsToCache)));

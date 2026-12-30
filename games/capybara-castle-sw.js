@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capybara-castle-v3';
+const CACHE_NAME = 'capybara-castle-v4';
 const urlsToCache = [
   './capybara-castle.html',
   './capybara-castle.manifest.json'

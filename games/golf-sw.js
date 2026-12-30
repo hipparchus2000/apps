@@ -1,4 +1,4 @@
-const CACHE_NAME = 'golf-v3';
+const CACHE_NAME = 'golf-v4';
 const urlsToCache = [
   './golf.html',
   './golf.manifest.json'

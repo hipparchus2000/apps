@@ -1,4 +1,4 @@
-const CACHE_NAME = 'capy-kart-v3';
+const CACHE_NAME = 'capy-kart-v4';
 const urlsToCache = [
   './capy-kart.html',
   './capy-kart.manifest.json'

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chicken-darts-v3';
+const CACHE_NAME = 'chicken-darts-v4';
 const urlsToCache = [
   './chicken-darts.html',
   './chicken-darts.manifest.json'

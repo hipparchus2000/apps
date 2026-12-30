@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minesweeper-v3';
+const CACHE_NAME = 'minesweeper-v4';
 const urlsToCache = [
   './minesweeper.html',
   './minesweeper.manifest.json'
