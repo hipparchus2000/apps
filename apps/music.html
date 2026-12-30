@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Local MP3 player: ID3 tags and album art, M3U playlists, visualisations, sample tones, .jmusic export">
+<meta name="description" content="Local MP3 player: ID3 tags and album art, M3U playlists, visualisations, .jmusic export">
 <meta name="theme-color" content="#1e8449"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Music">
 <link rel="manifest" href="./music.manifest.json">
@@ -53,6 +53,47 @@ body.drag{outline:4px dashed #27ae60;outline-offset:-4px}
 .track button{padding:4px 9px;font-size:12px;line-height:1.4}
 #nowTitle{line-height:1.4;padding-top:3px}
 .bar b{line-height:1.45}
+
+/* iPhone compact redesign 30 Dec 2026: playlist/visualisation switch,
+   one-row toolbar, collapsible note/more, compact player. */
+#viewSwitch{display:none}
+.bar details{display:inline-block}.bar summary{cursor:pointer;background:#27ae60;border-radius:4px;padding:6px 10px;font-size:13px;list-style:none}
+.bar details[open]{flex-basis:100%}
+.bar details .moreRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.note summary{cursor:pointer;font-weight:600}
+@media (max-width:720px){
+ body{height:100dvh}
+ .bar{padding:5px 92px 5px 6px;gap:4px;flex-wrap:nowrap;overflow-x:auto}
+ .bar b{display:none}
+ .bar button,.bar summary{padding:7px 9px;font-size:13px;white-space:nowrap}
+ .lenaos-lang{top:5px!important;right:5px!important;font-size:12px!important;max-width:86px}
+ .note{padding:4px 8px;font-size:11px}
+ #viewSwitch{display:flex;gap:0;padding:6px 8px 0}
+ #viewSwitch button{flex:1;padding:9px;border:1px solid #27ae60;background:#fff;color:#145a32;font-size:14px;font-weight:600}
+ #viewSwitch button:first-child{border-radius:8px 0 0 8px}
+ #viewSwitch button:last-child{border-radius:0 8px 8px 0}
+ #viewSwitch button.on{background:#1e8449;color:#fff}
+ #main{flex-direction:column}
+ body.view-list #side{display:none}
+ body.view-viz #list{display:none}
+ #side{flex:1;overflow:auto;padding:8px;border-bottom:0}
+ #art{width:132px;height:132px}
+ #nowTitle{font-size:16px;margin-top:6px}
+ #nowMeta{font-size:13px}
+ #viz{height:min(38dvh,300px);margin-top:8px}
+ #list{padding:6px}
+ .track{padding:6px 8px;margin-bottom:5px;font-size:13px;gap:7px}
+ .track img.thumb{width:36px;height:36px;flex-basis:36px}
+ .track button{padding:5px 7px;font-size:11px}
+ .player{padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+ #now{font-size:12px;margin-bottom:4px}
+ .controls{gap:5px;flex-wrap:nowrap}
+ .controls button{padding:8px 11px;font-size:14px}
+ #prog{min-width:60px}
+ .time{min-width:auto;font-size:11px}
+ #vol{width:44px!important}
+ .status{padding:3px 8px;font-size:11px;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 </style><style id="lenaos-style-review">
 /* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
    each app keeps its own layout and colours: typography, control feel,
@@ -232,19 +273,21 @@ else init();
 <div class="bar"><b>Music</b>
 <button id="btnAdd">Add MP3 / M3U files…</button><input type="file" id="fileIn" accept=".mp3,.m3u,.m3u8,audio/*" multiple style="display:none">
 <button id="btnFolder">Add folder…</button><input type="file" id="folderIn" accept=".mp3,.m3u,.m3u8,audio/*" multiple webkitdirectory directory style="display:none">
-<button id="btnTones">Add sample tones</button>
+<details><summary>More</summary><div class="moreRow">
 <button id="btnShuffle">Shuffle: off</button><button id="btnRepeat">Repeat: off</button>
 <button id="btnViz" class="on">Visuals: on</button>
 <button id="btnClear">Clear playlist</button>
 <button id="btnExportM3u">Export .m3u</button>
 <button id="btnExport">Export .jmusic</button><button id="btnImport">Import .jmusic</button>
+</div></details>
 <input type="file" id="impIn" accept=".jmusic,application/json" style="display:none"></div>
-<div class="note">Local only — audio files play from your device and are never uploaded. ID3 title/artist/album/art are read in this page. File contents are not saved (re-add files after reloading; only playlist details are remembered). Drop MP3s and an .m3u together, or add a whole folder: playlist entries are matched to files by name, unmatched ones show as <span class="badge miss">MISSING</span>. <span class="badge">SAMPLE</span> tones are generated live with WebAudio, if available.</div>
+<div id="viewSwitch" role="tablist"><button id="btnViewList" class="on">Playlist</button><button id="btnViewViz">Visualisation</button></div>
+<details class="note"><summary>Local only — files never uploaded. Tap for details.</summary>Local only — audio files play from your device and are never uploaded. ID3 title/artist/album/art are read in this page. File contents are not saved (re-add files after reloading; only playlist details are remembered). Drop MP3s and an .m3u together, or add a whole folder: playlist entries are matched to files by name, unmatched ones show as <span class="badge miss">MISSING</span>.</details>
 <div id="main">
 <div id="side">
 <img id="art" alt="Album art">
 <div id="nowTitle">Nothing playing</div>
-<div id="nowMeta">Add MP3 files or sample tones to begin.</div>
+<div id="nowMeta">Add MP3 files to begin.</div>
 <div id="nowSub"></div>
 <canvas id="viz" width="272" height="170" title="Click to change visualisation"></canvas>
 <div id="vizLabel">Visualisations start when music plays. Click the picture to change mode.</div>
@@ -722,7 +765,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function load() {
     try {
       var a = JSON.parse(localStorage.getItem(KEY) || '[]');
-      if (a && a.length !== undefined) a.forEach(function (t) { if (t && t.name) tracks.push(revive(t)); });
+      if (a && a.length !== undefined) a.forEach(function (t) { if (t && t.name && t.kind !== 'sample') tracks.push(revive(t)); });
     } catch (e) {}
   }
 
@@ -743,7 +786,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     L.innerHTML = '';
     if (!tracks.length)
       L.innerHTML = '<div class="empty">Playlist is empty.<br>Add MP3 files, an .m3u playlist ' +
-        '(with its MP3s), a whole folder, or sample tones.<br>You can also drag &amp; drop files here.</div>';
+        '(with its MP3s), or a whole folder.<br>You can also drag &amp; drop files here.</div>';
     tracks.forEach(function (t, i) {
       var d = document.createElement('div');
       d.className = 'track' + (i === cur ? ' cur' : '') + (t.kind === 'missing' ? ' missing' : '');
@@ -768,7 +811,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     if (!t) {
       $('art').src = placeholderArt({ title: 'Music' });
       $('nowTitle').textContent = 'Nothing playing';
-      $('nowMeta').textContent = 'Add MP3 files or sample tones to begin.';
+      $('nowMeta').textContent = 'Add MP3 files to begin.';
       $('nowSub').textContent = '';
       $('now').textContent = 'Nothing playing.';
       return;
@@ -1357,16 +1400,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     }
     readNextAudio();
   }
-  function addTones() {
-    [['Sample tone C4 (262 Hz)', 262], ['Sample tone E4 (330 Hz)', 330], ['Sample tone A4 (440 Hz)', 440]]
-      .forEach(function (s) {
-        tracks.push({ id: uid(), name: s[0], title: s[0], artist: '', album: '', track: '',
-                      year: '', genre: '', kind: 'sample', freq: s[1], dur: 8, size: 0,
-                      url: null, path: '', artUrl: null });
-      });
-    store(); render();
-    status('Added 3 generated SAMPLE tones (WebAudio).');
-  }
+
   function download(name, text, mime) {
     var u = null;
     try { u = URL.createObjectURL(new Blob([text], { type: mime })); } catch (e) {}
@@ -1382,17 +1416,31 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     if (!obj || obj.format !== 'jmusic' || !obj.tracks || obj.tracks.length === undefined)
       throw new Error('Not a .jmusic file.');
     var n = 0;
-    obj.tracks.forEach(function (t) { if (t && t.name) { tracks.push(revive(t)); n++; } });
+    obj.tracks.forEach(function (t) { if (t && t.name && t.kind !== 'sample') { tracks.push(revive(t)); n++; } });
     store(); render();
     return n;
   }
 
   /* ---------- wiring ---------- */
+  /* Playlist / visualisation switch (iPhone): one pane at a time,
+     playlist first. Desktop shows both and hides the switch. */
+  function setView(v) {
+    document.body.className = (document.body.className.replace(/\bview-(list|viz)\b/g, '').trim() +
+      ' view-' + v).trim();
+    $('btnViewList').className = v === 'list' ? 'on' : '';
+    $('btnViewViz').className = v === 'viz' ? 'on' : '';
+    try { localStorage.setItem('music.view', v); } catch (e) {}
+    if (v === 'viz' && !vizRunning && vizOn) drawViz(0.016);
+  }
+  $('btnViewList').onclick = function () { setView('list'); };
+  $('btnViewViz').onclick = function () { setView('viz'); };
+  var savedView = 'list';
+  try { if (localStorage.getItem('music.view') === 'viz') savedView = 'viz'; } catch (e) {}
+  setView(savedView);
   $('btnAdd').onclick = function () { $('fileIn').click(); };
   $('fileIn').onchange = function () { addFiles(this.files); this.value = ''; };
   $('btnFolder').onclick = function () { $('folderIn').click(); };
   $('folderIn').onchange = function () { addFiles(this.files); this.value = ''; };
-  $('btnTones').onclick = addTones;
   $('btnShuffle').onclick = function () {
     shuffle = !shuffle;
     this.textContent = 'Shuffle: ' + (shuffle ? 'on' : 'off');
@@ -1430,7 +1478,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     var r = buildM3U(tracks);
     download('playlist.m3u', r.text, 'audio/x-mpegurl');
     status('Exported playlist.m3u (' + r.written + ' track(s)' +
-      (r.written < tracks.length ? '; sample tones have no file and were skipped' : '') +
+      (r.written < tracks.length ? '; entries without files were skipped' : '') +
       '). Paths are file names — keep the .m3u with the MP3s.');
   };
   $('btnExport').onclick = function () {
@@ -1505,12 +1553,12 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   try {
     document.addEventListener('dragover', function (e) {
       if (e.preventDefault) e.preventDefault();
-      document.body.className = 'drag';
+      document.body.classList.add('drag');
     });
-    document.addEventListener('dragleave', function () { document.body.className = ''; });
+    document.addEventListener('dragleave', function () { document.body.classList.remove('drag'); });
     document.addEventListener('drop', function (e) {
       if (e.preventDefault) e.preventDefault();
-      document.body.className = '';
+      document.body.classList.remove('drag');
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length)
         addFiles(e.dataTransfer.files);
     });
@@ -1522,7 +1570,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
 
   seedViz();
   load();
-  if (!tracks.length) addTones(); else render();
+  render();
   updateNow(null);
   vizLabel();
   drawViz(0.016); /* one still frame so the panel is not blank */
