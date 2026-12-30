@@ -695,7 +695,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   var KEY = 'music.v1', tracks = [], cur = -1, playing = false, shuffle = false, repeat = false;
   var audio = document.getElementById('audio');
   var actx = null, osc = null, gain = null, toneTimer = null, toneStart = 0, toneOffset = 0;
-  var analyser = null, analyserData = null, mediaSource = null, analyserFailed = false;
+  var analyser = null, analyserData = null, analyserFailed = false;
 
   function $(id) { return document.getElementById(id); }
   function status(m) { $('status').textContent = m; }
@@ -836,7 +836,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function spectrumValue(i, n, t) {
     /* Real analyser data if we have it, else a plausible simulation driven
        by playback time (and the tone frequency for SAMPLE tracks). */
-    if (analyser && analyserData) {
+    if (analyser && analyserData && cur >= 0 && tracks[cur] && tracks[cur].kind === 'sample') {
       try {
         analyser.getByteFrequencyData(analyserData);
         var idx = Math.floor(Math.pow(i / n, 1.6) * analyserData.length * 0.85);
@@ -1028,11 +1028,16 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       analyser = actx.createAnalyser();
       analyser.fftSize = 256;
       analyserData = new Uint8Array(analyser.frequencyBinCount || 128);
-      if (!mediaSource && actx.createMediaElementSource) {
-        mediaSource = actx.createMediaElementSource(audio);
-        mediaSource.connect(actx.destination); /* audible path first */
-        try { mediaSource.connect(analyser); } catch (e) {} /* then the tap */
-      }
+      /* NEVER reroute the <audio> element through WebAudio
+         (createMediaElementSource). Reproduced 30 Dec 2026: if the
+         context is suspended/interrupted (iOS Safari does this on
+         lock, calls, route changes) play() succeeds with no error
+         but currentTime stays at 0 and nothing is audible -- the
+         MP3 simply "won't play", and there is no way back because
+         an element can only be rerouted once. File playback stays
+         on the plain <audio> path; the analyser now only taps the
+         generated sample tones, and file visualisations use the
+         simulated spectrum. */
     } catch (e) {
       /* Playback stays on the plain <audio> path; bars are simulated. */
       analyser = null; analyserData = null; analyserFailed = true;
@@ -1075,15 +1080,23 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     pickRandomViz(); /* fresh random visualisation per track */
     if (t.kind === 'sample') playTone(t, 0);
     else {
-      ensureAnalyser();
       if (audio.src !== t.url) audio.src = t.url;
       try { audio.currentTime = 0; } catch (e) {}
       audio.volume = $('vol').value / 100;
       var p = null;
       try { p = audio.play(); } catch (e) {}
-      if (p && p.catch) p.catch(function () {
-        playing = false; stopViz(); render();
-        status('Playback was blocked or the file format is unsupported.');
+      if (p && p.catch) p.catch(function (err) {
+        /* One retry after an explicit load(): some browsers reject
+           the first play() while the blob is still being read. */
+        try { audio.load(); } catch (e) {}
+        var p2 = null;
+        try { p2 = audio.play(); } catch (e) {}
+        if (p2 && p2.catch) p2.catch(function (err2) {
+          playing = false; stopViz(); render();
+          status('Could not play that file (' +
+                 ((err2 && err2.name) || (err && err.name) || 'unknown error') +
+                 '). The format may be unsupported in this browser.');
+        });
       });
       playing = true;
       status('Playing ' + trackLabel(t) + '.');
@@ -1140,7 +1153,6 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     } else {
       if (t.kind === 'sample') playTone(t, Math.min(toneOffset, t.dur - 0.1));
       else if (t.kind === 'file') {
-        ensureAnalyser();
         var p = null;
         try { p = audio.play(); } catch (e) {}
         if (p && p.catch) p.catch(function () { status('Playback blocked.'); });
@@ -1186,7 +1198,25 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function trackFromFile(file, bytes) {
     var tags = bytes ? parseID3(bytes) : emptyTags();
     var url = null;
-    try { url = URL.createObjectURL(file); } catch (e) {}
+    /* Explicit MIME type: some file pickers (iOS Files) hand over an
+       empty type, and a typeless blob can be refused by <audio>.
+       Fall back to a data URL where createObjectURL is unavailable
+       (e.g. LenaOS's own browser) instead of marking the track
+       missing and unplayable. */
+    var mimeByExt = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac',
+                      ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/opus',
+                      wav: 'audio/wav', flac: 'audio/flac', webm: 'audio/webm' };
+    var ext = (String(file.name || '').match(/\.([a-z0-9]+)$/i) || [])[1];
+    var mime = (file.type && file.type.indexOf('audio/') === 0) ? file.type
+             : (mimeByExt[String(ext || '').toLowerCase()] || 'audio/mpeg');
+    try {
+      var blob = bytes ? new Blob([bytes], { type: mime })
+               : (file.slice ? file.slice(0, file.size, mime) : file);
+      url = URL.createObjectURL(blob);
+    } catch (e) { url = null; }
+    if (!url && bytes) {
+      try { url = 'data:' + mime + ';base64,' + bytesToBase64(bytes); } catch (e) { url = null; }
+    }
     var dur = tags.duration || (bytes ? estimateMp3Duration(bytes) : null) || 0;
     var artUrl = null;
     if (tags.art && tags.art.data && tags.art.data.length <= 5 * 1024 * 1024) {
