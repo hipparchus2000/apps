@@ -9696,5 +9696,54 @@ html.lena-embedded .header{display:none!important}
         return true;
     };
 })();</script>
+
+<!-- LenaOffice dropdown menus (Jeff approved 30 Dec 2026): rarer toolbar
+     features grouped under named dropdowns; everyday controls stay visible.
+     Existing buttons are moved, not recreated, so handlers are preserved. -->
+<style>
+.lo-menu{position:relative;display:inline-block}
+.lo-menu>button{cursor:pointer}
+.lo-panel{display:none;position:absolute;top:100%;left:0;z-index:9999;background:Canvas;color:CanvasText;border:1px solid #888;border-radius:8px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);min-width:180px}
+.lo-panel.open{display:flex;flex-direction:column;gap:4px}
+.lo-panel button{text-align:left;width:100%}
+</style>
+<script>
+(function(){
+"use strict";
+var GROUPS=[
+ ["File",/^(New|Load|Open|Export|Import|Print|Page setup|⬇|⬆|🖨|CSV import|Save \.|Open \.)/i],
+ ["Insert",/^(Image|Table|Link|.*Rule|Contents|Cite|Bibliography|Insert|\+ Title|\+ Text|🖼|▦|📊)/i],
+ ["Review",/^(Track|Accept|Reject|Comment)/i],
+ ["Data",/^(Filter|Pivot|Cond\.|Name range|Sort|Queries|Report|Generate SQL)/i],
+ ["More",/^(S$|x2|T✕|.*Tasks|.*Quote|Paste plain|Dark|Merge|Unmerge|Freeze|Fill|Clear fmt|Wrap|Duplicate|Group|Ungroup|Front|Back|Snap|Theme|Define macro|Macros|Macro library|Copy MathML|Copy HTML|\.mml|Help|Rename|Delete table)/i]
+];
+var KEEP=/^(Save|💾 Save|Undo|Redo|↩|↪|B$|I$|U$|.*List|Find$|Copy$|Paste$|✂|📋|📄|🔍|\+ Slide|▶ Present|Run$)/i;
+function label(b){return (b.textContent||"").trim();}
+function groupOf(t){if(KEEP.test(t))return null;for(var i=0;i<GROUPS.length;i++)if(GROUPS[i][1].test(t))return GROUPS[i][0];return null;}
+var menus={};
+document.querySelectorAll("button").forEach(function(b){
+  var g=groupOf(label(b)); if(!g||!b.parentNode)return;
+  if(!menus[g]){
+    var wrap=document.createElement("span");wrap.className="lo-menu";
+    var head=document.createElement("button");head.type="button";head.textContent=g+" ▾";
+    head.setAttribute("aria-haspopup","true");head.setAttribute("aria-expanded","false");
+    var panel=document.createElement("span");panel.className="lo-panel";
+    head.addEventListener("click",function(e){e.stopPropagation();
+      var open=panel.classList.contains("open");
+      document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});
+      if(!open)panel.classList.add("open");
+      head.setAttribute("aria-expanded",String(!open));});
+    wrap.appendChild(head);wrap.appendChild(panel);
+    b.parentNode.insertBefore(wrap,b);
+    menus[g]=panel;
+  }
+  menus[g].appendChild(b);
+});
+document.addEventListener("click",function(){
+  document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")
+  document.querySelectorAll(".lo-panel.open").forEach(function(p){p.classList.remove("open");});});
+})();
+</script>
 </body>
 </html>
