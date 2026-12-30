@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mahjong-v3';
+const CACHE_NAME = 'mahjong-v4';
 const urlsToCache = [
   './mahjong.html',
   './mahjong.manifest.json'

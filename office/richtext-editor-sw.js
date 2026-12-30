@@ -1,4 +1,4 @@
-const CACHE_NAME = 'richtext-editor-v5';
+const CACHE_NAME = 'richtext-editor-v6';
 const urlsToCache = [
   './richtext-editor.html',
   './richtext-editor.manifest.json'

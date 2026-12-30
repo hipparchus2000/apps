@@ -2,7 +2,7 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'clock-v2';
+const CACHE_NAME = 'clock-v3';
 const urlsToCache = [
   './clock.html',
   './clock.manifest.json'
