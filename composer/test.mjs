@@ -101,7 +101,7 @@ ok(steps.length === 6, "tutor has 6 steps");
 ok(/Blues/.test(steps[0].text) && /E major/.test(steps[0].text), "tutor step 1 contextual genre+key");
 ok(/E7/.test(steps[1].text), "tutor step 2 names current chord");
 ok(steps.every(st => st.title && st.text && st.target), "tutor steps have title/text/highlight target");
-ok(tutorSteps(demoSong(), 1)[3].text.includes("E"), "tutor transition step uses suggestion");
+ok(/First suggestion: [A-G]/.test(tutorSteps(demoSong(), 1)[3].text), "tutor transition step uses suggestion");
 
 // Playhead: 120bpm -> step = 0.25s, 4 bars = 32 steps = 8s total.
 // Boundary values limit-1 / limit / limit+1 at start, step, bar, end.
@@ -229,5 +229,16 @@ ok(playbackPosition(-1,120,0,4,true)===null, "loop null before start");
   ok(tutorTaskDone(0, genreDemo("blues",0)) && tutorTaskDone(2, genreDemo("blues",0)), "tutor tasks done on demo");
   ok(TUTOR_TASKS.length === tutorSteps(demoSong()).length, "one do-it-now task per tutor step");
 }
+
+// 30 Dec 2026 review fixes: named-style default, suggestion count for
+// top-4 + expander, unlabelled section range (UI says "no section label")
+ok(demoSong().genre === "pop", "default demo is a named style (pop), not Any style");
+ok(suggestNext({root:0,quality:"maj"},0,false,"pop").length > 4,
+   "more than 4 suggestions exist for the expander");
+{ const plain = { title:"x", keyRoot:0, keyMinor:false, tempo:96, genre:"pop",
+    bars:[emptyBar({root:0,quality:"maj"}), emptyBar({root:7,quality:"maj"})] };
+  const rr = sectionRange(plain, 1);
+  ok(rr.name === "Section" && rr.start === 0 && rr.end === 2,
+     "unlabelled section range spans song (UI rewords, no 'Section: Section')"); }
 
 console.log(`\n${n} checks passed`);

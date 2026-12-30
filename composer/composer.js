@@ -527,7 +527,7 @@ export function demoSong() {
     bars[3].melody = [72, null, 69, null, 65, null, null, null];
     setNoteLength(bars[2], 0, 3); // dotted crotchet, drag its end to resize
     setNoteLength(bars[3], 4, 4); // minim to the end of the bar
-    return { title: "Raised-fifth bridge (demo)", keyRoot: 0, keyMinor: false, tempo: 92, bars, genre: "any" };
+    return { title: "Raised-fifth bridge (demo)", keyRoot: 0, keyMinor: false, tempo: 92, bars, genre: "pop" };
 }
 // ---- MIDI (Standard MIDI File, format 1) ----------------------------------
 function vlq(n) {
@@ -941,7 +941,22 @@ if (typeof document !== "undefined") {
         }
     }
     catch { /* fresh */ }
-    let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, playing = [], recorder = null, recChunks = [];
+    let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, masterIn = null, playing = [], recorder = null, recChunks = [];
+    let sugExpanded = false, playToken = 0;
+    try {
+        const t = JSON.parse(localStorage.getItem("composer-tutor") || "null");
+        if (t) {
+            tutorDismissed = !!t.dismissed;
+            tutorStep = Math.max(0, +t.step || 0);
+        }
+    }
+    catch { }
+    const saveTutor = () => {
+        try {
+            localStorage.setItem("composer-tutor", JSON.stringify({ dismissed: tutorDismissed, step: tutorStep }));
+        }
+        catch { }
+    };
     let playhead = null, playRaf = null;
     let suppressClick = false;
     let viewMode = "grid";
@@ -965,8 +980,10 @@ if (typeof document !== "undefined") {
         try {
             localStorage.setItem("composer-song", JSON.stringify(song));
             const el = $("autosave");
-            if (el)
-                el.textContent = "Autosaved " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            if (el) {
+                el.textContent = "✓ " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                el.title = "Autosaved in this browser";
+            }
         }
         catch { }
     };
@@ -1081,7 +1098,7 @@ if (typeof document !== "undefined") {
         const secInfo = $("sectionInfo");
         if (secInfo) {
             const r = sectionRange(song, selBar);
-            secInfo.textContent = `Section: ${r.name} (bars ${r.start + 1}–${r.end})`;
+            secInfo.textContent = r.name === "Section" ? `Bars ${r.start + 1}–${r.end} (no section label)` : `Section: ${r.name} (bars ${r.start + 1}–${r.end})`;
         }
         // Two-tier palette, front row: staple chord strips for style/key.
         const stapEl = $("staples");
@@ -1174,7 +1191,8 @@ if (typeof document !== "undefined") {
         // Suggestions
         const sug = $("suggestions");
         sug.innerHTML = "";
-        for (const s of suggestNext(bar.chord, song.keyRoot, song.keyMinor, song.genre || "any")) {
+        const allSug = suggestNext(bar.chord, song.keyRoot, song.keyMinor, song.genre || "any");
+        for (const s of (sugExpanded ? allSug : allSug.slice(0, 4))) {
             const d = document.createElement("div");
             d.className = "sug";
             const sdeg = scaleDegreeInfo(s.chord.root, song.keyRoot, song.keyMinor);
@@ -1188,6 +1206,14 @@ if (typeof document !== "undefined") {
                 render();
             };
             sug.appendChild(d);
+        }
+        if (allSug.length > 4) {
+            const more = document.createElement("button");
+            more.id = "sugMore";
+            more.className = "sug-more";
+            more.textContent = sugExpanded ? "Show fewer suggestions" : `Show all ${allSug.length} suggestions`;
+            more.onclick = () => { sugExpanded = !sugExpanded; render(); };
+            sug.appendChild(more);
         }
         renderScore();
         $("gridWrap").style.display = viewMode === "score" ? "none" : "";
@@ -1410,6 +1436,9 @@ if (typeof document !== "undefined") {
         if (!panel)
             return;
         panel.style.display = tutorDismissed ? "none" : "";
+        const chip = $("tutorChip");
+        if (chip)
+            chip.style.display = tutorDismissed ? "" : "none";
         const steps = tutorSteps(song, selBar);
         tutorStep = Math.max(0, Math.min(tutorStep, steps.length - 1));
         const step = steps[tutorStep];
@@ -1426,8 +1455,17 @@ if (typeof document !== "undefined") {
         document.querySelectorAll(".tutor-hl").forEach((el) => el.classList.remove("tutor-hl"));
         if (!tutorDismissed) {
             const target = $(step.target);
-            if (target)
+            if (target) {
                 target.classList.add("tutor-hl");
+                if (tutorPlaying) {
+                    let anc = target;
+                    while (anc) {
+                        if (anc.tagName === "DETAILS")
+                            anc.open = true;
+                        anc = anc.parentElement;
+                    }
+                }
+            }
         }
     }
     function tutorGo(delta) {
@@ -1435,6 +1473,7 @@ if (typeof document !== "undefined") {
         tutorStep = Math.max(0, Math.min(steps.length - 1, tutorStep + delta));
         if (tutorStep >= steps.length - 1 && delta > 0)
             tutorPause();
+        saveTutor();
         updateTutor();
         if (tutorPlaying)
             speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
@@ -1457,6 +1496,7 @@ if (typeof document !== "undefined") {
     function tutorPlay() {
         tutorDismissed = false;
         tutorPlaying = true;
+        saveTutor();
         const steps = tutorSteps(song, selBar);
         speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
         if (tutorTimer)
@@ -1470,23 +1510,85 @@ if (typeof document !== "undefined") {
         }, 9000);
         updateTutor();
     }
-    function ctx() {
-        if (!audioCtx)
+    /** iOS: pure WebAudio runs in the ambient session, muted by the
+     * ring/silent switch while state reads "running". Setting the
+     * audio session to "playback" (Safari 16.4+) exempts it, like an
+     * <audio> element. Record switches to "play-and-record" first. */
+    function setAudioSession(type) {
+        try {
+            if (navigator.audioSession)
+                navigator.audioSession.type = type;
+        }
+        catch { }
+    }
+    function updateSoundState() {
+        const el = $("soundState");
+        if (!el)
+            return;
+        const on = !!audioCtx && audioCtx.state === "running";
+        el.textContent = on ? "🔊 Sound on" : "🔇 Tap for sound";
+        el.setAttribute("aria-pressed", String(on));
+        el.title = on ? "Audio is running" :
+            "Tap to enable sound (needed on iPhone: silent switch + interrupted audio)";
+    }
+    /** Master chain: gain -> compressor -> out, with a generated-impulse
+     * reverb send, so raw oscillators sound like an instrument. */
+    function masterChain(ac, dest) {
+        const input = ac.createGain();
+        input.gain.value = 0.9;
+        const comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+        input.connect(comp);
+        comp.connect(dest);
+        try {
+            const conv = ac.createConvolver(), wet = ac.createGain();
+            const len = Math.floor(ac.sampleRate * 1.6);
+            const ir = ac.createBuffer(2, len, ac.sampleRate);
+            for (let ch = 0; ch < 2; ch++) {
+                const d = ir.getChannelData(ch);
+                for (let i = 0; i < len; i++)
+                    d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+            }
+            conv.buffer = ir;
+            wet.gain.value = 0.16;
+            input.connect(conv);
+            conv.connect(wet);
+            wet.connect(comp);
+        }
+        catch { /* reverb is a nicety, never a blocker */ }
+        return input;
+    }
+    /** Create/resume audio inside the user gesture and AWAIT it, so
+     * notes are never scheduled into a suspended/interrupted context
+     * (iOS reports "interrupted" after lock/tab-switch/call). */
+    async function ensureAudio() {
+        setAudioSession("playback");
+        if (!audioCtx) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === "suspended")
-            audioCtx.resume();
+            masterIn = masterChain(audioCtx, audioCtx.destination);
+            audioCtx.addEventListener?.("statechange", updateSoundState);
+        }
+        if (audioCtx.state !== "running") {
+            try {
+                await audioCtx.resume();
+            }
+            catch { }
+        }
+        updateSoundState();
         return audioCtx;
     }
     function voice(ac, dest, midi, t, dur, kind, gainV) {
         const f = 440 * Math.pow(2, (midi - 69) / 12);
         const o = ac.createOscillator(), g = ac.createGain(), flt = ac.createBiquadFilter();
         o.frequency.value = f;
-        o.type = kind === "strings" ? "sawtooth" : kind === "organ" ? "square" :
-            kind === "pluck" ? "triangle" : "triangle";
+        o.type = kind === "strings" ? "sawtooth" : "triangle";
         flt.type = "lowpass";
-        flt.frequency.value = kind === "strings" ? 1400 : 3200;
-        const attack = kind === "strings" ? 0.25 : 0.01;
-        const peak = gainV * (kind === "organ" ? 0.5 : 1);
+        flt.frequency.value = kind === "strings" ? 1400 : kind === "organ" ? 1800 : 3200;
+        const attack = kind === "strings" ? 0.25 : kind === "organ" ? 0.04 : 0.01;
+        // gentle deterministic velocity variation, organ softened
+        const vel = 0.92 + ((midi * 7 + Math.round(t * 10)) % 5) * 0.02;
+        const peak = gainV * vel * (kind === "organ" ? 0.55 : 1);
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(peak, t + attack);
         if (kind === "pluck" || kind === "piano")
@@ -1501,24 +1603,41 @@ if (typeof document !== "undefined") {
         o.start(t);
         o.stop(t + dur + 0.05);
         playing.push(o);
+        if (kind === "organ") { // soft octave harmonic, not square buzz
+            const o2 = ac.createOscillator(), g2 = ac.createGain();
+            o2.type = "sine";
+            o2.frequency.value = f * 2;
+            g2.gain.setValueAtTime(0, t);
+            g2.gain.linearRampToValueAtTime(peak * 0.3, t + attack);
+            g2.gain.setValueAtTime(peak * 0.3, t + Math.max(attack, dur - 0.08));
+            g2.gain.linearRampToValueAtTime(0, t + dur);
+            o2.connect(g2);
+            g2.connect(dest);
+            o2.start(t);
+            o2.stop(t + dur + 0.05);
+            playing.push(o2);
+        }
     }
-    function preview(midi) {
-        const ac = ctx();
-        voice(ac, ac.destination, midi, ac.currentTime + 0.02, 0.6, $("melodyInst").value, 0.25);
+    async function preview(midi) {
+        const ac = await ensureAudio();
+        voice(ac, masterIn, midi, ac.currentTime + 0.02, 0.6, $("melodyInst").value, 0.25);
     }
-    function previewChord(c) {
-        const ac = ctx(), t = ac.currentTime + 0.02;
+    async function previewChord(c) {
+        const ac = await ensureAudio(), t = ac.currentTime + 0.02;
         for (const pc of chordPitchClasses(c))
-            voice(ac, ac.destination, 48 + pc, t, 1.1, $("chordInst").value, 0.10);
-        voice(ac, ac.destination, 36 + (c.bass ?? c.root), t, 1.1, "piano", 0.14);
+            voice(ac, masterIn, 48 + pc, t, 1.1, $("chordInst").value, 0.10);
+        voice(ac, masterIn, 36 + (c.bass ?? c.root), t, 1.1, "piano", 0.14);
+        voice(ac, masterIn, 48 + (c.bass ?? c.root), t, 1.1, "piano", 0.05); // phone-speaker bass
     }
-    function schedule(ac, dest, t0, startBar = 0, barCount = song.bars.length) {
+    function schedule(ac, destIn, t0, startBar = 0, barCount = song.bars.length) {
+        const dest = (ac === audioCtx && masterIn) ? masterIn : masterChain(ac, destIn);
         const stepDur = 60 / song.tempo / 2;
         song.bars.slice(startBar, startBar + barCount).forEach((bar, i) => {
             const bt = t0 + i * STEPS * stepDur;
             for (const pc of chordPitchClasses(bar.chord))
                 voice(ac, dest, 48 + pc, bt, STEPS * stepDur, $("chordInst").value, 0.10);
             voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, STEPS * stepDur, "piano", 0.14); // bass / slash note
+            voice(ac, dest, 48 + (bar.chord.bass ?? bar.chord.root), bt, STEPS * stepDur, "piano", 0.05); // octave-up for phone speaker
             bar.melody.forEach((n, si) => {
                 if (n !== null)
                     voice(ac, dest, n, bt + si * stepDur, stepDur * noteLengthAt(bar, si) * 1.05, $("melodyInst").value, 0.28);
@@ -1537,6 +1656,7 @@ if (typeof document !== "undefined") {
         }
     }
     function stop() {
+        playToken++;
         playing.forEach(o => { try {
             o.stop();
         }
@@ -1578,9 +1698,12 @@ if (typeof document !== "undefined") {
         };
         playRaf = requestAnimationFrame(tick);
     }
-    function playRange(startBar, barCount, loop = false) {
+    async function playRange(startBar, barCount, loop = false) {
         stop();
-        const ac = ctx();
+        const token = ++playToken;
+        const ac = await ensureAudio();
+        if (token !== playToken)
+            return; // stopped/superseded while unlocking
         const t0 = ac.currentTime + 0.08;
         if (loop) {
             // Schedule several passes ahead; Stop cuts them. Playhead wraps.
@@ -1773,7 +1896,9 @@ if (typeof document !== "undefined") {
         });
         document.querySelectorAll("[data-export]").forEach((b) => {
             b.onclick = () => {
-                $("exportMenu").open = false;
+                const mm = $("moreMenu");
+                if (mm)
+                    mm.open = false;
                 const map = { wav: "expWav", midi: "expMidi",
                     pdf: "expPdf", json: "expJson" };
                 $(map[b.dataset.export]).click();
@@ -1814,11 +1939,13 @@ if (typeof document !== "undefined") {
                 return;
             }
             try {
+                setAudioSession("play-and-record"); // playback session breaks capture on iOS
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 recChunks = [];
                 recorder = new (window.MediaRecorder)(stream);
                 recorder.ondataavailable = (e) => recChunks.push(e.data);
                 recorder.onstop = () => {
+                    setAudioSession("playback");
                     stream.getTracks().forEach((t) => t.stop());
                     const blob = new Blob(recChunks, { type: recorder.mimeType });
                     $("recAudio").src = URL.createObjectURL(blob);
@@ -1829,6 +1956,7 @@ if (typeof document !== "undefined") {
                 $("record").textContent = "■ Stop recording";
             }
             catch {
+                setAudioSession("playback");
                 alert("Microphone not available / permission refused.");
             }
         };
@@ -1864,12 +1992,29 @@ if (typeof document !== "undefined") {
         $("tutorPlay").onclick = () => { tutorPlaying ? tutorPause() : tutorPlay(); };
         $("tutorNext").onclick = () => tutorGo(1);
         $("tutorBack").onclick = () => tutorGo(-1);
-        $("tutorDismiss").onclick = () => { tutorPause(); tutorDismissed = true; updateTutor(); };
-        $("tutorOpen").onclick = () => {
+        $("tutorDismiss").onclick = () => { tutorPause(); tutorDismissed = true; saveTutor(); updateTutor(); };
+        const openTutor = () => {
             tutorDismissed = false;
+            saveTutor();
             updateTutor();
+            const mm = $("moreMenu");
+            if (mm)
+                mm.open = false;
             $("tutorPanel").scrollIntoView({ behavior: "smooth", block: "center" });
         };
+        $("tutorOpen").onclick = openTutor;
+        const chip = $("tutorChip");
+        if (chip)
+            chip.onclick = openTutor;
+        const sound = $("soundState");
+        if (sound)
+            sound.onclick = async () => {
+                const ac = await ensureAudio();
+                voice(ac, masterIn, 72, ac.currentTime + 0.02, 0.35, "piano", 0.2);
+            };
+        document.addEventListener("visibilitychange", () => { if (!document.hidden)
+            updateSoundState(); });
+        updateSoundState();
         if ("serviceWorker" in navigator)
             navigator.serviceWorker.register("./composer-sw.js").catch(() => { });
         render();

@@ -15,12 +15,38 @@ body{font-family:Inter,system-ui,'Segoe UI',Tahoma,sans-serif;color:var(--ink);m
 background:radial-gradient(900px 500px at 85% -10%,rgba(227,75,169,.28),transparent 60%),
 radial-gradient(800px 500px at -10% 10%,rgba(139,92,246,.35),transparent 60%),
 linear-gradient(160deg,#120d26,var(--bg) 55%,#090614);background-attachment:fixed}
-.bar-top{position:sticky;top:0;z-index:10;display:flex;gap:10px;flex-wrap:wrap;align-items:center;
-padding:12px 16px;background:rgba(16,11,34,.86);backdrop-filter:blur(14px);
+.bar-top{position:sticky;top:39px;z-index:10;display:flex;gap:8px;flex-wrap:nowrap;align-items:center;
+padding:10px 16px;background:rgba(16,11,34,.92);backdrop-filter:blur(14px);
 border-bottom:1px solid rgba(255,180,58,.35);box-shadow:0 12px 40px rgba(0,0,0,.45)}
-.bar-top h1{font-size:21px;letter-spacing:.02em;margin-right:4px;
+.bar-top h1{font-size:20px;letter-spacing:.02em;margin-right:2px;white-space:nowrap;
 background:linear-gradient(90deg,#fff,#ffc7ec 55%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
-.bar-top input[type=text]{font-size:15px;padding:9px 12px;min-width:min(260px,70vw)}
+.bar-top input[type=text]{font-size:15px;padding:9px 12px;flex:1 1 120px;min-width:90px}
+.bar-top label{white-space:nowrap}
+#soundState{white-space:nowrap;font-weight:700}
+#autosave{white-space:nowrap}
+details.more-menu{position:relative}
+details.more-menu summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:800;list-style:none}
+details.more-menu summary::-webkit-details-marker{display:none}
+details.more-menu .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:6px;
+background:#1d1538;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:220px;box-shadow:0 18px 45px rgba(0,0,0,.55)}
+details.more-menu .menu span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint)}
+#tutorChip{align-self:flex-start;font-weight:700;border-color:rgba(255,180,58,.55)}
+details.panel>summary{cursor:pointer;list-style:none}
+details.panel>summary::-webkit-details-marker{display:none}
+details.panel>summary h2{margin-bottom:0;display:inline-flex}
+details.panel[open]>summary h2{margin-bottom:12px}
+details.help{margin-top:6px}
+details.help summary{cursor:pointer;color:#ffd9a0;font-weight:700;font-size:12.5px;padding:4px 0}
+.sug-more{width:100%;font-weight:800}
+@media (min-width:900px){#suggestions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#suggestions .sug{margin-bottom:0}.sug-more{grid-column:1/-1}}
+/* theme the language dock to match (globe only, dark strip) */
+.lenaos-lang-dock{background:rgba(16,11,34,.94)!important;border-bottom:1px solid rgba(255,180,58,.35)!important}
+.lenaos-lang{background:#1f1838!important;border-color:#6d4bb0!important}
+.lenaos-lang svg circle{fill:rgba(255,180,58,.16)!important;stroke:#ffb43a!important}
+.lenaos-lang svg ellipse,.lenaos-lang svg path{stroke:#ffb43a!important}
+.lenaos-lang-chip{background:#1f1838!important;color:#f6f1ff!important;border-color:#372a5c!important}
+.lenaos-lang-chip.is-active{background:#ffb43a!important;color:#241100!important;border-color:#ffb43a!important}
 input,select,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px}
 input,select{padding:8px 10px}
 button{font-size:14px;padding:8px 13px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s,box-shadow .12s}
@@ -35,7 +61,7 @@ main{padding:20px 16px 36px;max-width:1020px;margin:0 auto;display:flex;flex-dir
 .panel{background:linear-gradient(165deg,rgba(38,28,72,.92),rgba(20,15,42,.94));
 border:1px solid var(--line);border-radius:var(--radius);padding:18px;
 box-shadow:0 18px 45px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
-.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:#ffd9a0;margin-bottom:12px;
+.panel h2{font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:#ffd9a0;margin-bottom:12px;
 display:flex;align-items:center;gap:10px}
 .panel h2::before{content:"";width:22px;height:3px;border-radius:2px;
 background:linear-gradient(90deg,var(--magenta),var(--amber))}
@@ -46,19 +72,19 @@ label{font-size:13px;color:var(--muted)}
 #laneWrap::-webkit-scrollbar-track,#overviewWrap::-webkit-scrollbar-track{background:var(--field);border-radius:5px}
 #laneWrap::-webkit-scrollbar-thumb,#overviewWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
 #bars{display:flex;gap:10px;flex-wrap:nowrap;min-width:min-content}
-body[data-fit="song"] #bars{min-width:0;width:100%}
-body[data-fit="song"] .bar{flex:1 1 0;min-width:58px;padding:12px 6px}
+body[data-fit="song"] #bars{min-width:min-content;width:100%}
+body[data-fit="song"] .bar{flex:1 0 84px;min-width:84px;padding:12px 6px}
 body[data-fit="bar"] .bar{flex:0 0 168px}
 .bar{border:1px solid #4a3678;border-top:6px solid var(--deg,#4a3678);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:center;
 background:linear-gradient(160deg,#241a47,#17112f);min-width:96px;transition:transform .12s,box-shadow .12s}
 .bar .roman{font-size:12px;font-weight:900;letter-spacing:.08em;color:var(--deg,#ffd9a0);display:block}
 #overview{display:flex;gap:4px;min-width:min-content;margin-bottom:10px}
-.ov{flex:1 0 52px;border:1px solid var(--line);border-top:5px solid var(--deg,#4a3678);border-radius:8px;
+.ov{flex:1 0 52px;min-height:40px;border:1px solid var(--line);border-top:5px solid var(--deg,#4a3678);border-radius:8px;
 padding:5px 4px;font-size:11px;font-weight:800;text-align:center;cursor:pointer;background:rgba(255,255,255,.04);color:var(--muted)}
 .ov.sel{outline:2px solid var(--amber);color:var(--ink)}
 .ov.playing{background:rgba(227,75,169,.45);color:#fff}
 #staples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.staple{flex:1 1 104px;padding:12px 8px;border-radius:12px;border:1px solid var(--line);
+.staple{flex:1 1 104px;min-height:52px;padding:12px 8px;border-radius:12px;border:1px solid var(--line);
 border-top:6px solid var(--deg);background:linear-gradient(160deg,#2a1e52,#17112f);font-weight:800}
 .staple small{display:block;font-size:11px;color:var(--deg);letter-spacing:.08em}
 details.more{margin-top:6px}details.more summary{cursor:pointer;color:#ffd9a0;font-weight:700;padding:8px 0}
@@ -141,9 +167,19 @@ box-shadow:0 6px 20px rgba(227,75,169,.35)}
 #tutorText{color:#fff7e8}
 .tutor-hl{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,180,58,.18),0 18px 45px rgba(0,0,0,.4)}
 audio{max-width:100%}
-@media (max-width:640px){main{padding:14px 10px 28px;gap:14px}.panel{padding:14px}
+@media (max-width:640px){main{padding:14px 10px 104px;gap:14px}.panel{padding:14px}
 body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
-.grow{grid-template-columns:34px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.bar-top h1{font-size:19px}button,select,input{padding:10px 12px}}
+.grow{grid-template-columns:38px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.rlabel{font-size:13px}
+button,select,input{padding:10px 12px}
+/* transport: one compact sticky bottom bar, thumb reach */
+.bar-top{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;gap:6px;padding:8px 10px;
+border-bottom:0;border-top:1px solid rgba(255,180,58,.4);overflow-x:auto;scrollbar-width:none}
+.bar-top::-webkit-scrollbar{display:none}
+.bar-top h1{font-size:16px}
+.bar-top input[type=text]{flex:0 1 104px;min-width:76px;padding:8px}
+.bar-top button,.bar-top input,.bar-top summary{padding:8px 10px;font-size:13.5px}
+#autosave{display:none}
+details.more-menu .menu{top:auto;bottom:calc(100% + 6px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
@@ -338,49 +374,29 @@ else init();
   <h1>🎼 Composer</h1>
   <input type="text" id="title" aria-label="Song title">
   <span id="autosave" aria-live="polite"></span>
-  <button id="play">▶ Play</button><button id="playFrom">▶ From bar</button>
-  <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
-  <button id="stop">■ Stop</button><button id="shareLink">🔗 Share link</button><button id="tutorOpen">🎓 Tutor</button>
-  <details class="export" id="exportMenu"><summary>Export ▾</summary><div class="menu">
-    <span>Listen</span><button data-export="wav">WAV audio</button>
-    <span>Play elsewhere</span><button data-export="midi">MIDI file</button>
+  <button id="soundState" aria-pressed="false">🔇 Tap for sound</button>
+  <button id="play">▶ Play</button>
+  <button id="stop">■ Stop</button>
+  <label>Tempo <input type="number" id="tempo" min="40" max="240" style="width:60px"></label>
+  <details class="more-menu" id="moreMenu"><summary aria-label="More actions">⋯</summary><div class="menu">
+    <button id="playFrom">▶ Play from bar</button>
+    <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
+    <button id="shareLink">🔗 Share link</button>
+    <button id="tutorOpen">🎓 Tutor</button>
+    <span>Export</span>
+    <button data-export="wav">WAV audio</button>
+    <button data-export="midi">MIDI file</button>
     <button data-export="json">Project file</button>
-    <span>Print</span><button data-export="pdf">PDF score</button>
+    <button data-export="pdf">PDF score</button>
   </div></details>
-  <label>Tempo <input type="number" id="tempo" min="40" max="240" style="width:64px"></label>
 </div>
 <main>
-  <section class="panel" id="tutorPanel"><h2 id="tutorTitle">Tutor</h2>
-    <p id="tutorText" style="font-size:15px;line-height:1.55;margin-bottom:10px"></p>
-    <div class="row"><button id="tutorPlay">▶ Play tutor</button>
-    <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
-    <label><input type="checkbox" id="tutorSpeak"> speak aloud</label>
-    <button id="tutorDismiss">Dismiss</button></div>
-    <p class="note tutor-task" id="tutorTask" aria-live="polite"></p>
-    <p class="note" style="margin-top:8px">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions.</p></section>
-  <section class="panel" id="stylePanel"><h2>Style, key &amp; instruments</h2><div class="row">
-    <label>Style <select id="genre"></select></label>
-    <button id="genreDemo">Load style demo</button>
-    <span class="note" id="genreBlurb"></span>
-  </div><div class="row" style="margin-top:8px">
-    <label>Key <select id="keyRoot"></select></label>
-    <label><input type="checkbox" id="keyMinor"> minor</label>
-    <label>Melody <select id="melodyInst">
-      <option value="piano">Piano-ish</option><option value="strings">Strings</option>
-      <option value="pluck">Pluck</option><option value="organ">Organ</option></select></label>
-    <label>Chords <select id="chordInst">
-      <option value="strings">Strings</option><option value="piano">Piano-ish</option>
-      <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
-  </div>
-  <h2 style="margin-top:14px">✨ Sparks — one tap adds a 4-bar section in this style</h2>
-  <div id="sparks"></div></section>
-
-  <section class="panel" id="chordsPanel"><h2>Chord lane — one chord per bar, click to edit</h2>
+  <button id="tutorChip" style="display:none">🎓 Tutor — tap to reopen</button>
+<section class="panel" id="chordsPanel"><h2>Chord lane — one chord per bar, click to edit</h2>
     <div id="overviewWrap"><div id="overview" aria-label="Song overview"></div></div>
     <div class="row" style="margin-bottom:10px">
       <button id="fitBar">Fit bar</button><button id="fitSong">Fit song</button>
-      <span class="note">Overview strip above: whole song, click a block to jump there.
-      Colour = scale degree, label = Roman numeral.</span></div>
+      <span class="note">Overview: click a block to jump. Colour = scale degree.</span></div>
     <div id="laneWrap"><div id="bars"></div></div>
     <h2 style="margin-top:14px">Staple chords for this style &amp; key — tap to set this bar</h2>
     <div id="staples"></div>
@@ -402,9 +418,10 @@ else init();
       <span class="note" id="sectionInfo"></span>
     </div>
     <p class="note" id="chordFormula" style="margin-top:8px"></p>
+    <details class="help"><summary>? Chord names help</summary>
     <p class="note">★ = staple chords for the chosen style. Slash chords: pick a bass note
     different from the root, e.g. C/E. Note on names: “augmented 13th” is not the standard
-    symbol — the standard spelling is 13#5 (C13#5 = C E G# Bb D A).</p>
+    symbol — the standard spelling is 13#5 (C13#5 = C E G# Bb D A).</p></details>
   </section>
 
   <section class="panel" id="gridPanel"><h2>Melody — notes from this chord, click a step</h2>
@@ -426,6 +443,8 @@ else init();
     <div id="gridWrap"><div id="grid"></div></div>
     <div id="score" style="display:none"></div>
     <div class="legend" id="degreeLegend"></div>
+    <p class="note">Click steps to place notes — every row belongs to the chord, so anything fits. Drag a note's right end to resize.</p>
+    <details class="help"><summary>? Melody grid help</summary>
     <p class="note">Rows are the notes of the selected chord (two octaves), columns are the 8 eighth-note
     steps (quavers) of the bar — all 8 fit on screen; on a very narrow screen the grid scrolls sideways.
     Because every row belongs to the chord, anything you click fits. Longer notes: choose a
@@ -436,14 +455,40 @@ else init();
     <b>Grid / Score / Both</b> buttons switch between this grid, conventional staff notation, or both stacked (same notes, shared playhead)
     (treble clef, chord names, note values and rests); in Score view click the staff to
     place/remove a chord note, drag a note sideways to resize it, and the playing note
-    lights up in time.</p>
+    lights up in time.</p></details>
   </section>
 
   <section class="panel" id="suggestionsPanel"><h2>Where next? Suggested transitions</h2>
     <div id="suggestions"></div>
   </section>
 
-  <section class="panel" id="filesPanel"><h2>Files</h2><div class="row">
+  <details class="panel" id="stylePanel"><summary><h2>Style, key &amp; instruments ▾</h2></summary><div class="row">
+    <label>Style <select id="genre"></select></label>
+    <button id="genreDemo">Load style demo</button>
+    <span class="note" id="genreBlurb"></span>
+  </div><div class="row" style="margin-top:8px">
+    <label>Key <select id="keyRoot"></select></label>
+    <label><input type="checkbox" id="keyMinor"> minor</label>
+    <label>Melody <select id="melodyInst">
+      <option value="piano">Piano-ish</option><option value="strings">Strings</option>
+      <option value="pluck">Pluck</option><option value="organ">Organ</option></select></label>
+    <label>Chords <select id="chordInst">
+      <option value="strings">Strings</option><option value="piano">Piano-ish</option>
+      <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
+  </div>
+  <h2 style="margin-top:14px">✨ Sparks — one tap adds a 4-bar section in this style</h2>
+  <div id="sparks"></div></details>
+<section class="panel" id="tutorPanel"><h2 id="tutorTitle">Tutor</h2>
+    <p id="tutorText" style="font-size:15px;line-height:1.55;margin-bottom:10px"></p>
+    <div class="row"><button id="tutorPlay">▶ Play tutor</button>
+    <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
+    <label><input type="checkbox" id="tutorSpeak"> speak aloud</label>
+    <button id="tutorDismiss">Dismiss</button></div>
+    <p class="note tutor-task" id="tutorTask" aria-live="polite"></p>
+    <details class="help"><summary>? About the tutor</summary>
+    <p class="note">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions. Dismissal is remembered.</p></details></section>
+  <details class="panel" id="filesWrap"><summary><h2>Files &amp; recording ▾</h2></summary>
+<section class="panel" id="filesPanel"><h2>Files</h2><div class="row">
     <button id="expMidi">Save MIDI</button>
     <button id="impMidi">Load MIDI / project</button>
     <button id="joinMidi">Join MIDI onto end</button>
@@ -452,18 +497,19 @@ else init();
     <button id="expJson">Save project</button><button id="shareLink2">🔗 Copy share link</button>
     <input type="file" id="fileIn" accept=".mid,.midi,.json" hidden>
   </div>
-  <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
+  <details class="help"><summary>? Files help</summary>
+    <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
   other programs. WAV export renders the instruments offline. MP3 is not included (it needs an encoder
-  library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></section>
+  library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></details></section>
 
-  <section class="panel"><h2>Record audio in</h2><div class="row">
+  <section class="panel" id="recordPanel"><h2>Record audio in</h2><div class="row">
     <button id="record">● Record audio</button>
     <audio id="recAudio" controls></audio>
     <button id="recDl">Download recording</button>
   </div>
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></section>
+</details>
 </main>
 <script type="module" src="./composer.js"></script>
-
 </body></html>
