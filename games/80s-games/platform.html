@@ -11,9 +11,13 @@
 <link rel="manifest" href="./platform.manifest.json">
 <title>Platform Adventure</title>
 <style>
-  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #222; font-family: Arial; }
-  canvas { border: 3px solid #444; }
-  #info { position: absolute; top: 20px; color: white; font-size: 24px; }
+  body { margin: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; background: #222; font-family: Arial; box-sizing: border-box; }
+  canvas { border: 3px solid #444; max-width: 96vw; height: auto; touch-action: none; }
+  #info { color: white; font-size: 24px; text-align: center; padding: 6px; }
+  #help { color: #ddd; font-size: 16px; text-align: center; padding: 2px 10px 8px; }
+  #touch { display: flex; gap: 14px; padding: 12px; }
+  #touch button { min-width: 76px; min-height: 60px; font-size: 26px; border-radius: 12px; border: 2px solid #888; background: #444; color: #fff; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #touch button:active { background: #667eea; }
 </style>
 <style id="lenaos-style-review">
 /* Style review 22 Dec 2026: shared polish layer. Deliberately scoped so
@@ -232,7 +236,13 @@ else init();
 </script>
 
 <div id="info">Coins: <span id="coins">0</span> | Reach the GOLD PORTAL!</div>
+<div id="help">Move with the ◀ ▶ buttons or Left/Right arrow keys. Jump with the ⤒ button, Space or Up arrow. Collect coins and reach the gold portal.</div>
 <canvas id="game" width="800" height="400"></canvas>
+<div id="touch">
+  <button id="btn-left" aria-label="Move left">◀</button>
+  <button id="btn-jump" aria-label="Jump">⤒ Jump</button>
+  <button id="btn-right" aria-label="Move right">▶</button>
+</div>
 
 <script>
 const canvas = document.getElementById('game');
@@ -433,6 +443,17 @@ document.addEventListener('keydown', (e) => {
   keys[e.key] = true;
 });
 document.addEventListener('keyup', (e) => keys[e.key] = false);
+// On-screen touch/mouse controls (tablet/phone have no keyboard)
+[['btn-left','ArrowLeft'],['btn-right','ArrowRight'],['btn-jump',' ']].forEach(([id,key]) => {
+  const b = document.getElementById(id);
+  const on = (e) => { e.preventDefault(); keys[key] = true; if (typeof startMusic === 'function') startMusic(); };
+  const off = (e) => { e.preventDefault(); keys[key] = false; };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointerleave', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+});
 
 // Load level
 function loadLevel(levelNum) {
@@ -490,7 +511,7 @@ function gameLoop() {
   else if (keys['ArrowRight']) player.velX = player.speed;
   else player.velX *= 0.8; // Friction
   
-  if (keys[' '] && player.grounded) {
+  if ((keys[' '] || keys['ArrowUp'] || keys['w'] || keys['W']) && player.grounded) {
     player.velY = -player.jumpPower;
   }
   

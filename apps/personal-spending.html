@@ -227,15 +227,26 @@ const CATS=[...VENDORS.map(v=>v[0]),'Other'];
 let overrides=JSON.parse(localStorage.getItem('psa-overrides')||'{}');let tx=[];
 function vendorKey(d){return d.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).slice(0,2).join(' ')}
 function categorise(d){const k=vendorKey(d);if(overrides[k])return overrides[k];const s=' '+d.toLowerCase()+' ';for(const[c,words]of VENDORS)if(words.some(w=>s.includes(w)))return c;return 'Other'}
-function parseCSV(t){const lines=t.trim().split(/\r?\n/);const head=lines[0].toLowerCase().split(',');const di=head.findIndex(h=>h.includes('date')),de=head.findIndex(h=>/desc|name|detail|narrative/.test(h)),ai=head.findIndex(h=>/amount|value|debit|credit/.test(h));
-return lines.slice(1).map(l=>{const p=l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x=>x.replace(/^"|"$/g,''));const amt=parseFloat((p[ai]||'0').replace(/[£,]/g,''));return{date:p[di]||'',desc:p[de]||p[1]||'',amount:isNaN(amt)?0:amt}}).filter(x=>x.desc)}
-function render(){rows.innerHTML=tx.map((t,i)=>`<tr><td>${t.date}</td><td>${t.desc}</td><td>£${t.amount.toFixed(2)}</td><td><select data-i="${i}">${CATS.map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select></td></tr>`).join('');
+function parseCSV(t){const lines=t.trim().split(/\r?\n/).filter(l=>l.trim());
+if(lines.length<2)throw new Error('CSV needs a header row and at least one transaction row.');
+const head=lines[0].toLowerCase().split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+const di=head.findIndex(h=>h.includes('date')),de=head.findIndex(h=>/desc|name|detail|narrative/.test(h)),ai=head.findIndex(h=>/amount|value|debit|credit/.test(h));
+if(di<0||de<0||ai<0)throw new Error('CSV header must include Date, Description and Amount columns (found: '+lines[0]+'). Nothing imported.');
+let skipped=0;const rows=[];
+for(const l of lines.slice(1)){const p=l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x=>x.trim().replace(/^"|"$/g,''));
+const amtRaw=(p[ai]||'').replace(/[£,\s]/g,''),amt=Number(amtRaw);
+if(!p[di]||!p[de]||amtRaw===''||!isFinite(amt)){skipped++;continue;}
+rows.push({date:p[di],desc:p[de],amount:amt});}
+if(!rows.length)throw new Error('No valid transactions found ('+skipped+' row(s) skipped: missing date/description or non-numeric amount). Nothing imported.');
+return{rows,skipped}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){rows.innerHTML=tx.map((t,i)=>`<tr><td>${esc(t.date)}</td><td>${esc(t.desc)}</td><td>£${t.amount.toFixed(2)}</td><td><select data-i="${i}">${CATS.map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('')}</select></td></tr>`).join('');
 document.querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=tx[s.dataset.i];t.cat=s.value;overrides[vendorKey(t.desc)]=s.value;localStorage.setItem('psa-overrides',JSON.stringify(overrides));tx.forEach(x=>{if(vendorKey(x.desc)===vendorKey(t.desc))x.cat=s.value});render()});
 const totals={};tx.forEach(t=>{if(t.amount<0)totals[t.cat]=(totals[t.cat]||0)-t.amount});const max=Math.max(1,...Object.values(totals));
 chart.innerHTML=Object.entries(totals).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<p>${c} £${v.toFixed(2)}<div class="bar" style="width:${v/max*100}%"></div></p>`).join('');
-summary.textContent=tx.length?tx.length+' transactions · spending £'+Object.values(totals).reduce((a,b)=>a+b,0).toFixed(2):'No data yet — import CSV or load demo.'}
-file.onchange=async()=>{tx=parseCSV(await file.files[0].text());tx.forEach(t=>t.cat=categorise(t.desc));render()};
-demo.onclick=()=>{tx=parseCSV('Date,Description,Amount\n2026-12-01,TESCO STORES,-42.10\n2026-12-02,SHELL PETROL,-35.00\n2026-12-03,POD POINT EV CHARGING,-12.50\n2026-12-04,AMAZON UK,-19.99\n2026-12-05,EDF ENERGY,-88.00\n2026-12-06,PENSION,791.67');tx.forEach(t=>t.cat=categorise(t.desc));render()};
+summary.textContent=tx.length?tx.length+(tx.length===1?' transaction':' transactions')+' · spending £'+Object.values(totals).reduce((a,b)=>a+b,0).toFixed(2):'No data yet — import CSV or load demo.'}
+file.onchange=async()=>{try{const r=parseCSV(await file.files[0].text());tx=r.rows;tx.forEach(t=>t.cat=categorise(t.desc));render();if(r.skipped)summary.textContent+=' · ⚠ '+r.skipped+' invalid row(s) skipped.';}catch(e){summary.textContent='⚠ Import failed: '+e.message}};
+demo.onclick=()=>{tx=parseCSV('Date,Description,Amount\n2026-12-01,TESCO STORES,-42.10\n2026-12-02,SHELL PETROL,-35.00\n2026-12-03,POD POINT EV CHARGING,-12.50\n2026-12-04,AMAZON UK,-19.99\n2026-12-05,EDF ENERGY,-88.00\n2026-12-06,PENSION,791.67').rows;tx.forEach(t=>t.cat=categorise(t.desc));render()};
 document.getElementById('export').onclick=()=>{const csv='Date,Description,Amount,Category\n'+tx.map(t=>[t.date,'"'+t.desc+'"',t.amount,t.cat].join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='spending-categorised.csv';a.click()};
 render();
 </script>

@@ -214,6 +214,6 @@ else init();
 })();
 
 </script>
-<main><h1>📏 Unit Converter</h1><p><input id=v type=number value=1><select id=u><option value=km>km to miles</option><option value=kg>kg to lb</option><option value=c>C to F</option><option value=m>m to feet</option></select></p><div class=big id=o></div></main><script>var v=document.getElementById('v'),u=document.getElementById('u'),o=document.getElementById('o');function f(){var x=parseFloat(v.value)||0,r={km:x*0.621371,kg:x*2.20462,c:x*9/5+32,m:x*3.28084}[u.value];o.textContent=r.toFixed(3);}v.oninput=f;u.onchange=f;f();
+<main><h1>📏 Unit Converter</h1><p><label>Value <input id=v type=number value=1></label> <span id=fromUnit>km</span> <select id=u><option value=km>km to miles</option><option value=kg>kg to lb</option><option value=c>C to F</option><option value=m>m to feet</option></select></p><div class=big id=o></div></main><script>var v=document.getElementById('v'),u=document.getElementById('u'),o=document.getElementById('o');function f(){var units={km:['km','miles'],kg:['kg','lb'],c:['°C','°F'],m:['m','feet']};document.getElementById('fromUnit').textContent=units[u.value][0];if(v.value.trim()===''||!isFinite(Number(v.value))){o.textContent='— enter a number';return;}var x=Number(v.value),r={km:x*0.621371,kg:x*2.20462,c:x*9/5+32,m:x*3.28084}[u.value];o.textContent=r.toFixed(3)+' '+units[u.value][1];}v.oninput=f;u.onchange=f;f();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('unit-converter-sw.js').catch(function(){});}</script>
 </body></html>
