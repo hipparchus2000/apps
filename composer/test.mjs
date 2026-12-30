@@ -5,7 +5,7 @@ import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
          stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
          noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename,
-         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition, encodeSongShare, decodeSongShare, sparksFor, appendSpark, duplicateSection, sectionAt, sectionRange, tutorTaskDone, TUTOR_TASKS } from "./composer.js";
+         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition, encodeSongShare, decodeSongShare, sparksFor, appendSpark, duplicateSection, sectionAt, sectionRange, tutorTaskDone, TUTOR_TASKS, deleteBar } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -242,3 +242,13 @@ ok(suggestNext({root:0,quality:"maj"},0,false,"pop").length > 4,
      "unlabelled section range spans song (UI rewords, no 'Section: Section')"); }
 
 console.log(`\n${n} checks passed`);
+
+// deleteBar: last remaining bar deletes to a fresh empty tonic bar
+{ const s3 = demoSong(); const n0 = s3.bars.length;
+  ok(deleteBar(s3, n0-1) === n0-2 && s3.bars.length === n0-1, "delete final bar in song");
+  while (s3.bars.length > 1) deleteBar(s3, 0);
+  s3.bars[0].melody[0] = 72;
+  ok(deleteBar(s3, 0) === 0 && s3.bars.length === 1 && s3.bars[0].melody.every(m=>m===null),
+     "delete last remaining bar clears to fresh empty bar");
+  ok(s3.bars[0].chord.root === s3.keyRoot, "fresh bar is tonic"); }
+console.log("deleteBar checks done");

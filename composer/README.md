@@ -64,8 +64,8 @@ Maker, implemented the top ideas that fit a chord-first tool:
 
 - **✨ Genre Sparks**: three one-tap 4-bar progressions per style
   (blues turnaround, jazz ii-V-I / tritone slide, pop four-chord loop,
-  Andalusian fall, gospel amen walk, and "Jeff's fall" C-C13#5-E-F in
-  Any style). Tapping appends it as a new labelled section with a
+  Andalusian fall, gospel amen walk, and a borrowed-minor I-iv-I-V in
+  Any style; "Jeff's fall" removed 30 Dec 2026 at Jeff's request). Tapping appends it as a new labelled section with a
   chord-note melody ready to edit
 - **Sections**: label any bar Intro/Verse/Chorus/Bridge/12-bar/
   Turnaround/Outro (amber chip on the bar card), see the current

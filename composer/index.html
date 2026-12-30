@@ -15,8 +15,8 @@ body{font-family:Inter,system-ui,'Segoe UI',Tahoma,sans-serif;color:var(--ink);m
 background:radial-gradient(900px 500px at 85% -10%,rgba(227,75,169,.28),transparent 60%),
 radial-gradient(800px 500px at -10% 10%,rgba(139,92,246,.35),transparent 60%),
 linear-gradient(160deg,#120d26,var(--bg) 55%,#090614);background-attachment:fixed}
-.bar-top{position:sticky;top:39px;z-index:10;display:flex;gap:8px;flex-wrap:nowrap;align-items:center;
-padding:10px 16px;background:rgba(16,11,34,.92);backdrop-filter:blur(14px);
+.bar-top{position:sticky;top:39px;z-index:10;display:flex;gap:5px;flex-wrap:nowrap;align-items:center;
+padding:7px 12px;background:rgba(16,11,34,.92);backdrop-filter:blur(14px);
 border-bottom:1px solid rgba(255,180,58,.35);box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .bar-top h1{font-size:20px;letter-spacing:.02em;margin-right:2px;white-space:nowrap;
 background:linear-gradient(90deg,#fff,#ffc7ec 55%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -25,7 +25,7 @@ background:linear-gradient(90deg,#fff,#ffc7ec 55%,var(--amber));-webkit-backgrou
 #soundState{white-space:nowrap;font-weight:700}
 #autosave{white-space:nowrap}
 details.more-menu{position:relative}
-details.more-menu summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:800;list-style:none}
+details.more-menu summary{cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:800;list-style:none}
 details.more-menu summary::-webkit-details-marker{display:none}
 details.more-menu .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:6px;
 background:#1d1538;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:220px;box-shadow:0 18px 45px rgba(0,0,0,.55)}
@@ -49,7 +49,7 @@ details.help summary{cursor:pointer;color:#ffd9a0;font-weight:700;font-size:12.5
 .lenaos-lang-chip.is-active{background:#ffb43a!important;color:#241100!important;border-color:#ffb43a!important}
 input,select,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px}
 input,select{padding:8px 10px}
-button{font-size:14px;padding:8px 13px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s,box-shadow .12s}
+button{font-size:14px;padding:6px 10px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s,box-shadow .12s}
 button:hover{border-color:var(--violet);background:var(--panel2);transform:translateY(-1px)}
 button:active{transform:translateY(0)}
 :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
@@ -57,15 +57,15 @@ button:active{transform:translateY(0)}
 box-shadow:0 6px 24px rgba(255,150,50,.45)}
 #play:hover{box-shadow:0 8px 30px rgba(255,150,50,.65)}
 #stop,#tutorOpen{background:linear-gradient(135deg,#3b256e,#5b2a86);border-color:#6d4bb0;font-weight:700}
-main{padding:20px 16px 36px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+main{padding:14px 14px 32px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .panel{background:linear-gradient(165deg,rgba(38,28,72,.92),rgba(20,15,42,.94));
-border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+border:1px solid var(--line);border-radius:var(--radius);padding:14px;
 box-shadow:0 18px 45px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
 .panel h2{font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:#ffd9a0;margin-bottom:12px;
 display:flex;align-items:center;gap:10px}
 .panel h2::before{content:"";width:22px;height:3px;border-radius:2px;
 background:linear-gradient(90deg,var(--magenta),var(--amber))}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 label{font-size:13px;color:var(--muted)}
 #laneWrap,#overviewWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
 #laneWrap::-webkit-scrollbar,#overviewWrap::-webkit-scrollbar{height:10px}
@@ -83,7 +83,7 @@ background:linear-gradient(160deg,#241a47,#17112f);min-width:96px;transition:tra
 padding:5px 4px;font-size:11px;font-weight:800;text-align:center;cursor:pointer;background:rgba(255,255,255,.04);color:var(--muted)}
 .ov.sel{outline:2px solid var(--amber);color:var(--ink)}
 .ov.playing{background:rgba(227,75,169,.45);color:#fff}
-#staples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#staples{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .staple{flex:1 1 104px;min-height:52px;padding:12px 8px;border-radius:12px;border:1px solid var(--line);
 border-top:6px solid var(--deg);background:linear-gradient(160deg,#2a1e52,#17112f);font-weight:800}
 .staple small{display:block;font-size:11px;color:var(--deg);letter-spacing:.08em}
@@ -93,7 +93,7 @@ details.more{margin-top:6px}details.more summary{cursor:pointer;color:#ffd9a0;fo
 .strength{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
 .strength i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--magenta),var(--amber))}
 #autosave{font-size:12px;color:var(--faint)}
-#sparks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#sparks{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .spark{flex:1 1 160px;text-align:left;font-weight:800;border-color:rgba(255,180,58,.5);
 background:linear-gradient(160deg,rgba(74,45,20,.65),#17112f)}
 .spark small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
@@ -170,7 +170,7 @@ audio{max-width:100%}
 @media (max-width:640px){main{padding:14px 10px 104px;gap:14px}.panel{padding:14px}
 body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
 .grow{grid-template-columns:38px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.rlabel{font-size:13px}
-button,select,input{padding:10px 12px}
+button,select,input{padding:8px 10px}
 /* transport: one compact sticky bottom bar, thumb reach */
 .bar-top{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;gap:6px;padding:8px 10px;
 border-bottom:0;border-top:1px solid rgba(255,180,58,.4);overflow-x:auto;scrollbar-width:none}
@@ -392,7 +392,7 @@ else init();
 </div>
 <main>
   <button id="tutorChip" style="display:none">🎓 Tutor — tap to reopen</button>
-<section class="panel" id="chordsPanel"><h2>Chord lane — one chord per bar, click to edit</h2>
+<details class="panel" id="chordsPanel"><summary><h2>Chord lane — one chord per bar, click to edit ▾</h2></summary>
     <div id="overviewWrap"><div id="overview" aria-label="Song overview"></div></div>
     <div class="row" style="margin-bottom:10px">
       <button id="fitBar">Fit bar</button><button id="fitSong">Fit song</button>
@@ -422,9 +422,9 @@ else init();
     <p class="note">★ = staple chords for the chosen style. Slash chords: pick a bass note
     different from the root, e.g. C/E. Note on names: “augmented 13th” is not the standard
     symbol — the standard spelling is 13#5 (C13#5 = C E G# Bb D A).</p></details>
-  </section>
+  </details>
 
-  <section class="panel" id="gridPanel"><h2>Melody — notes from this chord, click a step</h2>
+  <details class="panel" id="gridPanel"><summary><h2>Melody — notes from this chord, click a step ▾</h2></summary>
     <div class="row" style="margin-bottom:10px">
       <label>Note length <select id="noteLength">
         <option value="1">quaver (1 step)</option>
@@ -434,7 +434,6 @@ else init();
         <option value="6">dotted minim (6)</option>
         <option value="8">semibreve — whole bar (8)</option>
       </select></label>
-      <span class="note">…or drag the right-hand end of a note to stretch/shorten it.</span>
       <span id="dragReadout" aria-live="polite"></span>
       <span style="flex:1"></span>
       <button id="viewGrid">▦ Grid</button><button id="viewScore">𝄞 Score</button>
@@ -443,8 +442,9 @@ else init();
     <div id="gridWrap"><div id="grid"></div></div>
     <div id="score" style="display:none"></div>
     <div class="legend" id="degreeLegend"></div>
-    <p class="note">Click steps to place notes — every row belongs to the chord, so anything fits. Drag a note's right end to resize.</p>
-    <details class="help"><summary>? Melody grid help</summary>
+    <details class="help" id="gridHelp"><summary>? Help — melody grid</summary>
+    <p class="note">Click steps to place notes — every row belongs to the chord, so anything fits.
+    Drag a note's right end to resize, or drag the right-hand end of a note to stretch/shorten it.</p>
     <p class="note">Rows are the notes of the selected chord (two octaves), columns are the 8 eighth-note
     steps (quavers) of the bar — all 8 fit on screen; on a very narrow screen the grid scrolls sideways.
     Because every row belongs to the chord, anything you click fits. Longer notes: choose a
@@ -456,11 +456,11 @@ else init();
     (treble clef, chord names, note values and rests); in Score view click the staff to
     place/remove a chord note, drag a note sideways to resize it, and the playing note
     lights up in time.</p></details>
-  </section>
+  </details>
 
-  <section class="panel" id="suggestionsPanel"><h2>Where next? Suggested transitions</h2>
+  <details class="panel" id="suggestionsPanel"><summary><h2>Where next? Suggested transitions ▾</h2></summary>
     <div id="suggestions"></div>
-  </section>
+  </details>
 
   <details class="panel" id="stylePanel"><summary><h2>Style, key &amp; instruments ▾</h2></summary><div class="row">
     <label>Style <select id="genre"></select></label>
@@ -478,7 +478,7 @@ else init();
   </div>
   <h2 style="margin-top:14px">✨ Sparks — one tap adds a 4-bar section in this style</h2>
   <div id="sparks"></div></details>
-<section class="panel" id="tutorPanel"><h2 id="tutorTitle">Tutor</h2>
+<details class="panel" id="tutorPanel"><summary><h2 id="tutorTitle">Tutor ▾</h2></summary>
     <p id="tutorText" style="font-size:15px;line-height:1.55;margin-bottom:10px"></p>
     <div class="row"><button id="tutorPlay">▶ Play tutor</button>
     <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
@@ -486,9 +486,8 @@ else init();
     <button id="tutorDismiss">Dismiss</button></div>
     <p class="note tutor-task" id="tutorTask" aria-live="polite"></p>
     <details class="help"><summary>? About the tutor</summary>
-    <p class="note">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions. Dismissal is remembered.</p></details></section>
-  <details class="panel" id="filesWrap"><summary><h2>Files &amp; recording ▾</h2></summary>
-<section class="panel" id="filesPanel"><h2>Files</h2><div class="row">
+    <p class="note">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions. Dismissal is remembered. Tap the Tutor heading to collapse/expand.</p></details></details>
+  <details class="panel" id="filesPanel"><summary><h2>Files ▾</h2></summary><div class="row">
     <button id="expMidi">Save MIDI</button>
     <button id="impMidi">Load MIDI / project</button>
     <button id="joinMidi">Join MIDI onto end</button>
@@ -500,16 +499,15 @@ else init();
   <details class="help"><summary>? Files help</summary>
     <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
   other programs. WAV export renders the instruments offline. MP3 is not included (it needs an encoder
-  library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></details></section>
+  library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></details></details>
 
-  <section class="panel" id="recordPanel"><h2>Record audio in</h2><div class="row">
+  <details class="panel" id="recordPanel"><summary><h2>Record audio in ▾</h2></summary><div class="row">
     <button id="record">● Record audio</button>
     <audio id="recAudio" controls></audio>
     <button id="recDl">Download recording</button>
   </div>
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
-  into the WAV export is a later slice.</p></section>
-</details>
+  into the WAV export is a later slice.</p></details>
 </main>
 <script type="module" src="./composer.js"></script>
 </body></html>

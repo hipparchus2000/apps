@@ -516,6 +516,19 @@ export function suggestNext(curIn, keyRoot, keyMinor, genre = "any") {
 export function emptyBar(chord) {
     return { chord, melody: Array(STEPS).fill(null), lengths: Array(STEPS).fill(1) };
 }
+/** Delete bar i; returns the new selected index. Deleting the last
+ * remaining bar replaces it with a fresh empty tonic bar, so the song
+ * always has one editable bar (previously the final bar could not be
+ * deleted at all). */
+export function deleteBar(song, i) {
+    const idx = Math.max(0, Math.min(i, song.bars.length - 1));
+    if (song.bars.length > 1) {
+        song.bars.splice(idx, 1);
+        return Math.max(0, Math.min(idx, song.bars.length - 1));
+    }
+    song.bars[0] = emptyBar({ root: song.keyRoot, quality: song.keyMinor ? "min" : "maj" });
+    return 0;
+}
 export function demoSong() {
     // C major -> C13#5 -> E major, Jeff's example with the standard
     // symbol (not "aug13"), with a chord-note melody.
@@ -784,7 +797,7 @@ const SPARKS = {
         { name: "Turnaround engine", blurb: "I-V/vi-ii-V13sus", prog: [[0, "maj9"], [9, "7"], [2, "m9"], [7, "13sus4"]] }
     ],
     any: [
-        { name: "Jeff's fall", blurb: "C-C13#5-E-F shape in your key", prog: [[0, "maj"], [0, "13#5"], [4, "maj"], [5, "maj"]] },
+        { name: "Borrowed minor", blurb: "I-iv-I-V, bittersweet lift", prog: [[0, "maj9"], [5, "m9"], [0, "maj9"], [7, "7"]] },
         { name: "Four-chord loop", blurb: "I-V-vi-IV", prog: [[0, "maj"], [7, "maj"], [9, "min"], [5, "add9"]] },
         { name: "ii-V-I", blurb: "ii9-Valt-Imaj9", prog: [[2, "m9"], [7, "7alt"], [0, "maj9"], [9, "7b9"]] }
     ],
@@ -941,7 +954,7 @@ if (typeof document !== "undefined") {
         }
     }
     catch { /* fresh */ }
-    let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, masterIn = null, playing = [], recorder = null, recChunks = [];
+    let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, masterIn = null, mediaEl = null, playing = [], recorder = null, recChunks = [];
     let sugExpanded = false, playToken = 0;
     try {
         const t = JSON.parse(localStorage.getItem("composer-tutor") || "null");
@@ -1525,7 +1538,8 @@ if (typeof document !== "undefined") {
         const el = $("soundState");
         if (!el)
             return;
-        const on = !!audioCtx && audioCtx.state === "running";
+        const on = !!audioCtx && audioCtx.state === "running" &&
+            (!mediaEl || !mediaEl.paused);
         el.textContent = on ? "🔊 Sound on" : "🔇 Tap for sound";
         el.setAttribute("aria-pressed", String(on));
         el.title = on ? "Audio is running" :
@@ -1559,19 +1573,61 @@ if (typeof document !== "undefined") {
         catch { /* reverb is a nicety, never a blocker */ }
         return input;
     }
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     /** Create/resume audio inside the user gesture and AWAIT it, so
      * notes are never scheduled into a suspended/interrupted context
-     * (iOS reports "interrupted" after lock/tab-switch/call). */
+     * (iOS reports "interrupted" after lock/tab-switch/call).
+     * Stronger iPhone route (Jeff: still silent 30 Dec, WAV fine in
+     * VLC): on iOS do NOT send WebAudio to ctx.destination (ambient
+     * session, muted by silent switch, and audioSession.type is not
+     * honoured everywhere). Route master -> MediaStreamDestination
+     * -> a real <audio playsinline> element, which iOS treats as
+     * media playback like the MP3 player. Also play a silent buffer
+     * synchronously in the gesture to unlock the context. */
     async function ensureAudio() {
         setAudioSession("playback");
         if (!audioCtx) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            masterIn = masterChain(audioCtx, audioCtx.destination);
+            let dest = audioCtx.destination;
+            if (isIOS && audioCtx.createMediaStreamDestination) {
+                try {
+                    const msd = audioCtx.createMediaStreamDestination();
+                    mediaEl = document.createElement("audio");
+                    mediaEl.setAttribute("playsinline", "");
+                    mediaEl.setAttribute("webkit-playsinline", "");
+                    mediaEl.autoplay = true;
+                    mediaEl.srcObject = msd.stream;
+                    mediaEl.style.display = "none";
+                    document.body.appendChild(mediaEl);
+                    dest = msd;
+                }
+                catch {
+                    mediaEl = null;
+                    dest = audioCtx.destination;
+                }
+            }
+            masterIn = masterChain(audioCtx, dest);
             audioCtx.addEventListener?.("statechange", updateSoundState);
         }
+        // Synchronous silent-buffer unlock inside the tap gesture.
+        try {
+            const b = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+            const src = audioCtx.createBufferSource();
+            src.buffer = b;
+            src.connect(audioCtx.destination);
+            src.start(0);
+        }
+        catch { }
         if (audioCtx.state !== "running") {
             try {
                 await audioCtx.resume();
+            }
+            catch { }
+        }
+        if (mediaEl && mediaEl.paused) {
+            try {
+                await mediaEl.play();
             }
             catch { }
         }
@@ -1859,13 +1915,7 @@ if (typeof document !== "undefined") {
             render();
         };
         $("addBar").onclick = () => { song.bars.splice(selBar + 1, 0, emptyBar({ ...song.bars[selBar].chord })); selBar++; render(); };
-        $("delBar").onclick = () => {
-            if (song.bars.length > 1) {
-                song.bars.splice(selBar, 1);
-                selBar = Math.max(0, selBar - 1);
-                render();
-            }
-        };
+        $("delBar").onclick = () => { selBar = deleteBar(song, selBar); render(); };
         $("clearBar").onclick = () => { song.bars[selBar].melody = Array(STEPS).fill(null); song.bars[selBar].lengths = Array(STEPS).fill(1); render(); };
         $("play").onclick = () => {
             if (loopBarOn)
@@ -1997,6 +2047,9 @@ if (typeof document !== "undefined") {
             tutorDismissed = false;
             saveTutor();
             updateTutor();
+            const tp = $("tutorPanel");
+            if (tp)
+                tp.open = true;
             const mm = $("moreMenu");
             if (mm)
                 mm.open = false;
