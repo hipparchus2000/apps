@@ -7371,6 +7371,7 @@ function editorPlainText() {
     return nodeToText(doc.body);
 }
 function updateCounts() {
+    refreshHeaderFooterPreviews();
     var stats = countStats(editorPlainText());
     document.getElementById('countText').textContent =
         stats.words + (stats.words === 1 ? ' word' : ' words') + ' · ' +
@@ -9040,10 +9041,28 @@ function applyPageSetup() {
     rootStyle.setProperty('--page-margin-right', m.right + 'mm');
     document.getElementById('pageSetupStyle').textContent =
         printCssForPageSetup(pageSetup);
+    refreshHeaderFooterPreviews();
+}
+// On-screen header/footer preview with the {page}/{pages} field
+// tokens substituted (the stored/printed text keeps the tokens).
+// The editor is one continuous surface, so page 1 is shown and the
+// page count is estimated from content height over the printable
+// page height for the current page setup.
+function refreshHeaderFooterPreviews() {
+    var dims = pageDimensionsMm(pageSetup.layout);
+    var margins = pageSetup.layout.margins;
+    var printablePx = Math.max(1,
+        (dims.height - margins.top - margins.bottom) * 96 / 25.4);
+    var contentPx = editor ? editor.scrollHeight : 0;
+    var pages = Math.max(1, Math.ceil(contentPx / printablePx));
     [['headerPreview', pageSetup.header],
         ['footerPreview', pageSetup.footer]].forEach(function (pair) {
         var el = document.getElementById(pair[0]);
-        el.textContent = pair[1].text;
+        if (!el)
+            return;
+        el.textContent = pair[1].text
+            .replace(/\{page\}/g, '1')
+            .replace(/\{pages\}/g, String(pages));
         el.style.textAlign = pair[1].align;
         el.classList.toggle('empty', !pair[1].text.trim());
     });
@@ -9318,7 +9337,18 @@ document.addEventListener('keydown', function (e) {
     updateCounts();
     if (restored)
         setStatus('Draft restored from autosave');
-    editor.focus();
+    // Auto-focus only where it cannot scroll the header/toolbars
+    // off-screen or raise an on-screen keyboard uninvited: a fine
+    // pointer (mouse/trackpad) on a wide viewport. On touch/narrow
+    // screens start at the top and let the user tap into the editor.
+    var finePointer = typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: fine) and (min-width: 769px)').matches;
+    if (finePointer) {
+        try { editor.focus({ preventScroll: true }); }
+        catch { editor.focus(); }
+    }
+    else if (window.scrollY)
+        window.scrollTo(0, 0);
 })();
 // Template onclick handlers: referenced here so the
 // linter sees the use the HTML template makes of them.
