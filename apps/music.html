@@ -852,15 +852,153 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function status(m) { $('status').textContent = m; }
   function uid() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
 
-  /* ---------- persistence (metadata only, never file contents/art) ---------- */
+  /* ---------- persistence ----------
+     Playlist metadata goes in localStorage; the audio itself goes in
+     IndexedDB, keyed by blobKey. Metadata alone was the bug Jeff hit:
+     save/reopen remembered every track but marked it MISSING, because
+     the file contents were never stored anywhere. Records also carry
+     name/path/tags so a remembered or imported entry whose blobKey is
+     unknown (old saves, metadata-only .jmusic) can still be matched
+     back to a stored file by name/path/title. Everything stays on
+     this device; nothing is uploaded. */
+  var persistedKeys = {}, persistWarned = false, dbPromise = null;
+  function idb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve) {
+      var done = false;
+      function finish(db) { if (!done) { done = true; resolve(db); } }
+      try {
+        if (typeof indexedDB === 'undefined') { finish(null); return; }
+        var req = indexedDB.open('music-blobs', 1);
+        req.onupgradeneeded = function () {
+          try { req.result.createObjectStore('blobs', { keyPath: 'key' }); } catch (e) {}
+        };
+        req.onsuccess = function () { finish(req.result); };
+        req.onerror = function () { finish(null); };
+        req.onblocked = function () { finish(null); };
+      } catch (e) { finish(null); }
+    });
+    return dbPromise;
+  }
+  function persistWarn() {
+    if (persistWarned) return;
+    persistWarned = true;
+    status('Could not save the audio in this browser (storage full or blocked) — ' +
+           'tracks will need re-adding after reopening.');
+  }
+  function persistBlobs() {
+    var todo = tracks.filter(function (t) {
+      return t.kind === 'file' && t.blob && t.blobKey && !persistedKeys[t.blobKey];
+    });
+    if (!todo.length) return;
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    } catch (e) {}
+    idb().then(function (db) {
+      if (!db) { persistWarn(); return; }
+      todo.forEach(function (t) {
+        try {
+          var tx = db.transaction('blobs', 'readwrite');
+          tx.objectStore('blobs').put({ key: t.blobKey, blob: t.blob,
+            name: t.name || '', path: t.path || '', title: t.title || '',
+            artist: t.artist || '', album: t.album || '',
+            size: t.size || 0, dur: t.dur || 0 });
+          tx.oncomplete = function () { persistedKeys[t.blobKey] = true; };
+          tx.onerror = tx.onabort = function () { persistWarn(); };
+        } catch (e) { persistWarn(); }
+      });
+    });
+  }
+  function pruneBlobs() {
+    idb().then(function (db) {
+      if (!db) return;
+      try {
+        var req = db.transaction('blobs', 'readonly').objectStore('blobs').getAllKeys();
+        req.onsuccess = function () {
+          var keep = {};
+          tracks.forEach(function (t) { if (t.blobKey) keep[t.blobKey] = true; });
+          var tx = db.transaction('blobs', 'readwrite'), os = tx.objectStore('blobs');
+          (req.result || []).forEach(function (k) {
+            if (!keep[k]) { os.delete(k); delete persistedKeys[k]; }
+          });
+        };
+      } catch (e) {}
+    });
+  }
+  function urlForBlob(blob, done) {
+    try { done(URL.createObjectURL(blob)); return; } catch (e) {}
+    try {
+      var r = new FileReader();
+      r.onload = function () { done(r.result || null); };
+      r.onerror = function () { done(null); };
+      r.readAsDataURL(blob);
+    } catch (e) { done(null); }
+  }
+  /* Re-attach stored audio to missing entries: exact blobKey first,
+     then best name/path/tag match against stored records. */
+  function restoreBlobs(done) {
+    var missing = tracks.filter(function (t) { return t.kind === 'missing'; });
+    if (!missing.length) { if (done) done(0); return; }
+    idb().then(function (db) {
+      if (!db) { if (done) done(0); return; }
+      var req;
+      try { req = db.transaction('blobs', 'readonly').objectStore('blobs').getAll(); }
+      catch (e) { if (done) done(0); return; }
+      req.onerror = function () { if (done) done(0); };
+      req.onsuccess = function () {
+        var records = (req.result || []).filter(function (r) { return r && r.blob; });
+        var byKey = {};
+        records.forEach(function (r) { byKey[r.key] = r; });
+        var pending = missing.length, restored = 0;
+        function step() {
+          if (--pending > 0) return;
+          if (restored) { store(); render(); }
+          if (done) done(restored);
+        }
+        missing.forEach(function (t) {
+          var rec = (t.blobKey && byKey[t.blobKey]) || null;
+          if (!rec) {
+            var bestScore = 69;
+            records.forEach(function (r) {
+              var sc = trackMatchScore(t, r);
+              if (sc > bestScore) { bestScore = sc; rec = r; }
+            });
+          }
+          if (!rec) { step(); return; }
+          urlForBlob(rec.blob, function (url) {
+            if (url) {
+              t.kind = 'file'; t.url = url; t.blob = rec.blob;
+              t.blobKey = rec.key; t.size = t.size || rec.size || rec.blob.size || 0;
+              persistedKeys[rec.key] = true; restored++;
+              /* Album art is not stored separately; re-read it from the file. */
+              readFileBytes(rec.blob, function (bytes) {
+                if (bytes) {
+                  try {
+                    var tags = parseID3(bytes);
+                    if (tags.art && tags.art.data && tags.art.data.length <= 5 * 1024 * 1024)
+                      t.artUrl = artDataUrl(tags.art);
+                  } catch (e) {}
+                }
+                render(); step();
+              });
+              return;
+            }
+            step();
+          });
+        });
+      };
+    });
+  }
   function store() {
     try {
       localStorage.setItem(KEY, JSON.stringify(tracks.map(function (t) {
         return { name: t.name, size: t.size || 0, kind: t.kind, freq: t.freq || 0, dur: t.dur || 0,
                  title: t.title || '', artist: t.artist || '', album: t.album || '',
-                 track: t.track || '', year: t.year || '', genre: t.genre || '', path: t.path || '' };
+                 track: t.track || '', year: t.year || '', genre: t.genre || '', path: t.path || '',
+                 blobKey: t.blobKey || '' };
       })));
     } catch (e) {}
+    persistBlobs();
   }
   function revive(t) {
     return { id: uid(), name: String(t.name).replace(/\u2014/g, '-'), size: t.size || 0,
@@ -868,13 +1006,17 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
              freq: t.freq || 440, dur: t.dur || (t.kind === 'sample' ? 8 : 0),
              title: String(t.title || '').replace(/\u2014/g, '-'), artist: t.artist || '', album: t.album || '',
              track: t.track || '', year: t.year || '', genre: t.genre || '',
-             path: t.path || '', url: null, artUrl: null };
+             path: t.path || '', url: null, artUrl: null,
+             blob: null, blobKey: t.blobKey || null, mime: '' };
   }
   function load() {
     try {
       var a = JSON.parse(localStorage.getItem(KEY) || '[]');
       if (a && a.length !== undefined) a.forEach(function (t) { if (t && t.name && t.kind !== 'sample') tracks.push(revive(t)); });
     } catch (e) {}
+    restoreBlobs(function (n) {
+      if (n) status('Restored ' + n + ' track(s) saved in this browser — ready to play.');
+    });
   }
 
   /* ---------- rendering ---------- */
@@ -1247,7 +1389,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       try { URL.revokeObjectURL(url); } catch (e) {}
     }
     if (cur > i) cur--; else if (cur === i) { cur = -1; updateNow(null); setProgress(0, 0); }
-    store(); render(); status('Removed track.');
+    store(); pruneBlobs(); render(); status('Removed track.');
   }
   function stopTone() {
     if (toneTimer) { clearInterval(toneTimer); toneTimer = null; }
@@ -1403,9 +1545,10 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     var ext = (String(file.name || '').match(/\.([a-z0-9]+)$/i) || [])[1];
     var mime = (file.type && file.type.indexOf('audio/') === 0) ? file.type
              : (mimeByExt[String(ext || '').toLowerCase()] || 'audio/mpeg');
+    var blob = null;
     try {
-      var blob = bytes ? new Blob([bytes], { type: mime })
-               : (file.slice ? file.slice(0, file.size, mime) : file);
+      blob = bytes ? new Blob([bytes], { type: mime })
+           : (file.slice ? file.slice(0, file.size, mime) : file);
       url = URL.createObjectURL(blob);
     } catch (e) { url = null; }
     if (!url && bytes) {
@@ -1419,7 +1562,8 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     return { id: uid(), name: file.name, size: file.size || 0, kind: url ? 'file' : 'missing',
              url: url, title: tags.title || '', artist: tags.artist || '', album: tags.album || '',
              track: tags.track || '', year: tags.year || '', genre: tags.genre || '',
-             dur: dur || 0, freq: 0, path: file.webkitRelativePath || file.name, artUrl: artUrl };
+             dur: dur || 0, freq: 0, path: file.webkitRelativePath || file.name, artUrl: artUrl,
+             blob: blob, blobKey: blob ? uid() : null, mime: mime };
   }
   function bestTrackMatch(kind, probe) {
     var best = null, bestScore = 69;
@@ -1451,6 +1595,8 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     /* A re-added file upgrades its remembered / M3U entry in place. */
     missing.kind = fresh.kind; missing.url = fresh.url; missing.size = fresh.size;
     missing.name = fresh.name; missing.path = fresh.path;
+    missing.blob = fresh.blob || null; missing.blobKey = fresh.blobKey || null;
+    missing.mime = fresh.mime || '';
     ['title', 'artist', 'album', 'track', 'year', 'genre'].forEach(function (k) {
       if (fresh[k]) missing[k] = fresh[k];
     });
@@ -1544,7 +1690,8 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
             tracks.push({ id: uid(), name: e.basename || e.path, size: 0, kind: 'missing',
                           url: null, title: e.title || '', artist: e.artist || '',
                           album: e.album || '', track: '', year: '', genre: '',
-                          dur: e.duration || 0, freq: 0, path: e.path, artUrl: null });
+                          dur: e.duration || 0, freq: 0, path: e.path, artUrl: null,
+                          blob: null, blobKey: null, mime: '' });
             added++;
           }
           missing++;
@@ -1589,11 +1736,42 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     document.body.removeChild(a);
     if (u) setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 2000);
   }
+  function base64ToBytes(b64) {
+    var bin = atob(String(b64 || '')), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
   function importData(obj) {
     if (!obj || obj.format !== 'jmusic' || !obj.tracks || obj.tracks.length === undefined)
       throw new Error('Not a .jmusic file.');
     var n = 0;
-    obj.tracks.forEach(function (t) { if (t && t.name && t.kind !== 'sample') { tracks.push(revive(t)); n++; } });
+    obj.tracks.forEach(function (t) {
+      if (!t || !t.name || t.kind === 'sample') return;
+      var track = revive(t);
+      if (t.audio && t.audio.data) {
+        /* Version 3 files carry the audio, so reopening just plays. */
+        try {
+          var blob = new Blob([base64ToBytes(t.audio.data)],
+                              { type: t.audio.mime || 'audio/mpeg' });
+          track.blob = blob; track.blobKey = uid();
+          track.mime = t.audio.mime || 'audio/mpeg';
+          track.size = track.size || blob.size;
+          try { track.url = URL.createObjectURL(blob); } catch (e) { track.url = null; }
+          if (!track.url)
+            track.url = 'data:' + track.mime + ';base64,' + t.audio.data;
+          track.kind = 'file';
+        } catch (e) { /* fall through as missing */ }
+      }
+      if (track.kind === 'missing') {
+        /* Older metadata-only file: match by name/path/tags against
+           tracks already loaded, instead of showing MISSING beside
+           a playable copy of the same song. Stored-browser matching
+           happens in restoreBlobs after import. */
+        var loaded = findLoadedFor(track);
+        if (loaded) fillMissing(track, loaded);
+      }
+      tracks.push(track); n++;
+    });
     store(); render();
     return n;
   }
@@ -1660,7 +1838,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       if (t.url && !seen[t.url]) { seen[t.url] = true; try { URL.revokeObjectURL(t.url); } catch (e) {} }
     });
     tracks = []; cur = -1;
-    updateNow(null); setProgress(0, 0); store(); render(); status('Playlist cleared.');
+    updateNow(null); setProgress(0, 0); store(); pruneBlobs(); render(); status('Playlist cleared.');
   };
   $('btnExportM3u').onclick = function () {
     var r = buildM3U(tracks);
@@ -1670,8 +1848,36 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       '). Paths are file names — keep the .m3u with the MP3s.');
   };
   $('btnExport').onclick = function () {
-    download('playlist.jmusic', JSON.stringify(exportData(tracks), null, 2), 'application/json');
-    status('Exported playlist metadata (' + tracks.length + ' tracks) to playlist.jmusic. Audio data is not included.');
+    /* Embed the audio (base64) so the saved playlist reopens playable
+       instead of as a list of MISSING entries. The file grows by
+       roughly the size of the MP3s plus a third. */
+    status('Preparing playlist.jmusic…');
+    var obj = exportData(tracks);
+    obj.version = 3;
+    obj.note = 'Playlist with audio embedded (base64) — reopening it plays without re-adding files.';
+    var i = 0, embedded = 0;
+    function next() {
+      if (i >= tracks.length) {
+        download('playlist.jmusic', JSON.stringify(obj), 'application/json');
+        status('Exported playlist.jmusic (' + tracks.length + ' track(s), audio embedded for ' +
+               embedded + '). Reopening it plays straight away.');
+        return;
+      }
+      var t = tracks[i], out = obj.tracks[i];
+      i++;
+      if (!t.blob) { next(); return; }
+      readFileBytes(t.blob, function (bytes) {
+        if (bytes) {
+          var parts = [], CH = 3 * 16384;
+          for (var j = 0; j < bytes.length; j += CH)
+            parts.push(bytesToBase64(bytes.subarray(j, Math.min(j + CH, bytes.length))));
+          out.audio = { mime: t.mime || t.blob.type || 'audio/mpeg', data: parts.join('') };
+          embedded++;
+        }
+        next();
+      });
+    }
+    next();
   };
   $('btnImport').onclick = function () { $('impIn').click(); };
   $('impIn').onchange = function () {
@@ -1681,8 +1887,15 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     var r = new FileReader();
     r.onload = function () {
       try {
-        status('Imported ' + importData(JSON.parse(String(r.result))) +
-          ' playlist entr(ies). File tracks need re-adding before they can play.');
+        var n = importData(JSON.parse(String(r.result)));
+        status('Imported ' + n + ' playlist entr(ies).');
+        restoreBlobs(function (restored) {
+          var missing = tracks.filter(function (t) { return t.kind === 'missing'; }).length;
+          status('Imported ' + n + ' playlist entr(ies)' +
+            (restored ? '; ' + restored + ' matched to audio saved in this browser' : '') +
+            (missing ? '. ' + missing + ' still missing — re-add ' +
+              (missing === 1 ? 'its file' : 'their files') + ' to play.' : ' — ready to play.'));
+        });
       } catch (e) { status('Import failed: ' + e.message); }
     };
     r.onerror = function () { status('Import failed: could not read file.'); };

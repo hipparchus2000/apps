@@ -2,7 +2,7 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'music-v8';
+const CACHE_NAME = 'music-v9';
 const urlsToCache = [
   './music.html',
   './music.manifest.json'
