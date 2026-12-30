@@ -2,7 +2,7 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'math-v3';
+const CACHE_NAME = 'math-v4';
 const urlsToCache = [
   './math.html',
   './math.manifest.json'
