@@ -328,6 +328,114 @@ export function chordRoman(c, keyRoot, keyMinor) {
         return core.toLowerCase();
     return core.toUpperCase(); // major/dominant/augmented: E major in C is III
 }
+/** Transition note for a chord card (Jeff 31 Dec 2026): where this
+ * chord helps you go next — pull home, ii-V, a secondary dominant's
+ * target, borrowed colour, or a pivot into another key where the
+ * same chord is diatonic ("Am: pivot i in Am, ii in G" in C major).
+ * Empty when there is nothing useful to say, rather than noise. */
+export function transitionNote(c, keyRoot, keyMinor) {
+    const q = normalizeQuality(c.quality);
+    const rel = ((c.root - keyRoot) % 12 + 12) % 12;
+    const scale = keyMinor ? MINOR_SCALE : MAJOR_SCALE;
+    const pcs = chordPitchClasses(c);
+    const inScale = (root, minor) => {
+        const sc = minor ? MINOR_SCALE : MAJOR_SCALE;
+        const set = new Set(sc.map(iv => (root + iv) % 12));
+        // harmonic minor: raised 7th, so V / V7 / vii dim7 count as in-key
+        if (minor)
+            set.add((root + 11) % 12);
+        return pcs.every(pc => set.has(pc));
+    };
+    const diatonic = inScale(keyRoot, keyMinor);
+    const tonicName = NOTE_NAMES[keyRoot] + (keyMinor ? "m" : "");
+    const domName = NOTE_NAMES[(keyRoot + 7) % 12] + "7";
+    const intervals = QUALITY_INTERVALS[q] || [];
+    const isDominant = intervals.includes(4) && intervals.includes(10) &&
+        !q.includes("sus");
+    // Neapolitan: borrowed bII leaning into V.
+    if (!keyMinor && rel === 1 && (q === "maj" || q === "maj7"))
+        return `Neapolitan → ${NOTE_NAMES[(keyRoot + 7) % 12]} (V)`;
+    // Dominants point a fourth up (fifth down) at their target chord.
+    if (isDominant) {
+        const targetRoot = (c.root + 5) % 12;
+        if (targetRoot === keyRoot && rel === 7)
+            return `→ home to ${tonicName}`;
+        const tRel = ((targetRoot - keyRoot) % 12 + 12) % 12;
+        const degIdx = scale.indexOf(tRel);
+        if (degIdx >= 0) {
+            const romans = keyMinor ? MINOR_ROMAN : MAJOR_ROMAN;
+            const targetQuality = romans[degIdx] === romans[degIdx].toLowerCase()
+                ? "min" : "maj";
+            return `→ leads to ${chordName({ root: targetRoot, quality: targetQuality })} (${romans[degIdx]})`;
+        }
+        return `→ leads to ${NOTE_NAMES[targetRoot]} — new key?`;
+    }
+    if (q === "dim7" || (q === "dim" && !diatonic)) {
+        const targetRoot = (c.root + 1) % 12;
+        const tRel = ((targetRoot - keyRoot) % 12 + 12) % 12;
+        if (scale.includes(tRel)) {
+            const romans = keyMinor ? MINOR_ROMAN : MAJOR_ROMAN;
+            const roman = romans[scale.indexOf(tRel)];
+            const tq = roman === roman.toLowerCase() ? "min" : "maj";
+            return `passing → ${chordName({ root: targetRoot, quality: tq })} (${roman})`;
+        }
+        return `→ resolves up to ${NOTE_NAMES[targetRoot]}`;
+    }
+    if (q === "aug")
+        return `→ lifts into ${NOTE_NAMES[(c.root + 5) % 12]}`;
+    if (q.includes("sus")) {
+        const sameRoot = chordName({ root: c.root,
+            quality: scaleDegreeInfo(c.root, keyRoot, keyMinor).roman ===
+                scaleDegreeInfo(c.root, keyRoot, keyMinor).roman.toLowerCase()
+                ? "min" : "maj" });
+        return `→ resolves to ${sameRoot}`;
+    }
+    // Borrowed from the parallel mode (Fm / bVII in C major, etc.).
+    if (!diatonic && inScale(keyRoot, !keyMinor))
+        return `borrowed · ${NOTE_NAMES[keyRoot]} ${keyMinor ? "major" : "minor"}`;
+    if (diatonic) {
+        const degree = scale.indexOf(rel) + 1;
+        if (degree === 5 && (q === "maj" || q === "maj7" || q === "6"))
+            return `→ home to ${tonicName}`;
+        if (degree === 7 && !keyMinor && (q === "dim" || q === "m7b5"))
+            return `→ home to ${tonicName}`;
+        if (degree === 2 && (q === "min" || q === "min7" || q === "m9" || q === "m11"))
+            return `→ ii–V ${domName} → ${tonicName}`;
+        if (keyMinor && degree === 2 && (q === "dim" || q === "m7b5"))
+            return `→ ii–V ${domName} → ${tonicName}`;
+    }
+    // Pivot: other keys where this exact chord is diatonic, nearest
+    // keys first (circle of fifths), strong degrees preferred.
+    const FIFTHS = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
+    const fifthsOf = (root, minor) => FIFTHS[minor ? (root + 3) % 12 : root];
+    const degreePref = [0, 0.5, 1, 2, 0.5, 0.5, 1, 3]; // by degree 1..7
+    const candidates = [];
+    for (let root = 0; root < 12; root++)
+        for (const minor of [false, true]) {
+            if (root === keyRoot && minor === keyMinor)
+                continue;
+            if (!inScale(root, minor))
+                continue;
+            const sc = minor ? MINOR_SCALE : MAJOR_SCALE;
+            const degIdx = sc.indexOf(((c.root - root) % 12 + 12) % 12);
+            if (degIdx < 0)
+                continue;
+            // a dominant-quality chord is only diatonic as V, a maj7 as I/IV
+            // (III/VI in minor): pcs-in-scale alone would claim e.g. C7 in F
+            if (isDominant && degIdx !== 4)
+                continue;
+            const dist = Math.abs(fifthsOf(root, minor) - fifthsOf(keyRoot, keyMinor));
+            // minor v (no leading note) is a weak pivot — prefer ii / iv / i
+            const weakMinorV = minor && degIdx === 4 && q.startsWith("m") ? 1.5 : 0;
+            const score = dist + degreePref[degIdx + 1] - (degIdx === 0 ? 0.5 : 0) + weakMinorV;
+            candidates.push({ score,
+                text: `${chordRoman(c, root, minor)} in ${NOTE_NAMES[root]}${minor ? "m" : ""}` });
+        }
+    candidates.sort((a, b) => a.score - b.score);
+    if (candidates.length)
+        return "pivot " + candidates.slice(0, 2).map(x => x.text).join(" · ");
+    return "";
+}
 /** Suggestion strength 0..100 from the voice-leading score, for the
  * strength bar. Smooth (common tones + semitone slides) reads high;
  * bold jumps read low — low is not bad, it is a bigger leap. */
@@ -1065,6 +1173,7 @@ if (typeof document !== "undefined") {
     let selBar = 0, audioCtx = null, masterIn = null, mediaEl = null, playing = [], recorder = null, recChunks = [];
     let playToken = 0, searchQuery = "", searchGroup = "All", armedChord = null;
     let playhead = null, playRaf = null;
+    let chordGlideToken = 0; // cancels chord-list momentum on new touch
     let suppressClick = false;
     let viewMode = "grid";
     try {
@@ -1180,11 +1289,12 @@ if (typeof document !== "undefined") {
         info.textContent = (!searchQuery && searchGroup === "All")
             ? `Typical chords in ${keyName} — press to hear, drag into a bar below.`
             : `${results.length} chord${results.length === 1 ? "" : "s"}${searchGroup !== "All" ? " · " + searchGroup : ""}` +
-                (results.length > 36 ? " · showing first 36, keep typing to narrow" : "") +
+                ` in ${keyName} — scroll for all` +
                 (armedChord ? ` · picked up ${chordName(armedChord)} — tap a bar to drop it` : "");
         const el = $("chordResults");
+        const keepScroll = el.scrollTop; // re-render must not jump to top
         el.innerHTML = "";
-        for (const c of results.slice(0, 36)) {
+        for (const c of results) {
             const deg = scaleDegreeInfo(c.root, song.keyRoot, song.keyMinor);
             const card = document.createElement("div");
             card.className = "chord-card" + (armedChord && armedChord.root === c.root &&
@@ -1194,11 +1304,15 @@ if (typeof document !== "undefined") {
             card.dataset.quality = c.quality;
             card.setAttribute("role", "button");
             card.tabIndex = 0;
-            card.title = `${chordName(c)} — ${chordFormula(c)}. Press to hear, drag into a bar.`;
-            card.innerHTML = `<span class="roman">${chordRoman(c, song.keyRoot, song.keyMinor)}</span>` +
-                `<b>${chordName(c)}</b><small>${CHORD_TYPE[normalizeQuality(c.quality)].label} · ` +
-                `${chordPitchClasses(c).map(pc => NOTE_NAMES[pc]).join(" ")}</small>` +
-                `<button class="put" title="Put ${chordName(c)} in selected bar ${selBar + 1}" aria-label="Put in selected bar">+</button>`;
+            const note = transitionNote(c, song.keyRoot, song.keyMinor);
+            card.title = `${chordName(c)} — ${chordFormula(c)}.` +
+                (note ? ` ${note}.` : "") + ` Press to hear, drag into a bar.`;
+            card.innerHTML =
+                `<b${chordName(c).length > 6 ? ' style="font-size:11px"' : ""}>${chordName(c)}</b>` +
+                    `<small><span class="roman">${chordRoman(c, song.keyRoot, song.keyMinor)}</span> · ` +
+                    `${chordPitchClasses(c).map(pc => NOTE_NAMES[pc]).join(" ")}</small>` +
+                    (note ? `<span class="pivot">${note}</span>` : "") +
+                    `<button class="put" title="Put ${chordName(c)} in selected bar ${selBar + 1}" aria-label="Put in selected bar">+</button>`;
             card.querySelector(".put").onclick = (e) => {
                 e.stopPropagation();
                 placeChord(c, selBar);
@@ -1212,20 +1326,47 @@ if (typeof document !== "undefined") {
                 }
             };
             card.onpointerdown = (e) => {
+                chordGlideToken++; // new touch stops momentum scroll
                 if (e.target.closest && e.target.closest(".put"))
                     return;
-                e.preventDefault();
-                previewChord(c); // press = hear it
-                const startX = e.clientX, startY = e.clientY;
-                let ghost = null, hot = null;
+                // Press = hear it. On touch, wait until we know it is a tap
+                // or drag, not the start of a scroll swipe.
+                let previewed = false;
+                const hear = () => { if (!previewed) {
+                    previewed = true;
+                    previewChord(c);
+                } };
+                if (e.pointerType !== "touch")
+                    hear();
+                const startX = e.clientX, startY = e.clientY, startT = Date.now();
+                let ghost = null, hot = null, scrolling = false, lastY = e.clientY;
+                let scrollVel = 0, lastT = startT;
                 const dropTarget = (x, y) => {
                     const t = document.elementFromPoint(x, y);
                     return t && t.closest ? t.closest(".bar[data-bar], #newBarDrop") : null;
                 };
                 const onMove = (ev) => {
+                    // A quick vertical swipe on touch scrolls the chord list
+                    // (Jeff: scroll around and see all chords); a held press or
+                    // a sideways move drags the chord into a bar instead.
+                    if (!ghost && ev.pointerType === "touch" &&
+                        (scrolling || (Date.now() - startT < 280 &&
+                            Math.abs(ev.clientY - startY) > 12 &&
+                            Math.abs(ev.clientY - startY) > Math.abs(ev.clientX - startX) * 1.4))) {
+                        scrolling = true;
+                        const now = Date.now();
+                        if (now > lastT)
+                            scrollVel = (ev.clientY - lastY) / (now - lastT);
+                        lastT = now;
+                        el.scrollTop -= (ev.clientY - lastY);
+                        lastY = ev.clientY;
+                        return;
+                    }
+                    lastY = ev.clientY;
                     if (!ghost && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 9)
                         return;
                     if (!ghost) {
+                        hear();
                         ghost = document.createElement("div");
                         ghost.className = "drag-ghost";
                         ghost.textContent = chordName(c);
@@ -1252,6 +1393,21 @@ if (typeof document !== "undefined") {
                         ghost.remove();
                     if (hot)
                         hot.classList.remove("drop-hot");
+                    if (scrolling) { // it was a scroll, not a pickup
+                        let v = scrollVel; // flick momentum, decaying
+                        const token = ++chordGlideToken;
+                        const glide = () => {
+                            if (token !== chordGlideToken || Math.abs(v) < 0.02)
+                                return;
+                            el.scrollTop -= v * 16;
+                            v *= 0.94;
+                            requestAnimationFrame(glide);
+                        };
+                        if (Math.abs(v) > 0.05)
+                            requestAnimationFrame(glide);
+                        return;
+                    }
+                    hear();
                     if (ghost) { // it was a drag
                         const t = dropTarget(ev.clientX, ev.clientY);
                         if (t) {
@@ -1276,6 +1432,7 @@ if (typeof document !== "undefined") {
         }
         if (!results.length)
             el.innerHTML = `<p class="note">No chords match — try "dim", "aug", "Eb" or clear the filter.</p>`;
+        el.scrollTop = keepScroll;
     }
     function render() {
         save();

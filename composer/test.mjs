@@ -313,3 +313,31 @@ import { toggleNote, clearSong } from "./composer.js";
   ok(deleteBar(s4,0)===0 && s4.bars.length===1, "delete last remaining bar still works after clear");
 }
 console.log("toggle/clear checks done");
+
+// 31 Dec 2026 v1.02: transition / pivot notes on chord cards
+import { transitionNote } from "./composer.js";
+{
+  const tn = (root, quality, k=0, minor=false) =>
+    transitionNote({root, quality}, k, minor);
+  ok(tn(9,"min").includes("pivot") && tn(9,"min").includes("i in Am"),
+     "Am in C pivot to A minor: " + tn(9,"min"));
+  ok(tn(0,"maj").includes("pivot") && /in [FG]/.test(tn(0,"maj")),
+     "C in C pivot to neighbouring key: " + tn(0,"maj"));
+  ok(tn(7,"maj").includes("home to C"), "G pulls home: " + tn(7,"maj"));
+  ok(tn(7,"7").includes("home to C"), "G7 pulls home");
+  ok(tn(2,"min7").includes("ii–V") && tn(2,"min7").includes("G7"),
+     "Dm7 ii-V: " + tn(2,"min7"));
+  ok(tn(4,"7").includes("leads to Am"), "E7 secondary dominant to Am: " + tn(4,"7"));
+  ok(tn(9,"7").includes("leads to Dm"), "A7 leads to Dm: " + tn(9,"7"));
+  ok(tn(5,"min").includes("borrowed") && tn(5,"min").includes("C minor"), "Fm borrowed: " + tn(5,"min"));
+  ok(tn(10,"maj").includes("borrowed"), "bVII borrowed: " + tn(10,"maj"));
+  ok(tn(1,"maj").includes("Neapolitan"), "Db Neapolitan: " + tn(1,"maj"));
+  ok(tn(11,"dim").includes("home to C"), "Bdim resolves home");
+  ok(tn(1,"dim7").includes("passing") && tn(1,"dim7").includes("Dm"),
+     "C#dim7 passing to Dm: " + tn(1,"dim7"));
+  ok(tn(9,"min",9,true).includes("vi in C"), "Am in Am pivot vi in C: " + tn(9,"min",9,true));
+  ok(tn(4,"7",9,true).includes("home to Am"), "E7 pulls home in Am");
+  ok(searchChords("", "Major", 0, false).length === 72,
+     "Major group is all 72 chords (scroll, no 36 cap)");
+}
+console.log("transition-note checks done");
