@@ -1272,7 +1272,7 @@ if (typeof document !== "undefined") {
                 `Click to edit${armedChord ? ", drop " + chordName(armedChord) + " here" : ""}, double-click to play from here.`;
             d.innerHTML = (bar.section ? `<span class="section-chip">${bar.section.replace(/</g, "&lt;")}</span>` : "") +
                 `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
-                `<span>bar ${bi + 1} · ${barLengthLabel(bar)} · ${bar.melody.filter(n => n !== null).length} notes</span>`;
+                `<span>${bi + 1} · ${barBeats(bar)} beats · ${bar.melody.filter(n => n !== null).length} notes</span>`;
             d.onclick = () => {
                 if (armedChord)
                     placeChord(armedChord, bi);
@@ -1286,7 +1286,7 @@ if (typeof document !== "undefined") {
         });
         const drop = document.createElement("div");
         drop.id = "newBarDrop";
-        drop.textContent = "+ drop chord for a new bar";
+        drop.textContent = "+ new bar";
         drop.title = "Drop a chord here to append a new bar";
         drop.onclick = () => { if (armedChord)
             placeChord(armedChord, song.bars.length); };
@@ -1766,8 +1766,8 @@ if (typeof document !== "undefined") {
         const ac = await ensureAudio(), t = ac.currentTime + 0.02;
         for (const pc of chordPitchClasses(c))
             voice(ac, masterIn, 48 + pc, t, 1.1, $("chordInst").value, 0.10);
-        voice(ac, masterIn, 36 + (c.bass ?? c.root), t, 1.1, "piano", 0.14);
-        voice(ac, masterIn, 48 + (c.bass ?? c.root), t, 1.1, "piano", 0.05); // phone-speaker bass
+        voice(ac, masterIn, 36 + (c.bass ?? c.root), t, 1.1, $("chordInst").value, 0.14);
+        voice(ac, masterIn, 48 + (c.bass ?? c.root), t, 1.1, $("chordInst").value, 0.05); // phone-speaker bass
     }
     function schedule(ac, destIn, t0, startBar = 0, barCount = song.bars.length) {
         const dest = (ac === audioCtx && masterIn) ? masterIn : masterChain(ac, destIn);
@@ -1777,8 +1777,8 @@ if (typeof document !== "undefined") {
             const bt = t0 + offset * stepDur, dur = barSteps(bar) * stepDur;
             for (const pc of chordPitchClasses(bar.chord))
                 voice(ac, dest, 48 + pc, bt, dur, $("chordInst").value, 0.10);
-            voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, dur, "piano", 0.14); // bass / slash note
-            voice(ac, dest, 48 + (bar.chord.bass ?? bar.chord.root), bt, dur, "piano", 0.05); // octave-up for phone speaker
+            voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, dur, $("chordInst").value, 0.14); // bass / slash note
+            voice(ac, dest, 48 + (bar.chord.bass ?? bar.chord.root), bt, dur, $("chordInst").value, 0.05); // octave-up for phone speaker
             bar.melody.forEach((n, si) => {
                 if (n !== null)
                     voice(ac, dest, n, bt + si * stepDur, stepDur * noteLengthAt(bar, si) * 1.05, $("melodyInst").value, 0.28);
@@ -2104,7 +2104,7 @@ if (typeof document !== "undefined") {
             updateSoundState(); });
         updateSoundState();
         if ("serviceWorker" in navigator)
-            navigator.serviceWorker.register("./composer-sw.js").catch(() => { });
+            navigator.serviceWorker.register("./composer-sw.js?v=202612304", { updateViaCache: "none" }).catch(() => { });
         render();
     });
 }

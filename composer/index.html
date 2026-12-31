@@ -4,8 +4,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Chord search composer: search chords in your key, drag them into bars, set their length, write a melody from the key notes. MIDI, WAV and PDF score export.">
 <meta name="theme-color" content="#0c0918">
-<meta http-equiv="Cache-Control" content="no-cache">
-<meta name="composer-version" content="2026.12.30.3">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="composer-version" content="2026.12.30.4">
 <link rel="manifest" href="./composer.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
 <title>Composer — chord-first</title>
@@ -58,9 +60,9 @@ button:active{transform:translateY(0)}
 box-shadow:0 6px 24px rgba(255,150,50,.45)}
 #play:hover{box-shadow:0 8px 30px rgba(255,150,50,.65)}
 #stop{background:linear-gradient(135deg,#3b256e,#5b2a86);border-color:#6d4bb0;font-weight:700}
-main{padding:14px 14px 32px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+main{padding:10px 12px 28px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .panel{background:linear-gradient(165deg,rgba(38,28,72,.92),rgba(20,15,42,.94));
-border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+border:1px solid var(--line);border-radius:var(--radius);padding:11px 12px;
 box-shadow:0 18px 45px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
 .panel h2{font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:#ffd9a0;margin-bottom:12px;
 display:flex;align-items:center;gap:10px}
@@ -72,13 +74,13 @@ label{font-size:13px;color:var(--muted)}
 #laneWrap::-webkit-scrollbar,#overviewWrap::-webkit-scrollbar{height:10px}
 #laneWrap::-webkit-scrollbar-track,#overviewWrap::-webkit-scrollbar-track{background:var(--field);border-radius:5px}
 #laneWrap::-webkit-scrollbar-thumb,#overviewWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
-#bars{display:flex;gap:10px;flex-wrap:nowrap;min-width:min-content}
+#bars{display:flex;gap:6px;flex-wrap:nowrap;min-width:min-content;align-items:flex-start}
 body[data-fit="song"] #bars{min-width:min-content;width:100%}
-body[data-fit="song"] .bar{flex:1 0 84px;min-width:84px;padding:12px 6px}
-body[data-fit="bar"] .bar{flex:0 0 168px}
-.bar{border:1px solid #4a3678;border-top:6px solid var(--deg,#4a3678);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:center;
-background:linear-gradient(160deg,#241a47,#17112f);min-width:96px;transition:transform .12s,box-shadow .12s}
-.bar .roman{font-size:12px;font-weight:900;letter-spacing:.08em;color:var(--deg,#ffd9a0);display:block}
+body[data-fit="song"] .bar{flex:1 0 62px;min-width:62px;padding:7px 4px}
+body[data-fit="bar"] .bar{flex:0 0 104px}
+.bar{border:1px solid #4a3678;border-top:4px solid var(--deg,#4a3678);border-radius:10px;padding:7px 8px;cursor:pointer;text-align:center;
+background:linear-gradient(160deg,#241a47,#17112f);min-width:68px;transition:transform .12s,box-shadow .12s}
+.bar .roman{font-size:10.5px;font-weight:900;letter-spacing:.08em;color:var(--deg,#ffd9a0);display:block}
 #overview{display:flex;gap:4px;min-width:min-content;margin-bottom:10px}
 .ov{flex:1 0 52px;min-height:40px;border:1px solid var(--line);border-top:5px solid var(--deg,#4a3678);border-radius:8px;
 padding:5px 4px;font-size:11px;font-weight:800;text-align:center;cursor:pointer;background:rgba(255,255,255,.04);color:var(--muted)}
@@ -98,8 +100,8 @@ details.more{margin-top:6px}details.more summary{cursor:pointer;color:#ffd9a0;fo
 .spark{flex:1 1 160px;text-align:left;font-weight:800;border-color:rgba(255,180,58,.5);
 background:linear-gradient(160deg,rgba(74,45,20,.65),#17112f)}
 .spark small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
-.section-chip{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
-color:#241100;background:linear-gradient(90deg,var(--amber),#ff7a45);border-radius:999px;padding:2px 9px;margin-bottom:5px}
+.section-chip{display:inline-block;font-size:9.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+color:#241100;background:linear-gradient(90deg,var(--amber),#ff7a45);border-radius:999px;padding:1px 7px;margin-bottom:3px}
 #dragReadout{font-weight:800;color:#ffd9a0;min-height:1.2em}
 details.export{position:relative}details.export summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:700}
 details.export .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;
@@ -108,8 +110,8 @@ details.export .menu span{font-size:11px;text-transform:uppercase;letter-spacing
 body[data-fit="song"] #score svg{min-width:0}
 body[data-fit="bar"] #score svg{min-width:900px}
 .bar:hover{transform:translateY(-2px)}
-.bar b{font-size:23px;display:block;letter-spacing:.01em}
-.bar span{font-size:11px;color:var(--faint)}
+.bar b{font-size:17px;line-height:1.15;display:block;letter-spacing:.01em}
+.bar span{font-size:10px;color:var(--faint);display:block;line-height:1.3}
 .bar.sel{border-color:var(--amber);background:linear-gradient(160deg,#4a2560,#2a1748);
 box-shadow:0 0 0 1px var(--amber),0 10px 30px rgba(227,75,169,.35)}
 #gridWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
@@ -163,8 +165,8 @@ box-shadow:0 6px 20px rgba(227,75,169,.35)}
 .sug p{font-size:14.5px;line-height:1.55;color:#efe8ff}
 .note{font-size:12.5px;color:var(--muted);line-height:1.55}
 audio{max-width:100%}
-@media (max-width:640px){main{padding:78px 10px 24px;gap:14px}.panel{padding:14px}
-body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
+@media (max-width:640px){main{padding:74px 8px 22px;gap:10px}.panel{padding:10px}
+body[data-fit="bar"] .bar{flex-basis:84px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
 .grow{grid-template-columns:38px repeat(8,minmax(0,1fr));gap:4px}.cell{height:42px}.rlabel{font-size:13px}
 button,select,input{padding:8px 10px}
 /* transport: fixed top under dock, always visible; bottom hid behind Safari download banner */
@@ -183,16 +185,16 @@ details.more-menu .menu{top:calc(100% + 6px);bottom:auto}}
 #workspacePanel{border-color:rgba(255,180,58,.45)}
 .search-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .search-controls label{white-space:nowrap}
-#chordSearchText{flex:1 1 220px;min-width:0;font-size:16px;padding:10px 12px}
+#chordSearchText{flex:1 1 220px;min-width:0;font-size:16px;padding:8px 10px}
 .chip{border-radius:999px;padding:6px 12px;font-weight:700}
 .chip.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0}
-#chordResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:8px 0 4px;max-height:300px;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
-.chord-card{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
-border-top:6px solid var(--deg,#4a3678);background:linear-gradient(160deg,#2a1e52,#17112f);
+#chordResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:6px 0 4px;max-height:252px;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.chord-card{text-align:left;padding:7px 9px;border-radius:10px;border:1px solid var(--line);
+border-top:4px solid var(--deg,#4a3678);background:linear-gradient(160deg,#2a1e52,#17112f);
 cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
 .chord-card:active{cursor:grabbing}
-.chord-card b{font-size:19px;display:block}
-.chord-card small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.chord-card b{font-size:16.5px;line-height:1.15;display:block}
+.chord-card small{display:block;color:var(--muted);font-size:10.5px;margin-top:1px}
 .chord-card .roman{color:var(--deg,#ffd9a0);font-weight:900;font-size:11px;letter-spacing:.08em}
 .chord-card.armed{outline:3px solid var(--amber);box-shadow:0 0 0 4px rgba(255,180,58,.25)}
 .chord-card .put{position:absolute;top:6px;right:6px;padding:2px 9px;border-radius:999px;font-weight:900}
@@ -200,16 +202,16 @@ cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position
 background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;font-weight:900;
 box-shadow:0 16px 40px rgba(0,0,0,.55);transform:translate(-50%,-130%)}
 .bar.drop-hot,.ov.drop-hot{outline:3px solid var(--amber);box-shadow:0 0 0 5px rgba(255,180,58,.35)}
-#newBarDrop{border:2px dashed rgba(255,180,58,.55);border-radius:14px;padding:14px 16px;
-color:#ffd9a0;font-weight:800;text-align:center;min-width:128px;align-self:stretch;
+#newBarDrop{border:2px dashed rgba(255,180,58,.55);border-radius:10px;padding:8px 10px;
+color:#ffd9a0;font-weight:800;text-align:center;min-width:92px;font-size:12.5px;align-self:stretch;
 display:flex;align-items:center;justify-content:center}
 #newBarDrop.drop-hot{background:rgba(255,180,58,.18)}
 .len-btns{display:inline-flex;gap:4px;flex-wrap:wrap}
 .len-btns button.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0;font-weight:800}
 .rlabel.chord-tone{color:#ffd9a0}
 .cell.chord-tone{background:rgba(255,180,58,.13)}
-@media (max-width:640px){#chordResults{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:252px}
-.chord-card b{font-size:17px}}
+@media (max-width:640px){#chordResults{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));max-height:216px}
+.chord-card b{font-size:15px}.bar b{font-size:15px}.bar span{font-size:9px}.bar .roman{display:inline;margin-left:3px}#newBarDrop{min-width:60px;flex:0 0 60px;font-size:11px;padding:6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
@@ -401,7 +403,7 @@ else init();
 </script>
 
 <div class="bar-top">
-  <h1>🎼 Composer <small style="font-size:11px">v30.3</small></h1>
+  <h1>🎼 Composer <small style="font-size:11px">v30.4</small></h1>
   <input type="text" id="title" aria-label="Song title">
   <span id="autosave" aria-live="polite"></span>
   <button id="soundState" aria-pressed="false">🔇 Tap for sound</button>
@@ -487,11 +489,11 @@ else init();
     <span class="note" id="genreBlurb"></span>
   </div><div class="row" style="margin-top:8px">
     <label>Melody <select id="melodyInst">
-      <option value="piano">Piano-ish</option><option value="strings">Strings</option>
-      <option value="pluck">Pluck</option><option value="organ">Organ</option></select></label>
+      <option value="organ" selected>Organ</option><option value="piano">Piano-ish</option>
+      <option value="strings">Strings</option><option value="pluck">Pluck</option></select></label>
     <label>Chords <select id="chordInst">
-      <option value="strings">Strings</option><option value="piano">Piano-ish</option>
-      <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
+      <option value="organ" selected>Organ</option><option value="strings">Strings</option>
+      <option value="piano">Piano-ish</option><option value="pluck">Pluck</option></select></label>
   </div></details>
 <details class="panel" id="filesPanel"><summary><h2>Files ▾</h2></summary><div class="row">
     <button id="expMidi">Save MIDI</button>
@@ -515,5 +517,5 @@ else init();
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></details>
 </main>
-<script type="module" src="./composer.js?v=202612303"></script>
+<script type="module" src="./composer.js?v=202612304"></script>
 </body></html>
