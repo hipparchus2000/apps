@@ -4,47 +4,47 @@
 
 **Support LenaOS Team:** [Ko-fi — one-off £1](https://ko-fi.com/lenaosteam) · [Patreon — £5, £15 or £100 a month](https://www.patreon.com/c/LenaOSTeam)
 
-[HTML Version](https://raw.githack.com/hipparchus2000/apps/main/apps.html)
+[All apps — playable catalogue](https://hipparchus2000.github.io/play/)
 
 GAMES - click Link to open
 
-[backgammon](https://raw.githack.com/hipparchus2000/apps/main/games/backgammon.html)
+[backgammon](https://hipparchus2000.github.io/play/?app=apps:games/backgammon.html)
 
-[chicken darts](https://raw.githack.com/hipparchus2000/apps/main/games/chicken-darts.html)
+[chicken darts](https://hipparchus2000.github.io/play/?app=apps:games/chicken-darts.html)
 
-[decision fatigue](https://raw.githack.com/hipparchus2000/apps/main/games/decision.html)
+[decision fatigue](https://hipparchus2000.github.io/play/?app=apps:games/decision.html)
 
-[mahjonng](https://raw.githack.com/hipparchus2000/apps/main/games/mahjong.html)
+[mahjonng](https://hipparchus2000.github.io/play/?app=apps:games/mahjong.html)
 
-[solitaire](https://raw.githack.com/hipparchus2000/apps/main/games/solitaire.html)
+[solitaire](https://hipparchus2000.github.io/play/?app=apps:games/solitaire.html)
 
-[space invaders](https://raw.githack.com/hipparchus2000/apps/main/games/invaders.html)
+[space invaders](https://hipparchus2000.github.io/play/?app=apps:games/invaders.html)
 
-[platform](https://raw.githack.com/hipparchus2000/apps/main/games/platform.html)
+[platform](https://hipparchus2000.github.io/play/?app=apps:games/platform.html)
 
 
 APPS -click link to open
 
-[SpreadSheet](https://raw.githack.com/hipparchus2000/apps/main/office/sheet.html)
+[SpreadSheet](https://hipparchus2000.github.io/play/?app=apps:office/sheet.html)
 
-[LenaWord](https://raw.githack.com/hipparchus2000/apps/main/office/richtext-editor.html)
+[LenaWord](https://hipparchus2000.github.io/play/?app=apps:office/richtext-editor.html)
 
-[Calculator](https://raw.githack.com/hipparchus2000/apps/main/office/calc.html)
+[Calculator](https://hipparchus2000.github.io/play/?app=apps:office/calc.html)
 
-[ClawChat](https://raw.githack.com/hipparchus2000/clawChat/main/frontend/index.html)
+ClawChat
 
-[Composer - chord-first](https://raw.githack.com/hipparchus2000/apps/main/composer/index.html)
+[Composer - chord-first](https://hipparchus2000.github.io/play/?app=apps:composer/index.html)
 
-[Mi Vida Loca — balance of life](https://raw.githack.com/hipparchus2000/apps/main/apps/mividaloca.html)
+[Mi Vida Loca — balance of life](https://hipparchus2000.github.io/play/?app=apps:apps/mividaloca.html)
 
-[Personal Spending Analysis](https://raw.githack.com/hipparchus2000/apps/main/apps/personal-spending.html) — bank CSV import, vendor auto-categorise, overrides remembered
+[Personal Spending Analysis](https://hipparchus2000.github.io/play/?app=apps:apps/personal-spending.html) — bank CSV import, vendor auto-categorise, overrides remembered
 
-[Showcase](https://raw.githack.com/hipparchus2000/apps/main/showcase/index.html)
+[Showcase](https://hipparchus2000.github.io/)
 
 Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script.
 
-[BSD Games](https://raw.githack.com/hipparchus2000/apps/main/games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
+[BSD Games](https://hipparchus2000.github.io/play/?app=apps:games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
 
-[80s Games](https://raw.githack.com/hipparchus2000/apps/main/games/80s-games/index.html) — invaders/snake/blocks/platform copies plus Maze Muncher, Missile Command and Breakout; pinball, galaxians queued
+[80s Games](https://hipparchus2000.github.io/play/?app=apps:games/80s-games/index.html) — invaders/snake/blocks/platform copies plus Maze Muncher, Missile Command and Breakout; pinball, galaxians queued
 
-[LenaOffice](https://raw.githack.com/hipparchus2000/apps/main/LenaOffice/index.html)
+[LenaOffice](https://hipparchus2000.github.io/play/?app=apps:LenaOffice/index.html)

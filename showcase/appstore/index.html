@@ -77,6 +77,28 @@ function applyPins(pins){
 var cached=null;
 try{cached=JSON.parse(localStorage.getItem('lena-latest-pins')||'null')}catch(e){}
 if(cached)applyPins(cached);
+/* Deep link: /play/?app=apps:games/mahjong.html -> latest pinned app.
+   Stable URL for READMEs etc; no raw URL published. */
+var deep=new URLSearchParams(location.search).get('app');
+if(deep){
+  var dm=/^(apps|storm-pier|f00):([A-Za-z0-9._\/-]+)$/.exec(deep);
+  if(dm&&dm[2].indexOf('..')<0){
+    var repo=dm[1],path=dm[2];
+    var baked=repo==='f00'?'master':'main';
+    document.querySelectorAll('a[href*="raw.githack.com/hipparchus2000/'+repo+'/"]').forEach(function(a){
+      var p=parse(a.getAttribute('href'));if(p)baked=p.ref;});
+    var go=function(ref){location.replace('https://raw.githack.com/hipparchus2000/'+repo+'/'+ref+'/'+path)};
+    var done=false,finish=function(ref){if(!done){done=true;go(ref)}};
+    setTimeout(function(){finish((cached&&cached[repo])||baked)},1800);
+    fetch('https://api.github.com/repos/hipparchus2000/'+repo+'/commits/'+(repo==='f00'?'master':'main'),
+          {headers:{'Accept':'application/vnd.github+json'}})
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(j){finish(j&&/^[0-9a-f]{40}$/.test(j.sha||'')?j.sha:((cached&&cached[repo])||baked))})
+    .catch(function(){finish((cached&&cached[repo])||baked)});
+    return;
+  }
+}
+
 ['apps','storm-pier'].forEach(function(repo){
   fetch('https://api.github.com/repos/hipparchus2000/'+repo+'/commits/main',
         {headers:{'Accept':'application/vnd.github+json'}})
