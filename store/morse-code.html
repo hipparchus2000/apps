@@ -214,7 +214,82 @@ else init();
 })();
 
 </script>
-<main><h1>📡 Morse Code</h1><p><input id=t placeholder='Type text' style='width:90%'></p><div class=big id=o style='font-size:20px;word-break:break-all'></div></main><script>var M={a:'.-',b:'-...',c:'-.-.',d:'-..',e:'.',f:'..-.',g:'--.',h:'....',i:'..',j:'.---',k:'-.-',l:'.-..',m:'--',n:'-.',o:'---',p:'.--.',q:'--.-',r:'.-.',s:'...',t:'-',u:'..-',v:'...-',w:'.--',x:'-..-',y:'-.--',z:'--..','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----',' ':'/','.':'.-.-.-',',':'--..--','?':'..--..',"'":'.----.','!':'-.-.--','/':'-..-.','(':'-.--.',')':'-.--.-','&':'.-...',':':'---...',';':'-.-.-.','=':'-...-','+':'.-.-.','-':'-....-','_':'..--.-','"':'.-..-.','$':'...-..-','@':'.--.-.'};document.getElementById('t').oninput=function(){document.getElementById('o').textContent=this.value.toLowerCase().split('').map(function(c){return M[c]||'�';}).join(' ');};
+<main><h1>📡 Morse Code</h1><p><input id=t placeholder='Type text' style='width:90%'></p><div class=big id=o style='font-size:20px;word-break:break-all'></div>
+<style>
+#morse-ref{margin-top:18px;border:1px solid #c2c8d0;border-radius:10px;background:#fbfbfc}
+#morse-ref summary{cursor:pointer;padding:12px 14px;font-weight:700;font-size:16px;list-style:none}
+#morse-ref summary::-webkit-details-marker{display:none}
+#morse-ref summary::after{content:'▾';float:right}
+#morse-ref[open] summary::after{content:'▴'}
+#morse-ref .ref-body{padding:0 12px 12px}
+#morse-ref h2{font-size:14px;margin:14px 0 6px;color:#52606d;text-transform:uppercase;letter-spacing:.06em}
+#morse-ref .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+#morse-ref button.ref-item{background:#fff;color:#212f3d;border:1px solid #d5dbe1;border-radius:8px;padding:8px 4px;margin:0;font-size:15px;min-height:52px}
+#morse-ref button.ref-item:active{background:#e8eef5}
+#morse-ref .ch{display:block;font-weight:800;font-size:17px}
+#morse-ref .code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:16px;letter-spacing:2px}
+#morse-ref .hint{font-size:13px;color:#52606d;margin:4px 0 0}
+</style>
+<details id=morse-ref>
+<summary>Morse reference</summary>
+<div class=ref-body>
+<p class=hint>Tap any item to hear it.</p>
+<div id=morse-ref-grid></div>
+</div>
+</details>
+</main><script>var M={a:'.-',b:'-...',c:'-.-.',d:'-..',e:'.',f:'..-.',g:'--.',h:'....',i:'..',j:'.---',k:'-.-',l:'.-..',m:'--',n:'-.',o:'---',p:'.--.',q:'--.-',r:'.-.',s:'...',t:'-',u:'..-',v:'...-',w:'.--',x:'-..-',y:'-.--',z:'--..','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----',' ':'/','.':'.-.-.-',',':'--..--','?':'..--..',"'":'.----.','!':'-.-.--','/':'-..-.','(':'-.--.',')':'-.--.-','&':'.-...',':':'---...',';':'-.-.-.','=':'-...-','+':'.-.-.','-':'-....-','_':'..--.-','"':'.-..-.','$':'...-..-','@':'.--.-.'};document.getElementById('t').oninput=function(){document.getElementById('o').textContent=this.value.toLowerCase().split('').map(function(c){return M[c]||'�';}).join(' ');};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('morse-code-sw.js').catch(function(){});}</script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Morse Code" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Morse%20Code%20v1.01&body=App%3A%20Morse%20Code%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Morse Code v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Morse Code\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>
+(function(){
+var groups=[
+ ['Letters','abcdefghijklmnopqrstuvwxyz'],
+ ['Numbers','1234567890'],
+ ['Punctuation','.,?\'!/()&:;=+-_"$@']
+];
+var prosigns=[['SOS','...---...'],['AR','.-.-.'],['SK','...-.-'],['BT','-...-'],['KN','-.--.'],['AS','.-...']];
+var host=document.getElementById('morse-ref-grid');
+var actx=null;
+function beep(code){
+ try{
+  actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state==='suspended')actx.resume();
+  var t=actx.currentTime+0.03,unit=0.09;
+  code.split('').forEach(function(sym){
+   if(sym==='.'||sym==='-'){
+    var o=actx.createOscillator(),g=actx.createGain();
+    o.type='sine';o.frequency.value=650;
+    var dur=sym==='.'?unit:unit*3;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.25,t+0.008);
+    g.gain.setValueAtTime(0.25,t+dur-0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(actx.destination);
+    o.start(t);o.stop(t+dur+0.02);
+    t+=dur+unit;
+   }else{t+=unit*2;}
+  });
+ }catch(e){}
+}
+function addGroup(title,items){
+ var h=document.createElement('h2');h.textContent=title;host.appendChild(h);
+ var grid=document.createElement('div');grid.className='grid';host.appendChild(grid);
+ items.forEach(function(item){
+  var label=item[0],code=item[1];
+  var b=document.createElement('button');
+  b.type='button';b.className='ref-item';
+  b.setAttribute('aria-label',label+' '+code.replace(/\./g,'dot ').replace(/-/g,'dash '));
+  b.innerHTML='<span class=ch></span><span class=code></span>';
+  b.querySelector('.ch').textContent=label;
+  b.querySelector('.code').textContent=code.replace(/\./g,'·').replace(/-/g,'−');
+  b.onclick=function(){beep(code);};
+  grid.appendChild(b);
+ });
+}
+groups.forEach(function(g){
+ addGroup(g[0],g[1].split('').map(function(c){return [c.toUpperCase(),M[c]];}));
+});
+addGroup('Prosigns',prosigns);
+})();
+</script>
+<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Morse Code" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Morse%20Code%20v1.02&body=App%3A%20Morse%20Code%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Morse Code v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Morse Code\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body></html>
