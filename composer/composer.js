@@ -3,7 +3,43 @@
 // `tsc composer.ts --target es2020 --module es2020` (see README.md).
 // No libraries: WebAudio, hand-written MIDI / WAV / PDF writers.
 export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-export const STEPS = 8;
+export const STEPS = 8; // eighth-steps in a 4-beat bar
+/** Chord lengths offered in the bar editor, in crotchet beats. */
+export const BAR_BEAT_OPTIONS = [1, 2, 3, 4, 6, 8];
+/** Chord length of a bar in beats (default 4, clamped to the options). */
+export function barBeats(bar) {
+    const b = Math.round(bar.beats || 4);
+    return BAR_BEAT_OPTIONS.includes(b) ? b : 4;
+}
+/** Eighth-steps a bar lasts: 2 beats = 4 steps, 4 beats = 8, 8 = 16. */
+export function barSteps(bar) { return barBeats(bar) * 2; }
+/** Human label: "2 beats · half a bar", "4 beats · 1 bar", "8 beats · 2 bars". */
+export function barLengthLabel(bar) {
+    const b = barBeats(bar);
+    const bars = b === 2 ? "half a bar" : b === 4 ? "1 bar" : b === 8 ? "2 bars"
+        : b === 6 ? "1½ bars" : b === 3 ? "¾ bar" : "¼ bar";
+    return `${b} beat${b === 1 ? "" : "s"} · ${bars}`;
+}
+/** Resize a bar's melody to its beat length: pad with rests, drop notes
+ * past the new end, clip note lengths at the end. */
+export function resizeBar(bar) {
+    const steps = barSteps(bar);
+    const melody = Array.from({ length: steps }, (_, i) => i < bar.melody.length ? bar.melody[i] : null);
+    const lengths = Array.from({ length: steps }, (_, i) => Math.max(1, Math.min(steps - i, (bar.lengths && bar.lengths[i]) || 1)));
+    bar.melody = melody;
+    bar.lengths = lengths;
+    return bar;
+}
+/** Set a bar's chord length in beats and resize its melody to match. */
+export function setBarBeats(bar, beats) {
+    bar.beats = BAR_BEAT_OPTIONS.includes(Math.round(beats)) ? Math.round(beats) : 4;
+    resizeBar(bar);
+    return bar.beats;
+}
+/** Total eighth-steps of a run of bars (for playback timing). */
+export function totalSteps(bars) {
+    return bars.reduce((a, b) => a + barSteps(b), 0);
+}
 /** Playhead position for a playback elapsed time: which bar and which
  * eighth-note step (quaver) is sounding. Null before the start and at
  * or after the end, so the highlight clears when playback finishes. */
@@ -19,11 +55,11 @@ export function stepAtTime(elapsedSec, tempo, barCount) {
 /** Length in steps of the note starting at step s (1 if unset/invalid). */
 export function noteLengthAt(bar, s) {
     const l = bar.lengths && bar.lengths[s];
-    return typeof l === "number" && l >= 1 ? Math.min(STEPS - s, Math.floor(l)) : 1;
+    return typeof l === "number" && l >= 1 ? Math.min(bar.melody.length - s, Math.floor(l)) : 1;
 }
 /** The note covering step s, if any: its start, pitch and length. */
 export function coveringNote(bar, s) {
-    for (let i = Math.min(s, STEPS - 1); i >= 0; i--) {
+    for (let i = Math.min(s, bar.melody.length - 1); i >= 0; i--) {
         const n = bar.melody[i];
         if (n !== null && n !== undefined) {
             const length = noteLengthAt(bar, i);
@@ -37,15 +73,15 @@ export function coveringNote(bar, s) {
 export function setNoteLength(bar, start, len) {
     if (bar.melody[start] === null || bar.melody[start] === undefined)
         return 0;
-    let max = STEPS - start;
-    for (let i = start + 1; i < STEPS; i++)
+    let max = bar.melody.length - start;
+    for (let i = start + 1; i < bar.melody.length; i++)
         if (bar.melody[i] !== null && bar.melody[i] !== undefined) {
             max = i - start;
             break;
         }
     const actual = Math.max(1, Math.min(max, Math.round(len) || 1));
     if (!bar.lengths)
-        bar.lengths = Array(STEPS).fill(1);
+        bar.lengths = Array(bar.melody.length).fill(1);
     bar.lengths[start] = actual;
     return actual;
 }
@@ -214,6 +250,20 @@ export function melodyPalette(c) {
         }
     return [...new Set(out)].sort((a, b) => b - a);
 }
+/** Melody palette from the KEY (Jeff's redesign): every scale note
+ * over two octaves, so the melody is written in the key while the
+ * chord underneath changes. Chord tones are highlighted in the UI. */
+export function keyPalette(keyRoot, keyMinor) {
+    const scale = keyMinor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+    const out = [];
+    for (const oct of [60, 72])
+        for (const iv of scale) {
+            const m = oct + ((keyRoot + iv) % 12);
+            if (m >= 60 && m <= 84)
+                out.push(m);
+        }
+    return [...new Set(out)].sort((a, b) => b - a);
+}
 export function noteName(midi) {
     return NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
 }
@@ -272,15 +322,25 @@ export function durationReadout(steps) {
 /** Playback position with a start bar and optional one-bar loop.
  * Returns the sounding bar/step, or null when finished (non-loop). */
 export function playbackPosition(elapsedSec, tempo, startBar, barCount, loop = false) {
-    if (!(elapsedSec >= 0) || !(tempo > 0) || barCount <= 0)
+    // barCount is either a count of 4-beat bars or the eighth-step
+    // length of each bar in the run (chords can be 1..8 beats long).
+    const counts = Array.isArray(barCount) ? barCount
+        : Array(Math.max(0, barCount)).fill(STEPS);
+    const total = counts.reduce((a, c) => a + c, 0);
+    if (!(elapsedSec >= 0) || !(tempo > 0) || total <= 0)
         return null;
     const stepDur = 60 / tempo / 2;
     let idx = Math.floor(elapsedSec / stepDur);
     if (loop)
-        idx = idx % (barCount * STEPS);
-    else if (idx >= barCount * STEPS)
+        idx = idx % total;
+    else if (idx >= total)
         return null;
-    return { bar: startBar + Math.floor(idx / STEPS), step: idx % STEPS };
+    for (let i = 0; i < counts.length; i++) {
+        if (idx < counts[i])
+            return { bar: startBar + i, step: idx };
+        idx -= counts[i];
+    }
+    return null;
 }
 /** Front-row "staple" chords for the key/genre (two-tier palette):
  * big tappable strips up front, all 64 types behind "More chords". */
@@ -298,6 +358,80 @@ export function stapleChords(song) {
     const pop = genre === "pop" || genre === "folk";
     return [mk(0, pop ? "maj" : "maj7"), mk(2, "min7"), mk(4, "min7"), mk(5, pop ? "add9" : "maj7"),
         mk(7, "7"), mk(9, "min"), mk(11, "m7b5")];
+}
+/** Typical chords in the key — the front row of chord search.
+ * Diatonic triads and sevenths first, then the usual borrowed and
+ * secondary-dominant colours. Replaces the old staple/suggestion
+ * panels: one search surface, everything draggable into a bar. */
+export function typicalChords(keyRoot, keyMinor) {
+    const mk = (r, q) => ({ root: (keyRoot + r) % 12, quality: q });
+    const list = keyMinor
+        ? [[0, "min"], [2, "dim"], [3, "maj"], [5, "min"], [7, "maj"], [8, "maj"], [10, "maj"],
+            [0, "min7"], [5, "min7"], [7, "7"], [2, "m7b5"], [3, "maj7"], [8, "maj7"], [1, "maj"]]
+        : [[0, "maj"], [2, "min"], [4, "min"], [5, "maj"], [7, "maj"], [9, "min"], [11, "dim"],
+            [0, "maj7"], [2, "min7"], [5, "maj7"], [7, "7"], [9, "min7"], [10, "maj"], [5, "min"],
+            [9, "7"], [1, "maj"]];
+    const seen = new Set();
+    const out = [];
+    for (const [r, q] of list) {
+        const c = mk(r, q), k = c.root + ":" + q;
+        if (!seen.has(k)) {
+            seen.add(k);
+            out.push(c);
+        }
+    }
+    return out;
+}
+/** Quality groups for the search filter chips. */
+export const CHORD_GROUPS = ["All", "Major", "Minor", "Dominant", "Diminished",
+    "Augmented", "Suspended", "Extensions"];
+export function chordGroup(quality) {
+    const q = normalizeQuality(quality);
+    if (["dim", "dim7", "m7b5", "m9b5"].includes(q))
+        return "Diminished";
+    if (q === "aug" || q.includes("#5") || q === "aug7" || q === "augMaj7")
+        return "Augmented";
+    if (q.includes("sus") || q === "quartal")
+        return "Suspended";
+    if (/(9|11|13)/.test(q))
+        return "Extensions";
+    if (q.startsWith("maj") || ["maj", "6", "add9", "6/9", "add11", "add13", "5", "majb5"].includes(q))
+        return "Major";
+    if (q.startsWith("m") && !q.startsWith("maj"))
+        return "Minor";
+    if (["7", "9", "11", "13", "7b5", "7#11", "9#11", "13#11", "7b9", "7#9", "7b13",
+        "13b5", "13b9", "9b13", "7alt"].includes(q) || q.startsWith("7") || q.startsWith("13"))
+        return "Dominant";
+    return "Extensions";
+}
+const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+/** Search every root x quality. Empty query = typical chords in key.
+ * Matches chord name (sharps or flats), quality label, family and
+ * formula, so "dim", "Eb", "augmented", "#11", "minor 7" all work.
+ * Key-typical chords sort first. */
+export function searchChords(query, group, keyRoot, keyMinor) {
+    const q = (query || "").trim().toLowerCase();
+    const typical = typicalChords(keyRoot, keyMinor);
+    const typicalKeys = new Set(typical.map(c => c.root + ":" + c.quality));
+    if (!q && (group === "All" || !group))
+        return typical;
+    const out = [];
+    for (let root = 0; root < 12; root++)
+        for (const t of CHORD_CATALOGUE) {
+            if (group && group !== "All" && chordGroup(t.id) !== group)
+                continue;
+            const c = { root, quality: t.id };
+            if (q) {
+                const hay = (chordName(c) + " " + FLAT_NAMES[root] + t.suffix + " " +
+                    t.label + " " + t.family + " " + t.formula + " " + chordGroup(t.id))
+                    .toLowerCase();
+                if (!q.split(/\s+/).every(w => hay.includes(w)))
+                    continue;
+            }
+            out.push(c);
+        }
+    return out.sort((a, b) => (typicalKeys.has(b.root + ":" + b.quality) ? 1 : 0) -
+        (typicalKeys.has(a.root + ":" + a.quality) ? 1 : 0));
 }
 export const GENRES = [
     { id: "any", label: "Any style", blurb: "Everything, no emphasis.", emphasis: [] },
@@ -513,8 +647,10 @@ export function suggestNext(curIn, keyRoot, keyMinor, genre = "any") {
         return true;
     }).slice(0, 12);
 }
-export function emptyBar(chord) {
-    return { chord, melody: Array(STEPS).fill(null), lengths: Array(STEPS).fill(1) };
+export function emptyBar(chord, beats = 4) {
+    const bar = { chord, beats: 4, melody: [], lengths: [] };
+    setBarBeats(bar, beats);
+    return bar;
 }
 /** Delete bar i; returns the new selected index. Deleting the last
  * remaining bar replaces it with a fresh empty tonic bar, so the song
@@ -569,11 +705,13 @@ export function songToMidi(song) {
     const usPerBeat = Math.round(60000000 / song.tempo);
     const meta = [[0, [0xff, 0x51, 0x03, (usPerBeat >> 16) & 255, (usPerBeat >> 8) & 255, usPerBeat & 255]]];
     const chords = [], melody = [];
-    song.bars.forEach((bar, bi) => {
-        const t0 = bi * STEPS * step;
+    let barTick = 0;
+    song.bars.forEach((bar) => {
+        const t0 = barTick;
+        barTick += barSteps(bar) * step;
         for (const pc of chordPitchClasses(bar.chord)) {
             const n = 48 + pc;
-            chords.push([t0, [0x90, n, 64]], [t0 + STEPS * step - 10, [0x80, n, 0]]);
+            chords.push([t0, [0x90, n, 64]], [t0 + barSteps(bar) * step - 10, [0x80, n, 0]]);
         }
         bar.melody.forEach((n, si) => {
             if (n !== null)
@@ -702,19 +840,19 @@ export function songToPdf(song) {
     song.bars.forEach((bar, bi) => {
         const row = Math.floor(bi / perRow), col = bi % perRow;
         const x = x0 + col * w, yTop = 700 - row * 110;
-        c += `BT /F1 13 Tf ${x} ${yTop + 18} Td (${esc(chordName(bar.chord))}) Tj ET\n`;
+        c += `BT /F1 13 Tf ${x} ${yTop + 18} Td (${esc(chordName(bar.chord))} ${barBeats(bar)} beats) Tj ET\n`;
         for (let l = 0; l < 5; l++)
             c += `${x} ${yTop - l * 8} m ${x + w - 8} ${yTop - l * 8} l S\n`;
         c += `${x} ${yTop} m ${x} ${yTop - 32} l S ${x + w - 8} ${yTop} m ${x + w - 8} ${yTop - 32} l S\n`;
         bar.melody.forEach((n, si) => {
             if (n === null)
                 return;
-            const nx = x + 10 + si * ((w - 24) / STEPS);
+            const nx = x + 10 + si * ((w - 24) / barSteps(bar));
             const ny = yTop - 16 - (n - 72) * 2.2; // rough pitch height
             c += `1 0 0 0.7 ${nx.toFixed(1)} ${ny.toFixed(1)} cm 4 0 m 4 2.2 2.2 3.4 0 3.4 c -2.2 3.4 -4 2.2 -4 0 c -4 -2.2 -2.2 -3.4 0 -3.4 c 2.2 -3.4 4 -2.2 4 0 c f Q\n`.replace("1 0 0 0.7", "q 1 0 0 0.7");
             const len = noteLengthAt(bar, si);
             if (len > 1) {
-                const x2 = nx + (len - 1) * ((w - 24) / STEPS);
+                const x2 = nx + (len - 1) * ((w - 24) / barSteps(bar));
                 c += `2 w ${nx.toFixed(1)} ${ny.toFixed(1)} m ${x2.toFixed(1)} ${ny.toFixed(1)} l S 1 w\n`;
             }
             c += `BT /F1 6 Tf ${(nx - 6).toFixed(1)} ${(yTop - 46).toFixed(1)} Td (${esc(noteName(n))}${len > 1 ? " x" + len : ""}) Tj ET\n`;
@@ -736,7 +874,7 @@ export function songToPdf(song) {
     pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
     return new TextEncoder().encode(pdf);
 }
-// ---- Slice 5: share links, genre Sparks, sections, tutor tasks -------------
+// ---- Slice 5: share links, genre Sparks, sections -----------------------
 export const SECTION_NAMES = ["Intro", "Verse", "Chorus", "Bridge", "12-bar", "Turnaround", "Outro"];
 /** Section label in force at bar i (last label at or before i). */
 export function sectionAt(song, i) {
@@ -831,7 +969,9 @@ export function encodeSongShare(song) {
         bpm: song.tempo, g: song.genre || "any",
         b: song.bars.map(bar => [bar.chord.root, normalizeQuality(bar.chord.quality),
             bar.chord.bass === undefined ? -1 : bar.chord.bass, bar.section || "",
-            bar.melody.map(n => n === null ? 0 : n), (bar.lengths || Array(STEPS).fill(1)).slice(0, STEPS)]) };
+            bar.melody.map(n => n === null ? 0 : n),
+            (bar.lengths || Array(bar.melody.length).fill(1)).slice(0, barSteps(bar)),
+            barBeats(bar)]) };
     const bytes = new TextEncoder().encode(JSON.stringify(compact));
     let bin = "";
     bytes.forEach(b => { bin += String.fromCharCode(b); });
@@ -847,19 +987,19 @@ export function decodeSongShare(code) {
             return null;
         const clampPc = (x) => ((Math.round(+x) || 0) % 12 + 12) % 12;
         const bars = c.b.map((raw) => {
-            const [root, quality, bass, section, melody, lengths] = raw;
-            const bar = emptyBar({ root: clampPc(root), quality: normalizeQuality(String(quality || "maj")) });
+            const [root, quality, bass, section, melody, lengths, beats] = raw;
+            const bar = emptyBar({ root: clampPc(root), quality: normalizeQuality(String(quality || "maj")) }, BAR_BEAT_OPTIONS.includes(+beats) ? +beats : 4);
             if (+bass >= 0)
                 bar.chord.bass = clampPc(bass);
             if (typeof section === "string" && section)
                 bar.section = section.slice(0, 40);
-            bar.melody = Array.from({ length: STEPS }, (_, i) => {
+            bar.melody = Array.from({ length: barSteps(bar) }, (_, i) => {
                 const n = Array.isArray(melody) ? +melody[i] : 0;
                 return n >= 21 && n <= 108 ? Math.round(n) : null;
             });
-            bar.lengths = Array.from({ length: STEPS }, (_, i) => {
+            bar.lengths = Array.from({ length: barSteps(bar) }, (_, i) => {
                 const l = Array.isArray(lengths) ? +lengths[i] : 1;
-                return l >= 1 && l <= STEPS ? Math.round(l) : 1;
+                return l >= 1 && l <= barSteps(bar) ? Math.round(l) : 1;
             });
             return bar;
         });
@@ -870,69 +1010,6 @@ export function decodeSongShare(code) {
     catch {
         return null;
     }
-}
-/** Tutor do-it-now check: has the user actually done this step's task? */
-export function tutorTaskDone(step, song, selBar = 0) {
-    const notes = song.bars.reduce((a, b) => a + b.melody.filter(n => n !== null).length, 0);
-    const chords = new Set(song.bars.map(b => b.chord.root + ":" + normalizeQuality(b.chord.quality)));
-    switch (step) {
-        case 0: return !!song.genre && song.genre !== "any";
-        case 1: return chords.size >= 2;
-        case 2: return notes >= 3;
-        case 3: return song.bars.length >= 2 && chords.size >= 2;
-        case 4: return song.bars.length >= 4;
-        case 5: return notes >= 3 && song.bars.length >= 2;
-        default: return false;
-    }
-}
-export const TUTOR_TASKS = [
-    "Do it now: pick a style other than Any style.",
-    "Do it now: tap a staple chord to change this bar.",
-    "Do it now: click at least three melody notes in the grid.",
-    "Do it now: add a suggested transition as the next bar.",
-    "Do it now: grow the song to at least four bars (a Spark does it in one tap).",
-    "Do it now: press Share link and send the song to someone — no account needed.",
-];
-/** Step-by-step lessons, contextual to the current style, chord and
- *  first transition suggestion. Pure so it is testable in node. */
-export function tutorSteps(song, selBar = 0) {
-    const genre = song.genre || "any";
-    const g = GENRES.find(x => x.id === genre) || GENRES[0];
-    const bar = song.bars[Math.min(selBar, song.bars.length - 1)] || song.bars[0];
-    const sug = bar ? suggestNext(bar.chord, song.keyRoot, song.keyMinor, genre)[0] : undefined;
-    const keyName = NOTE_NAMES[song.keyRoot] + (song.keyMinor ? " minor" : " major");
-    return [
-        { title: "1. Pick a style and key", target: "stylePanel",
-            text: `Style matters: you are in ${g.label} (${g.blurb}) in ${keyName}. ` +
-                `Change Style or Key above, or press "Load style demo" to hear a ready-made ` +
-                `${g.label} progression, then make it yours.` },
-        { title: "2. Choose a chord for the bar", target: "chordsPanel",
-            text: bar ? `This bar is ${chordName(bar.chord)} — ${chordFormula(bar.chord)}, ` +
-                `notes ${chordPitchClasses(bar.chord).map(pc => NOTE_NAMES[pc]).join(" ")}. ` +
-                `Use the grouped chord picker (★ are ${g.label} staples), search by name like "dim" or "#11", ` +
-                `and try a bass note for a slash chord.` : "Pick a chord for the bar." },
-        { title: "3. Write a melody from the chord notes", target: "gridPanel",
-            text: `Every row of the grid is a note of ${bar ? chordName(bar.chord) : "the chord"}, ` +
-                `so anything you click fits. Click a few steps, spread them out, leave gaps — ` +
-                `then press Play and listen. Click a note again to remove it. ` +
-                `For a longer note: pick a length (crotchet, minim…) before clicking, click the ` +
-                `next step on the same row to tie it longer, or drag the right-hand end of a ` +
-                `note sideways to stretch or shorten it — it snaps to quaver steps.` },
-        { title: "4. Try a suggested transition", target: "suggestionsPanel",
-            text: sug ? `Where next? First suggestion: ${chordName(sug.chord)}. ${sug.reason} ` +
-                `Press its + button to add it as the next bar, then write its melody the same way.` :
-                "Look at the suggested transitions and add one as the next bar." },
-        { title: "5. Shape the song", target: "chordsPanel",
-            text: `Add bars, click a bar to edit it, change tempo, swap instruments. ` +
-                `A good trick: repeat a progression, then change just the last chord — ` +
-                `that is a turnaround, and blues and jazz live on them.` },
-        { title: "6. Export and share", target: "filesPanel",
-            text: `Save MIDI to open in other music programs (or join a MIDI file onto the end), ` +
-                `export WAV to listen anywhere, or PDF for a printed lead sheet. ` +
-                `Every save asks for a title first and remembers it. ` +
-                `Your song autosaves in this browser as you go. ` +
-                `Share link puts the whole song in the web address — send it to anyone, no account.` },
-    ];
 }
 if (typeof document !== "undefined") {
     let song = demoSong();
@@ -947,29 +1024,14 @@ if (typeof document !== "undefined") {
                 song = JSON.parse(saved);
                 song.bars.forEach(b => {
                     b.chord.quality = normalizeQuality(b.chord.quality);
-                    if (!b.lengths)
-                        b.lengths = Array(STEPS).fill(1);
+                    resizeBar(b);
                 });
             }
         }
     }
     catch { /* fresh */ }
-    let selBar = 0, tutorStep = 0, tutorPlaying = false, tutorTimer = null, tutorDismissed = false, audioCtx = null, masterIn = null, mediaEl = null, playing = [], recorder = null, recChunks = [];
-    let sugExpanded = false, playToken = 0;
-    try {
-        const t = JSON.parse(localStorage.getItem("composer-tutor") || "null");
-        if (t) {
-            tutorDismissed = !!t.dismissed;
-            tutorStep = Math.max(0, +t.step || 0);
-        }
-    }
-    catch { }
-    const saveTutor = () => {
-        try {
-            localStorage.setItem("composer-tutor", JSON.stringify({ dismissed: tutorDismissed, step: tutorStep }));
-        }
-        catch { }
-    };
+    let selBar = 0, audioCtx = null, masterIn = null, mediaEl = null, playing = [], recorder = null, recChunks = [];
+    let playToken = 0, searchQuery = "", searchGroup = "All", armedChord = null;
     let playhead = null, playRaf = null;
     let suppressClick = false;
     let viewMode = "grid";
@@ -1050,6 +1112,139 @@ if (typeof document !== "undefined") {
         }
         download(blob, name, type);
     }
+    /** Put a chord into bar bi (melody kept — it is written in the key),
+     * or append it as a new bar when bi is past the end. */
+    function placeChord(c, bi) {
+        if (bi >= song.bars.length) {
+            song.bars.push(emptyBar({ ...c }, barBeats(song.bars[selBar])));
+            selBar = song.bars.length - 1;
+        }
+        else {
+            song.bars[bi].chord = { ...c };
+            selBar = bi;
+        }
+        armedChord = null;
+        previewChord(c);
+        render();
+    }
+    /** Chord search: typical chords in the key first, filter chips for
+     * major/minor/augmented/diminished/etc, text search over every
+     * root x quality. Press = hear + pick up; drag into a bar; tap a
+     * bar to drop; + puts it in the selected bar. */
+    function renderChordSearch() {
+        const chips = $("chordGroupChips");
+        chips.innerHTML = "";
+        for (const g of CHORD_GROUPS) {
+            const b = document.createElement("button");
+            b.className = "chip" + (searchGroup === g ? " on" : "");
+            b.textContent = g;
+            b.setAttribute("aria-pressed", String(searchGroup === g));
+            b.onclick = () => { searchGroup = g; render(); };
+            chips.appendChild(b);
+        }
+        const results = searchChords(searchQuery, searchGroup, song.keyRoot, song.keyMinor);
+        const keyName = NOTE_NAMES[song.keyRoot] + (song.keyMinor ? " minor" : " major");
+        const info = $("chordSearchInfo");
+        info.textContent = (!searchQuery && searchGroup === "All")
+            ? `Typical chords in ${keyName} — press to hear, drag into a bar below.`
+            : `${results.length} chord${results.length === 1 ? "" : "s"}${searchGroup !== "All" ? " · " + searchGroup : ""}` +
+                (results.length > 36 ? " · showing first 36, keep typing to narrow" : "") +
+                (armedChord ? ` · picked up ${chordName(armedChord)} — tap a bar to drop it` : "");
+        const el = $("chordResults");
+        el.innerHTML = "";
+        for (const c of results.slice(0, 36)) {
+            const deg = scaleDegreeInfo(c.root, song.keyRoot, song.keyMinor);
+            const card = document.createElement("div");
+            card.className = "chord-card" + (armedChord && armedChord.root === c.root &&
+                armedChord.quality === c.quality ? " armed" : "");
+            card.style.setProperty("--deg", deg.color);
+            card.dataset.root = String(c.root);
+            card.dataset.quality = c.quality;
+            card.setAttribute("role", "button");
+            card.tabIndex = 0;
+            card.title = `${chordName(c)} — ${chordFormula(c)}. Press to hear, drag into a bar.`;
+            card.innerHTML = `<span class="roman">${chordRoman(c, song.keyRoot, song.keyMinor)}</span>` +
+                `<b>${chordName(c)}</b><small>${CHORD_TYPE[normalizeQuality(c.quality)].label} · ` +
+                `${chordPitchClasses(c).map(pc => NOTE_NAMES[pc]).join(" ")}</small>` +
+                `<button class="put" title="Put ${chordName(c)} in selected bar ${selBar + 1}" aria-label="Put in selected bar">+</button>`;
+            card.querySelector(".put").onclick = (e) => {
+                e.stopPropagation();
+                placeChord(c, selBar);
+            };
+            card.onkeydown = (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    armedChord = { ...c };
+                    previewChord(c);
+                    render();
+                }
+            };
+            card.onpointerdown = (e) => {
+                if (e.target.closest && e.target.closest(".put"))
+                    return;
+                e.preventDefault();
+                previewChord(c); // press = hear it
+                const startX = e.clientX, startY = e.clientY;
+                let ghost = null, hot = null;
+                const dropTarget = (x, y) => {
+                    const t = document.elementFromPoint(x, y);
+                    return t && t.closest ? t.closest(".bar[data-bar], #newBarDrop") : null;
+                };
+                const onMove = (ev) => {
+                    if (!ghost && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 9)
+                        return;
+                    if (!ghost) {
+                        ghost = document.createElement("div");
+                        ghost.className = "drag-ghost";
+                        ghost.textContent = chordName(c);
+                        document.body.appendChild(ghost);
+                    }
+                    ghost.style.left = ev.clientX + "px";
+                    ghost.style.top = ev.clientY + "px";
+                    if (ev.clientY > window.innerHeight - 70)
+                        window.scrollBy(0, 14);
+                    else if (ev.clientY < 120)
+                        window.scrollBy(0, -14);
+                    const t = dropTarget(ev.clientX, ev.clientY);
+                    if (hot && hot !== t)
+                        hot.classList.remove("drop-hot");
+                    hot = t;
+                    if (hot)
+                        hot.classList.add("drop-hot");
+                };
+                const onUp = (ev) => {
+                    window.removeEventListener("pointermove", onMove);
+                    window.removeEventListener("pointerup", onUp);
+                    window.removeEventListener("pointercancel", onUp);
+                    if (ghost)
+                        ghost.remove();
+                    if (hot)
+                        hot.classList.remove("drop-hot");
+                    if (ghost) { // it was a drag
+                        const t = dropTarget(ev.clientX, ev.clientY);
+                        if (t) {
+                            placeChord(c, t.id === "newBarDrop"
+                                ? song.bars.length : +t.dataset.bar);
+                            return;
+                        }
+                        armedChord = { ...c };
+                        render();
+                        return;
+                    }
+                    // plain press: pick up / put down
+                    armedChord = (armedChord && armedChord.root === c.root &&
+                        armedChord.quality === c.quality) ? null : { ...c };
+                    render();
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+                window.addEventListener("pointercancel", onUp);
+            };
+            el.appendChild(card);
+        }
+        if (!results.length)
+            el.innerHTML = `<p class="note">No chords match — try "dim", "aug", "Eb" or clear the filter.</p>`;
+    }
     function render() {
         save();
         $("title").value = song.title;
@@ -1061,50 +1256,41 @@ if (typeof document !== "undefined") {
         $("fitSong").className = fitMode === "song" ? "view-on" : "";
         $("loopBar").className = loopBarOn ? "view-on" : "";
         $("loopBar").setAttribute("aria-pressed", String(loopBarOn));
+        renderChordSearch();
         const barsEl = $("bars");
         barsEl.innerHTML = "";
-        const ovEl = $("overview");
-        ovEl.innerHTML = "";
         song.bars.forEach((bar, bi) => {
+            resizeBar(bar);
             const deg = scaleDegreeInfo(bar.chord.root, song.keyRoot, song.keyMinor);
             const d = document.createElement("div");
             d.className = "bar" + (bi === selBar ? " sel" : "") +
                 (playhead && bi === playhead.bar ? " playing" : "");
+            d.dataset.bar = String(bi);
             d.style.setProperty("--deg", deg.color);
-            d.title = `Bar ${bi + 1}: ${chordName(bar.chord)} — ${deg.label} in this key. Click to edit, double-click to play from here.`;
+            d.style.flexGrow = String(barBeats(bar));
+            d.title = `Bar ${bi + 1}: ${chordName(bar.chord)}, ${barLengthLabel(bar)} — ${deg.label}. ` +
+                `Click to edit${armedChord ? ", drop " + chordName(armedChord) + " here" : ""}, double-click to play from here.`;
             d.innerHTML = (bar.section ? `<span class="section-chip">${bar.section.replace(/</g, "&lt;")}</span>` : "") +
                 `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
-                `<span>bar ${bi + 1} · ${bar.melody.filter(n => n !== null).length} notes</span>`;
-            d.onclick = () => { selBar = bi; render(); };
+                `<span>bar ${bi + 1} · ${barLengthLabel(bar)} · ${bar.melody.filter(n => n !== null).length} notes</span>`;
+            d.onclick = () => {
+                if (armedChord)
+                    placeChord(armedChord, bi);
+                else {
+                    selBar = bi;
+                    render();
+                }
+            };
             d.ondblclick = () => { selBar = bi; playFromBar(); };
             barsEl.appendChild(d);
-            const ov = document.createElement("button");
-            ov.className = "ov" + (bi === selBar ? " sel" : "") +
-                (playhead && bi === playhead.bar ? " playing" : "");
-            ov.style.setProperty("--deg", deg.color);
-            ov.textContent = `${chordRoman(bar.chord, song.keyRoot, song.keyMinor)} ${chordName(bar.chord)}`;
-            ov.title = `Jump to bar ${bi + 1}`;
-            ov.onclick = () => {
-                selBar = bi;
-                render();
-                const lane = $("laneWrap");
-                if (lane)
-                    lane.scrollLeft = Math.max(0, bi * 178 - 40);
-            };
-            ovEl.appendChild(ov);
         });
-        const sparkEl = $("sparks");
-        if (sparkEl) {
-            sparkEl.innerHTML = "";
-            for (const spark of sparksFor(song.genre || "any")) {
-                const b = document.createElement("button");
-                b.className = "spark";
-                b.innerHTML = `✨ ${spark.name}<small>${spark.blurb} — adds 4 bars</small>`;
-                b.title = `Append "${spark.name}" as a new section`;
-                b.onclick = () => { selBar = appendSpark(song, spark); render(); };
-                sparkEl.appendChild(b);
-            }
-        }
+        const drop = document.createElement("div");
+        drop.id = "newBarDrop";
+        drop.textContent = "+ drop chord for a new bar";
+        drop.title = "Drop a chord here to append a new bar";
+        drop.onclick = () => { if (armedChord)
+            placeChord(armedChord, song.bars.length); };
+        barsEl.appendChild(drop);
         const secSel = $("sectionName");
         if (secSel)
             secSel.value = song.bars[selBar].section || "";
@@ -1113,57 +1299,64 @@ if (typeof document !== "undefined") {
             const r = sectionRange(song, selBar);
             secInfo.textContent = r.name === "Section" ? `Bars ${r.start + 1}–${r.end} (no section label)` : `Section: ${r.name} (bars ${r.start + 1}–${r.end})`;
         }
-        // Two-tier palette, front row: staple chord strips for style/key.
-        const stapEl = $("staples");
-        stapEl.innerHTML = "";
-        for (const c of stapleChords(song)) {
-            const deg = scaleDegreeInfo(c.root, song.keyRoot, song.keyMinor);
-            const b = document.createElement("button");
-            b.className = "staple";
-            b.style.setProperty("--deg", deg.color);
-            b.innerHTML = `<small>${chordRoman(c, song.keyRoot, song.keyMinor)}</small>${chordName(c)}`;
-            b.title = `${chordName(c)} — ${chordFormula(c)} (${deg.label}). Tap to set bar ${selBar + 1}.`;
-            b.onclick = () => { song.bars[selBar].chord = { ...c }; previewChord(c); render(); };
-            stapEl.appendChild(b);
-        }
         const legend = $("degreeLegend");
         if (legend)
             legend.innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
                 const pc = (song.keyRoot + (song.keyMinor ? MINOR_SCALE : MAJOR_SCALE)[i]) % 12;
                 const d = scaleDegreeInfo(pc, song.keyRoot, song.keyMinor);
                 return `<span style="--deg:${d.color}">${d.roman} ${NOTE_NAMES[pc]}</span>`;
-            }).join("") + `<span style="--deg:#e34ba9">♭… chromatic tension</span>`;
+            }).join("") + `<span style="--deg:#ffb43a">◆ chord tone</span>`;
         const bar = song.bars[selBar];
-        $("chordRoot").value = String(bar.chord.root);
         $("genre").value = song.genre || "any";
         const g = GENRES.find(x => x.id === (song.genre || "any"));
         $("genreBlurb").textContent = g ? g.blurb : "";
-        buildQualityOptions();
-        $("chordQuality").value = normalizeQuality(bar.chord.quality);
-        $("chordBass").value = bar.chord.bass === undefined ? "" : String(bar.chord.bass);
+        $("selBarInfo").textContent =
+            `Bar ${selBar + 1}: ${chordName(bar.chord)} — length:`;
+        const lenEl = $("barLengthBtns");
+        lenEl.innerHTML = "";
+        for (const beats of BAR_BEAT_OPTIONS) {
+            const b = document.createElement("button");
+            b.className = barBeats(bar) === beats ? "on" : "";
+            b.textContent = beats + (beats === 1 ? " beat" : " beats");
+            b.title = `Chord lasts ${beats} beats (${barLengthLabel({ ...bar, beats })})`;
+            b.setAttribute("aria-pressed", String(barBeats(bar) === beats));
+            b.onclick = () => { setBarBeats(bar, beats); previewChord(bar.chord); render(); };
+            lenEl.appendChild(b);
+        }
         $("chordFormula").textContent =
-            `${chordName(bar.chord)} — ${chordFormula(bar.chord)} — notes ${chordPitchClasses(bar.chord).map(pc => NOTE_NAMES[pc]).join(" ")}`;
-        // Melody grid: rows = chord notes, columns = eighth steps.
+            `${chordName(bar.chord)} — ${chordFormula(bar.chord)} — notes ${chordPitchClasses(bar.chord).map(pc => NOTE_NAMES[pc]).join(" ")} · ${barLengthLabel(bar)}`;
+        // Melody grid: rows = notes of the KEY, columns = eighth steps
+        // across the chord's length. Chord-tone rows are marked ◆.
         const grid = $("grid");
         grid.innerHTML = "";
-        const palette = melodyPalette(bar.chord);
+        const steps = barSteps(bar);
+        const chordPcs = chordPitchClasses(bar.chord);
+        const paletteSet = new Set(keyPalette(song.keyRoot, song.keyMinor));
+        bar.melody.forEach(n => { if (n !== null)
+            paletteSet.add(n); });
+        const palette = [...paletteSet].sort((a, b) => b - a);
+        const cols = `46px repeat(${steps},minmax(0,1fr))`;
         const head = document.createElement("div");
         head.className = "grow head";
+        head.style.gridTemplateColumns = cols;
         head.innerHTML = "<span class='rlabel'></span>" +
-            Array.from({ length: STEPS }, (_, i) => `<span class='cell${playhead && selBar === playhead.bar && i === playhead.step ? " playing" : ""}' data-step='${i}'>${i % 2 ? "·" : (i / 2 + 1)}</span>`).join("");
+            Array.from({ length: steps }, (_, i) => `<span class='cell${playhead && selBar === playhead.bar && i === playhead.step ? " playing" : ""}' data-step='${i}'>${i % 2 ? "·" : (i / 2 + 1)}</span>`).join("");
         grid.appendChild(head);
         for (const n of palette) {
             const row = document.createElement("div");
             row.className = "grow";
+            row.style.gridTemplateColumns = cols;
             const ndeg = scaleDegreeInfo(n % 12, song.keyRoot, song.keyMinor);
-            row.innerHTML = `<span class='rlabel' style='--deg:${ndeg.color}' title='${ndeg.label}'>${noteName(n)}</span>`;
-            for (let s = 0; s < STEPS; s++) {
+            const isChordTone = chordPcs.includes(n % 12);
+            row.innerHTML = `<span class='rlabel${isChordTone ? " chord-tone" : ""}' style='--deg:${ndeg.color}' title='${ndeg.label}${isChordTone ? " · chord tone" : ""}'>${isChordTone ? "◆" : ""}${noteName(n)}</span>`;
+            for (let s = 0; s < steps; s++) {
                 const cell = document.createElement("button");
                 const cov = coveringNote(bar, s);
                 const isStart = bar.melody[s] === n;
                 const isTied = !!cov && cov.note === n && cov.start < s;
                 const isEnd = !!cov && cov.note === n && s === cov.start + cov.length - 1;
-                cell.className = "cell" + (isStart ? " on" : isTied ? " tied" : "") +
+                cell.className = "cell" + (isChordTone ? " chord-tone" : "") +
+                    (isStart ? " on" : isTied ? " tied" : "") +
                     (isEnd ? " note-end" : "") +
                     (playhead && selBar === playhead.bar && s === playhead.step ? " playing" : "");
                 cell.dataset.step = String(s);
@@ -1171,7 +1364,7 @@ if (typeof document !== "undefined") {
                 cell.style.setProperty("--deg", ndeg.color);
                 cell.title = cov && cov.note === n
                     ? `${noteName(n)} — ${LENGTH_NAMES[cov.length] || cov.length + " steps"}; drag the right end to resize`
-                    : `${noteName(n)} step ${s + 1}`;
+                    : `${noteName(n)} step ${s + 1}${isChordTone ? " (chord tone)" : " (key note)"}`;
                 cell.textContent = isStart ? "●" : "";
                 cell.onclick = () => {
                     if (suppressClick)
@@ -1181,16 +1374,12 @@ if (typeof document !== "undefined") {
                         if (bar.lengths)
                             bar.lengths[s] = 1;
                     }
-                    else if (cov) {
-                        // Clicking the step just after a same-pitch note ties it longer.
-                        if (cov.note === n && s === cov.start + cov.length) { /* unreachable: cov covers s */ }
-                        else
-                            return; // covered by a tied note: drag its end, or remove it first
-                    }
+                    else if (cov)
+                        return;
                     else {
                         const prev = coveringNote(bar, s - 1);
                         if (s > 0 && prev && prev.note === n && prev.start + prev.length === s)
-                            setNoteLength(bar, prev.start, prev.length + 1); // tie longer by one
+                            setNoteLength(bar, prev.start, prev.length + 1);
                         else
                             placeNote(bar, s, n, +$("noteLength").value || 1);
                         preview(n);
@@ -1201,57 +1390,44 @@ if (typeof document !== "undefined") {
             }
             grid.appendChild(row);
         }
-        // Suggestions
-        const sug = $("suggestions");
-        sug.innerHTML = "";
-        const allSug = suggestNext(bar.chord, song.keyRoot, song.keyMinor, song.genre || "any");
-        for (const s of (sugExpanded ? allSug : allSug.slice(0, 4))) {
-            const d = document.createElement("div");
-            d.className = "sug";
-            const sdeg = scaleDegreeInfo(s.chord.root, song.keyRoot, song.keyMinor);
-            d.innerHTML = `<button style="border-top:6px solid ${sdeg.color}">+ ${chordName(s.chord)}<br><small>${chordRoman(s.chord, song.keyRoot, song.keyMinor)}</small></button>` +
-                `<div style="flex:1"><p>${s.reason}</p>` +
-                `<div class="strength" title="Voice-leading smoothness"><i style="width:${suggestionStrength(s.score)}%"></i></div>` +
-                `<p class="note">${strengthLabel(s.score)} · strength ${suggestionStrength(s.score)}/100</p></div>`;
-            d.querySelector("button").onclick = () => {
-                song.bars.splice(selBar + 1, 0, emptyBar(s.chord));
-                selBar++;
-                render();
-            };
-            sug.appendChild(d);
-        }
-        if (allSug.length > 4) {
-            const more = document.createElement("button");
-            more.id = "sugMore";
-            more.className = "sug-more";
-            more.textContent = sugExpanded ? "Show fewer suggestions" : `Show all ${allSug.length} suggestions`;
-            more.onclick = () => { sugExpanded = !sugExpanded; render(); };
-            sug.appendChild(more);
-        }
         renderScore();
         $("gridWrap").style.display = viewMode === "score" ? "none" : "";
         $("score").style.display = viewMode === "grid" ? "none" : "";
         $("viewGrid").className = viewMode === "grid" ? "view-on" : "";
         $("viewScore").className = viewMode === "score" ? "view-on" : "";
         $("viewBoth").className = viewMode === "both" ? "view-on" : "";
-        updateTutor();
     }
     /** Conventional staff-notation view (treble clef): chord names,
      * note values from durations (quaver/crotchet/minim/semibreve,
      * dotted and tied where needed), rests for gaps, playhead highlight.
      * Click staff to place/remove a chord note; drag a note sideways
      * to resize it, same as dragging its end in the grid. */
-    const SCORE_W = 960, SCORE_PER = 4, SCORE_SYS_H = 150;
+    const SCORE_W = 960, SCORE_SYS_H = 150, SCORE_CAP = 32; // steps per system
+    let scorePlaces = [];
+    /** Pack bars into systems by their beat length: width is
+     * proportional to duration, wrapping at 32 eighth-steps. */
     function scoreGeom() {
-        const systems = Math.max(1, Math.ceil(song.bars.length / SCORE_PER));
-        return { barW: (SCORE_W - 70) / SCORE_PER, systems,
-            height: systems * SCORE_SYS_H + 16 };
+        const unit = (SCORE_W - 70) / SCORE_CAP;
+        const places = [];
+        let sys = 0, used = 0;
+        for (const bar of song.bars) {
+            const steps = barSteps(bar);
+            if (used > 0 && used + steps > SCORE_CAP) {
+                sys++;
+                used = 0;
+            }
+            const w = steps * unit;
+            places.push({ x: 60 + used * unit, sys, w, stepW: (w - 20) / steps });
+            used += steps;
+        }
+        scorePlaces = places;
+        return { height: (sys + 1) * SCORE_SYS_H + 16, places };
     }
     function renderScore() {
         const el = $("score");
         if (!el)
             return;
-        const { barW, height } = scoreGeom();
+        const { height, places } = scoreGeom();
         const gap = 10; // staff line spacing
         const pcLetter = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]; // C C# D D# E F F# G G# A A# B
         const pcSharp = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
@@ -1259,26 +1435,26 @@ if (typeof document !== "undefined") {
         let svg = `<svg viewBox="0 0 ${SCORE_W} ${height}" role="img" ` +
             `aria-label="Score notation" xmlns="http://www.w3.org/2000/svg">`;
         song.bars.forEach((bar, bi) => {
-            const sys = Math.floor(bi / SCORE_PER), col = bi % SCORE_PER;
-            const bx = 60 + col * barW, top = 46 + sys * SCORE_SYS_H; // top staff line (F5)
-            const stepW = (barW - 36) / STEPS;
-            const xAt = (s) => bx + 18 + s * stepW + stepW / 2;
+            const place = places[bi], barW = place.w, sys = place.sys;
+            const bx = place.x, top = 46 + sys * SCORE_SYS_H; // top staff line (F5)
+            const stepW = place.stepW, steps = barSteps(bar);
+            const xAt = (s) => bx + 10 + s * stepW + stepW / 2;
             const yAt = (midi) => top + (38 - diatonic(midi)) * (gap / 2);
-            if (col === 0)
+            if (bx === 60)
                 svg += `<text x="14" y="${top + 34}" class="clef">𝄞</text>`;
             if (bi === selBar)
                 svg += `<rect x="${bx}" y="${top - 30}" width="${barW}" height="104" class="score-sel"/>`;
             if (playhead && bi === playhead.bar)
-                svg += `<rect x="${bx + 18 + playhead.step * stepW}" y="${top - 26}" width="${stepW}" ` +
+                svg += `<rect x="${bx + 10 + playhead.step * stepW}" y="${top - 26}" width="${stepW}" ` +
                     `height="96" class="score-playcol"/>`;
-            svg += `<text x="${bx + 8}" y="${top - 34}" class="score-chord">${chordName(bar.chord)}</text>`;
+            svg += `<text x="${bx + 8}" y="${top - 34}" class="score-chord">${chordName(bar.chord)}${barBeats(bar) !== 4 ? " · " + barBeats(bar) + " beats" : ""}</text>`;
             svg += `<text x="${bx + barW - 16}" y="${top - 34}" class="score-barnum">${bi + 1}</text>`;
             for (let l = 0; l < 5; l++)
                 svg += `<line x1="${bx}" y1="${top + l * gap}" x2="${bx + barW}" y2="${top + l * gap}" class="staff"/>`;
             svg += `<line x1="${bx + barW}" y1="${top}" x2="${bx + barW}" y2="${top + 4 * gap}" class="staff"/>`;
             // rests for gaps, notes with values from durations
             let s = 0;
-            while (s < STEPS) {
+            while (s < steps) {
                 const cov = coveringNote(bar, s);
                 if (!cov || cov.start !== s) {
                     if (cov) {
@@ -1286,7 +1462,7 @@ if (typeof document !== "undefined") {
                         continue;
                     }
                     let gapLen = 0;
-                    while (s + gapLen < STEPS && !coveringNote(bar, s + gapLen))
+                    while (s + gapLen < steps && !coveringNote(bar, s + gapLen))
                         gapLen++;
                     let at = s;
                     for (const part of decomposeDuration(gapLen)) {
@@ -1348,7 +1524,7 @@ if (typeof document !== "undefined") {
         });
         el.innerHTML = svg + "</svg>";
     }
-    /** Score editing: click staff places/removes the nearest chord note;
+    /** Score editing: click staff places/removes the nearest key note;
      * drag a note sideways resizes it (snaps to quaver steps). */
     function initScoreEdit() {
         const el = $("score");
@@ -1359,17 +1535,16 @@ if (typeof document !== "undefined") {
             if (!svgEl)
                 return;
             const rect = svgEl.getBoundingClientRect();
-            const { barW, height } = scoreGeom();
+            const { height, places } = scoreGeom();
             const vx = (e.clientX - rect.left) / rect.width * SCORE_W;
             const vy = (e.clientY - rect.top) / rect.height * height;
             const sys = Math.floor((vy - 16) / SCORE_SYS_H);
-            const col = Math.floor((vx - 60) / barW);
-            const bi = sys * SCORE_PER + col;
-            if (bi < 0 || bi >= song.bars.length || col < 0 || col >= SCORE_PER)
+            const bi = places.findIndex(pl => pl.sys === sys && vx >= pl.x && vx < pl.x + pl.w);
+            if (bi < 0)
                 return;
-            const bar = song.bars[bi], bx = 60 + col * barW;
-            const stepW = (barW - 36) / STEPS;
-            const step = Math.max(0, Math.min(STEPS - 1, Math.floor((vx - bx - 18) / stepW)));
+            const bar = song.bars[bi], bx = places[bi].x;
+            const stepW = places[bi].stepW;
+            const step = Math.max(0, Math.min(barSteps(bar) - 1, Math.floor((vx - bx - 10) / stepW)));
             const noteEl = e.target.closest ? e.target.closest(".score-note") : null;
             let moved = false, applied = 0;
             const startX = e.clientX;
@@ -1410,7 +1585,7 @@ if (typeof document !== "undefined") {
                     const top = 46 + sys * SCORE_SYS_H;
                     const dia = 38 - Math.round((vy - top) / 5);
                     const approx = (Math.floor(dia / 7) + 1) * 12 + [0, 2, 4, 5, 7, 9, 11][((dia % 7) + 7) % 7];
-                    const pal = melodyPalette(bar.chord);
+                    const pal = keyPalette(song.keyRoot, song.keyMinor);
                     const n = pal.reduce((a, b) => Math.abs(b - approx) < Math.abs(a - approx) ? b : a, pal[0]);
                     const cov = coveringNote(bar, step);
                     if (!cov) {
@@ -1431,97 +1606,6 @@ if (typeof document !== "undefined") {
             window.addEventListener("pointermove", onMove);
             window.addEventListener("pointerup", onUp);
         });
-    }
-    function speak(text) {
-        try {
-            const synth = window.speechSynthesis;
-            if (!synth || !$("tutorSpeak").checked)
-                return;
-            synth.cancel();
-            const u = new window.SpeechSynthesisUtterance(text);
-            u.rate = 1.0;
-            synth.speak(u);
-        }
-        catch { /* speech is optional */ }
-    }
-    function updateTutor() {
-        const panel = $("tutorPanel");
-        if (!panel)
-            return;
-        panel.style.display = tutorDismissed ? "none" : "";
-        const chip = $("tutorChip");
-        if (chip)
-            chip.style.display = tutorDismissed ? "" : "none";
-        const steps = tutorSteps(song, selBar);
-        tutorStep = Math.max(0, Math.min(tutorStep, steps.length - 1));
-        const step = steps[tutorStep];
-        $("tutorTitle").textContent =
-            `Tutor — step ${tutorStep + 1} of ${steps.length}: ${step.title}`;
-        $("tutorText").textContent = step.text;
-        const taskEl = $("tutorTask");
-        if (taskEl) {
-            const done = tutorTaskDone(tutorStep, song, selBar);
-            taskEl.textContent = (done ? "✓ Done — " : "") + (TUTOR_TASKS[tutorStep] || "");
-            taskEl.className = "note tutor-task" + (done ? " done" : "");
-        }
-        $("tutorPlay").textContent = tutorPlaying ? "⏸ Pause tutor" : "▶ Play tutor";
-        document.querySelectorAll(".tutor-hl").forEach((el) => el.classList.remove("tutor-hl"));
-        if (!tutorDismissed) {
-            const target = $(step.target);
-            if (target) {
-                target.classList.add("tutor-hl");
-                if (tutorPlaying) {
-                    let anc = target;
-                    while (anc) {
-                        if (anc.tagName === "DETAILS")
-                            anc.open = true;
-                        anc = anc.parentElement;
-                    }
-                }
-            }
-        }
-    }
-    function tutorGo(delta) {
-        const steps = tutorSteps(song, selBar);
-        tutorStep = Math.max(0, Math.min(steps.length - 1, tutorStep + delta));
-        if (tutorStep >= steps.length - 1 && delta > 0)
-            tutorPause();
-        saveTutor();
-        updateTutor();
-        if (tutorPlaying)
-            speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
-        const target = $(steps[tutorStep].target);
-        if (target && target.scrollIntoView)
-            target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    function tutorPause() {
-        tutorPlaying = false;
-        if (tutorTimer) {
-            clearInterval(tutorTimer);
-            tutorTimer = null;
-        }
-        try {
-            window.speechSynthesis?.cancel();
-        }
-        catch { }
-        updateTutor();
-    }
-    function tutorPlay() {
-        tutorDismissed = false;
-        tutorPlaying = true;
-        saveTutor();
-        const steps = tutorSteps(song, selBar);
-        speak(steps[tutorStep].title + ". " + steps[tutorStep].text);
-        if (tutorTimer)
-            clearInterval(tutorTimer);
-        tutorTimer = setInterval(() => {
-            if (tutorStep >= tutorSteps(song, selBar).length - 1) {
-                tutorPause();
-                return;
-            }
-            tutorGo(1);
-        }, 9000);
-        updateTutor();
     }
     /** iOS: pure WebAudio runs in the ambient session, muted by the
      * ring/silent switch while state reads "running". Setting the
@@ -1688,18 +1772,20 @@ if (typeof document !== "undefined") {
     function schedule(ac, destIn, t0, startBar = 0, barCount = song.bars.length) {
         const dest = (ac === audioCtx && masterIn) ? masterIn : masterChain(ac, destIn);
         const stepDur = 60 / song.tempo / 2;
-        song.bars.slice(startBar, startBar + barCount).forEach((bar, i) => {
-            const bt = t0 + i * STEPS * stepDur;
+        let offset = 0;
+        song.bars.slice(startBar, startBar + barCount).forEach((bar) => {
+            const bt = t0 + offset * stepDur, dur = barSteps(bar) * stepDur;
             for (const pc of chordPitchClasses(bar.chord))
-                voice(ac, dest, 48 + pc, bt, STEPS * stepDur, $("chordInst").value, 0.10);
-            voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, STEPS * stepDur, "piano", 0.14); // bass / slash note
-            voice(ac, dest, 48 + (bar.chord.bass ?? bar.chord.root), bt, STEPS * stepDur, "piano", 0.05); // octave-up for phone speaker
+                voice(ac, dest, 48 + pc, bt, dur, $("chordInst").value, 0.10);
+            voice(ac, dest, 36 + (bar.chord.bass ?? bar.chord.root), bt, dur, "piano", 0.14); // bass / slash note
+            voice(ac, dest, 48 + (bar.chord.bass ?? bar.chord.root), bt, dur, "piano", 0.05); // octave-up for phone speaker
             bar.melody.forEach((n, si) => {
                 if (n !== null)
                     voice(ac, dest, n, bt + si * stepDur, stepDur * noteLengthAt(bar, si) * 1.05, $("melodyInst").value, 0.28);
             });
+            offset += barSteps(bar);
         });
-        return barCount * STEPS * stepDur;
+        return offset * stepDur;
     }
     function clearPlayhead() {
         if (playRaf !== null) {
@@ -1726,7 +1812,8 @@ if (typeof document !== "undefined") {
     function startPlayhead(ac, t0, startBar = 0, barCount = song.bars.length, loop = false) {
         const tempo = song.tempo;
         const tick = () => {
-            const pos = playbackPosition(ac.currentTime - t0, tempo, startBar, barCount, loop);
+            const counts = song.bars.slice(startBar, startBar + barCount).map(barSteps);
+            const pos = playbackPosition(ac.currentTime - t0, tempo, startBar, counts, loop);
             if (!pos) {
                 if (ac.currentTime < t0) {
                     playRaf = requestAnimationFrame(tick);
@@ -1763,7 +1850,7 @@ if (typeof document !== "undefined") {
         const t0 = ac.currentTime + 0.08;
         if (loop) {
             // Schedule several passes ahead; Stop cuts them. Playhead wraps.
-            const passDur = barCount * STEPS * 60 / song.tempo / 2;
+            const passDur = totalSteps(song.bars.slice(startBar, startBar + barCount)) * 60 / song.tempo / 2;
             for (let pass = 0; pass < 32; pass++)
                 schedule(ac, ac.destination, t0 + pass * passDur, startBar, barCount);
         }
@@ -1830,37 +1917,10 @@ if (typeof document !== "undefined") {
             window.addEventListener("pointercancel", onUp);
         });
     }
-    function buildQualityOptions() {
-        const filter = ($("chordSearch").value || "").toLowerCase();
-        const emph = genreEmphasis(song.genre || "any");
-        const families = [];
-        for (const c of CHORD_CATALOGUE)
-            if (!families.includes(c.family))
-                families.push(c.family);
-        let html = "";
-        const opt = (c) => `<option value="${c.id}">${emph.includes(c.id) ? "★ " : ""}${c.suffix || "(major)"} — ${c.label}</option>`;
-        const match = (c) => !filter ||
-            (c.id + " " + c.suffix + " " + c.label + " " + c.family + " " + c.formula).toLowerCase().includes(filter);
-        if (emph.length) {
-            const starred = CHORD_CATALOGUE.filter(c => emph.includes(c.id) && match(c));
-            if (starred.length)
-                html += `<optgroup label="★ ${(song.genre || "").toUpperCase()} staples">` +
-                    starred.map(opt).join("") + "</optgroup>";
-        }
-        for (const fam of families) {
-            const items = CHORD_CATALOGUE.filter(c => c.family === fam && match(c));
-            if (items.length)
-                html += `<optgroup label="${fam}">` + items.map(opt).join("") + "</optgroup>";
-        }
-        $("chordQuality").innerHTML = html;
-    }
     document.addEventListener("DOMContentLoaded", () => {
         const rootOpts = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join("");
         $("keyRoot").innerHTML = rootOpts;
-        $("chordRoot").innerHTML = rootOpts;
         $("genre").innerHTML = GENRES.map(g => `<option value="${g.id}">${g.label}</option>`).join("");
-        $("chordBass").innerHTML = `<option value="">root</option>` + rootOpts;
-        buildQualityOptions();
         initNoteDrag();
         initScoreEdit();
         const setView = (v) => {
@@ -1890,33 +1950,24 @@ if (typeof document !== "undefined") {
                 ro.textContent = "New notes: " + durationReadout(+e.target.value || 1);
         };
         $("title").oninput = (e) => { song.title = e.target.value; save(); };
-        $("keyRoot").onchange = (e) => { song.keyRoot = +e.target.value; render(); };
-        $("keyMinor").onchange = (e) => { song.keyMinor = e.target.checked; render(); };
+        $("keyRoot").onchange = (e) => { song.keyRoot = +e.target.value; armedChord = null; render(); };
+        $("keyMinor").onchange = (e) => { song.keyMinor = e.target.checked; armedChord = null; render(); };
         $("tempo").oninput = (e) => { song.tempo = Math.max(40, Math.min(240, +e.target.value || 92)); save(); };
-        $("chordRoot").onchange = (e) => { song.bars[selBar].chord.root = +e.target.value; render(); };
-        $("chordQuality").onchange = (e) => { song.bars[selBar].chord.quality = e.target.value; render(); };
-        $("chordSearch").oninput = () => {
-            const cur = song.bars[selBar].chord.quality;
-            buildQualityOptions();
-            $("chordQuality").value = cur;
-        };
-        $("chordBass").onchange = (e) => {
-            const c = song.bars[selBar].chord;
-            if (e.target.value === "")
-                delete c.bass;
-            else
-                c.bass = +e.target.value;
-            render();
-        };
+        $("chordSearchText").oninput = (e) => { searchQuery = e.target.value; render(); };
         $("genre").onchange = (e) => { song.genre = e.target.value; render(); };
         $("genreDemo").onclick = () => {
             song = genreDemo(song.genre || "any", song.keyRoot);
             selBar = 0;
             render();
         };
-        $("addBar").onclick = () => { song.bars.splice(selBar + 1, 0, emptyBar({ ...song.bars[selBar].chord })); selBar++; render(); };
+        $("addBar").onclick = () => { song.bars.splice(selBar + 1, 0, emptyBar({ ...song.bars[selBar].chord }, barBeats(song.bars[selBar]))); selBar++; render(); };
         $("delBar").onclick = () => { selBar = deleteBar(song, selBar); render(); };
-        $("clearBar").onclick = () => { song.bars[selBar].melody = Array(STEPS).fill(null); song.bars[selBar].lengths = Array(STEPS).fill(1); render(); };
+        $("clearBar").onclick = () => {
+            const b = song.bars[selBar];
+            b.melody = Array(barSteps(b)).fill(null);
+            b.lengths = Array(barSteps(b)).fill(1);
+            render();
+        };
         $("play").onclick = () => {
             if (loopBarOn)
                 playRange(selBar, 1, true);
@@ -1938,7 +1989,7 @@ if (typeof document !== "undefined") {
         $("expJson").onclick = () => saveExport("project", "composer.json", "application/json", () => new TextEncoder().encode(JSON.stringify(song, null, 2)));
         $("expWav").onclick = () => saveExport("WAV", "wav", "audio/wav", async () => {
             const sr = 44100, stepDur = 60 / song.tempo / 2;
-            const dur = song.bars.length * STEPS * stepDur + 1;
+            const dur = totalSteps(song.bars) * stepDur + 1;
             const off = new (window.OfflineAudioContext)(1, Math.ceil(sr * dur), sr);
             schedule(off, off.destination, 0.05);
             const buf = await off.startRendering();
@@ -2039,27 +2090,10 @@ if (typeof document !== "undefined") {
             render();
         };
         $("dupSection").onclick = () => { selBar = duplicateSection(song, selBar); render(); };
-        $("tutorPlay").onclick = () => { tutorPlaying ? tutorPause() : tutorPlay(); };
-        $("tutorNext").onclick = () => tutorGo(1);
-        $("tutorBack").onclick = () => tutorGo(-1);
-        $("tutorDismiss").onclick = () => { tutorPause(); tutorDismissed = true; saveTutor(); updateTutor(); };
-        const openTutor = () => {
-            tutorDismissed = false;
-            saveTutor();
-            updateTutor();
-            const tp = $("tutorPanel");
-            if (tp)
-                tp.open = true;
-            const mm = $("moreMenu");
-            if (mm)
-                mm.open = false;
-            $("tutorPanel").scrollIntoView({ behavior: "smooth", block: "center" });
-        };
-        $("tutorOpen").onclick = openTutor;
-    const ca = $("collapseAll"); if (ca) ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d) => d.open = false); const mm = $("moreMenu"); if (mm) mm.open = false; window.scrollTo({top:0,behavior:"smooth"}); };
-        const chip = $("tutorChip");
-        if (chip)
-            chip.onclick = openTutor;
+        const ca = $("collapseAll");
+        if (ca)
+            ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d) => d.open = false); const mm = $("moreMenu"); if (mm)
+                mm.open = false; window.scrollTo({ top: 0, behavior: "smooth" }); };
         const sound = $("soundState");
         if (sound)
             sound.onclick = async () => {

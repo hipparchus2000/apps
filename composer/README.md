@@ -1,9 +1,8 @@
 # Composer — chord-first
 
-Pick a style and a chord, write a melody from the notes of that chord —
-every row of the grid belongs to the chord, so anything you click
-fits — and get suggested chord transitions with plain-words reasons
-and a voice-leading score (common tones kept + semitone moves).
+Search chords in your key, drag them into bars, set how long each
+chord lasts, and write a melody from the notes of the key (chord
+tones marked ◆).
 
 ## The "augmented 13th" correction
 
@@ -19,6 +18,30 @@ while Bb slides up a semitone to B — waiting to fall into the next
 chord. Old saved songs with `aug13` migrate to `13#5` on load.
 
 Open `index.html` (PWA: installable, works offline after first load).
+
+## Chord-search redesign (30 Dec 2026, Jeff)
+
+One workspace replaces the separate staple strips, "More chords"
+picker, suggestion panel and Sparks:
+
+- **Chord search above the bar view**: key (root + minor) and a
+  search box; filter chips All / Major / Minor / Dominant /
+  Diminished / Augmented / Suspended / Extensions; text search over
+  every root x quality, sharps or flats ("dim", "Eb", "augmented",
+  "#11"). With no search, the **typical chords in the key** show
+  first (diatonic triads/sevenths, then borrowed iv, bVII,
+  Neapolitan, secondary dominants).
+- **Press to hear, drag to place**: pressing a chord previews it and
+  picks it up; drag it into a bar (ghost + drop highlight, edge
+  auto-scroll), tap a bar to drop a picked-up chord, **+** puts it
+  in the selected bar, and the dashed slot appends a new bar.
+  Melody is kept when a chord changes — it is written in the key.
+- **Chord length in beats**: 1, 2, 3, 4, 6 or 8 beats per bar
+  (2 = half a bar, 8 = two bars). Bar width, melody grid columns,
+  playback, MIDI, WAV, PDF and share links all follow the length.
+- **Tutor removed** at Jeff's request (30 Dec 2026).
+- **Melody from the key**: grid rows are the key scale over two
+  octaves, chord-tone rows marked ◆, instead of chord notes only.
 
 ## Design (slice 3, 22 Dec 2026)
 

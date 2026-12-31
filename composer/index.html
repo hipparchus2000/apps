@@ -2,10 +2,10 @@
 <!-- LENAOS-LINK: a2c3e394-e129-402f-98a8-ee46fd076428 component=composer area=chord-first-composer -->
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Chord-first composer: pick a chord, write a melody from its notes, get plain-words transition suggestions. MIDI, WAV and PDF score export.">
+<meta name="description" content="Chord search composer: search chords in your key, drag them into bars, set their length, write a melody from the key notes. MIDI, WAV and PDF score export.">
 <meta name="theme-color" content="#0c0918">
 <meta http-equiv="Cache-Control" content="no-cache">
-<meta name="composer-version" content="2026.12.30.2">
+<meta name="composer-version" content="2026.12.30.3">
 <link rel="manifest" href="./composer.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
 <title>Composer — chord-first</title>
@@ -32,7 +32,6 @@ details.more-menu summary::-webkit-details-marker{display:none}
 details.more-menu .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:6px;
 background:#1d1538;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:220px;box-shadow:0 18px 45px rgba(0,0,0,.55)}
 details.more-menu .menu span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint)}
-#tutorChip{align-self:flex-start;font-weight:700;border-color:rgba(255,180,58,.55)}
 details.panel>summary{cursor:pointer;list-style:none}
 details.panel>summary::-webkit-details-marker{display:none}
 details.panel>summary h2{margin-bottom:0;display:inline-flex}
@@ -58,7 +57,7 @@ button:active{transform:translateY(0)}
 #play{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0;font-weight:800;
 box-shadow:0 6px 24px rgba(255,150,50,.45)}
 #play:hover{box-shadow:0 8px 30px rgba(255,150,50,.65)}
-#stop,#tutorOpen{background:linear-gradient(135deg,#3b256e,#5b2a86);border-color:#6d4bb0;font-weight:700}
+#stop{background:linear-gradient(135deg,#3b256e,#5b2a86);border-color:#6d4bb0;font-weight:700}
 main{padding:14px 14px 32px;max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .panel{background:linear-gradient(165deg,rgba(38,28,72,.92),rgba(20,15,42,.94));
 border:1px solid var(--line);border-radius:var(--radius);padding:14px;
@@ -101,8 +100,6 @@ background:linear-gradient(160deg,rgba(74,45,20,.65),#17112f)}
 .spark small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
 .section-chip{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
 color:#241100;background:linear-gradient(90deg,var(--amber),#ff7a45);border-radius:999px;padding:2px 9px;margin-bottom:5px}
-.tutor-task{margin-top:8px;font-weight:700;color:#ffd9a0}
-.tutor-task.done{color:#9fe8b1}
 #dragReadout{font-weight:800;color:#ffd9a0;min-height:1.2em}
 details.export{position:relative}details.export summary{cursor:pointer;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--field);font-weight:700}
 details.export .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:6px;
@@ -165,9 +162,6 @@ background:rgba(255,255,255,.04);border:1px solid rgba(139,92,246,.25)}
 box-shadow:0 6px 20px rgba(227,75,169,.35)}
 .sug p{font-size:14.5px;line-height:1.55;color:#efe8ff}
 .note{font-size:12.5px;color:var(--muted);line-height:1.55}
-#tutorPanel{border-color:rgba(255,180,58,.55);background:linear-gradient(165deg,rgba(74,45,20,.55),rgba(24,16,48,.95))}
-#tutorText{color:#fff7e8}
-.tutor-hl{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,180,58,.18),0 18px 45px rgba(0,0,0,.4)}
 audio{max-width:100%}
 @media (max-width:640px){main{padding:78px 10px 24px;gap:14px}.panel{padding:14px}
 body[data-fit="bar"] .bar{flex-basis:128px}.sug{flex-direction:column;gap:8px}.sug button{flex:none;width:100%}
@@ -184,6 +178,38 @@ border-top:0;border-bottom:1px solid rgba(255,180,58,.4);overflow-x:auto;scrollb
 .bar-top button,.bar-top input,.bar-top summary{padding:8px 10px;font-size:13.5px}
 #autosave{display:none}
 details.more-menu .menu{top:calc(100% + 6px);bottom:auto}}
+
+/* chord search workspace */
+#workspacePanel{border-color:rgba(255,180,58,.45)}
+.search-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.search-controls label{white-space:nowrap}
+#chordSearchText{flex:1 1 220px;min-width:0;font-size:16px;padding:10px 12px}
+.chip{border-radius:999px;padding:6px 12px;font-weight:700}
+.chip.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0}
+#chordResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:8px 0 4px;max-height:300px;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.chord-card{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+border-top:6px solid var(--deg,#4a3678);background:linear-gradient(160deg,#2a1e52,#17112f);
+cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
+.chord-card:active{cursor:grabbing}
+.chord-card b{font-size:19px;display:block}
+.chord-card small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.chord-card .roman{color:var(--deg,#ffd9a0);font-weight:900;font-size:11px;letter-spacing:.08em}
+.chord-card.armed{outline:3px solid var(--amber);box-shadow:0 0 0 4px rgba(255,180,58,.25)}
+.chord-card .put{position:absolute;top:6px;right:6px;padding:2px 9px;border-radius:999px;font-weight:900}
+.drag-ghost{position:fixed;z-index:99;pointer-events:none;padding:10px 16px;border-radius:12px;
+background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;font-weight:900;
+box-shadow:0 16px 40px rgba(0,0,0,.55);transform:translate(-50%,-130%)}
+.bar.drop-hot,.ov.drop-hot{outline:3px solid var(--amber);box-shadow:0 0 0 5px rgba(255,180,58,.35)}
+#newBarDrop{border:2px dashed rgba(255,180,58,.55);border-radius:14px;padding:14px 16px;
+color:#ffd9a0;font-weight:800;text-align:center;min-width:128px;align-self:stretch;
+display:flex;align-items:center;justify-content:center}
+#newBarDrop.drop-hot{background:rgba(255,180,58,.18)}
+.len-btns{display:inline-flex;gap:4px;flex-wrap:wrap}
+.len-btns button.on{background:linear-gradient(135deg,var(--amber),#ff7a45);color:#241100;border:0;font-weight:800}
+.rlabel.chord-tone{color:#ffd9a0}
+.cell.chord-tone{background:rgba(255,180,58,.13)}
+@media (max-width:640px){#chordResults{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:252px}
+.chord-card b{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
@@ -375,7 +401,7 @@ else init();
 </script>
 
 <div class="bar-top">
-  <h1>🎼 Composer <small style="font-size:11px">v30.2</small></h1>
+  <h1>🎼 Composer <small style="font-size:11px">v30.3</small></h1>
   <input type="text" id="title" aria-label="Song title">
   <span id="autosave" aria-live="polite"></span>
   <button id="soundState" aria-pressed="false">🔇 Tap for sound</button>
@@ -386,7 +412,6 @@ else init();
     <button id="playFrom">▶ Play from bar</button>
     <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
     <button id="shareLink">🔗 Share link</button>
-    <button id="tutorOpen">🎓 Tutor</button>
     <button id="collapseAll">▴ Collapse all sections</button>
     <span>Export</span>
     <button data-export="wav">WAV audio</button>
@@ -396,23 +421,28 @@ else init();
   </div></details>
 </div>
 <main>
-  <button id="tutorChip" style="display:none">🎓 Tutor — tap to reopen</button>
-<details class="panel" id="chordsPanel"><summary><h2>Chord lane — one chord per bar, click to edit ▾</h2></summary>
-    <div id="overviewWrap"><div id="overview" aria-label="Song overview"></div></div>
+<section class="panel" id="workspacePanel">
+    <h2>Chord search — press to hear, drag into a bar</h2>
+    <div class="search-controls">
+      <label>Key <select id="keyRoot"></select></label>
+      <label><input type="checkbox" id="keyMinor"> minor</label>
+      <input type="text" id="chordSearchText" placeholder="Search chords — dim, aug, Eb, minor 7, #11…" aria-label="Search chords">
+    </div>
+    <div class="row" id="chordGroupChips" role="group" aria-label="Chord type filter"></div>
+    <p class="note" id="chordSearchInfo" style="margin-top:8px" aria-live="polite"></p>
+    <div id="chordResults" aria-label="Chord search results"></div>
+    <p class="note">Tap a chord to hear it and pick it up, then tap a bar to drop it in —
+    or drag it straight there. <b>+</b> puts it in the selected bar.</p>
+    <h2 style="margin-top:16px">Bars — drop chords here, click a bar to edit</h2>
     <div class="row" style="margin-bottom:10px">
       <button id="fitBar">Fit bar</button><button id="fitSong">Fit song</button>
-      <span class="note">Overview: click a block to jump. Colour = scale degree.</span></div>
+      <span class="note">Bar width = chord length. Colour = scale degree.</span></div>
     <div id="laneWrap"><div id="bars"></div></div>
-    <h2 style="margin-top:14px">Staple chords for this style &amp; key — tap to set this bar</h2>
-    <div id="staples"></div>
-    <details class="more" id="moreChords"><summary>More chords — all 64 types, slash bass, search</summary>
     <div class="row" style="margin-top:10px">
-      <label>This bar <select id="chordRoot"></select>
-      <select id="chordQuality"></select></label>
-      <label>Bass <select id="chordBass"></select></label>
-      <label>Find chord <input type="text" id="chordSearch" placeholder="dim, #11, sus…" style="width:130px"></label>
-    </div></details>
-    <div class="row" style="margin-top:10px">
+      <span class="note" id="selBarInfo"></span>
+      <span class="len-btns" id="barLengthBtns" role="group" aria-label="Chord length in beats"></span>
+    </div>
+    <div class="row" style="margin-top:8px">
       <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
       <button id="clearBar">Clear melody</button>
       <label>Section starts here <select id="sectionName">
@@ -423,13 +453,9 @@ else init();
       <span class="note" id="sectionInfo"></span>
     </div>
     <p class="note" id="chordFormula" style="margin-top:8px"></p>
-    <details class="help"><summary>? Chord names help</summary>
-    <p class="note">★ = staple chords for the chosen style. Slash chords: pick a bass note
-    different from the root, e.g. C/E. Note on names: “augmented 13th” is not the standard
-    symbol — the standard spelling is 13#5 (C13#5 = C E G# Bb D A).</p></details>
-  </details>
+  </section>
 
-  <details class="panel" id="gridPanel"><summary><h2>Melody — notes from this chord, click a step ▾</h2></summary>
+  <details class="panel" id="gridPanel" open><summary><h2>Melody — notes from the key, click a step ▾</h2></summary>
     <div class="row" style="margin-bottom:10px">
       <label>Note length <select id="noteLength">
         <option value="1">quaver (1 step)</option>
@@ -448,51 +474,26 @@ else init();
     <div id="score" style="display:none"></div>
     <div class="legend" id="degreeLegend"></div>
     <details class="help" id="gridHelp"><summary>? Help — melody grid</summary>
-    <p class="note">Click steps to place notes — every row belongs to the chord, so anything fits.
-    Drag a note's right end to resize, or drag the right-hand end of a note to stretch/shorten it.</p>
-    <p class="note">Rows are the notes of the selected chord (two octaves), columns are the 8 eighth-note
-    steps (quavers) of the bar — all 8 fit on screen; on a very narrow screen the grid scrolls sideways.
-    Because every row belongs to the chord, anything you click fits. Longer notes: choose a
-    note length above, click the next step on the same row to tie a note longer, or
-    <b>drag the right-hand end of a note</b> sideways (mouse or finger) to stretch or shorten
-    it — it snaps to quaver steps. Click a note's head (●) to remove it. During playback the
-    current quaver column lights up and the grid follows the playing bar.
-    <b>Grid / Score / Both</b> buttons switch between this grid, conventional staff notation, or both stacked (same notes, shared playhead)
-    (treble clef, chord names, note values and rests); in Score view click the staff to
-    place/remove a chord note, drag a note sideways to resize it, and the playing note
-    lights up in time.</p></details>
+    <p class="note">Rows are the notes of the key over two octaves; rows marked ◆ are
+    also notes of the selected bar's chord. Columns are eighth-note steps across the
+    chord's length. Click steps to place notes, drag a note's right end to stretch
+    or shorten it, click a note's head (●) to remove it. Grid / Score / Both switch
+    between this grid, staff notation, or both stacked.</p></details>
   </details>
 
-  <details class="panel" id="suggestionsPanel"><summary><h2>Where next? Suggested transitions ▾</h2></summary>
-    <div id="suggestions"></div>
-  </details>
-
-  <details class="panel" id="stylePanel"><summary><h2>Style, key &amp; instruments ▾</h2></summary><div class="row">
+  <details class="panel" id="stylePanel"><summary><h2>Style &amp; instruments ▾</h2></summary><div class="row">
     <label>Style <select id="genre"></select></label>
     <button id="genreDemo">Load style demo</button>
     <span class="note" id="genreBlurb"></span>
   </div><div class="row" style="margin-top:8px">
-    <label>Key <select id="keyRoot"></select></label>
-    <label><input type="checkbox" id="keyMinor"> minor</label>
     <label>Melody <select id="melodyInst">
       <option value="piano">Piano-ish</option><option value="strings">Strings</option>
       <option value="pluck">Pluck</option><option value="organ">Organ</option></select></label>
     <label>Chords <select id="chordInst">
       <option value="strings">Strings</option><option value="piano">Piano-ish</option>
       <option value="organ">Organ</option><option value="pluck">Pluck</option></select></label>
-  </div>
-  <h2 style="margin-top:14px">✨ Sparks — one tap adds a 4-bar section in this style</h2>
-  <div id="sparks"></div></details>
-<details class="panel" id="tutorPanel"><summary><h2 id="tutorTitle">Tutor ▾</h2></summary>
-    <p id="tutorText" style="font-size:15px;line-height:1.55;margin-bottom:10px"></p>
-    <div class="row"><button id="tutorPlay">▶ Play tutor</button>
-    <button id="tutorBack">← Back</button><button id="tutorNext">Next →</button>
-    <label><input type="checkbox" id="tutorSpeak"> speak aloud</label>
-    <button id="tutorDismiss">Dismiss</button></div>
-    <p class="note tutor-task" id="tutorTask" aria-live="polite"></p>
-    <details class="help"><summary>? About the tutor</summary>
-    <p class="note">Play the tutor and it walks you through, highlighting each part; pause, go back, or dismiss it any time. Lessons follow your style, chord and suggestions. Dismissal is remembered. Tap the Tutor heading to collapse/expand.</p></details></details>
-  <details class="panel" id="filesPanel"><summary><h2>Files ▾</h2></summary><div class="row">
+  </div></details>
+<details class="panel" id="filesPanel"><summary><h2>Files ▾</h2></summary><div class="row">
     <button id="expMidi">Save MIDI</button>
     <button id="impMidi">Load MIDI / project</button>
     <button id="joinMidi">Join MIDI onto end</button>
@@ -514,5 +515,5 @@ else init();
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></details>
 </main>
-<script type="module" src="./composer.js?v=202612302"></script>
+<script type="module" src="./composer.js?v=202612303"></script>
 </body></html>

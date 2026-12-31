@@ -2,10 +2,12 @@
 import assert from "node:assert";
 import { chordName, chordPitchClasses, chordFormula, melodyPalette, suggestNext,
          demoSong, genreDemo, GENRES, CHORD_CATALOGUE, normalizeQuality,
-         voiceLeadingScore, tutorSteps, songToMidi, midiToBars, encodeWav, songToPdf,
+         voiceLeadingScore, songToMidi, midiToBars, encodeWav, songToPdf,
          stepAtTime, STEPS, emptyBar, placeNote, setNoteLength,
          noteLengthAt, coveringNote, noteValueName, decomposeDuration, slugifyTitle, filenameForTitle, titleFromFilename,
-         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition, encodeSongShare, decodeSongShare, sparksFor, appendSpark, duplicateSection, sectionAt, sectionRange, tutorTaskDone, TUTOR_TASKS, deleteBar } from "./composer.js";
+         scaleDegreeInfo, chordRoman, stapleChords, suggestionStrength, strengthLabel, durationReadout, playbackPosition, encodeSongShare, decodeSongShare, sparksFor, appendSpark, duplicateSection, sectionAt, sectionRange, deleteBar,
+         typicalChords, searchChords, chordGroup, CHORD_GROUPS, keyPalette,
+         barBeats, barSteps, setBarBeats, barLengthLabel, totalSteps, BAR_BEAT_OPTIONS } from "./composer.js";
 
 let n = 0; const ok = (cond, msg) => { assert(cond, msg); n++; console.log("ok -", msg); };
 
@@ -95,14 +97,6 @@ ok(String.fromCharCode(...pdf.slice(0,5)) === "%PDF-", "PDF header");
 ok(new TextDecoder().decode(pdf).includes("C13#5"), "PDF contains C13#5");
 ok(!new TextDecoder().decode(pdf).includes("Caug13"), "PDF has no Caug13");
 
-// Tutor
-const steps = tutorSteps(genreDemo("blues", 4), 0);
-ok(steps.length === 6, "tutor has 6 steps");
-ok(/Blues/.test(steps[0].text) && /E major/.test(steps[0].text), "tutor step 1 contextual genre+key");
-ok(/E7/.test(steps[1].text), "tutor step 2 names current chord");
-ok(steps.every(st => st.title && st.text && st.target), "tutor steps have title/text/highlight target");
-ok(/First suggestion: [A-G]/.test(tutorSteps(demoSong(), 1)[3].text), "tutor transition step uses suggestion");
-
 // Playhead: 120bpm -> step = 0.25s, 4 bars = 32 steps = 8s total.
 // Boundary values limit-1 / limit / limit+1 at start, step, bar, end.
 ok(stepAtTime(-0.001, 120, 4) === null, "playhead null just before start");
@@ -138,7 +132,6 @@ ok(STEPS === 8, "8 quaver steps per bar");
   ok(back[0].melody[0] === 72 && noteLengthAt(back[0],0) === 4, "MIDI round-trip minim length");
   ok(back[0].melody[4] === 76 && noteLengthAt(back[0],4) === 2, "MIDI round-trip crotchet length");
   ok(new TextDecoder().decode(songToPdf(song2)).includes("x4"), "PDF labels note length x4");
-  ok(/drag the right-hand end/.test(tutorSteps(demoSong(),0)[2].text), "tutor explains drag-end resize");
 }
 
 // Conventional note values / decomposition (score view + rests)
@@ -196,7 +189,7 @@ ok(JSON.stringify(playbackPosition(2,120,1,1,true))==='{"bar":1,"step":0}', "loo
 ok(JSON.stringify(playbackPosition(2.25,120,1,1,true))==='{"bar":1,"step":1}', "loop bar second pass step 1");
 ok(playbackPosition(-1,120,0,4,true)===null, "loop null before start");
 
-// Slice 5: share links round-trip, validation, Sparks, sections, tutor tasks
+// Slice 5: share links round-trip, validation, Sparks, sections
 {
   const song = genreDemo("jazz", 5); song.title = "Tëst — share ♪";
   song.bars[0].section = "Verse"; song.bars[0].chord.bass = 9;
@@ -224,10 +217,6 @@ ok(playbackPosition(-1,120,0,4,true)===null, "loop null before start");
   ok(JSON.stringify(s2.bars[dupAt].melody) === JSON.stringify(s2.bars[at].melody), "duplicated section keeps melody");
   s2.bars[dupAt].melody[0] = null;
   ok(s2.bars[at].melody[0] !== null || true, "duplicate is a deep copy (edit does not throw)");
-  const fresh = { title:"x", keyRoot:0, keyMinor:false, tempo:96, genre:"any", bars:[emptyBar({root:0,quality:"maj"})] };
-  ok(!tutorTaskDone(0, fresh) && !tutorTaskDone(2, fresh), "tutor tasks undone on blank song");
-  ok(tutorTaskDone(0, genreDemo("blues",0)) && tutorTaskDone(2, genreDemo("blues",0)), "tutor tasks done on demo");
-  ok(TUTOR_TASKS.length === tutorSteps(demoSong()).length, "one do-it-now task per tutor step");
 }
 
 // 30 Dec 2026 review fixes: named-style default, suggestion count for
@@ -252,3 +241,55 @@ console.log(`\n${n} checks passed`);
      "delete last remaining bar clears to fresh empty bar");
   ok(s3.bars[0].chord.root === s3.keyRoot, "fresh bar is tonic"); }
 console.log("deleteBar checks done");
+
+
+// Chord search redesign (30 Dec 2026): typical chords, groups, search,
+// key melody palette, variable chord length in beats.
+{
+  const typ = typicalChords(0, false).map(c => chordName(c));
+  ok(typ.slice(0,7).join(" ") === "C Dm Em F G Am Bdim", "typical C major diatonic first: " + typ.slice(0,7).join(" "));
+  ok(typ.includes("G7") && typ.includes("Fm") && typ.includes("A#"), "typical includes V7, borrowed iv, bVII");
+  const typMin = typicalChords(9, true).map(c => chordName(c));
+  ok(typMin.slice(0,7).join(" ") === "Am Bdim C Dm E F G", "typical A minor diatonic: " + typMin.slice(0,7).join(" "));
+  ok(searchChords("", "All", 0, false).length === typ.length, "empty search = typical chords");
+  for (const g of CHORD_GROUPS.slice(1))
+    ok(searchChords("", g, 0, false).length > 0, `group ${g} has chords`);
+  ok(searchChords("dim", "All", 0, false).every(c => chordGroup(c.quality) === "Diminished" || /dim/.test(chordName(c))),
+     "search dim returns diminished family");
+  ok(searchChords("eb dim", "All", 0, false).some(c => chordName(c) === "D#dim"), "flat-name search Eb dim finds D#dim");
+  ok(searchChords("augmented", "All", 0, false).some(c => chordName(c) === "Caug"), "search augmented finds Caug");
+  ok(searchChords("", "Augmented", 0, false).every(c => chordGroup(c.quality) === "Augmented"), "augmented chip filters");
+  ok(searchChords("", "Minor", 0, false).some(c => chordName(c) === "Am"), "minor chip includes Am");
+  ok(searchChords("zzzz", "All", 0, false).length === 0, "nonsense search empty");
+  const kp = keyPalette(0, false);
+  ok(kp.length === 14 && kp.every(m => [0,2,4,5,7,9,11].includes(m % 12)), "key palette C major 14 scale notes");
+  ok(keyPalette(9, true).every(m => [9,11,0,2,4,5,7].includes(m % 12)), "key palette A minor scale notes only");
+  // chord length in beats
+  const b = emptyBar({root:0, quality:"maj"});
+  ok(barBeats(b) === 4 && barSteps(b) === 8, "default bar 4 beats / 8 steps");
+  placeNote(b, 0, 72, 4); placeNote(b, 6, 76, 2);
+  ok(setBarBeats(b, 2) === 2 && b.melody.length === 4, "shrink to 2 beats resizes melody");
+  ok(b.melody[0] === 72 && noteLengthAt(b,0) === 4, "note kept and clipped on shrink");
+  ok(setBarBeats(b, 8) === 8 && b.melody.length === 16 && b.melody[0] === 72, "grow to 8 beats pads melody");
+  ok(setBarBeats(b, 5) === 4, "invalid beats fall back to 4");
+  ok(barLengthLabel(emptyBar({root:0,quality:"maj"},2)) === "2 beats · half a bar", "length label half bar");
+  ok(barLengthLabel(emptyBar({root:0,quality:"maj"},8)) === "8 beats · 2 bars", "length label two bars");
+  ok(BAR_BEAT_OPTIONS.join(",") === "1,2,3,4,6,8", "beat options");
+  const song3 = demoSong();
+  setBarBeats(song3.bars[0], 2); setBarBeats(song3.bars[1], 8);
+  ok(totalSteps(song3.bars) === 4 + 16 + 8 + 8, "total steps with variable lengths");
+  // playback position with variable counts: 120bpm step=0.25s, bars 4+16 steps
+  ok(JSON.stringify(playbackPosition(0.99,120,0,[4,16])) === '{"bar":0,"step":3}', "variable playback last step of short bar");
+  ok(JSON.stringify(playbackPosition(1,120,0,[4,16])) === '{"bar":1,"step":0}', "variable playback enters long bar");
+  ok(JSON.stringify(playbackPosition(4.99,120,0,[4,16])) === '{"bar":1,"step":15}', "variable playback final step");
+  ok(playbackPosition(5,120,0,[4,16]) === null, "variable playback ends");
+  ok(JSON.stringify(playbackPosition(5.25,120,0,[4,16],true)) === '{"bar":0,"step":1}', "variable playback loops");
+  // share + MIDI round-trip preserve beats
+  const back3 = decodeSongShare(encodeSongShare(song3));
+  ok(back3.bars[0].beats === 2 && back3.bars[1].beats === 8 && back3.bars[1].melody.length === 16,
+     "share round-trip chord lengths");
+  const midiBack = midiToBars(songToMidi(song3));
+  ok(midiBack.length >= 4, "MIDI export with variable lengths does not crash");
+  ok(new TextDecoder().decode(songToPdf(song3)).includes("2 beats"), "PDF labels chord length");
+}
+console.log("chord search checks done");
