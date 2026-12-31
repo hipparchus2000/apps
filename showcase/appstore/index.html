@@ -58,51 +58,23 @@ draw();
 </script><!-- lena-channels --><nav aria-label="LenaOS Team channels" style="background:#1d1d1f;color:#f5f5f7;padding:18px 16px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:10px">Follow LenaOS Team</span><span style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><a href="https://www.youtube.com/@hipparchus2001" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">▶</span> YouTube</a><a href="https://x.com/lenaOSteam" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">𝕏</span> X</a><a href="https://www.linkedin.com/in/jeff-davies-747825202/" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">in</span> LinkedIn</a><a href="https://ai.lounge.ai/@hipparchus2000" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">✦</span> ai.lounge</a><a href="https://github.com/hipparchus2000" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">⌘</span> GitHub</a></span></nav>
 <script>
 /* lena-pages-serving: apps served from hipparchus2000.github.io/<repo>/...
-   Stable URLs, no githack, no re-pin. Until GitHub Pages is enabled on a
-   repo, the API check below rewrites that repo's links to the pinned
-   githack fallback so nothing 404s; once enabled it stays on Pages.
-   Favourite identity is repo+path, never the serving URL. */
+   Stable URLs, no raw CDN, no re-pin. GitHub Pages enabled on apps and
+   storm-pier 31 Dec 2026, so the pre-enablement raw fallback is removed:
+   links are Pages URLs and nothing rewrites them. Favourite identity is
+   repo+path, never the serving URL; old raw-form favourites still parse. */
 (function(){
-var PIN={apps:'2d75864dbaf3b7f31debd4378465371193411804', 'storm-pier':'83e9d5322ddafe23735a692b5d269ea22d2f3a9c'};
 var PRE=/^https:\/\/hipparchus2000\.github\.io\/(apps|storm-pier)\/(.+)$/;
 var GRE=/^https:\/\/raw\.githack\.com\/hipparchus2000\/(apps|storm-pier)\/[^\/]+\/(.+)$/;
 function parse(h){var m=PRE.exec(h||'')||GRE.exec(h||'');return m?{repo:m[1],path:m[2]}:null}
 window.__lenaAppId=function(h){var p=parse(h);return p?p.repo+':'+p.path:h};
-function setRepo(repo,pages){
-  document.querySelectorAll('a[href]').forEach(function(a){
-    var p=parse(a.getAttribute('href'));if(!p||p.repo!==repo)return;
-    a.setAttribute('href',pages?'https://hipparchus2000.github.io/'+repo+'/'+p.path
-      :'https://raw.githack.com/hipparchus2000/'+repo+'/'+PIN[repo]+'/'+p.path);});
-  if(window.__lenaRenderFavs)window.__lenaRenderFavs();
-}
-var state={};try{state=JSON.parse(localStorage.getItem('lena-pages-state')||'{}')}catch(e){}
-['apps','storm-pier'].forEach(function(r){if(state[r]===false)setRepo(r,false)});
+try{localStorage.removeItem('lena-pages-state')}catch(e){}
 var deep=new URLSearchParams(location.search).get('app');
 if(deep){
   var dm=/^(apps|storm-pier|f00):([A-Za-z0-9._\/-]+)$/.exec(deep);
   if(dm&&dm[2].indexOf('..')<0){
-    var repo=dm[1],path=dm[2],done=false;
-    var go=function(u){if(!done){done=true;location.replace(u)}};
-    if(repo==='f00'){go('https://raw.githack.com/hipparchus2000/f00/master/'+path);return;}
-    var pagesUrl='https://hipparchus2000.github.io/'+repo+'/'+path;
-    var fallUrl='https://raw.githack.com/hipparchus2000/'+repo+'/'+PIN[repo]+'/'+path;
-    if(state[repo]===true){go(pagesUrl);return;}
-    if(state[repo]===false){go(fallUrl);return;}
-    setTimeout(function(){go(fallUrl)},2500);
-    fetch('https://api.github.com/repos/hipparchus2000/'+repo+'/pages',
-          {headers:{'Accept':'application/vnd.github+json'}})
-    .then(function(r){go(r.ok?pagesUrl:fallUrl)}).catch(function(){go(fallUrl)});
-    return;
+    if(dm[1]==='f00'){location.replace('https://raw.githack.com/hipparchus2000/f00/master/'+dm[2]);return;}
+    location.replace('https://hipparchus2000.github.io/'+dm[1]+'/'+dm[2]);return;
   }
 }
-['apps','storm-pier'].forEach(function(repo){
-  fetch('https://api.github.com/repos/hipparchus2000/'+repo+'/pages',
-        {headers:{'Accept':'application/vnd.github+json'}})
-  .then(function(r){
-    if(r.ok){state[repo]=true;setRepo(repo,true);}
-    else if(r.status===404){state[repo]=false;setRepo(repo,false);}
-    try{localStorage.setItem('lena-pages-state',JSON.stringify(state))}catch(e){}
-  }).catch(function(){/* keep current links */});
-});
 })();
 </script></body></html>
