@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LenaApps saved-data bridge</title></head><body>
+<p style="font-family:system-ui">LenaApps saved-data bridge. This page reads saved app data
+from this origin and hands it to the LenaOS showcase page that opened it.
+It deletes nothing. Open it from the Apps page “Bring my saved data” button.</p>
+<p id="s" style="font-family:system-ui"></p>
+<script>
+(function(){
+var PARENT='https://hipparchus2000.github.io';
+var s=document.getElementById('s');
+function req(r){return new Promise(function(res,rej){r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+async function dumpDB(name,version){
+  var db=await req(indexedDB.open(name,version));
+  var out={name:db.name,version:db.version,stores:[]};
+  for(var i=0;i<db.objectStoreNames.length;i++){
+    var sn=db.objectStoreNames[i];
+    var tx=db.transaction(sn,'readonly'),st=tx.objectStore(sn);
+    var keys=await req(st.getAllKeys()),vals=await req(st.getAll());
+    var idx=[];for(var j=0;j<st.indexNames.length;j++){var ix=st.index(st.indexNames[j]);
+      idx.push({name:ix.name,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry});}
+    out.stores.push({name:sn,keyPath:st.keyPath,autoIncrement:st.autoIncrement,indexes:idx,keys:keys,values:vals});
+  }
+  db.close();return out;
+}
+async function collect(){
+  var ls={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);ls[k]=localStorage.getItem(k);}
+  var names=[];
+  if(indexedDB.databases){try{names=(await indexedDB.databases()).map(function(d){return d.name}).filter(Boolean)}catch(e){}}
+  if(names.indexOf('music-blobs')<0)names.push('music-blobs');
+  var dbs=[];
+  for(var n=0;n<names.length;n++){try{dbs.push(await dumpDB(names[n]))}catch(e){}}
+  return {type:'lena-saved-data',version:1,localStorage:ls,indexedDB:dbs};
+}
+window.addEventListener('message',async function(ev){
+  if(ev.origin!==PARENT||!ev.data||ev.data.type!=='lena-bridge-request')return;
+  s.textContent='Reading saved data…';
+  try{var data=await collect();
+    var n=Object.keys(data.localStorage).length;
+    var rec=data.indexedDB.reduce(function(a,d){return a+d.stores.reduce(function(b,st){return b+st.values.length},0)},0);
+    s.textContent='Sending '+n+' settings and '+rec+' records…';
+    ev.source.postMessage(data,PARENT);
+  }catch(e){ev.source.postMessage({type:'lena-saved-data-error',error:String(e)},PARENT);}
+});
+if(window.parent!==window)window.parent.postMessage({type:'lena-bridge-ready'},PARENT);
+})();
+</script></body></html>
