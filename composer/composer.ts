@@ -1833,12 +1833,6 @@ if (typeof document !== "undefined") {
       const buf = await off.startRendering();
       return encodeWav(buf.getChannelData(0), sr);
     });
-    document.querySelectorAll("[data-export]").forEach((b:any) => {
-      b.onclick = () => { const mm = $("moreMenu") as any; if (mm) mm.open = false;
-        const map: Record<string,string> = { wav:"expWav", midi:"expMidi",
-          pdf:"expPdf", json:"expJson" };
-        $(map[b.dataset.export]).click(); };
-    });
     const fileIn = $("fileIn");
     let joinMode = false;
     $("impMidi").onclick = ()=>{ joinMode = false; fileIn.click(); };
@@ -1888,14 +1882,30 @@ if (typeof document !== "undefined") {
       if (v) song.bars[selBar].section = v; else delete song.bars[selBar].section;
       render(); };
     $("dupSection").onclick = ()=>{ selBar = duplicateSection(song, selBar); render(); };
-    const ca = $("collapseAll") as any; if (ca) ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d: any) => d.open = false); const mm = $("moreMenu") as any; if (mm) mm.open = false; window.scrollTo({top:0,behavior:"smooth"}); };
+    const ca = $("collapseAll") as any; if (ca) ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d: any) => d.open = false); window.scrollTo({top:0,behavior:"smooth"}); };
+    // conventional top menus: one open at a time, close on item/outside tap
+    const topMenus = Array.from(document.querySelectorAll("details.topmenu")) as any[];
+    const closeMenus = () => topMenus.forEach((d:any) => d.open = false);
+    topMenus.forEach((d:any) => d.addEventListener("toggle", () => {
+      if (d.open) topMenus.forEach((o:any) => { if (o !== d) o.open = false; }); }));
+    document.addEventListener("click", (e:any) => {
+      if (!e.target.closest || !e.target.closest("details.topmenu")) closeMenus(); });
+    document.querySelectorAll("[data-proxy]").forEach((b:any) => {
+      b.onclick = () => { closeMenus(); const target = $(b.dataset.proxy); if (target) target.click(); }; });
+    document.querySelectorAll("[data-help]").forEach((b:any) => {
+      b.onclick = () => { closeMenus(); const h = $(b.dataset.help) as any; if (!h) return;
+        let n = h; while (n) { if (n.tagName === "DETAILS") n.open = true; n = n.parentElement; }
+        h.scrollIntoView({behavior:"smooth", block:"start"}); }; });
+    document.querySelectorAll("details.topmenu .menu button").forEach((b:any) => {
+      if (!b.dataset.proxy && !b.dataset.help)
+        b.addEventListener("click", () => setTimeout(closeMenus, 0)); });
     const sound = $("soundState");
     if (sound) sound.onclick = async ()=>{ const ac = await ensureAudio();
       voice(ac, masterIn, 72, ac.currentTime + 0.02, 0.35, "piano", 0.2); };
     document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) updateSoundState(); });
     updateSoundState();
     if ("serviceWorker" in navigator)
-      navigator.serviceWorker.register("./composer-sw.js?v=202612311", { updateViaCache: "none" } as any).catch(()=>{});
+      navigator.serviceWorker.register("./composer-sw.js?v=202612313", { updateViaCache: "none" } as any).catch(()=>{});
     render();
   });
 }

@@ -2210,16 +2210,6 @@ if (typeof document !== "undefined") {
             const buf = await off.startRendering();
             return encodeWav(buf.getChannelData(0), sr);
         });
-        document.querySelectorAll("[data-export]").forEach((b) => {
-            b.onclick = () => {
-                const mm = $("moreMenu");
-                if (mm)
-                    mm.open = false;
-                const map = { wav: "expWav", midi: "expMidi",
-                    pdf: "expPdf", json: "expJson" };
-                $(map[b.dataset.export]).click();
-            };
-        });
         const fileIn = $("fileIn");
         let joinMode = false;
         $("impMidi").onclick = () => { joinMode = false; fileIn.click(); };
@@ -2307,8 +2297,42 @@ if (typeof document !== "undefined") {
         $("dupSection").onclick = () => { selBar = duplicateSection(song, selBar); render(); };
         const ca = $("collapseAll");
         if (ca)
-            ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d) => d.open = false); const mm = $("moreMenu"); if (mm)
-                mm.open = false; window.scrollTo({ top: 0, behavior: "smooth" }); };
+            ca.onclick = () => { document.querySelectorAll("details.panel, details.help").forEach((d) => d.open = false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+        // conventional top menus: one open at a time, close on item/outside tap
+        const topMenus = Array.from(document.querySelectorAll("details.topmenu"));
+        const closeMenus = () => topMenus.forEach((d) => d.open = false);
+        topMenus.forEach((d) => d.addEventListener("toggle", () => {
+            if (d.open)
+                topMenus.forEach((o) => { if (o !== d)
+                    o.open = false; });
+        }));
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest || !e.target.closest("details.topmenu"))
+                closeMenus();
+        });
+        document.querySelectorAll("[data-proxy]").forEach((b) => {
+            b.onclick = () => { closeMenus(); const target = $(b.dataset.proxy); if (target)
+                target.click(); };
+        });
+        document.querySelectorAll("[data-help]").forEach((b) => {
+            b.onclick = () => {
+                closeMenus();
+                const h = $(b.dataset.help);
+                if (!h)
+                    return;
+                let n = h;
+                while (n) {
+                    if (n.tagName === "DETAILS")
+                        n.open = true;
+                    n = n.parentElement;
+                }
+                h.scrollIntoView({ behavior: "smooth", block: "start" });
+            };
+        });
+        document.querySelectorAll("details.topmenu .menu button").forEach((b) => {
+            if (!b.dataset.proxy && !b.dataset.help)
+                b.addEventListener("click", () => setTimeout(closeMenus, 0));
+        });
         const sound = $("soundState");
         if (sound)
             sound.onclick = async () => {
@@ -2319,7 +2343,7 @@ if (typeof document !== "undefined") {
             updateSoundState(); });
         updateSoundState();
         if ("serviceWorker" in navigator)
-            navigator.serviceWorker.register("./composer-sw.js?v=202612311", { updateViaCache: "none" }).catch(() => { });
+            navigator.serviceWorker.register("./composer-sw.js?v=202612313", { updateViaCache: "none" }).catch(() => { });
         render();
     });
 }

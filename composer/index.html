@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="composer-version" content="1.02">
+<meta name="composer-version" content="1.03">
 <link rel="manifest" href="./composer.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
 <title>Composer — chord-first</title>
@@ -215,6 +215,31 @@ display:flex;align-items:center;justify-content:center}
 @media (max-width:640px){#chordResults{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));max-height:236px;gap:5px}
 .chord-card b{font-size:13.5px}.chord-card .roman{font-size:9.5px}.bar b{font-size:15px}.bar span{font-size:9px}.bar .roman{display:inline;margin-left:3px}#newBarDrop{min-width:60px;flex:0 0 60px;font-size:11px;padding:6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* conventional top menu bar + obvious edit window (v1.03) */
+.menubar{position:sticky;top:39px;z-index:50;display:flex;gap:2px;align-items:center;padding:4px 10px;
+background:#241a47;border-bottom:2px solid var(--amber);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.menubar details{position:relative}
+.menubar summary{cursor:pointer;list-style:none;padding:8px 14px;border-radius:8px;font-weight:800;font-size:15px;min-height:40px;display:flex;align-items:center}
+.menubar summary::-webkit-details-marker{display:none}
+.menubar summary:hover,.menubar details[open] summary{background:var(--amber);color:#241100}
+.menubar .menu{position:absolute;left:0;top:calc(100% + 4px);z-index:60;display:flex;flex-direction:column;gap:2px;
+background:#1d1538;border:1px solid var(--amber);border-radius:12px;padding:8px;min-width:250px;max-width:86vw;box-shadow:0 18px 45px rgba(0,0,0,.65)}
+.menubar .menu button{text-align:left;border:0;background:none;padding:11px 12px;font-size:15px;border-radius:8px;min-height:44px;width:100%}
+.menubar .menu button:hover{background:rgba(255,180,58,.18);transform:none}
+.menubar .menu hr{border:0;border-top:1px solid var(--line);margin:5px 2px}
+.menubar .menu .menu-note{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint);padding:6px 12px 2px}
+.bar-top{top:87px}
+#editWindow{border:3px solid var(--amber);border-radius:20px;padding:0 10px 12px;background:rgba(255,180,58,.06);
+box-shadow:0 0 0 2px rgba(255,180,58,.25),0 22px 55px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px}
+#editWindowHead{margin:0 -10px;padding:12px 16px;background:linear-gradient(90deg,var(--amber),#ff7a45);color:#241100;border-radius:16px 16px 0 0}
+#editWindowHead h2{font-size:19px;letter-spacing:.02em;text-transform:none;color:#241100;margin:0}
+#editWindowHead h2::before{display:none}
+#editWindowHead p{font-size:13px;font-weight:700;margin-top:2px}
+#editWindow .panel{border-color:rgba(255,180,58,.55)}
+@media (max-width:640px){.menubar{position:fixed;left:0;right:0;top:39px;padding:4px 6px;overflow:visible}
+.menubar::-webkit-scrollbar{display:none}.menubar summary{padding:8px 11px;font-size:14.5px}
+.bar-top{top:87px}main{padding-top:126px}#editWindow{padding:0 6px 8px}#editWindowHead{margin:0 -6px;padding:10px 12px}}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -404,7 +429,47 @@ else init();
 
 </script>
 
-<div id="versionStamp" aria-label="Composer version 1.02">🎼 Composer v1.02</div>
+<div id="versionStamp" aria-label="Composer version 1.03">🎼 Composer v1.03</div>
+<nav class="menubar" aria-label="Composer menu">
+  <details class="topmenu"><summary>File</summary><div class="menu" role="menu">
+    <button id="clearSong" title="Remove all bars and melody (asks first)">New song…</button><hr>
+    <button id="impMidi">Open MIDI / project…</button>
+    <button id="joinMidi">Join MIDI onto end…</button><hr>
+    <button id="expJson">Save project</button>
+    <button id="expMidi">Save MIDI</button><hr>
+    <span class="menu-note">Export</span>
+    <button id="expWav">Export WAV audio</button>
+    <button id="expPdf">Export PDF score</button><hr>
+    <button id="shareLink">🔗 Copy share link</button>
+    <input type="file" id="fileIn" accept=".mid,.midi,.json" hidden>
+  </div></details>
+  <details class="topmenu"><summary>Edit</summary><div class="menu" role="menu">
+    <button data-proxy="addBar">Add bar</button>
+    <button data-proxy="delBar">Delete bar</button>
+    <button data-proxy="clearBar">Clear melody in bar</button><hr>
+    <button data-proxy="dupSection">⧉ Duplicate section</button>
+    <button data-proxy="genreDemo">Load style demo</button>
+  </div></details>
+  <details class="topmenu"><summary>View</summary><div class="menu" role="menu">
+    <button data-proxy="fitBar">Fit bar</button>
+    <button data-proxy="fitSong">Fit song</button><hr>
+    <button data-proxy="viewGrid">▦ Melody: Grid</button>
+    <button data-proxy="viewScore">𝄞 Melody: Score</button>
+    <button data-proxy="viewBoth">▦𝄞 Melody: Both</button><hr>
+    <button id="collapseAll">▴ Collapse all sections</button>
+  </div></details>
+  <details class="topmenu"><summary>Play</summary><div class="menu" role="menu">
+    <button data-proxy="play">▶ Play</button>
+    <button id="playFrom">▶ Play from bar</button>
+    <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
+    <button data-proxy="stop">■ Stop</button><hr>
+    <button data-proxy="record">● Record audio…</button>
+  </div></details>
+  <details class="topmenu"><summary>Help</summary><div class="menu" role="menu">
+    <button data-help="gridHelp">Melody grid help</button>
+    <button data-help="filesHelp">Files &amp; sharing help</button>
+  </div></details>
+</nav>
 <div class="bar-top">
   <h1>🎼 Composer</h1>
   <input type="text" id="title" aria-label="Song title">
@@ -413,19 +478,10 @@ else init();
   <button id="play">▶ Play</button>
   <button id="stop">■ Stop</button>
   <label>Tempo <input type="number" id="tempo" min="40" max="240" style="width:60px"></label>
-  <details class="more-menu" id="moreMenu"><summary aria-label="More actions">⋯</summary><div class="menu">
-    <button id="playFrom">▶ Play from bar</button>
-    <button id="loopBar" aria-pressed="false">⟳ Loop bar</button>
-    <button id="shareLink">🔗 Share link</button>
-    <button id="collapseAll">▴ Collapse all sections</button>
-    <span>Export</span>
-    <button data-export="wav">WAV audio</button>
-    <button data-export="midi">MIDI file</button>
-    <button data-export="json">Project file</button>
-    <button data-export="pdf">PDF score</button>
-  </div></details>
 </div>
 <main>
+<section id="editWindow" aria-label="Edit window">
+<div id="editWindowHead"><h2>✏️ Edit window</h2><p>Make your music here — search chords, drop them into bars, write the melody.</p></div>
 <section class="panel" id="workspacePanel">
     <h2>Chord search — press to hear, drag into a bar</h2>
     <div class="search-controls">
@@ -450,7 +506,6 @@ else init();
     <div class="row" style="margin-top:8px">
       <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
       <button id="clearBar">Clear melody</button>
-      <button id="clearSong" title="Remove all bars and melody (asks first)">🗑 Clear song</button>
       <label>Section starts here <select id="sectionName">
         <option value="">— none —</option><option>Intro</option><option>Verse</option>
         <option>Chorus</option><option>Bridge</option><option>12-bar</option>
@@ -488,6 +543,7 @@ else init();
     between this grid, staff notation, or both stacked.</p></details>
   </details>
 
+</section>
   <details class="panel" id="stylePanel"><summary><h2>Style &amp; instruments ▾</h2></summary><div class="row">
     <label>Style <select id="genre"></select></label>
     <button id="genreDemo">Load style demo</button>
@@ -500,17 +556,9 @@ else init();
       <option value="organ" selected>Organ</option><option value="strings">Strings</option>
       <option value="piano">Piano-ish</option><option value="pluck">Pluck</option></select></label>
   </div></details>
-<details class="panel" id="filesPanel"><summary><h2>Files ▾</h2></summary><div class="row">
-    <button id="expMidi">Save MIDI</button>
-    <button id="impMidi">Load MIDI / project</button>
-    <button id="joinMidi">Join MIDI onto end</button>
-    <button id="expWav">Export WAV</button>
-    <button id="expPdf">PDF score</button>
-    <button id="expJson">Save project</button><button id="shareLink2">🔗 Copy share link</button>
-    <input type="file" id="fileIn" accept=".mid,.midi,.json" hidden>
-  </div>
-  <details class="help"><summary>? Files help</summary>
-    <p class="note" style="margin-top:8px">MIDI is the standard interchange format — load, save and join files from
+<details class="panel" id="helpPanel"><summary><h2>Help — files &amp; sharing ▾</h2></summary>
+  <details class="help" id="filesHelp" open><summary>? Files help</summary>
+    <p class="note" style="margin-top:8px">Use the <b>File</b> menu at the top to open, save and export. MIDI is the standard interchange format — load, save and join files from
   other programs. WAV export renders the instruments offline. MP3 is not included (it needs an encoder
   library; WAV converts anywhere). Your song autosaves in this browser. <b>Share link</b> puts the whole song in the web address — anyone opening it hears your song, no account or file needed.</p></details></details>
 
@@ -522,5 +570,5 @@ else init();
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></details>
 </main>
-<script type="module" src="./composer.js?v=202612312"></script>
+<script type="module" src="./composer.js?v=202612313"></script>
 </body></html>
