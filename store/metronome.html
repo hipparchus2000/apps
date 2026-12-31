@@ -214,7 +214,95 @@ else init();
 })();
 
 </script>
-<main><h1>🎵 Metronome</h1><p><input id=b type=range min=40 max=208 value=100> <span id=v>100</span> bpm <button id=s>Start</button></p><div class=big id=o>●</div></main><script>var t=null,ctx=null,on=false;function click(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=0.15;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.05);var e=document.getElementById('o');e.style.color=on?'#212f3d':'#c0392b';on=!on;}document.getElementById('b').oninput=function(){document.getElementById('v').textContent=this.value;if(t){clearInterval(t);t=setInterval(click,60000/this.value);}};document.getElementById('s').onclick=function(){if(t){clearInterval(t);t=null;this.textContent='Start';}else{click();t=setInterval(click,60000/document.getElementById('b').value);this.textContent='Stop';}};
-if('serviceWorker' in navigator){navigator.serviceWorker.register('metronome-sw.js').catch(function(){});}</script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Metronome" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Metronome%20v1.01&body=App%3A%20Metronome%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Metronome v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Metronome\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<main><h1>🎵 Metronome</h1><p><input id=b type=range min=40 max=208 value=100 aria-label="Beats per minute"> <span id=v>100</span> bpm <button id=s>Start</button> <span id=sound role=status style="display:none;background:#1e8449;color:#fff;border-radius:999px;padding:2px 9px;font-size:13px;font-weight:600">🔊 Sound on</span></p><div class=big id=o>●</div><p style="text-align:center;color:#555">Tap Start — you should hear a tick on every beat.</p></main><script>
+var ctx=null,master=null,audioEl=null,timer=null,nextTime=0,beat=0,flashOn=false,scheduled=[];
+function ensureAudio(){
+  if(ctx) return ctx;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC) return null;
+  ctx=new AC();
+  master=ctx.createGain(); master.gain.value=0.9;
+  // iPhone lesson from Composer: route through a real <audio> element via
+  // MediaStreamDestination so the silent switch / WebAudio quirks do not
+  // swallow the sound; fall back to direct destination elsewhere.
+  try{
+    var dest=ctx.createMediaStreamDestination();
+    master.connect(dest);
+    audioEl=document.createElement('audio');
+    audioEl.setAttribute('playsinline','');
+    audioEl.srcObject=dest.stream;
+  }catch(e){ master.connect(ctx.destination); }
+  return ctx;
+}
+function unlockAudio(){
+  ensureAudio();
+  if(!ctx) return Promise.resolve(false);
+  // Silent buffer inside the user gesture, then await resume.
+  try{var b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0);}catch(e){}
+  var p=(ctx.state==='suspended'&&ctx.resume)?ctx.resume():Promise.resolve();
+  return Promise.resolve(p).then(function(){
+    if(audioEl){var ap=audioEl.play();if(ap&&ap.catch)ap.catch(function(){});}
+    return ctx.state==='running';
+  }).catch(function(){return ctx.state==='running';});
+}
+function tickAt(time){
+  var o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='square';
+  o.frequency.setValueAtTime(2000,time);
+  o.frequency.exponentialRampToValueAtTime(1200,time+0.03);
+  g.gain.setValueAtTime(0.0001,time);
+  g.gain.exponentialRampToValueAtTime(0.6,time+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+0.045);
+  o.connect(g); g.connect(master);
+  o.start(time); o.stop(time+0.06);
+  scheduled.push(o);
+  var delay=Math.max(0,(time-ctx.currentTime)*1000);
+  setTimeout(function(){
+    if(!timer) return;
+    var e=document.getElementById('o');
+    flashOn=!flashOn;
+    e.style.color=flashOn?'#c0392b':'#212f3d';
+  },delay);
+}
+function scheduler(){
+  while(nextTime<ctx.currentTime+0.12){
+    tickAt(nextTime);
+    beat++;
+    nextTime+=60/Number(document.getElementById('b').value);
+  }
+}
+function setSoundPill(on){
+  document.getElementById('sound').style.display=on?'inline-block':'none';
+}
+function stopMetronome(btn){
+  if(timer){clearInterval(timer);timer=null;}
+  scheduled.forEach(function(o){try{o.stop();}catch(e){}});
+  scheduled=[];
+  setSoundPill(false);
+  if(btn)btn.textContent='Start';
+}
+document.getElementById('b').oninput=function(){document.getElementById('v').textContent=this.value;};
+document.getElementById('s').onclick=function(){
+  var btn=this;
+  if(timer){stopMetronome(btn);return;}
+  unlockAudio().then(function(running){
+    if(!ctx){btn.textContent='No audio';return;}
+    beat=0;scheduled=[];
+    nextTime=ctx.currentTime+0.06;
+    scheduler();
+    timer=setInterval(scheduler,25);
+    btn.textContent='Stop';
+    setSoundPill(!!running&&(!audioEl||!audioEl.paused));
+    // If the audio element starts a moment later, reflect that honestly.
+    if(audioEl&&audioEl.paused){
+      audioEl.addEventListener('playing',function h(){
+        audioEl.removeEventListener('playing',h);
+        if(timer)setSoundPill(true);
+      });
+    }
+  });
+};
+if('serviceWorker' in navigator){navigator.serviceWorker.register('metronome-sw.js').catch(function(){});}
+</script>
+<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Metronome" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Metronome%20v1.02&body=App%3A%20Metronome%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Metronome v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Metronome\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body></html>
