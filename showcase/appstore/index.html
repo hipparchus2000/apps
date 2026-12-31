@@ -56,4 +56,37 @@ q.oninput=draw;cat.onchange=draw;
 var params=new URLSearchParams(location.search);if(params.get("q"))q.value=params.get("q");if(params.get("cat"))cat.value=params.get("cat");
 draw();
 </script><!-- lena-channels --><nav aria-label="LenaOS Team channels" style="background:#1d1d1f;color:#f5f5f7;padding:18px 16px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:10px">Follow LenaOS Team</span><span style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"><a href="https://www.youtube.com/@hipparchus2001" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">▶</span> YouTube</a><a href="https://x.com/lenaOSteam" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">𝕏</span> X</a><a href="https://www.linkedin.com/in/jeff-davies-747825202/" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">in</span> LinkedIn</a><a href="https://ai.lounge.ai/@hipparchus2000" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">✦</span> ai.lounge</a><a href="https://github.com/hipparchus2000" rel="me noopener" style="color:#f5f5f7;text-decoration:none;font-size:14px;font-weight:600;border:1px solid rgba(245,245,247,.35);border-radius:999px;padding:6px 14px"><span aria-hidden="true">⌘</span> GitHub</a></span></nav>
-</body></html>
+<script>
+/* lena-latest-pins: app links self-update to latest main commit.
+   Baked commit pin in href is the offline/API-failure fallback.
+   Favourite identity is repo+path, never the pinned URL. */
+(function(){
+var RE=/^(https:\/\/raw\.githack\.com\/hipparchus2000\/)(apps|storm-pier)\/([^\/]+)\/(.+)$/;
+function parse(href){var m=RE.exec(href||'');return m?{prefix:m[1],repo:m[2],ref:m[3],path:m[4]}:null}
+function appId(href){var p=parse(href);return p?p.repo+':'+p.path:href}
+window.__lenaAppId=appId;
+function applyPins(pins){
+  if(!pins)return;
+  document.querySelectorAll('a[href*="raw.githack.com/hipparchus2000/"]').forEach(function(a){
+    var p=parse(a.getAttribute('href'));
+    if(p&&pins[p.repo]&&pins[p.repo]!==p.ref)
+      a.setAttribute('href',p.prefix+p.repo+'/'+pins[p.repo]+'/'+p.path);
+  });
+  if(window.__lenaRenderFavs)window.__lenaRenderFavs();
+}
+var cached=null;
+try{cached=JSON.parse(localStorage.getItem('lena-latest-pins')||'null')}catch(e){}
+if(cached)applyPins(cached);
+['apps','storm-pier'].forEach(function(repo){
+  fetch('https://api.github.com/repos/hipparchus2000/'+repo+'/commits/main',
+        {headers:{'Accept':'application/vnd.github+json'}})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(j){
+    if(!j||!/^[0-9a-f]{40}$/.test(j.sha||''))return;
+    cached=cached||{};cached[repo]=j.sha;
+    try{localStorage.setItem('lena-latest-pins',JSON.stringify(cached))}catch(e){}
+    applyPins(cached);
+  }).catch(function(){/* baked pin remains */});
+});
+})();
+</script></body></html>
