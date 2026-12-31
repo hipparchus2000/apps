@@ -634,7 +634,8 @@ $('chatsearch').oninput=renderChat;
 $('chathtml').onclick=function(){
  download('chat-log.html','<!DOCTYPE html><html><head><meta charset="utf-8"><title>Chat log</title></head><body>'+
   chatMsgs.map(function(m){return '<p>'+esc(m.time)+' <b>'+esc(m.nick)+'</b> '+esc(m.text)+'</p>';}).join('')+
-  '</body></html>','text/html');};
+  '<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
+</body></html>','text/html');};
 
 function renderFeed(feed){
  $('feedout').innerHTML='<h3>'+esc(feed.title)+' ('+feed.format+', '+feed.items.length+' items)</h3>'+

@@ -15,6 +15,17 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .drop.over{border-color:#2e7d5b;color:#fff}.small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
 .msg{border:1px solid #2a3644;border-radius:8px;padding:10px;margin:8px 0}
 canvas{border:1px solid #33404e;background:#0d1116;max-width:100%}
+/* Phone widths: a file input's intrinsic width (~344px) plus page/section
+   padding overflowed a 375px screen and cut off "Choose File". */
+*{box-sizing:border-box}
+input,select,textarea{max-width:100%}
+input[type=file]{display:block;width:100%;max-width:100%}
+label{display:inline-block;max-width:100%;vertical-align:top}
+label:has(>input[type=file]){display:block}
+textarea{width:100%}
+table,pre{max-width:100%}
+td,th{overflow-wrap:anywhere}
+.drop{overflow-wrap:anywhere}
 </style></head><body>
 <!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
 
@@ -881,4 +892,5 @@ drop.ondrop=function(e){e.preventDefault();drop.className='drop';
 $('anyfile').onchange=function(){if(this.files[0])openArchive(this.files[0]);};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('files-sw.js').catch(function(){});}
 }
-</script></body></html>
+</script><!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
+</body></html>

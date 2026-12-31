@@ -992,7 +992,8 @@ $('examPrint').onclick=function(){var qs=parseExam($('examIn').value);
   '<h1>Exam</h1><p>Name: ______________ Date: __________</p>'+
   qs.map(function(q,i){return '<p><b>'+(i+1)+'. '+esc(q.question)+'</b></p>'+
    q.options.map(function(o){return '<p>☐ '+esc(o.text)+'</p>';}).join('');}).join('')+
-  '</body></html>');
+  '<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
+</body></html>');
  w.document.close();w.focus();w.print();};
 $('examShuffle').onclick=function(){var qs=shuffle(parseExam($('examIn').value));
  $('examIn').value=qs.map(function(q){return q.question+'\n'+
