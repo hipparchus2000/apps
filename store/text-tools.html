@@ -1039,8 +1039,7 @@ $('mkgo').onclick=function(){
   s.readingMinutes+' min · Flesch reading ease '+s.flesch;};
 $('mkhtml').onclick=function(){if(!lastMarkupHtml)$('mkgo').click();
  download('document.html','<!DOCTYPE html><html><head><meta charset="utf-8"><title>Document</title></head><body>\n'+
-  lastMarkupHtml+'\n<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
-</body></html>','text/html');};
+  lastMarkupHtml+'\n</body></html>','text/html');};
 
 document.querySelectorAll('[data-enc]').forEach(function(b){
  b.onclick=function(){var s=$('encin').value;var op=b.getAttribute('data-enc');
@@ -1106,4 +1105,5 @@ $('ftgo').onclick=function(){
   return h.line+': '+h.text;}).join('\n'):'No lines match all terms.';};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('text-tools-sw.js').catch(function(){});}
 }
-</script></body></html>
+</script><!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
+</body></html>
