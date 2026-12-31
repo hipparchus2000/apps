@@ -293,3 +293,23 @@ console.log("deleteBar checks done");
   ok(new TextDecoder().decode(songToPdf(song3)).includes("2 beats"), "PDF labels chord length");
 }
 console.log("chord search checks done");
+
+// 31 Dec 2026 Jeff fixes: second-column clear, clear song
+import { toggleNote, clearSong } from "./composer.js";
+{
+  const b = emptyBar({root:9, quality:"min"});
+  ok(toggleNote(b,0,69,1)==="placed" && b.melody[0]===69, "toggle places note");
+  ok(toggleNote(b,1,69,1)==="extended" && noteLengthAt(b,0)===2, "press same note second column extends");
+  ok(toggleNote(b,1,69,1)==="cleared" && b.melody.every(m=>m===null), "press same note second column again clears whole note");
+  toggleNote(b,2,72,3);
+  ok(toggleNote(b,4,72,1)==="cleared" && b.melody.every(m=>m===null), "press tied third column clears");
+  toggleNote(b,0,69,2);
+  ok(toggleNote(b,1,72,1)==="blocked" && b.melody[0]===69, "different pitch over tied step blocked");
+  ok(toggleNote(b,0,69,1)==="cleared", "press head clears");
+  const s4 = demoSong(); s4.keyRoot=9; s4.keyMinor=true;
+  clearSong(s4);
+  ok(s4.bars.length===1 && s4.bars[0].melody.every(m=>m===null) && s4.title==="Untitled", "clearSong one empty bar, title reset");
+  ok(s4.bars[0].chord.root===9 && s4.bars[0].chord.quality==="min" && s4.tempo===92, "clearSong keeps key/tempo, tonic minor bar");
+  ok(deleteBar(s4,0)===0 && s4.bars.length===1, "delete last remaining bar still works after clear");
+}
+console.log("toggle/clear checks done");

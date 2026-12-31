@@ -90,6 +90,30 @@ export function placeNote(bar, s, note, len = 1) {
     bar.melody[s] = note;
     return setNoteLength(bar, s, len);
 }
+/** Toggle a melody note at step s. Pressing the same pitch anywhere
+ * it sounds — its head OR a tied/second column — clears the whole
+ * note (Jeff: second column would not clear). Pressing an empty step
+ * next to the same pitch extends it; otherwise places a new note.
+ * Returns "cleared" | "placed" | "extended" | "blocked" (a different
+ * pitch covers the step). */
+export function toggleNote(bar, s, note, len = 1) {
+    const cov = coveringNote(bar, s);
+    if (cov && cov.note === note) {
+        bar.melody[cov.start] = null;
+        if (bar.lengths)
+            bar.lengths[cov.start] = 1;
+        return "cleared";
+    }
+    if (cov)
+        return "blocked";
+    const prev = coveringNote(bar, s - 1);
+    if (s > 0 && prev && prev.note === note && prev.start + prev.length === s) {
+        setNoteLength(bar, prev.start, prev.length + 1);
+        return "extended";
+    }
+    placeNote(bar, s, note, len);
+    return "placed";
+}
 /** Conventional note value for a duration in quaver steps. */
 export function noteValueName(steps) {
     return { 1: "quaver", 2: "crotchet", 3: "dotted crotchet", 4: "minim",
@@ -664,6 +688,14 @@ export function deleteBar(song, i) {
     }
     song.bars[0] = emptyBar({ root: song.keyRoot, quality: song.keyMinor ? "min" : "maj" });
     return 0;
+}
+/** Clear the entire song to one fresh empty tonic bar, keeping key,
+ * tempo and genre. Title resets so autosave/share do not keep the
+ * old song's name. */
+export function clearSong(song) {
+    song.title = "Untitled";
+    song.bars = [emptyBar({ root: song.keyRoot, quality: song.keyMinor ? "min" : "maj" })];
+    return song;
 }
 export function demoSong() {
     // C major -> C13#5 -> E major, Jeff's example with the standard
@@ -1312,6 +1344,14 @@ if (typeof document !== "undefined") {
         $("genreBlurb").textContent = g ? g.blurb : "";
         $("selBarInfo").textContent =
             `Bar ${selBar + 1}: ${chordName(bar.chord)} — length:`;
+        const pb = $("prevBar"), nb = $("nextBar");
+        if (pb)
+            pb.disabled = selBar <= 0;
+        if (nb)
+            nb.disabled = selBar >= song.bars.length - 1;
+        const bl = $("barPosLabel");
+        if (bl)
+            bl.textContent = `Bar ${selBar + 1} of ${song.bars.length}`;
         const lenEl = $("barLengthBtns");
         lenEl.innerHTML = "";
         for (const beats of BAR_BEAT_OPTIONS) {
@@ -1335,7 +1375,8 @@ if (typeof document !== "undefined") {
         bar.melody.forEach(n => { if (n !== null)
             paletteSet.add(n); });
         const palette = [...paletteSet].sort((a, b) => b - a);
-        const cols = `46px repeat(${steps},minmax(0,1fr))`;
+        const cols = `46px repeat(${steps},minmax(46px,1fr))`;
+        grid.style.minWidth = (46 + steps * 51) + "px";
         const head = document.createElement("div");
         head.className = "grow head";
         head.style.gridTemplateColumns = cols;
@@ -1369,21 +1410,11 @@ if (typeof document !== "undefined") {
                 cell.onclick = () => {
                     if (suppressClick)
                         return;
-                    if (isStart) {
-                        bar.melody[s] = null;
-                        if (bar.lengths)
-                            bar.lengths[s] = 1;
-                    }
-                    else if (cov)
+                    const r = toggleNote(bar, s, n, +$("noteLength").value || 1);
+                    if (r === "blocked")
                         return;
-                    else {
-                        const prev = coveringNote(bar, s - 1);
-                        if (s > 0 && prev && prev.note === n && prev.start + prev.length === s)
-                            setNoteLength(bar, prev.start, prev.length + 1);
-                        else
-                            placeNote(bar, s, n, +$("noteLength").value || 1);
+                    if (r !== "cleared")
                         preview(n);
-                    }
                     render();
                 };
                 row.appendChild(cell);
@@ -1592,10 +1623,10 @@ if (typeof document !== "undefined") {
                         placeNote(bar, step, n, +$("noteLength").value || 1);
                         preview(n);
                     }
-                    else if (cov.start === step && cov.note === n) {
-                        bar.melody[step] = null;
+                    else if (cov.note === n) {
+                        bar.melody[cov.start] = null;
                         if (bar.lengths)
-                            bar.lengths[step] = 1;
+                            bar.lengths[cov.start] = 1;
                     }
                     else
                         return;
@@ -1961,7 +1992,34 @@ if (typeof document !== "undefined") {
             render();
         };
         $("addBar").onclick = () => { song.bars.splice(selBar + 1, 0, emptyBar({ ...song.bars[selBar].chord }, barBeats(song.bars[selBar]))); selBar++; render(); };
-        $("delBar").onclick = () => { selBar = deleteBar(song, selBar); render(); };
+        $("delBar").onclick = () => {
+            const wasLast = song.bars.length === 1;
+            selBar = deleteBar(song, selBar);
+            render();
+            const ro = $("dragReadout");
+            if (ro)
+                ro.textContent = wasLast ? "Last bar deleted — fresh empty bar" : "Bar deleted";
+        };
+        const cs = $("clearSong");
+        if (cs)
+            cs.onclick = () => {
+                if (!window.confirm("Clear the entire song? All bars and melody will be removed. This cannot be undone."))
+                    return;
+                stop();
+                clearSong(song);
+                selBar = 0;
+                armedChord = null;
+                render();
+                const ro = $("dragReadout");
+                if (ro)
+                    ro.textContent = "Song cleared";
+            };
+        const pb = $("prevBar");
+        if (pb)
+            pb.onclick = () => { selBar = Math.max(0, selBar - 1); render(); };
+        const nb = $("nextBar");
+        if (nb)
+            nb.onclick = () => { selBar = Math.min(song.bars.length - 1, selBar + 1); render(); };
         $("clearBar").onclick = () => {
             const b = song.bars[selBar];
             b.melody = Array(barSteps(b)).fill(null);
@@ -2104,7 +2162,7 @@ if (typeof document !== "undefined") {
             updateSoundState(); });
         updateSoundState();
         if ("serviceWorker" in navigator)
-            navigator.serviceWorker.register("./composer-sw.js?v=202612304", { updateViaCache: "none" }).catch(() => { });
+            navigator.serviceWorker.register("./composer-sw.js?v=202612311", { updateViaCache: "none" }).catch(() => { });
         render();
     });
 }

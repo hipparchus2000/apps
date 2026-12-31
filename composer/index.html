@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="composer-version" content="2026.12.30.4">
+<meta name="composer-version" content="1.01">
 <link rel="manifest" href="./composer.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2317122b'/%3E%3Ccircle cx='34' cy='74' r='13' fill='white'/%3E%3Ccircle cx='76' cy='66' r='13' fill='white'/%3E%3Cpath d='M47 74 V24 L89 16 V66' stroke='white' stroke-width='7' fill='none'/%3E%3C/svg%3E">
 <title>Composer — chord-first</title>
@@ -70,7 +70,7 @@ display:flex;align-items:center;gap:10px}
 background:linear-gradient(90deg,var(--magenta),var(--amber))}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 label{font-size:13px;color:var(--muted)}
-#laneWrap,#overviewWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
+#laneWrap,#overviewWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
 #laneWrap::-webkit-scrollbar,#overviewWrap::-webkit-scrollbar{height:10px}
 #laneWrap::-webkit-scrollbar-track,#overviewWrap::-webkit-scrollbar-track{background:var(--field);border-radius:5px}
 #laneWrap::-webkit-scrollbar-thumb,#overviewWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
@@ -114,21 +114,21 @@ body[data-fit="bar"] #score svg{min-width:900px}
 .bar span{font-size:10px;color:var(--faint);display:block;line-height:1.3}
 .bar.sel{border-color:var(--amber);background:linear-gradient(160deg,#4a2560,#2a1748);
 box-shadow:0 0 0 1px var(--amber),0 10px 30px rgba(227,75,169,.35)}
-#gridWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
+#gridWrap{overflow-x:auto;overflow-y:hidden;padding-bottom:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:var(--violet) var(--field)}
 #gridWrap::-webkit-scrollbar{height:10px}
 #gridWrap::-webkit-scrollbar-track{background:var(--field);border-radius:5px}
 #gridWrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--violet),var(--magenta));border-radius:5px}
 #grid{min-width:0}
 .grow{display:grid;grid-template-columns:46px repeat(8,minmax(0,1fr));gap:5px;align-items:center;margin-bottom:5px}
 .rlabel{text-align:right;font-size:12px;font-weight:800;color:var(--deg,var(--muted));padding-right:5px;overflow:hidden}
-.cell{min-width:0;width:100%;height:36px;border:1px solid #33265c;background:rgba(255,255,255,.045);border-radius:8px;font-size:12px;color:transparent;padding:0;touch-action:none}
+.cell{min-width:46px;width:100%;height:36px;border:1px solid #33265c;background:rgba(255,255,255,.045);border-radius:8px;font-size:12px;color:transparent;padding:0;touch-action:pan-x pan-y}
 .grow .cell:nth-child(odd){background:rgba(139,92,246,.13)}
 button.cell:hover{background:rgba(227,75,169,.28);border-color:var(--magenta);transform:none}
 button.cell.on{background:linear-gradient(135deg,var(--deg,var(--amber)),#ff7a45);color:#2a1400;border-color:#ffd08a;
 box-shadow:0 4px 18px rgba(255,150,50,.5);font-weight:900;border-radius:8px 2px 2px 8px}
 .grow button.cell.tied{background:linear-gradient(135deg,rgba(255,180,58,.75),rgba(255,122,69,.75));
 border-color:rgba(255,208,138,.8);border-radius:2px;box-shadow:0 4px 14px rgba(255,150,50,.35)}
-button.cell.note-end{position:relative;cursor:ew-resize;border-radius:2px 8px 8px 2px}
+button.cell.note-end{position:relative;cursor:ew-resize;border-radius:2px 8px 8px 2px;touch-action:none}
 button.cell.on.note-end{border-radius:8px}
 button.cell.note-end::after{content:"";position:absolute;top:20%;right:3px;width:5px;height:60%;
 border-radius:3px;background:rgba(42,20,0,.65);box-shadow:-4px 0 0 rgba(42,20,0,.45)}
@@ -403,7 +403,7 @@ else init();
 </script>
 
 <div class="bar-top">
-  <h1>🎼 Composer <small style="font-size:11px">v30.4</small></h1>
+  <h1>🎼 Composer <small style="font-size:11px">v1.01</small></h1>
   <input type="text" id="title" aria-label="Song title">
   <span id="autosave" aria-live="polite"></span>
   <button id="soundState" aria-pressed="false">🔇 Tap for sound</button>
@@ -447,6 +447,7 @@ else init();
     <div class="row" style="margin-top:8px">
       <button id="addBar">+ Bar</button><button id="delBar">Delete bar</button>
       <button id="clearBar">Clear melody</button>
+      <button id="clearSong" title="Remove all bars and melody (asks first)">🗑 Clear song</button>
       <label>Section starts here <select id="sectionName">
         <option value="">— none —</option><option>Intro</option><option>Verse</option>
         <option>Chorus</option><option>Bridge</option><option>12-bar</option>
@@ -467,6 +468,7 @@ else init();
         <option value="6">dotted minim (6)</option>
         <option value="8">semibreve — whole bar (8)</option>
       </select></label>
+      <button id="prevBar" aria-label="Previous bar">◀</button><span id="barPosLabel" class="note"></span><button id="nextBar" aria-label="Next bar">▶</button>
       <span id="dragReadout" aria-live="polite"></span>
       <span style="flex:1"></span>
       <button id="viewGrid">▦ Grid</button><button id="viewScore">𝄞 Score</button>
@@ -479,7 +481,7 @@ else init();
     <p class="note">Rows are the notes of the key over two octaves; rows marked ◆ are
     also notes of the selected bar's chord. Columns are eighth-note steps across the
     chord's length. Click steps to place notes, drag a note's right end to stretch
-    or shorten it, click a note's head (●) to remove it. Grid / Score / Both switch
+    or shorten it, press the same note again — head or any tied step — to clear it. Swipe sideways to scroll the melody, or use ◀ ▶ to move between bars. Grid / Score / Both switch
     between this grid, staff notation, or both stacked.</p></details>
   </details>
 
@@ -517,5 +519,5 @@ else init();
   <p class="note" style="margin-top:8px">Record a vocal or instrument take and download it. Mixing the take
   into the WAV export is a later slice.</p></details>
 </main>
-<script type="module" src="./composer.js?v=202612304"></script>
+<script type="module" src="./composer.js?v=202612311"></script>
 </body></html>
