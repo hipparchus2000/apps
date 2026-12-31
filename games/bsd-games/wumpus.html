@@ -220,12 +220,12 @@ h1{font-size:clamp(30px,6vw,48px);margin:.1em 0}.sub{color:#b9d7c5;line-height:1
 .hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.stat{background:#07101f;border:1px solid #2c4a78;border-radius:12px;padding:10px}.stat b{display:block;font-size:24px;color:#fff}.stat span{color:#9fc3ff;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
 #msg{font-size:20px;line-height:1.45;min-height:58px}#msg.good{color:#8dff9e}#msg.bad{color:#ff9d9d}#msg.warn{color:#ffe08a}
 .clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.clue{border-radius:12px;padding:10px;background:#1a2440;border-left:6px solid #5b7db1}.clue.on{border-color:#ffb020;background:#3a2c10;color:#fff}.clue.off{opacity:.55}
-button{min-height:52px;font-size:17px;touch-action:manipulation}button.sel{background:#2e7d46;border-color:#8dff9e}button.danger.sel{background:#8c2b2b;border-color:#ff9d9d}
+main button{min-height:52px;font-size:17px;touch-action:manipulation}button.sel{background:#2e7d46;border-color:#8dff9e}button.danger.sel{background:#8c2b2b;border-color:#ff9d9d}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.controls .grow{flex:1}
 #choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.choice{padding:14px;text-align:left}.choice b{font-size:22px;display:block}.choice small{color:#c8dcff}
-svg{width:100%;height:auto;display:block}.edge{stroke:#33507e;stroke-width:2}.node{fill:#16213d;stroke:#6f93c4;stroke-width:2}.node.visited{fill:#17452b;stroke:#57c47c}.node.here{fill:#2e7d46;stroke:#d8ffd8;stroke-width:4}.node.next{fill:#27406e;stroke:#ffe08a;stroke-width:3;cursor:pointer}.node.hazard{fill:#6e1f1f;stroke:#ff9d9d}text{fill:#fff;font:700 15px ui-monospace,monospace;text-anchor:middle;pointer-events:none}
+#map{width:100%;height:auto;display:block}.lenaos-lang svg{width:24px;height:24px;flex:0 0 auto}#map .edge{stroke:#33507e;stroke-width:2}#map .node{fill:#16213d;stroke:#6f93c4;stroke-width:2}#map .node.visited{fill:#17452b;stroke:#57c47c}#map .node.here{fill:#2e7d46;stroke:#d8ffd8;stroke-width:4}#map .node.next{fill:#27406e;stroke:#ffe08a;stroke-width:3;cursor:pointer}#map .node.hazard{fill:#6e1f1f;stroke:#ff9d9d}#map text{fill:#fff;font:700 15px ui-monospace,monospace;text-anchor:middle;pointer-events:none}
 details{line-height:1.55}summary{cursor:pointer;font-size:19px;color:#8be9fd}li{margin:.35em 0}.log{color:#b9d7c5;line-height:1.5;padding-left:22px}.kbd{background:#000;border:1px solid #557;border-bottom-width:3px;border-radius:5px;padding:1px 6px}
-@media(max-width:560px){body{padding:10px}button{flex:1}}
+@media(max-width:560px){body{padding:10px}main button{flex:1}}
 </style>
 <p><a href=index.html>← BSD Games</a></p>
 <h1>🏹 Wumpus</h1>
@@ -300,17 +300,17 @@ function render(){
  $('clues').innerHTML=[['👃 You smell a Wumpus','The Wumpus is in one of caves '+ADJ[pos].map(x=>x+1).join(', ')+'.',c.wump],['🌬️ You feel a draught','A pit is in one of those 3 caves. Do not guess-walk.',c.pit],['🦇 You hear flapping','Bats are next door; entering means a random relocation.',c.bat]]
   .map(x=>'<div class="clue '+(x[2]&&!over?'on':'off')+'"><b>'+(x[2]&&!over?x[0]:x[0]+' — none nearby')+'</b><br>'+(x[2]&&!over?x[1]:'Not in any neighbouring cave.')+'</div>').join('');
  let s='';
- ADJ.forEach((ns,i)=>ns.forEach(j=>{if(i<j)s+='<line class=edge x1='+POS[i][0]+' y1='+POS[i][1]+' x2='+POS[j][0]+' y2='+POS[j][1]+'/>'}));
+ ADJ.forEach((ns,i)=>ns.forEach(j=>{if(i<j)s+='<line class="edge" x1="'+POS[i][0]+'" y1="'+POS[i][1]+'" x2="'+POS[j][0]+'" y2="'+POS[j][1]+'"/>'}));
  POS.forEach((p,i)=>{let cls='node',label=i+1;
    if(visited.has(i))cls+=' visited';
    if(!over&&ADJ[pos].includes(i))cls+=' next';
    if(i===pos)cls+=' here';
    if(over&&(i===wump||pits.includes(i)||bats.includes(i))){cls+=' hazard';label=i===wump?'👹':pits.includes(i)?'🕳️':'🦇'}
-   s+='<g '+( !over&&ADJ[pos].includes(i)?'onclick="act('+i+')" style="cursor:pointer"':'')+'><circle class="'+cls+'" cx='+p[0]+' cy='+p[1]+' r=21/><text x='+p[0]+' y='+(p[1]+5)+'>'+label+'</text></g>'});
- s+='<text x='+POS[pos][0]+' y='+(POS[pos][1]-28)+' style="fill:#8dff9e">YOU</text>';
+   s+='<g '+( !over&&ADJ[pos].includes(i)?'onclick="act('+i+')" style="cursor:pointer"':'')+'><circle class="'+cls+'" cx="'+p[0]+'" cy="'+p[1]+'" r="21"/><text x="'+p[0]+'" y="'+(p[1]+5)+'">'+label+'</text></g>'});
+ s+='<text x="'+POS[pos][0]+'" y="'+(POS[pos][1]-28)+'" style="fill:#8dff9e">YOU</text>';
  $('map').innerHTML=s;
- $('choices').innerHTML=over?'<button class=choice onclick="newGame()"><b>↻ New hunt</b><small>Fresh cave, fresh hazards</small></button>'
-  :ADJ[pos].map((n,i)=>'<button class=choice onclick="act('+n+')"><b>'+(mode==='move'?'🚶 Move to cave ':'🏹 Shoot into cave ')+(n+1)+'</b><small>Key '+(i+1)+(visited.has(n)?' · visited, was safe':' · unexplored')+'</small></button>').join('');
+ $('choices').innerHTML=over?'<button class="choice" onclick="newGame()"><b>↻ New hunt</b><small>Fresh cave, fresh hazards</small></button>'
+  :ADJ[pos].map((n,i)=>'<button class="choice" onclick="act('+n+')"><b>'+(mode==='move'?'🚶 Move to cave ':'🏹 Shoot into cave ')+(n+1)+'</b><small>Key '+(i+1)+(visited.has(n)?' · visited, was safe':' · unexplored')+'</small></button>').join('');
  $('log').innerHTML=logItems.map(x=>'<li>'+x+'</li>').join('');
  $('modeMove').disabled=$('modeShoot').disabled=over;
 }
@@ -319,4 +319,5 @@ document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('sel',b.d
 newGame();
 </script>
 </main>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
 </body></html>

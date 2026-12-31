@@ -23,17 +23,24 @@
             touch-action: none;
         }
 
+        html, body {
+            width: 100%;
+            height: 100%;
+        }
+
         #gameCanvas {
             display: block;
             background: #000;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
         }
 
         #ui {
             position: fixed;
-            top: 20px;
-            left: 20px;
+            /* Below the fixed 38px language dock, which used to
+               cover the SCORE line on phones (bug 180). */
+            top: 48px;
+            left: 16px;
             color: #0f0;
             font-size: 24px;
             text-shadow: 0 0 10px #0f0;
@@ -46,8 +53,10 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
+            width: min(92vw, 560px);
+            box-sizing: border-box;
             color: #f00;
-            font-size: 48px;
+            font-size: clamp(34px, 10vw, 48px);
             font-weight: bold;
             text-shadow: 0 0 20px #f00;
             z-index: 20;
@@ -131,6 +140,12 @@
         @media (min-width: 768px) {
             #controls {
                 display: none;
+            }
+        }
+
+        @media (max-width: 767px) {
+            #ui {
+                font-size: 18px;
             }
         }
     </style>
@@ -411,11 +426,14 @@ else init();
 
         // Set canvas size
         function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+            // clientWidth/Height, not innerWidth/Height: on phones the
+            // layout viewport can transiently expand past the screen
+            // (innerWidth read 594 on a 375px phone in bug 189), which
+            // would size the playfield wider than the visible screen.
+            canvas.width = document.documentElement.clientWidth || window.innerWidth;
+            canvas.height = document.documentElement.clientHeight || window.innerHeight;
         }
         resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
 
         // Game State
         let score = 0;
@@ -480,9 +498,15 @@ else init();
         }
 
         // Player
+        // Touch controls occupy the bottom ~80px on phones, so the
+        // ship sits above them there; desktop keeps the old line.
+        function playerLineY() {
+            return canvas.width < 768 ? canvas.height - 170 : canvas.height - 80;
+        }
+
         const player = {
             x: canvas.width / 2,
-            y: canvas.height - 80,
+            y: playerLineY(),
             width: 50,
             height: 30,
             speed: 5
@@ -528,50 +552,77 @@ else init();
             document.getElementById('gameOver').style.display = 'none';
         }
 
-        function createAliens() {
-            aliens = [];
+        // Formation geometry scales with the canvas. It used to be a
+        // fixed 11 x 50px = 550px wide, so on a 375px phone it started
+        // off both edges, hitEdge fired every frame, and the formation
+        // dropped 20px a frame onto the player: instant GAME OVER
+        // (bug 180). Desktop keeps the original 40x30 aliens, 10px gaps.
+        function alienGeometry() {
             const rows = 5;
             const cols = 11;
-            const alienWidth = 40;
-            const alienHeight = 30;
-            const padding = 10;
-            const offsetX = (canvas.width - (cols * (alienWidth + padding))) / 2;
-            const offsetY = 80;
+            // Leave travel room either side so a traverse takes a
+            // comparable time on a narrow screen.
+            const cell = Math.min(50, (canvas.width - 64) / cols);
+            const alienWidth = cell * 0.8;
+            const alienHeight = Math.min(30, alienWidth * 0.75);
+            const padding = cell * 0.2;
+            return {
+                rows, cols, alienWidth, alienHeight, padding,
+                offsetX: (canvas.width - (cols * cell - padding)) / 2,
+                // Clear of the dock + SCORE/LIVES/LEVEL block.
+                offsetY: Math.max(96, Math.min(140, canvas.height * 0.18))
+            };
+        }
 
-            for (let row = 0; row < rows; row++) {
-                for (let col = 0; col < cols; col++) {
+        function layoutAliens() {
+            const g = alienGeometry();
+            aliens.forEach(alien => {
+                alien.x = g.offsetX + alien.col * (g.alienWidth + g.padding);
+                alien.y = g.offsetY + alien.row * (g.alienHeight + g.padding);
+                alien.width = g.alienWidth;
+                alien.height = g.alienHeight;
+            });
+            // Narrower screen = less travel per traverse, so slow the
+            // formation down to keep the descent pace playable.
+            alienSpeed = (1 + level * 0.3) * Math.min(1, canvas.width / 900);
+        }
+
+        function createAliens() {
+            aliens = [];
+            const g = alienGeometry();
+            for (let row = 0; row < g.rows; row++) {
+                for (let col = 0; col < g.cols; col++) {
                     aliens.push({
-                        x: offsetX + col * (alienWidth + padding),
-                        y: offsetY + row * (alienHeight + padding),
-                        width: alienWidth,
-                        height: alienHeight,
+                        x: 0, y: 0, row, col,
+                        width: g.alienWidth,
+                        height: g.alienHeight,
                         type: row < 1 ? 3 : row < 3 ? 2 : 1,
                         alive: true,
                         frame: 0
                     });
                 }
             }
-            alienSpeed = 1 + level * 0.3;
+            layoutAliens();
         }
 
         function createBarriers() {
             barriers = [];
             const barrierCount = 4;
-            const barrierWidth = 80;
-            const barrierHeight = 60;
+            const barrierWidth = Math.min(80, canvas.width * 0.18);
+            const barrierHeight = barrierWidth * 0.75;
             const spacing = (canvas.width - barrierCount * barrierWidth) / (barrierCount + 1);
 
             for (let i = 0; i < barrierCount; i++) {
                 const barrier = {
                     x: spacing + i * (barrierWidth + spacing),
-                    y: canvas.height - 200,
+                    y: playerLineY() - 120,
                     width: barrierWidth,
                     height: barrierHeight,
                     blocks: []
                 };
 
                 // Create block grid for barrier
-                const blockSize = 8;
+                const blockSize = barrierWidth / 10;
                 for (let by = 0; by < barrierHeight; by += blockSize) {
                     for (let bx = 0; bx < barrierWidth; bx += blockSize) {
                         // Create rounded barrier shape
@@ -684,7 +735,7 @@ else init();
             player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
 
             // Update position for resize
-            player.y = canvas.height - 80;
+            player.y = playerLineY();
         }
 
         function updateBullets() {
@@ -716,9 +767,18 @@ else init();
 
             if (hitEdge) {
                 alienDirection *= -1;
+                // Shift the formation back inside the canvas so an
+                // out-of-bounds formation (e.g. after a resize) drops
+                // once, not once per frame.
+                const alive = aliens.filter(a => a.alive);
+                const minX = Math.min(...alive.map(a => a.x));
+                const maxX = Math.max(...alive.map(a => a.x + a.width));
+                const shift = minX < 0 ? -minX : (maxX > canvas.width ? canvas.width - maxX : 0);
+                const drop = Math.max(8, Math.min(20, canvas.width * 0.03));
                 aliens.forEach(alien => {
                     if (alien.alive) {
-                        alien.y += 20;
+                        alien.x += shift;
+                        alien.y += drop;
                         // Check if aliens reached player
                         if (alien.y + alien.height >= player.y) {
                             endGame();
@@ -934,10 +994,27 @@ else init();
             requestAnimationFrame(gameLoop);
         }
 
+        // Refit on resize/rotate: a formation laid out for a wider
+        // canvas would otherwise sit off-edge and drop every frame.
+        let lastCanvasWidth = canvas.width;
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            player.x = Math.max(player.width / 2,
+                Math.min(canvas.width - player.width / 2, player.x));
+            if (canvas.width !== lastCanvasWidth) {
+                lastCanvasWidth = canvas.width;
+                layoutAliens();
+                createBarriers();
+            } else {
+                barriers.forEach(b => { b.y = playerLineY() - 120; });
+            }
+        });
+
         // Start game
         initGame();
         gameLoop();
     </script>
 
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
 </body>
 </html>
