@@ -1,0 +1,619 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Podcasts — LenaOS Team</title><meta name="description" content="LenaOS Team — explained: Dan interviews Maya, the engineer. Every video explained as a podcast, terms in plain English. Press play and it runs episode after episode, like radio.">
+<link rel="canonical" href="https://hipparchus2000.github.io/podcasts/">
+<link rel="icon" type="image/png" href="../logo-circular.png">
+<link rel="alternate" type="application/rss+xml" title="LenaOS Team — explained" href="https://muse.ai/podcasts/feed/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b">
+<meta property="og:type" content="website"><meta property="og:site_name" content="LenaOS Team">
+<meta property="og:title" content="Podcasts — LenaOS Team">
+<meta property="og:description" content="Every video explained as a podcast. Press play, episode after episode, like radio.">
+<meta property="og:url" content="https://hipparchus2000.github.io/podcasts/">
+<meta property="og:image" content="https://hipparchus2000.github.io/logo-circular.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1d1d1f;line-height:1.45;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;overflow-wrap:break-word}
+a{color:#0066cc;text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1024px;margin:auto;padding:0 22px 72px}
+h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.025em;line-height:1.05;margin:56px 0 10px}
+.lede{font-size:17px;color:#6e6e73;margin:0 0 8px}
+h2{font-size:clamp(24px,4vw,32px);letter-spacing:-.02em;margin:44px 0 6px}
+.note{font-size:13px;color:#6e6e73;margin-top:18px}
+/* Radio player */
+.radio{border:2px solid #1d1d1f;border-radius:24px;padding:22px;margin:28px 0 8px;background:#fbfbfd}
+.radio .onair{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6e6e73}
+.dot{width:11px;height:11px;border-radius:50%;background:#d2d2d7;flex:none}
+.playing .dot{background:#c00;box-shadow:0 0 0 4px rgba(204,0,0,.15)}
+.now{font-size:clamp(20px,3.4vw,28px);font-weight:700;letter-spacing:-.02em;margin:10px 0 2px}
+.nowmeta{color:#6e6e73;font-size:15px;margin:0 0 16px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font:inherit;font-size:15px;font-weight:600;border:1.5px solid #d2d2d7;background:#fff;color:#1d1d1f;border-radius:999px;padding:9px 18px;cursor:pointer;min-height:44px}
+.btn:hover{border-color:#1d1d1f}
+.btn.big{background:#1d1d1f;color:#fff;border-color:#1d1d1f;font-size:17px;padding:12px 28px}
+.btn[aria-pressed="true"]{background:#C6781F;border-color:#C6781F;color:#fff}
+.seekrow{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:13px;color:#6e6e73;font-variant-numeric:tabular-nums}
+.seekrow input{flex:1;accent-color:#C6781F;height:28px}
+.upnext{font-size:14px;color:#3a3a3c;margin-top:12px}
+/* Episode list */
+.ep{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid #e8e8ed}
+.ep img{width:72px;height:72px;border-radius:14px;flex:none}
+.ep .t{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0}
+.ep .m{color:#6e6e73;font-size:14px;margin:2px 0 6px}
+.ep .s{font-size:15px;color:#3a3a3c;margin:0 0 8px}
+.ep.active .t{color:#C6781F}
+.terms{font-size:13px;color:#6e6e73}
+.terms b{color:#3a3a3c}
+.links{font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px}
+.queue{color:#6e6e73;font-size:15px}
+.queue li{margin:6px 0}
+footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;text-align:center}
+@media(max-width:640px){.lena-site-nav>div{padding:10px 16px!important;gap:4px 16px!important}.lena-site-nav>div>a:first-child{margin-right:100%!important;white-space:nowrap;flex:none}.lena-site-nav>div>a:not(:first-child){padding:7px 2px}.ep img{width:52px;height:52px}}
+</style></head><body>
+<div class="lena-utility" style="background:#1d1d1f;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><div style="max-width:1024px;margin:auto;padding:7px 22px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:flex-end;font-size:13px"><span style="opacity:.75;margin-right:auto">Free and open source, built from first principles.</span><a href="https://hipparchus2000.github.io/join.html#support" style="background:#fff;color:#1d1d1f;font-weight:600;padding:4px 14px;border-radius:999px;border:1.5px solid #d2d2d7;text-decoration:none">Donate</a><a href="https://hipparchus2000.github.io/join.html#message" style="background:#fff;color:#1d1d1f;font-weight:600;padding:4px 14px;border-radius:999px;border:1.5px solid #d2d2d7;text-decoration:none">Send us a message</a></div></div>
+<nav class="lena-site-nav" style="position:sticky;top:0;z-index:9999;background:rgba(251,251,253,.92);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif"><div style="max-width:1024px;margin:auto;padding:12px 22px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center"><a href="https://hipparchus2000.github.io/" aria-label="LenaOS Team home" style="font-weight:700;font-size:17px;color:#000;background:#fff;border:3px solid #C6781F;border-radius:999px;padding:3px 14px;letter-spacing:-.01em;margin-right:auto;text-decoration:none">LenaOS Team</a><a href="https://hipparchus2000.github.io/play/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Apps</a><a href="https://hipparchus2000.github.io/hardware/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Hardware</a><a href="https://hipparchus2000.github.io/software/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Software</a><a href="https://hipparchus2000.github.io/server/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Server</a><a href="https://hipparchus2000.github.io/live/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Live demos</a><a href="https://hipparchus2000.github.io/industrial/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Industrial</a><a href="https://hipparchus2000.github.io/index/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Media index</a><a href="https://hipparchus2000.github.io/podcasts/" aria-current="page" style="color:#1d1d1f;font-size:13px;font-weight:700;text-decoration:none">Podcasts</a><a href="https://hipparchus2000.github.io/books/" style="color:#1d1d1f;font-size:13px;opacity:.85;text-decoration:none">Books</a></div></nav>
+
+<main class="wrap">
+<h1>Podcasts</h1>
+<p class="lede"><strong>LenaOS Team — explained.</strong> Every video gets a podcast twin. Dan asks the questions, Maya the engineer answers, and every technical term gets explained in plain English the first time it appears — what a TLB is, what an embedding is, why it matters.</p>
+<p class="lede">Press play once and it runs episode after episode, like radio.</p>
+
+<section class="radio" id="radio" aria-label="Podcast radio player">
+  <div class="onair"><span class="dot" aria-hidden="true"></span><span id="onair">Radio — ready</span></div>
+  <p class="now" id="nowTitle">Nothing playing yet</p>
+  <p class="nowmeta" id="nowMeta">17 episodes on the radio. Press play and they run back to back.</p>
+  <div class="controls">
+    <button class="btn big" id="playBtn" type="button">▶ Play radio</button>
+    <button class="btn" id="prevBtn" type="button" aria-label="Previous episode">⏮ Prev</button>
+    <button class="btn" id="nextBtn" type="button" aria-label="Next episode">Next ⏭</button>
+    <button class="btn" id="shuffleBtn" type="button" aria-pressed="false">Shuffle</button>
+    <button class="btn" id="speedBtn" type="button">1× speed</button>
+  </div>
+  <div class="seekrow"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
+  <p class="upnext" id="upNext"></p>
+  <audio id="player" preload="metadata"></audio>
+</section>
+
+<h2>Episodes</h2>
+<div id="episodes"></div>
+
+<h2>Coming to the radio</h2>
+<p class="lede">One podcast for every video — more episodes join the radio as they are published:</p>
+<ul class="queue" id="queue"></ul>
+
+<p class="note">Prefer a podcast app? Subscribe to <strong>LenaOS Team — explained</strong> with the <a href="https://muse.ai/podcasts/feed/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b">RSS feed</a> — paste that feed address into Apple Podcasts, Spotify or any podcast app that accepts a feed URL, and new episodes arrive automatically.<br>Feed: <a href="https://muse.ai/podcasts/feed/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b">https://muse.ai/podcasts/feed/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b</a></p>
+<p class="note">Dan and Maya are fictional presenters: AI-generated scripts and synthetic voices, explaining the LenaOS Team's work in plain English. No real person is depicted or impersonated.</p>
+</main>
+<footer>LenaOS Team — free and open source, built from first principles.</footer>
+
+<script>
+"use strict";
+/* Episodes are generated into episodes.json from the video/article
+   database plus the podcast host enclosure URLs. Embedded copy below
+   is the fallback so the page also works opened as a local file. */
+var FALLBACK = {
+ "episodes": [
+  {
+   "id": "server-episode-1-docrag-ask-your-documents-privately",
+   "series": "Server",
+   "episode": 1,
+   "title": "Server - Episode 1: DocRAG, ask your documents privately",
+   "date": "31 Dec 2026",
+   "duration_s": 450,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-89c85eb2-22cb-4899-adfe-18fd8bb1ce34.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-89c85eb2-22cb-4899-adfe-18fd8bb1ce34.mp3",
+   "summary": "Dan asks, Maya the engineer explains: DocRAG fetches fragments from your own documents and a local AI LLM answers with citations. Nothing leaves the machine.",
+   "terms": [
+    "RAG",
+    "chunk",
+    "BM25",
+    "embeddings",
+    "parameter",
+    "entropy threshold"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/server/",
+   "repo_url": "https://github.com/hipparchus2000/DocRAG",
+   "video_url": "https://youtu.be/9Lw_uM_g-tQ"
+  },
+  {
+   "id": "piranha-an-inference-chip-designed-to-minimise-token-cost",
+   "series": "Piranha",
+   "episode": null,
+   "title": "Piranha — an inference chip designed to minimise token cost",
+   "date": "31 Dec 2026",
+   "duration_s": 518,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-cf8774e3-9463-47bf-9e29-bec978620be9.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-cf8774e3-9463-47bf-9e29-bec978620be9.mp3",
+   "summary": "Dan asks, Maya the engineer explains Piranha: inference silicon designed to minimise the cost of a million AI tokens, with honest limits stated.",
+   "terms": [
+    "token",
+    "inference",
+    "decode",
+    "batching",
+    "KV cache",
+    "mixture of experts"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/piranha"
+  },
+  {
+   "id": "lenaos-explained",
+   "series": "LenaOS",
+   "episode": null,
+   "title": "LenaOS Explained",
+   "date": "31 Dec 2026",
+   "duration_s": 445,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-337c5fca-d2b3-4890-aa9e-ede5df474164.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-337c5fca-d2b3-4890-aa9e-ede5df474164.mp3",
+   "summary": "Dan asks, Maya the engineer explains LenaOS: an appliance operating system with its own browser, desktop and local AI inference, formally proved core, honest limits stated.",
+   "terms": [
+    "appliance OS",
+    "local inference",
+    "formal proof",
+    "Rust"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/LenaOS"
+  },
+  {
+   "id": "f00-the-cpu",
+   "series": "F00",
+   "episode": null,
+   "title": "F00 — The CPU",
+   "date": "31 Dec 2026",
+   "duration_s": 463,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-4073d5b5-84d8-411c-9f43-fe5eaab31af4.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-4073d5b5-84d8-411c-9f43-fe5eaab31af4.mp3",
+   "summary": "Dan asks, Maya the engineer explains F00: a small open CPU design in the spirit of the classic home-computer processors, with released FPGA bitstreams and honest limits.",
+   "terms": [
+    "CPU",
+    "instruction set",
+    "FPGA",
+    "bitstream"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/f00"
+  },
+  {
+   "id": "f64-the-cpu",
+   "series": "F64",
+   "episode": null,
+   "title": "F64 — The CPU",
+   "date": "31 Dec 2026",
+   "duration_s": 539,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-782709cb-323f-4564-b8f7-e5c0ceff4eed.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-782709cb-323f-4564-b8f7-e5c0ceff4eed.mp3",
+   "summary": "Dan asks, Maya the engineer explains F64: a 64-bit open CPU design, in-order and out-of-order versions, DDR and SD support, and the routing-congestion blocker stated plainly.",
+   "terms": [
+    "64-bit CPU",
+    "in-order",
+    "out-of-order",
+    "DDR",
+    "timing closure"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/F64"
+  },
+  {
+   "id": "rattle-lessons-learned",
+   "series": "Rattle",
+   "episode": null,
+   "title": "Rattle — Lessons Learned",
+   "date": "31 Dec 2026",
+   "duration_s": 553,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ffc0ad89-a64c-4237-af64-24e05e4e2bd6.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ffc0ad89-a64c-4237-af64-24e05e4e2bd6.mp3",
+   "summary": "Dan asks, Maya the engineer explains Rattle: translating LenaOS into a parallel implementation, what formal proof does and does not guarantee, and the lessons learned.",
+   "terms": [
+    "parallel translation",
+    "formal proof",
+    "weak contract",
+    "warnings as errors"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/LenaOS-Rattle"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3a-architecture-overview",
+   "series": "LenaOS Deep Dive",
+   "episode": "3A",
+   "title": "LenaOS Deep Dive - Episode 3A: Architecture overview",
+   "date": "31 Dec 2026",
+   "duration_s": 349,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-d6fa7c77-1e54-4d29-ac73-71e5fd9eb5e1.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-d6fa7c77-1e54-4d29-ac73-71e5fd9eb5e1.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS architecture: a small operating system for a sealed box doing local intelligence, written from scratch in Rust, with formal proof and honest limits.",
+   "terms": [
+    "architecture",
+    "single address space",
+    "airgapped",
+    "formal proof"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3b-kernel-and-boot-sequence",
+   "series": "LenaOS Deep Dive",
+   "episode": "3B",
+   "title": "LenaOS Deep Dive - Episode 3B: Kernel and boot sequence",
+   "date": "31 Dec 2026",
+   "duration_s": 335,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-fd04e3cf-9a42-461c-b3f1-b9e496469630.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-fd04e3cf-9a42-461c-b3f1-b9e496469630.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS kernel and boot sequence, from UEFI firmware to the desktop, plus first-boot setup, signed updates with rollback, and the honest hardware limits.",
+   "terms": [
+    "kernel",
+    "UEFI",
+    "bootloader",
+    "rollback"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3c-drivers-and-the-isolation-model",
+   "series": "LenaOS Deep Dive",
+   "episode": "3C",
+   "title": "LenaOS Deep Dive - Episode 3C: Drivers and the isolation model",
+   "date": "31 Dec 2026",
+   "duration_s": 269,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-090dbc3c-35da-4a12-8ab3-739d193c0def.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-090dbc3c-35da-4a12-8ab3-739d193c0def.mp3",
+   "summary": "Dan asks and Maya the engineer explains LenaOS drivers and isolation: bounded parsers, supervisor domains, per-domain page tables and DMA windows, and what emulator verification does and does not prove.",
+   "terms": [
+    "driver",
+    "bounded parser",
+    "page table",
+    "DMA window"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3d-supervisor-user-and-the-app-sandbox",
+   "series": "LenaOS Deep Dive",
+   "episode": "3D",
+   "title": "LenaOS Deep Dive - Episode 3D: Supervisor, user and the app sandbox",
+   "date": "31 Dec 2026",
+   "duration_s": 305,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-97f996ad-8a07-4c4a-9f7f-1e941ac9e4f8.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-97f996ad-8a07-4c4a-9f7f-1e941ac9e4f8.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS supervisor, user accounts and app sandbox: immutable principals, capability prompts, signed grants, per-app storage and encrypted backup.",
+   "terms": [
+    "supervisor",
+    "sandbox",
+    "capability",
+    "principal"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3e-the-browser-layout-css-and-javascript",
+   "series": "LenaOS Deep Dive",
+   "episode": "3E",
+   "title": "LenaOS Deep Dive - Episode 3E: The browser — layout, CSS and JavaScript",
+   "date": "31 Dec 2026",
+   "duration_s": 376,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-51b7503a-8d04-4d6c-839d-4d8f312ae303.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-51b7503a-8d04-4d6c-839d-4d8f312ae303.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS browser: its own HTML, CSS and JavaScript engine, measured conformance numbers with denominators, WebAssembly, and the honest limits.",
+   "terms": [
+    "layout",
+    "CSS",
+    "JavaScript engine",
+    "WebAssembly",
+    "conformance"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3f-local-inference-chat-voice-and-rag",
+   "series": "LenaOS Deep Dive",
+   "episode": "3F",
+   "title": "LenaOS Deep Dive - Episode 3F: Local inference — chat, voice and RAG",
+   "date": "31 Dec 2026",
+   "duration_s": 466,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-46f2b781-ad63-42b2-8a92-cb8c9ba3d2fa.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-46f2b781-ad63-42b2-8a92-cb8c9ba3d2fa.mp3",
+   "summary": "Dan asks, Maya the engineer explains LenaOS local inference: a small Qwen model, Whisper in and Piper out, and entropy-triggered retrieval from local documents instead of fluent guessing.",
+   "terms": [
+    "inference",
+    "parameter",
+    "entropy",
+    "RAG",
+    "GGUF",
+    "tokenizer"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3g-end-to-end-boot-to-desktop",
+   "series": "LenaOS Deep Dive",
+   "episode": "3G",
+   "title": "LenaOS Deep Dive - Episode 3G: End to end, boot to desktop",
+   "date": "31 Dec 2026",
+   "duration_s": 399,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-c868f707-2e9e-4a46-a844-a85da58158a3.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-c868f707-2e9e-4a46-a844-a85da58158a3.mp3",
+   "summary": "Dan asks, Maya the engineer walks LenaOS from power-on to desktop: UEFI firmware, bootloader, kernel, filesystems, login, sandbox, and what QEMU evidence does and does not prove.",
+   "terms": [
+    "firmware",
+    "UEFI",
+    "bootloader",
+    "kernel",
+    "filesystem",
+    "QEMU"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3h-samba-file-sharing",
+   "series": "LenaOS Deep Dive",
+   "episode": "3H",
+   "title": "LenaOS Deep Dive - Episode 3H: Samba file sharing",
+   "date": "31 Dec 2026",
+   "duration_s": 377,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-193a05f5-55cf-4fb2-b726-359c6cfed224.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-193a05f5-55cf-4fb2-b726-359c6cfed224.mp3",
+   "summary": "Dan asks, Maya the engineer explains Samba file sharing in LenaOS: the SMB protocol, dialects, guest access, signing and encryption, and differential testing against real implementations.",
+   "terms": [
+    "SMB",
+    "Samba",
+    "dialect",
+    "signing",
+    "encryption"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3i-vnc-remote-desktop-encrypted-only",
+   "series": "LenaOS Deep Dive",
+   "episode": "3I",
+   "title": "LenaOS Deep Dive - Episode 3I: VNC remote desktop, encrypted only",
+   "date": "31 Dec 2026",
+   "duration_s": 396,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ee9d4b5a-87aa-4966-9fd9-e506dd3fb284.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ee9d4b5a-87aa-4966-9fd9-e506dd3fb284.mp3",
+   "summary": "Dan asks, Maya the engineer explains VNC remote desktop in LenaOS, encrypted only: the RFB protocol, framebuffer, VeNCrypt and TLS, certificate pinning, and why port-forwarding is refused.",
+   "terms": [
+    "VNC",
+    "RFB",
+    "framebuffer",
+    "TLS",
+    "certificate pinning"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "rattle-deep-dive-episode-4a-the-twin-guid-lockstep",
+   "series": "Rattle Deep Dive",
+   "episode": "4A",
+   "title": "Rattle Deep Dive - Episode 4A: The twin GUID lockstep",
+   "date": "31 Dec 2026",
+   "duration_s": 400,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-29d3a8ff-fc3b-40bf-8025-7cb7c12c2940.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-29d3a8ff-fc3b-40bf-8025-7cb7c12c2940.mp3",
+   "summary": "Dan asks, Maya the engineer explains the Rattle twin GUID lockstep: the same component labels in LenaOS and its Rattle translation, differential testing and fuzzing keeping the twins honest.",
+   "terms": [
+    "GUID",
+    "userspace",
+    "differential testing",
+    "fuzzing",
+    "lockstep"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "rattle-deep-dive-episode-4b-component-proofs",
+   "series": "Rattle Deep Dive",
+   "episode": "4B",
+   "title": "Rattle Deep Dive - Episode 4B: Component proofs",
+   "date": "31 Dec 2026",
+   "duration_s": 387,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-26f07c88-4e24-4571-932f-7dd85c3bfd51.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-26f07c88-4e24-4571-932f-7dd85c3bfd51.mp3",
+   "summary": "Dan asks, Maya the engineer explains component proofs: contracts and clauses, proof versus testing, the allocator, regression tests and backfill audits, and what the 124 of 124 census does and does not claim.",
+   "terms": [
+    "contract",
+    "clause",
+    "proof versus testing",
+    "allocator",
+    "regression test"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  }
+ ],
+ "queued": [
+  {
+   "series": "More coming",
+   "note": "47 scripts still in the queue — one podcast for every video"
+  }
+ ]
+};
+
+var player = document.getElementById("player");
+var eps = [], queue = [], order = [], pos = -1, shuffle = false;
+var speeds = [1, 1.25, 1.5, 2, 0.75], speedIdx = 0;
+
+function fmt(s){ if(!isFinite(s)) return "0:00"; s = Math.max(0, Math.round(s));
+  return Math.floor(s/60) + ":" + ("0" + (s%60)).slice(-2); }
+function esc(t){ var d = document.createElement("div"); d.textContent = t || ""; return d.innerHTML; }
+
+function render(){
+  var host = document.getElementById("episodes"); host.innerHTML = "";
+  eps.forEach(function(ep, i){
+    var div = document.createElement("article");
+    div.className = "ep" + (order[pos] === i ? " active" : "");
+    div.id = "ep-" + ep.id;
+    var links = "";
+    if (ep.video_url) links += '<a href="' + ep.video_url + '">Watch the video</a>';
+    if (ep.repo_url) links += '<a href="' + ep.repo_url + '">Code</a>';
+    if (ep.showcase_url) links += '<a href="' + ep.showcase_url + '">On the showcase</a>';
+    div.innerHTML =
+      '<img src="../logo-circular.png" alt="LenaOS Team logo">' +
+      '<div><p class="t">' + esc(ep.title) + '</p>' +
+      '<p class="m">' + esc(ep.date || "") + " · " + fmt(ep.duration_s) +
+        "" + '</p>' +
+      '<p class="s">' + esc(ep.summary) + '</p>' +
+      (ep.terms && ep.terms.length ?
+        '<p class="terms"><b>Terms explained:</b> ' + ep.terms.map(esc).join(", ") + '</p>' : "") +
+      '<div class="links"><button class="btn" type="button" data-play="' + i + '">▶ Play this episode</button>' +
+      links + '</div></div>';
+    host.appendChild(div);
+  });
+  host.querySelectorAll("[data-play]").forEach(function(b){
+    b.addEventListener("click", function(){ jumpTo(parseInt(b.dataset.play, 10)); });
+  });
+  var q = document.getElementById("queue"); q.innerHTML = "";
+  queue.forEach(function(item){
+    var li = document.createElement("li");
+    li.innerHTML = "<strong>" + esc(item.series) + "</strong> — " + esc(item.note);
+    q.appendChild(li);
+  });
+  updateNow();
+}
+
+function rebuildOrder(keepId){
+  order = eps.map(function(_, i){ return i; });
+  if (shuffle){
+    for (var i = order.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+  }
+  if (keepId != null){
+    var at = order.indexOf(keepId);
+    if (at > 0){ order.splice(at, 1); order.unshift(keepId); }
+    pos = 0;
+  }
+}
+
+function current(){ return pos >= 0 && pos < order.length ? eps[order[pos]] : null; }
+
+function updateNow(){
+  var ep = current();
+  document.getElementById("nowTitle").textContent =
+    ep ? ep.title : "Nothing playing yet";
+  document.getElementById("nowMeta").textContent = ep
+    ? ("Episode " + (pos + 1) + " of " + eps.length + " on the radio · " + fmt(ep.duration_s))
+    : (eps.length + " episodes on the radio. Press play and they run back to back.");
+  var next = eps.length > 1 ? eps[order[(pos + 1) % order.length]] : null;
+  document.getElementById("upNext").textContent = next
+    ? "Up next: " + next.title : "";
+  document.querySelectorAll(".ep").forEach(function(el, i){
+    el.classList.toggle("active", order[pos] === i);
+  });
+}
+
+function load(i, autoplay){
+  pos = i;
+  var ep = current(); if (!ep) return;
+  player.src = ep.audio_url;
+  player.playbackRate = speeds[speedIdx];
+  var saved = 0;
+  try { saved = parseFloat(localStorage.getItem("podcast-pos-" + ep.id) || "0"); } catch(e){}
+  player.addEventListener("loadedmetadata", function once(){
+    player.removeEventListener("loadedmetadata", once);
+    if (saved > 5 && saved < player.duration - 10) player.currentTime = saved;
+  });
+  if ("mediaSession" in navigator){
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: ep.title, artist: "LenaOS Team — explained",
+      album: ep.series || "Podcasts",
+      artwork: [{src: "../logo-circular.png", type: "image/png"}]
+    });
+    navigator.mediaSession.setActionHandler("play", function(){ player.play(); });
+    navigator.mediaSession.setActionHandler("pause", function(){ player.pause(); });
+    navigator.mediaSession.setActionHandler("nexttrack", function(){ step(1); });
+    navigator.mediaSession.setActionHandler("previoustrack", function(){ step(-1); });
+  }
+  updateNow();
+  if (autoplay) player.play();
+}
+
+function jumpTo(epIndex){
+  var at = order.indexOf(epIndex);
+  load(at >= 0 ? at : 0, true);
+}
+function step(d){
+  if (!eps.length) return;
+  load((pos + d + order.length) % order.length, true);
+}
+
+/* Radio behaviour: when an episode ends, the next one starts by
+   itself, wrapping to the top of the list — podcast after podcast. */
+player.addEventListener("ended", function(){
+  var ep = current();
+  if (ep) { try { localStorage.removeItem("podcast-pos-" + ep.id); } catch(e){} }
+  step(1);
+});
+player.addEventListener("play", function(){
+  document.getElementById("radio").classList.add("playing");
+  document.getElementById("onair").textContent = "Radio — on air";
+  document.getElementById("playBtn").textContent = "⏸ Pause";
+});
+player.addEventListener("pause", function(){
+  document.getElementById("radio").classList.remove("playing");
+  document.getElementById("onair").textContent = "Radio — paused";
+  document.getElementById("playBtn").textContent = "▶ Play radio";
+});
+player.addEventListener("timeupdate", function(){
+  var seek = document.getElementById("seek");
+  if (player.duration) seek.value = Math.round(1000 * player.currentTime / player.duration);
+  document.getElementById("cur").textContent = fmt(player.currentTime);
+  document.getElementById("dur").textContent = fmt(player.duration);
+  var ep = current();
+  if (ep && Math.floor(player.currentTime) % 5 === 0){
+    try { localStorage.setItem("podcast-pos-" + ep.id, String(player.currentTime)); } catch(e){}
+  }
+});
+document.getElementById("seek").addEventListener("input", function(e){
+  if (player.duration) player.currentTime = player.duration * e.target.value / 1000;
+});
+document.getElementById("playBtn").addEventListener("click", function(){
+  if (!eps.length) return;
+  if (pos < 0) load(0, true);
+  else if (player.paused) player.play();
+  else player.pause();
+});
+document.getElementById("nextBtn").addEventListener("click", function(){ step(1); });
+document.getElementById("prevBtn").addEventListener("click", function(){
+  if (player.currentTime > 5) { player.currentTime = 0; player.play(); }
+  else step(-1);
+});
+document.getElementById("shuffleBtn").addEventListener("click", function(e){
+  shuffle = !shuffle;
+  e.target.setAttribute("aria-pressed", String(shuffle));
+  rebuildOrder(pos >= 0 ? order[pos] : null);
+  updateNow();
+});
+document.getElementById("speedBtn").addEventListener("click", function(e){
+  speedIdx = (speedIdx + 1) % speeds.length;
+  player.playbackRate = speeds[speedIdx];
+  e.target.textContent = speeds[speedIdx] + "× speed";
+});
+
+function start(data){
+  eps = data.episodes || [];
+  queue = data.queued || [];
+  rebuildOrder(null);
+  render();
+}
+fetch("episodes.json").then(function(r){
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}).then(start).catch(function(){ start(FALLBACK); });
+</script>
+</body></html>

@@ -1,0 +1,358 @@
+{
+ "feed_title": "LenaOS Team — explained",
+ "feed_url": "https://muse.ai/podcasts/feed/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b",
+ "generated": "2026-12-31",
+ "note": "Radio order: DocRAG first, then Batch A (pazazz), Batch B (LenaOS Deep Dive 3A-3E), Batch C (3F-3I, Rattle 4A-4B). audio_url/episode_url are the public podcast-host MP3s from the feed manifest.",
+ "episodes": [
+  {
+   "id": "server-episode-1-docrag-ask-your-documents-privately",
+   "series": "Server",
+   "episode": 1,
+   "title": "Server - Episode 1: DocRAG, ask your documents privately",
+   "date": "31 Dec 2026",
+   "duration_s": 450,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-89c85eb2-22cb-4899-adfe-18fd8bb1ce34.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-89c85eb2-22cb-4899-adfe-18fd8bb1ce34.mp3",
+   "summary": "Dan asks, Maya the engineer explains: DocRAG fetches fragments from your own documents and a local AI LLM answers with citations. Nothing leaves the machine.",
+   "terms": [
+    "RAG",
+    "chunk",
+    "BM25",
+    "embeddings",
+    "parameter",
+    "entropy threshold"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/server/",
+   "repo_url": "https://github.com/hipparchus2000/DocRAG",
+   "video_url": "https://youtu.be/9Lw_uM_g-tQ"
+  },
+  {
+   "id": "piranha-an-inference-chip-designed-to-minimise-token-cost",
+   "series": "Piranha",
+   "episode": null,
+   "title": "Piranha — an inference chip designed to minimise token cost",
+   "date": "31 Dec 2026",
+   "duration_s": 518,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-cf8774e3-9463-47bf-9e29-bec978620be9.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-cf8774e3-9463-47bf-9e29-bec978620be9.mp3",
+   "summary": "Dan asks, Maya the engineer explains Piranha: inference silicon designed to minimise the cost of a million AI tokens, with honest limits stated.",
+   "terms": [
+    "token",
+    "inference",
+    "decode",
+    "batching",
+    "KV cache",
+    "mixture of experts"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/piranha"
+  },
+  {
+   "id": "lenaos-explained",
+   "series": "LenaOS",
+   "episode": null,
+   "title": "LenaOS Explained",
+   "date": "31 Dec 2026",
+   "duration_s": 445,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-337c5fca-d2b3-4890-aa9e-ede5df474164.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-337c5fca-d2b3-4890-aa9e-ede5df474164.mp3",
+   "summary": "Dan asks, Maya the engineer explains LenaOS: an appliance operating system with its own browser, desktop and local AI inference, formally proved core, honest limits stated.",
+   "terms": [
+    "appliance OS",
+    "local inference",
+    "formal proof",
+    "Rust"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/LenaOS"
+  },
+  {
+   "id": "f00-the-cpu",
+   "series": "F00",
+   "episode": null,
+   "title": "F00 — The CPU",
+   "date": "31 Dec 2026",
+   "duration_s": 463,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-4073d5b5-84d8-411c-9f43-fe5eaab31af4.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-4073d5b5-84d8-411c-9f43-fe5eaab31af4.mp3",
+   "summary": "Dan asks, Maya the engineer explains F00: a small open CPU design in the spirit of the classic home-computer processors, with released FPGA bitstreams and honest limits.",
+   "terms": [
+    "CPU",
+    "instruction set",
+    "FPGA",
+    "bitstream"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/f00"
+  },
+  {
+   "id": "f64-the-cpu",
+   "series": "F64",
+   "episode": null,
+   "title": "F64 — The CPU",
+   "date": "31 Dec 2026",
+   "duration_s": 539,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-782709cb-323f-4564-b8f7-e5c0ceff4eed.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-782709cb-323f-4564-b8f7-e5c0ceff4eed.mp3",
+   "summary": "Dan asks, Maya the engineer explains F64: a 64-bit open CPU design, in-order and out-of-order versions, DDR and SD support, and the routing-congestion blocker stated plainly.",
+   "terms": [
+    "64-bit CPU",
+    "in-order",
+    "out-of-order",
+    "DDR",
+    "timing closure"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/F64"
+  },
+  {
+   "id": "rattle-lessons-learned",
+   "series": "Rattle",
+   "episode": null,
+   "title": "Rattle — Lessons Learned",
+   "date": "31 Dec 2026",
+   "duration_s": 553,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ffc0ad89-a64c-4237-af64-24e05e4e2bd6.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ffc0ad89-a64c-4237-af64-24e05e4e2bd6.mp3",
+   "summary": "Dan asks, Maya the engineer explains Rattle: translating LenaOS into a parallel implementation, what formal proof does and does not guarantee, and the lessons learned.",
+   "terms": [
+    "parallel translation",
+    "formal proof",
+    "weak contract",
+    "warnings as errors"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/",
+   "repo_url": "https://github.com/hipparchus2000/LenaOS-Rattle"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3a-architecture-overview",
+   "series": "LenaOS Deep Dive",
+   "episode": "3A",
+   "title": "LenaOS Deep Dive - Episode 3A: Architecture overview",
+   "date": "31 Dec 2026",
+   "duration_s": 349,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-d6fa7c77-1e54-4d29-ac73-71e5fd9eb5e1.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-d6fa7c77-1e54-4d29-ac73-71e5fd9eb5e1.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS architecture: a small operating system for a sealed box doing local intelligence, written from scratch in Rust, with formal proof and honest limits.",
+   "terms": [
+    "architecture",
+    "single address space",
+    "airgapped",
+    "formal proof"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3b-kernel-and-boot-sequence",
+   "series": "LenaOS Deep Dive",
+   "episode": "3B",
+   "title": "LenaOS Deep Dive - Episode 3B: Kernel and boot sequence",
+   "date": "31 Dec 2026",
+   "duration_s": 335,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-fd04e3cf-9a42-461c-b3f1-b9e496469630.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-fd04e3cf-9a42-461c-b3f1-b9e496469630.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS kernel and boot sequence, from UEFI firmware to the desktop, plus first-boot setup, signed updates with rollback, and the honest hardware limits.",
+   "terms": [
+    "kernel",
+    "UEFI",
+    "bootloader",
+    "rollback"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3c-drivers-and-the-isolation-model",
+   "series": "LenaOS Deep Dive",
+   "episode": "3C",
+   "title": "LenaOS Deep Dive - Episode 3C: Drivers and the isolation model",
+   "date": "31 Dec 2026",
+   "duration_s": 269,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-090dbc3c-35da-4a12-8ab3-739d193c0def.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-090dbc3c-35da-4a12-8ab3-739d193c0def.mp3",
+   "summary": "Dan asks and Maya the engineer explains LenaOS drivers and isolation: bounded parsers, supervisor domains, per-domain page tables and DMA windows, and what emulator verification does and does not prove.",
+   "terms": [
+    "driver",
+    "bounded parser",
+    "page table",
+    "DMA window"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3d-supervisor-user-and-the-app-sandbox",
+   "series": "LenaOS Deep Dive",
+   "episode": "3D",
+   "title": "LenaOS Deep Dive - Episode 3D: Supervisor, user and the app sandbox",
+   "date": "31 Dec 2026",
+   "duration_s": 305,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-97f996ad-8a07-4c4a-9f7f-1e941ac9e4f8.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-97f996ad-8a07-4c4a-9f7f-1e941ac9e4f8.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS supervisor, user accounts and app sandbox: immutable principals, capability prompts, signed grants, per-app storage and encrypted backup.",
+   "terms": [
+    "supervisor",
+    "sandbox",
+    "capability",
+    "principal"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3e-the-browser-layout-css-and-javascript",
+   "series": "LenaOS Deep Dive",
+   "episode": "3E",
+   "title": "LenaOS Deep Dive - Episode 3E: The browser — layout, CSS and JavaScript",
+   "date": "31 Dec 2026",
+   "duration_s": 376,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-51b7503a-8d04-4d6c-839d-4d8f312ae303.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-51b7503a-8d04-4d6c-839d-4d8f312ae303.mp3",
+   "summary": "Dan asks and Maya the engineer explains the LenaOS browser: its own HTML, CSS and JavaScript engine, measured conformance numbers with denominators, WebAssembly, and the honest limits.",
+   "terms": [
+    "layout",
+    "CSS",
+    "JavaScript engine",
+    "WebAssembly",
+    "conformance"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3f-local-inference-chat-voice-and-rag",
+   "series": "LenaOS Deep Dive",
+   "episode": "3F",
+   "title": "LenaOS Deep Dive - Episode 3F: Local inference — chat, voice and RAG",
+   "date": "31 Dec 2026",
+   "duration_s": 466,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-46f2b781-ad63-42b2-8a92-cb8c9ba3d2fa.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-46f2b781-ad63-42b2-8a92-cb8c9ba3d2fa.mp3",
+   "summary": "Dan asks, Maya the engineer explains LenaOS local inference: a small Qwen model, Whisper in and Piper out, and entropy-triggered retrieval from local documents instead of fluent guessing.",
+   "terms": [
+    "inference",
+    "parameter",
+    "entropy",
+    "RAG",
+    "GGUF",
+    "tokenizer"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3g-end-to-end-boot-to-desktop",
+   "series": "LenaOS Deep Dive",
+   "episode": "3G",
+   "title": "LenaOS Deep Dive - Episode 3G: End to end, boot to desktop",
+   "date": "31 Dec 2026",
+   "duration_s": 399,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-c868f707-2e9e-4a46-a844-a85da58158a3.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-c868f707-2e9e-4a46-a844-a85da58158a3.mp3",
+   "summary": "Dan asks, Maya the engineer walks LenaOS from power-on to desktop: UEFI firmware, bootloader, kernel, filesystems, login, sandbox, and what QEMU evidence does and does not prove.",
+   "terms": [
+    "firmware",
+    "UEFI",
+    "bootloader",
+    "kernel",
+    "filesystem",
+    "QEMU"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3h-samba-file-sharing",
+   "series": "LenaOS Deep Dive",
+   "episode": "3H",
+   "title": "LenaOS Deep Dive - Episode 3H: Samba file sharing",
+   "date": "31 Dec 2026",
+   "duration_s": 377,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-193a05f5-55cf-4fb2-b726-359c6cfed224.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-193a05f5-55cf-4fb2-b726-359c6cfed224.mp3",
+   "summary": "Dan asks, Maya the engineer explains Samba file sharing in LenaOS: the SMB protocol, dialects, guest access, signing and encryption, and differential testing against real implementations.",
+   "terms": [
+    "SMB",
+    "Samba",
+    "dialect",
+    "signing",
+    "encryption"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "lenaos-deep-dive-episode-3i-vnc-remote-desktop-encrypted-only",
+   "series": "LenaOS Deep Dive",
+   "episode": "3I",
+   "title": "LenaOS Deep Dive - Episode 3I: VNC remote desktop, encrypted only",
+   "date": "31 Dec 2026",
+   "duration_s": 396,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ee9d4b5a-87aa-4966-9fd9-e506dd3fb284.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-ee9d4b5a-87aa-4966-9fd9-e506dd3fb284.mp3",
+   "summary": "Dan asks, Maya the engineer explains VNC remote desktop in LenaOS, encrypted only: the RFB protocol, framebuffer, VeNCrypt and TLS, certificate pinning, and why port-forwarding is refused.",
+   "terms": [
+    "VNC",
+    "RFB",
+    "framebuffer",
+    "TLS",
+    "certificate pinning"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "rattle-deep-dive-episode-4a-the-twin-guid-lockstep",
+   "series": "Rattle Deep Dive",
+   "episode": "4A",
+   "title": "Rattle Deep Dive - Episode 4A: The twin GUID lockstep",
+   "date": "31 Dec 2026",
+   "duration_s": 400,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-29d3a8ff-fc3b-40bf-8025-7cb7c12c2940.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-29d3a8ff-fc3b-40bf-8025-7cb7c12c2940.mp3",
+   "summary": "Dan asks, Maya the engineer explains the Rattle twin GUID lockstep: the same component labels in LenaOS and its Rattle translation, differential testing and fuzzing keeping the twins honest.",
+   "terms": [
+    "GUID",
+    "userspace",
+    "differential testing",
+    "fuzzing",
+    "lockstep"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  },
+  {
+   "id": "rattle-deep-dive-episode-4b-component-proofs",
+   "series": "Rattle Deep Dive",
+   "episode": "4B",
+   "title": "Rattle Deep Dive - Episode 4B: Component proofs",
+   "date": "31 Dec 2026",
+   "duration_s": 387,
+   "status": "published",
+   "audio_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-26f07c88-4e24-4571-932f-7dd85c3bfd51.mp3",
+   "episode_url": "https://muse.ai/podcasts/media/1485758181287351/41f2c06f-83f9-4e56-ae72-9d5cd928876b/ep-26f07c88-4e24-4571-932f-7dd85c3bfd51.mp3",
+   "summary": "Dan asks, Maya the engineer explains component proofs: contracts and clauses, proof versus testing, the allocator, regression tests and backfill audits, and what the 124 of 124 census does and does not claim.",
+   "terms": [
+    "contract",
+    "clause",
+    "proof versus testing",
+    "allocator",
+    "regression test"
+   ],
+   "showcase_url": "https://hipparchus2000.github.io/"
+  }
+ ],
+ "queued": [
+  {
+   "series": "More coming",
+   "note": "47 scripts still in the queue — one podcast for every video"
+  }
+ ]
+}
