@@ -53,7 +53,7 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;te
 <main class="wrap">
 <h1>Podcasts</h1>
 <p class="lede"><strong>LenaOS Team — explained.</strong> Every video gets a podcast twin. Dan asks the questions, Maya the engineer answers, and every technical term gets explained in plain English the first time it appears — what a TLB is, what an embedding is, why it matters.</p>
-<p class="lede">Press play once and it runs episode after episode, like radio.</p>
+<p class="lede">Press play once and it runs episode after episode, like radio. Every episode is also downloadable as an MP3.</p>
 
 <section class="radio" id="radio" aria-label="Podcast radio player">
   <div class="onair"><span class="dot" aria-hidden="true"></span><span id="onair">Radio — ready</span></div>
@@ -65,6 +65,7 @@ footer{background:#f5f5f7;color:#6e6e73;font-size:13px;padding:32px 22px 44px;te
     <button class="btn" id="nextBtn" type="button" aria-label="Next episode">Next ⏭</button>
     <button class="btn" id="shuffleBtn" type="button" aria-pressed="false">Shuffle</button>
     <button class="btn" id="speedBtn" type="button">1× speed</button>
+    <a class="btn" id="downloadBtn" href="#" download>⬇ Download MP3</a>
   </div>
   <div class="seekrow"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
   <p class="upnext" id="upNext"></p>
@@ -458,6 +459,7 @@ function render(){
     div.className = "ep" + (order[pos] === i ? " active" : "");
     div.id = "ep-" + ep.id;
     var links = "";
+    if (ep.audio_url) links += '<a href="' + ep.audio_url + '" download="' + esc(ep.id || "episode") + '.mp3">⬇ Download MP3</a>';
     if (ep.video_url) links += '<a href="' + ep.video_url + '">Watch the video</a>';
     if (ep.repo_url) links += '<a href="' + ep.repo_url + '">Code</a>';
     if (ep.showcase_url) links += '<a href="' + ep.showcase_url + '">On the showcase</a>';
@@ -509,6 +511,8 @@ function updateNow(){
   document.getElementById("nowMeta").textContent = ep
     ? ("Episode " + (pos + 1) + " of " + eps.length + " on the radio · " + fmt(ep.duration_s))
     : (eps.length + " episodes on the radio. Press play and they run back to back.");
+  var dl = document.getElementById("downloadBtn");
+  if (dl) { dl.href = ep ? ep.audio_url : "#"; dl.setAttribute("download", ep ? (ep.id || "episode") + ".mp3" : ""); dl.style.opacity = ep ? "1" : ".5"; }
   var next = eps.length > 1 ? eps[order[(pos + 1) % order.length]] : null;
   document.getElementById("upNext").textContent = next
     ? "Up next: " + next.title : "";
