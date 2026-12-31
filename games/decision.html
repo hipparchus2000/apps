@@ -35,20 +35,22 @@
             background-color: var(--bg-color);
             color: var(--text-color);
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             justify-content: center;
-            align-items: center;
-            overflow: hidden;
+            /* Scrollable: on a short phone viewport the card is taller
+               than the screen; overflow:hidden + centred flex clipped
+               the result below the fold with no way to reach it. */
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding: 16px;
             position: relative;
         }
 
         /* Background Animation */
         .background-blobs {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            position: fixed;
+            inset: 0;
             z-index: -1;
             overflow: hidden;
         }
@@ -106,8 +108,11 @@
             border: 1px solid var(--glass-border);
             border-radius: 24px;
             padding: 3rem;
-            width: 90%;
+            width: 100%;
             max-width: 500px;
+            /* auto margins centre the card when it fits and let the
+               page scroll to all of it when it does not */
+            margin: auto;
             text-align: center;
             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
         }
@@ -304,6 +309,18 @@
         #result-text.show {
             opacity: 1;
             transform: translateY(0);
+        }
+
+        /* Phones: compact the card so the dice, button and the final
+           choice all fit on one iPhone screen without scrolling. */
+        @media (max-width: 600px) {
+            .glass-container { padding: 1.25rem 1rem; }
+            header h1 { font-size: 1.9rem; margin-bottom: 0.25rem; }
+            .categories { gap: 0.5rem; margin-bottom: 1rem; }
+            .category-btn { padding: 0.6rem 0.8rem; }
+            .dice-section { margin: 1rem 0; gap: 1.25rem; }
+            .result-section { min-height: 48px; }
+            #result-text { font-size: 1.35rem; }
         }
     </style>
 <style id="lenaos-style-review">
@@ -566,7 +583,7 @@ else init();
         </section>
 
         <section class="result-section">
-            <h3 id="result-text">Select a category and roll!</h3>
+            <h3 id="result-text" aria-live="polite">Select a category and roll!</h3>
         </section>
     </main>
 
@@ -643,9 +660,16 @@ else init();
                 const y = Math.floor(Math.random() * 4) * 90;
                 dice.style.transform = `rotateX(0deg) rotateY(${y}deg)`;
 
-                // Show result
+                // Show result, and bring it on screen if the viewport
+                // is too short for the whole card (small phones).
                 resultText.textContent = randomItem;
                 resultText.classList.add('show');
+                requestAnimationFrame(() => {
+                    const r = resultText.getBoundingClientRect();
+                    if (r.bottom > window.innerHeight || r.top < 0) {
+                        resultText.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    }
+                });
 
                 // Re-enable button
                 rollBtn.disabled = false;
@@ -673,6 +697,7 @@ else init();
         }
     </script>
 
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
 </body>
 
 </html>

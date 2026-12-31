@@ -222,8 +222,19 @@
             }
         }
 
+        html {
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
         #game-board {
             position: relative;
+            max-width: 100%;
+            box-sizing: border-box;
             background: linear-gradient(135deg, #7a8450 0%, #8a9460 50%, #7a8450 100%);
             padding: 20px;
             border-radius: 10px;
@@ -241,6 +252,7 @@
            this wrapper, so the whole stack is always visible (no scroll). */
         .board-scaler {
             position: relative;
+            max-width: 100%;
         }
 
         .board-container {
@@ -803,6 +815,11 @@ else init();
                 this.boardW = 0;
                 this.boardH = 0;
                 window.addEventListener('resize', () => this.fitBoard());
+                window.addEventListener('load', () => this.fitBoard());
+                window.addEventListener('orientationchange', () => this.fitBoard());
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', () => this.fitBoard());
+                }
                 this.scoreDisplay = document.getElementById('score-display');
                 this.remainingDisplay = document.getElementById('remaining-display');
                 this.messageOverlay = document.getElementById('message-overlay');
@@ -1376,13 +1393,24 @@ else init();
             fitBoard() {
                 if (!this.boardW) return;
                 const pad = parseFloat(getComputedStyle(this.gameBoard).paddingLeft) * 2;
-                const phone = window.innerWidth < 768;
+                // clientWidth/Height, NOT innerWidth/Height (bug 189):
+                // while the mobile layout viewport is still settling,
+                // innerWidth read 594 on a 375px phone (and 602 at
+                // 390px), so the board was scaled for a screen ~1.6x
+                // wider than the real one and sat off both edges with
+                // the controls and globe pushed off-screen. The wide
+                // board then kept the layout viewport expanded, and no
+                // further resize arrived to correct it. clientWidth is
+                // the true 375/390 from the first layout.
+                const vw = document.documentElement.clientWidth || window.innerWidth;
+                const vh = document.documentElement.clientHeight || window.innerHeight;
+                const phone = vw < 768;
                 const availW = phone
-                    ? window.innerWidth - 8
-                    : window.innerWidth - 150; // controls + margins
+                    ? vw - 8
+                    : vw - 150; // controls + margins
                 const availH = phone
-                    ? window.innerHeight - 38 - 76 // dock + controls row
-                    : window.innerHeight - 58; // dock + margins
+                    ? vh - 38 - 76 // dock + controls row
+                    : vh - 58; // dock + margins
                 const scale = Math.min(1,
                     (availW - pad) / this.boardW,
                     (availH - pad) / this.boardH);
@@ -1588,6 +1616,7 @@ else init();
 
     </script>
 
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
 </body>
 
 </html>

@@ -42,6 +42,7 @@
             background: rgba(0,0,0,0.5);
             padding: 15px 25px;
             border-radius: 10px;
+            pointer-events: none;
         }
 
         #powerMeter {
@@ -56,6 +57,7 @@
             border-radius: 15px;
             overflow: hidden;
             z-index: 10;
+            pointer-events: none;
         }
 
         #powerBar {
@@ -70,6 +72,10 @@
             bottom: 90px;
             left: 50%;
             transform: translateX(-50%);
+            /* Explicit width: shrink-to-fit from left:50% squeezed this
+               into a tall narrow box on phones, covering the chicken. */
+            width: min(92vw, 560px);
+            box-sizing: border-box;
             color: white;
             font-size: 18px;
             text-align: center;
@@ -78,6 +84,13 @@
             background: rgba(0,0,0,0.5);
             padding: 10px 20px;
             border-radius: 10px;
+            pointer-events: none;
+        }
+
+        @media (max-width: 600px) {
+            #ui { top: 48px; left: 12px; font-size: 18px; padding: 10px 14px; }
+            #instructions { bottom: 84px; font-size: 14px; padding: 8px 12px; }
+            #powerMeter { bottom: 20px; height: 24px; width: min(300px, 84vw); }
         }
 
         #installPrompt {
@@ -399,6 +412,23 @@ else init();
         let mouseX = 0;
         let mouseY = 0;
 
+        // Launch point. On phones the old fixed (100, height-100) put the
+        // chicken behind the instructions/power overlays at the bottom of
+        // the screen, so it could not be seen or aimed. Raise it clear of
+        // those overlays on narrow screens; desktop is unchanged.
+        function launcherPos() {
+            if (canvas.width <= 600) {
+                return { x: Math.max(58, canvas.width * 0.19), y: canvas.height - 190 };
+            }
+            return { x: 100, y: canvas.height - 100 };
+        }
+        // Read-only hook so the launcher position can be verified.
+        window.chickenDartsState = {
+            launcherPos: launcherPos,
+            dartBoard: () => ({ x: dartBoard.x, y: dartBoard.y, radius: dartBoard.radius }),
+            chickenFlying: () => !!chicken
+        };
+
         // Dart Board
         const dartBoard = {
             x: canvas.width * 0.75,
@@ -615,8 +645,7 @@ else init();
         function drawAimLine() {
             if (!isAiming) return;
 
-            const startX = 100;
-            const startY = canvas.height - 100;
+            const { x: startX, y: startY } = launcherPos();
             const lineLength = 100 + power * 2;
 
             ctx.strokeStyle = 'rgba(255, 255, 0, 0.7)';
@@ -636,8 +665,7 @@ else init();
         function drawLauncherChicken() {
             if (chicken) return; // Don't draw if chicken is flying
 
-            const x = 100;
-            const y = canvas.height - 100;
+            const { x, y } = launcherPos();
 
             ctx.save();
             ctx.translate(x, y);
@@ -719,8 +747,7 @@ else init();
         }
 
         function updateAimAngle() {
-            const startX = 100;
-            const startY = canvas.height - 100;
+            const { x: startX, y: startY } = launcherPos();
             aimAngle = Math.atan2(mouseY - startY, mouseX - startX);
 
             // Clamp angle to prevent shooting backwards
@@ -735,8 +762,7 @@ else init();
             powerBuilding = false;
 
             // Launch chicken
-            const startX = 100;
-            const startY = canvas.height - 100;
+            const { x: startX, y: startY } = launcherPos();
             const speed = 10 + power * 0.3;
             const vx = Math.cos(aimAngle) * speed;
             const vy = Math.sin(aimAngle) * speed;
@@ -820,5 +846,6 @@ else init();
         gameLoop();
     </script>
 
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div>
 </body>
 </html>
