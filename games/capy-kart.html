@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Capy Kart — The Unhurried Grand Prix. A software-3D kart racer starring a capybara in helmet and goggles.">
+<meta name="description" content="CapyKart — The Unhurried Grand Prix. A software-3D kart racer starring a capybara in helmet and goggles.">
 <meta name="theme-color" content="#2e7d32">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Capy Kart">
+<meta name="apple-mobile-web-app-title" content="CapyKart">
 <link rel="manifest" href="./capy-kart.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%232e7d32'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='24' fill='%238d6e63'/%3E%3Cpath d='M22 52a28 22 0 0 1 56 0z' fill='%23e53935'/%3E%3Ccircle cx='38' cy='54' r='8' fill='none' stroke='%23222' stroke-width='5'/%3E%3Ccircle cx='62' cy='54' r='8' fill='none' stroke='%23222' stroke-width='5'/%3E%3C/svg%3E">
-<title>Capy Kart — The Unhurried Grand Prix</title>
+<title>CapyKart — The Unhurried Grand Prix</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(160deg,#12351c,#2e7d32 60%,#66bb6a);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center;padding:12px}
@@ -64,12 +64,12 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
-<script>window.LenaosI18nEn=["Accelerate","Arrow keys / WASD to drive,","Blocked.","Brake","Capy Kart — The Unhurried Grand Prix","Computer passes.","Create a table to get started.","Done — score {n}","Drag circle left/right to turn · up to accelerate, down to brake","Final lap!","GO! GO! GO!","Game over — score {n}","Generating…","Guess a letter.","Hold ▲ / W to rev…","Hole {n}","Language","Lap {n} of {n}","Level {n}","Move {n}","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Skip intro ⏭","Slide {n}","Space","Steer left","Steer right","The Unhurried Grand Prix — software 3D, no libraries, one very calm driver","Tiles: {n}","Type 2-15 letters.","Use orange","You pass.","best {n}:{n}","last {n}:{n}","to eat an orange for boost. Three laps against seven rivals. The capybara will saunter to his kart first — he is never in a hurry, except on the track. Rendered with a hand-written software 3D engine on a 2D canvas (no WebGL), so it runs in LenaOS too.","{n} note(s) — autosaved to this browser","↺ Restart","⏸ Pause","▶ Resume","▶ Start race","🎉 You made 2048! Keep going…","🏎️ Capy Kart"];</script>
+<script>window.LenaosI18nEn=["Accelerate","Arrow keys / WASD to drive,","Blocked.","Brake","CapyKart — The Unhurried Grand Prix","Computer passes.","Create a table to get started.","Done — score {n}","Drag circle left/right to turn · up to accelerate, down to brake","Final lap!","GO! GO! GO!","Game over — score {n}","Generating…","Guess a letter.","Hold ▲ / W to rev…","Hole {n}","Language","Lap {n} of {n}","Level {n}","Move {n}","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Skip intro ⏭","Slide {n}","Space","Steer left","Steer right","The Unhurried Grand Prix — software 3D, no libraries, one very calm driver","Tiles: {n}","Type 2-15 letters.","Use orange","You pass.","best {n}:{n}","last {n}:{n}","to eat an orange for boost. Three laps against seven rivals. The capybara will saunter to his kart first — he is never in a hurry, except on the track. Rendered with a hand-written software 3D engine on a 2D canvas (no WebGL), so it runs in LenaOS too.","{n} note(s) — autosaved to this browser","↺ Restart","⏸ Pause","▶ Resume","▶ Start race","🎉 You made 2048! Keep going…","🏎️ CapyKart"];</script>
 <script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
-<h1>🏎️ Capy Kart</h1>
+<h1>🏎️ CapyKart</h1>
 <div class="sub">The Unhurried Grand Prix — software 3D, no libraries, one very calm driver</div>
-<div id="wrap"><canvas id="game" width="880" height="495" role="img" aria-label="Capy Kart race track. Position, lap and race messages are announced in text below the track."></canvas><p id="srStatus" class="sr-only" role="status" aria-live="polite"></p><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style></div>
+<div id="wrap"><canvas id="game" width="880" height="495" role="img" aria-label="CapyKart race track. Position, lap and race messages are announced in text below the track."></canvas><p id="srStatus" class="sr-only" role="status" aria-live="polite"></p><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style></div>
 <div class="bar">
 <button id="startBtn">▶ Start race</button>
 <button id="skipBtn">Skip intro ⏭</button>
@@ -89,7 +89,7 @@ Rendered with a hand-written software 3D engine on a 2D canvas (no WebGL), so it
 <script>
 'use strict';
 /* ================================================================
-   Capy Kart — The Unhurried Grand Prix
+   CapyKart — The Unhurried Grand Prix
    A software 3D kart racer: polygon projection, painter's sort,
    low-poly karts and capybara, all drawn on a 2D canvas.
    No libraries, no WebGL — a graphics test for LenaOS's browser.
@@ -1025,6 +1025,6 @@ window.CapyKart={state:function(){return G;},newGame:newGame,startCountdown:star
   trackAt:trackAt,polyCount:function(){return polyCount;},keys:keys,joy:joy,NSEG:NSEG};
 </script>
 
-<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Capy Kart" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Capy%20Kart%20v1.02&body=App%3A%20Capy%20Kart%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Capy Kart v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Capy Kart\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.02 --><div data-app-version="1.03" aria-label="Version 1.03" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.03</div><!-- report-bug --><a data-report-bug="CapyKart" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CapyKart%20v1.03&body=App%3A%20CapyKart%0AVersion%3A%201.03%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] CapyKart v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: CapyKart\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>

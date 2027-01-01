@@ -7,9 +7,9 @@
 <meta name="theme-color" content="#667eea">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Platform">
+<meta name="apple-mobile-web-app-title" content="PlatformJump">
 <link rel="manifest" href="./platform.manifest.json">
-<title>Platform Adventure</title>
+<title>PlatformJump</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -181,12 +181,12 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
-<script>window.LenaosI18nEn=["Arrow keys / A D move · Space / W / Up jump — hold for a higher jump, tap for a hop · P pause · R restart · M mute. On a tablet use the big left, right and jump buttons. Stomp baddies from above, avoid the spikes, and touch each flag — it becomes your checkpoint.","Arrow keys or A D move · Space jump (hold = higher) · P pause","Best","Blocked.","Coins","Coins:","Computer passes.","Create a table to get started.","Difficulty","Done — score {n}","Game over","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","How to play","Jump","Language","Level","Level cleared (bonus +{n}). Score {n} · Lives {n} · Coins {n}.","Level complete!","Level {n}","Lives","Move down","Move left","Move right","Move up","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Objective:","Pairs: {n}","Pause","Paused","Platform Adventure","Platform Adventure game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.","Report bug","Resume","Run, jump and stomp your way through 3 levels — Green Hills, Sunset Canyon and Moonlit Peaks. Grab the coins, touch the flags for checkpoints, and reach the gold portal!","Run, jump and stomp your way through 3 levels. Grab the coins, touch the flags for checkpoints, and reach the gold portal!","Score","Score {n} · Lives {n} · Coins {n} · Level {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Lives {n} · Level {n} — coins {n}, time {n}:{n}, best {n}.","Score {n} · Lives {n} · Level {n} — coins {n}, time {n}:{n}.","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Slide {n}","Sound on or off","Tiles: {n}","Type 2-15 letters.","You pass.","You reached the final gold portal! Score {n} · Lives {n} · Coins {n}.","You win","{n} note(s) — autosaved to this browser","| Reach the GOLD PORTAL!","↻ Restart","⏸ Pause","▶ Next","▶ Resume","▶ Start","🎉 You made 2048! Keep going…"];</script>
+<script>window.LenaosI18nEn=["Arrow keys / A D move · Space / W / Up jump — hold for a higher jump, tap for a hop · P pause · R restart · M mute. On a tablet use the big left, right and jump buttons. Stomp baddies from above, avoid the spikes, and touch each flag — it becomes your checkpoint.","Arrow keys or A D move · Space jump (hold = higher) · P pause","Best","Blocked.","Coins","Coins:","Computer passes.","Create a table to get started.","Difficulty","Done — score {n}","Game over","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","How to play","Jump","Language","Level","Level cleared (bonus +{n}). Score {n} · Lives {n} · Coins {n}.","Level complete!","Level {n}","Lives","Move down","Move left","Move right","Move up","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Objective:","Pairs: {n}","Pause","Paused","PlatformJump","PlatformJump game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.","Report bug","Resume","Run, jump and stomp your way through 3 levels — Green Hills, Sunset Canyon and Moonlit Peaks. Grab the coins, touch the flags for checkpoints, and reach the gold portal!","Run, jump and stomp your way through 3 levels. Grab the coins, touch the flags for checkpoints, and reach the gold portal!","Score","Score {n} · Lives {n} · Coins {n} · Level {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Lives {n} · Level {n} — coins {n}, time {n}:{n}, best {n}.","Score {n} · Lives {n} · Level {n} — coins {n}, time {n}:{n}.","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Slide {n}","Sound on or off","Tiles: {n}","Type 2-15 letters.","You pass.","You reached the final gold portal! Score {n} · Lives {n} · Coins {n}.","You win","{n} note(s) — autosaved to this browser","| Reach the GOLD PORTAL!","↻ Restart","⏸ Pause","▶ Next","▶ Resume","▶ Start","🎉 You made 2048! Keep going…"];</script>
 <script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 <div class="wrap">
   <header class="topbar">
     <div>
-      <h1>Platform Adventure</h1>
+      <h1>PlatformJump</h1>
       <p class="subtitle">Coins: <b id="coinsTop">0</b> | Reach the GOLD PORTAL!</p>
     </div>
     <div class="top-actions">
@@ -197,7 +197,7 @@ input, select, textarea { border-radius: 8px; }
   </header>
 
   <section class="stage" id="stage">
-    <canvas id="game" width="960" height="540" role="img" aria-label="Platform Adventure game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.">Platform Adventure game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.</canvas><div id="srStatus" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"></div>
+    <canvas id="game" width="960" height="540" role="img" aria-label="PlatformJump game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.">PlatformJump game board. Run and jump with arrow keys or A and D, Space to jump, P to pause; touch buttons on tablet.</canvas><div id="srStatus" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"></div>
 
     <div class="hud" aria-live="off">
       <span class="pill">❤️ <span class="lab">Lives</span> <b id="hudLives">3</b></span>
@@ -218,7 +218,7 @@ input, select, textarea { border-radius: 8px; }
     <div class="overlay" id="overlay">
       <div class="panel">
         <div class="kicker" id="ovKicker">Level 1</div>
-        <h2 id="ovTitle">Platform Adventure</h2>
+        <h2 id="ovTitle">PlatformJump</h2>
         <p id="ovText">Run, jump and stomp your way through 3 levels. Grab the coins, touch the flags for checkpoints, and reach the gold portal!</p>
         <button class="big-btn" id="ovBtn" type="button">▶ Start</button>
         <p class="keys">Arrow keys or A D move · Space jump (hold = higher) · P pause</p>
@@ -232,7 +232,7 @@ input, select, textarea { border-radius: 8px; }
 <script>
 'use strict';
 /* ============================================================
-   Platform Adventure — a polished single-file platformer.
+   PlatformJump — a polished single-file platformer.
    No external assets: everything is drawn on canvas, all sound
    is WebAudio. 3 levels, moving platforms, coins, stompable
    enemies, spikes, checkpoints, parallax, particles, coyote
@@ -532,7 +532,7 @@ function showMenu() {
   score = 0; lives = 3; totalCoins = 0; runTime = 0;
   loadLevel(0, false);
   state = 'menu'; refreshPauseBtn();
-  showOverlay('Level 1', 'Platform Adventure',
+  showOverlay('Level 1', 'PlatformJump',
     'Run, jump and stomp your way through 3 levels — Green Hills, Sunset Canyon and Moonlit Peaks. ' +
     'Grab the coins, touch the flags for checkpoints, and reach the gold portal!' +
     (best ? ' Best score so far: ' + best + '.' : ''),
@@ -1255,6 +1255,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<!-- app-version v1.03 --><div data-app-version="1.03" aria-label="Version 1.03" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.03</div><!-- report-bug --><a data-report-bug="Platform" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Platform%20v1.03&body=App%3A%20Platform%0AVersion%3A%201.03%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.03&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Platform v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Platform\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.03 --><div data-app-version="1.04" aria-label="Version 1.04" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.04</div><!-- report-bug --><a data-report-bug="PlatformJump" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20PlatformJump%20v1.04&body=App%3A%20PlatformJump%0AVersion%3A%201.04%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.03&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] PlatformJump v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Platform\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>

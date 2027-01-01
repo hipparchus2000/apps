@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Capybara Castle: Fruit of the Forest</title>
+<title>CapybaraCastle: Fruit of the Forest</title>
 <link rel="manifest" href="capybara-castle.manifest.json">
 <style>
 body{margin:0;background:#17251a;color:#f5ecd7;font-family:sans-serif;text-align:center}
@@ -59,13 +59,13 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
-<script>window.LenaosI18nEn=["Blocked.","Capybara Castle: Fruit of the Forest","Challenges: golden key and locked vault door, bee swarms and thorn patches (lose health), timed level bonus, three levels and beyond. Progress auto-saves in this browser.","Computer passes.","Create a table to get started.","Done — score {n}","Drag circle left/right to turn · up/down to move","Export JSON","Exported progress JSON appears here; paste JSON here and press Import JSON.","Fruit 0/0","Fruit {n}/{n}","Game over — score {n}","Generating…","Guess a letter.","Health 100","Health {n}","Hole {n}","Import JSON","Key: golden","Key: no","Language","Level 1","Level {n}","Load saved","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Progress loaded. Level {n}, score {n}.","Save data (export / import)","Save progress","Score 0","Score {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Slide {n}","Tiles: {n}","Time 0:00","Type 2-15 letters.","WASD / arrows to move and turn. Find the golden key, open the vault door, eat fruit, reach the gate.","You are the capybara. Saunter the castle and the forest, eat the fruit, mind the bees.","You pass.","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
+<script>window.LenaosI18nEn=["Blocked.","CapybaraCastle: Fruit of the Forest","Challenges: golden key and locked vault door, bee swarms and thorn patches (lose health), timed level bonus, three levels and beyond. Progress auto-saves in this browser.","Computer passes.","Create a table to get started.","Done — score {n}","Drag circle left/right to turn · up/down to move","Export JSON","Exported progress JSON appears here; paste JSON here and press Import JSON.","Fruit 0/0","Fruit {n}/{n}","Game over — score {n}","Generating…","Guess a letter.","Health 100","Health {n}","Hole {n}","Import JSON","Key: golden","Key: no","Language","Level 1","Level {n}","Load saved","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Progress loaded. Level {n}, score {n}.","Save data (export / import)","Save progress","Score 0","Score {n}","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Slide {n}","Tiles: {n}","Time 0:00","Type 2-15 letters.","WASD / arrows to move and turn. Find the golden key, open the vault door, eat fruit, reach the gate.","You are the capybara. Saunter the castle and the forest, eat the fruit, mind the bees.","You pass.","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
 <script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
 <div id="wrap">
-<h1>Capybara Castle: Fruit of the Forest</h1>
+<h1>CapybaraCastle: Fruit of the Forest</h1>
 <p class="sub">You are the capybara. Saunter the castle and the forest, eat the fruit, mind the bees.</p>
-<canvas id="game" width="640" height="400" role="img" aria-label="Capybara Castle game view. Score, fruit, health, level and messages are given in text below the view."></canvas>
+<canvas id="game" width="640" height="400" role="img" aria-label="CapybaraCastle game view. Score, fruit, health, level and messages are given in text below the view."></canvas>
 <p id="srHud" class="sr-only" role="status" aria-live="polite"></p><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}button{min-height:44px}summary{min-height:44px;padding:12px 0;cursor:pointer}</style><div id="hud">
 <span class="pill" id="hScore">Score 0</span><span class="pill" id="hFruit">Fruit 0/0</span>
 <span class="pill" id="hHealth">Health 100</span><span class="pill" id="hLevel">Level 1</span>
@@ -153,7 +153,7 @@ function exportData(){return {game:"capybara-castle",version:1,level:state.level
 function save(silent){try{localStorage.setItem("capybara-castle-save",
  JSON.stringify(exportData()));}catch(e){} if(!silent)setMsg("Progress saved.");}
 function importData(d){
- if(!d||d.game!=="capybara-castle"){setMsg("That is not a Capybara Castle save.");return false;}
+ if(!d||d.game!=="capybara-castle"){setMsg("That is not a CapybaraCastle save.");return false;}
  var sc=d.score||0;state=levelSetup(d.level||1);state.score=sc;
  state.health=d.health==null?100:d.health;state.hasKey=!!d.hasKey;
  state.x=d.x||1.5;state.y=d.y||21.5;state.dir=d.dir||0;
@@ -474,6 +474,6 @@ else setTimeout(function(){frame(Date.now());},33);
 })();
 </script>
 
-<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Capybara Castle" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Capybara%20Castle%20v1.02&body=App%3A%20Capybara%20Castle%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Capybara Castle v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Capybara Castle\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.02 --><div data-app-version="1.03" aria-label="Version 1.03" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.03</div><!-- report-bug --><a data-report-bug="CapybaraCastle" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CapybaraCastle%20v1.03&body=App%3A%20CapybaraCastle%0AVersion%3A%201.03%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] CapybaraCastle v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: CapybaraCastle\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>

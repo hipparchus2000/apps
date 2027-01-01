@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#2c3e50">
-    <meta name="description" content="Rubber Chicken Darts - A fun PWA game">
+    <meta name="description" content="ChickenDarts - A fun PWA game">
     <link rel="manifest" href="chicken-darts.manifest.json">
-    <title>Rubber Chicken Darts</title>
+    <title>ChickenDarts</title>
     <style>
         * {
             margin: 0;
@@ -151,10 +151,10 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
-<script>window.LenaosI18nEn=["Blocked.","Chickens:","Click & hold to aim and build power, release to throw! Keyboard: ↑ ↓ aim, hold Space for power, release to throw.","Click &amp; hold to aim and build power, release to throw! Keyboard: ↑ ↓ aim, hold Space for power, release to throw.","Computer passes.","Create a table to get started.","Done — score {n}","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","Install","Install Rubber Chicken Darts?","Language","Level {n}","Move {n}","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Not Now","Nothing playing","Nothing playing.","Pairs: {n}","Play offline anytime!","Rubber Chicken Darts","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Score:","Slide {n}","Tiles: {n}","Type 2-15 letters.","You pass.","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
+<script>window.LenaosI18nEn=["Blocked.","Chickens:","Click & hold to aim and build power, release to throw! Keyboard: ↑ ↓ aim, hold Space for power, release to throw.","Click &amp; hold to aim and build power, release to throw! Keyboard: ↑ ↓ aim, hold Space for power, release to throw.","Computer passes.","Create a table to get started.","Done — score {n}","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","Install","Install ChickenDarts?","Language","Level {n}","Move {n}","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Not Now","Nothing playing","Nothing playing.","Pairs: {n}","Play offline anytime!","ChickenDarts","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Score:","Slide {n}","Tiles: {n}","Type 2-15 letters.","You pass.","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
 <script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
-    <h1 class="sr-only">Rubber Chicken Darts</h1><canvas id="gameCanvas" role="img" aria-label="Rubber chicken darts board. Use the up and down arrow keys to aim, hold Space to build power, release Space to throw. Or click and hold with the pointer."></canvas><p id="live" class="sr-only" role="status" aria-live="polite"></p><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+    <h1 class="sr-only">ChickenDarts</h1><canvas id="gameCanvas" role="img" aria-label="Rubber chicken darts board. Use the up and down arrow keys to aim, hold Space to build power, release Space to throw. Or click and hold with the pointer."></canvas><p id="live" class="sr-only" role="status" aria-live="polite"></p><style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
 
     <div id="ui">
         <div>Score: <span id="score">0</span></div>
@@ -170,7 +170,7 @@ input, select, textarea { border-radius: 8px; }
     </div>
 
     <div id="installPrompt">
-        <h2>Install Rubber Chicken Darts?</h2>
+        <h2>Install ChickenDarts?</h2>
         <p>Play offline anytime!</p>
         <button id="installBtn">Install</button>
         <button id="cancelBtn">Not Now</button>
@@ -677,6 +677,6 @@ input, select, textarea { border-radius: 8px; }
         gameLoop();
     </script>
 
-<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Chicken Darts" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Chicken%20Darts%20v1.02&body=App%3A%20Chicken%20Darts%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Chicken Darts v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Chicken Darts\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.02 --><div data-app-version="1.03" aria-label="Version 1.03" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.03</div><!-- report-bug --><a data-report-bug="ChickenDarts" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20ChickenDarts%20v1.03&body=App%3A%20ChickenDarts%0AVersion%3A%201.03%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.02&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] ChickenDarts v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: ChickenDarts\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>
