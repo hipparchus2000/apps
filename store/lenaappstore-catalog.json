@@ -1,0 +1,2520 @@
+{
+ "store": "LenaAppStore",
+ "catalogue_version": 1,
+ "generated_from": "apps database + store/catalog.json",
+ "note": "sha256 pins each app file; LenaAppStore verifies before saving. Hash pin is audit trail, not a signature.",
+ "apps": [
+  {
+   "id": "2048",
+   "name": "2048",
+   "path": "games/game2048.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 22262,
+   "sha256": "a0905c66b381f2437c3a3f5e8eceb34141fc45c8494119f460e39d3a7d87205e",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "80sgames",
+   "name": "80sGames",
+   "path": "games/80s-games/index.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 5618,
+   "sha256": "724bc6b9c9bd7583f1148edc4a6e1037b44b37b6f025f1e52f6a9efd50bc83a1",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "archeryrange",
+   "name": "ArcheryRange",
+   "path": "store/archery-range.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original archery range: ten arrows, wind, ring scoring.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 21034,
+   "sha256": "a8ce7000c0e69426ef17db13c8eb4ca163cfeb6993dfd6501861d62d616d26a9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "arenabomb",
+   "name": "ArenaBomb",
+   "path": "store/arena-bomb.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Arena bombing against bots: blast crates, grab power-ups, be last standing.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 47752,
+   "sha256": "b4bb95b246846f625f37c51b523f01c742e209680f3f36f0caec06e31935a08a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "arithmetic",
+   "name": "Arithmetic",
+   "path": "games/bsd-games/arithmetic.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 5918,
+   "sha256": "173ebef2710f10ff725f55ee9a3a1b7b4e5e1b21b9ec4d03f43b3855966d699e",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "artilleryduel",
+   "name": "ArtilleryDuel",
+   "path": "store/artillery-duel.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Artillery duel against the computer over crumbling hills.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 45067,
+   "sha256": "1f547f9c08b146e75d5be245aa940bf64dd83aef5472fd7618fbd53723a7ceb6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "bplog",
+   "name": "BPLog",
+   "path": "store/bp-log.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Blood pressure log with chart, averages and CSV/JSON export.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 10735,
+   "sha256": "b131cccd75b3816d1f1052fb89b70c414eef4badfe78202d079f591faccd2ffd",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "bsdgames",
+   "name": "BSDGames",
+   "path": "games/bsd-games/index.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 5534,
+   "sha256": "b0bfb99977b3b0cb25458c0d068ae1c5b40c6aaae820872b9d42f5e42ce6d919",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "backgammon",
+   "name": "Backgammon",
+   "path": "games/backgammon.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 51436,
+   "sha256": "96d076c3ec049d970cf6f8b7773766b1231a415394a954c0a2ed10d7fefc8a6c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "blobarena",
+   "name": "BlobArena",
+   "path": "store/blob-arena.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🫧",
+   "description": "Arena game against bots: eat, grow, avoid bigger blobs.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 19499,
+   "sha256": "a59df78a23c5304cc8c320cca65e24c06f18350a08cd5848bc8e6dfb481b622b",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "blockdrop",
+   "name": "BlockDrop",
+   "path": "games/blocks.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16641,
+   "sha256": "54e73c3e444578b161abd72649e2eeb3465ac1f11198d1615c61715fe9b20ea7",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "bowlingalley",
+   "name": "BowlingAlley",
+   "path": "store/bowling-alley.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original ten-frame bowling with real strike and spare scoring.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 23334,
+   "sha256": "f5f9aac9a62a924b0d9a78e3d49c2c502694bb4dc80cda7aadeedeadbcb8063a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "brickbreaker",
+   "name": "BrickBreaker",
+   "path": "games/80s-games/breakout.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 9562,
+   "sha256": "2f19ad5525b52d3c83da165ee3086f00e3e33de02e247e59f0a39ba47e2ed47f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "bubbleshooter",
+   "name": "BubbleShooter",
+   "path": "store/bubble-shooter.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original bubble shooter: aim, match three, drop the hangers-on.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26981,
+   "sha256": "24c63135fde6957c2e7854d7a39269f6588fe96b7a28a13ba969f095d97403eb",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "calendar",
+   "name": "Calendar",
+   "path": "apps/calendar.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 23572,
+   "sha256": "93357a747d7224dc31f5a3658fc984a115f20623bbd9a383d18df49ada03b5a9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "calorielog",
+   "name": "CalorieLog",
+   "path": "store/calorie-log.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Offline food and calorie log with online barcode lookup.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 15947,
+   "sha256": "925dd575c45450a43203713a9beb5cbda061c7b7639c6e80db281e9139b87aeb",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "capykart",
+   "name": "CapyKart",
+   "path": "games/capy-kart.html",
+   "surface": "Play",
+   "section": "Games — More",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 52468,
+   "sha256": "c78c84d6b55240a61088c8c67f8c1d3537b8361bd4794a437f89d832e7b1e85a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "capybaracastle",
+   "name": "CapybaraCastle",
+   "path": "games/capybara-castle.html",
+   "surface": "Play",
+   "section": "Games — More",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 29709,
+   "sha256": "a29276c6af035f8f8cf9bc492c208ad6fa2bf859b8472772ee2a73d84d19cf9d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "catgrid",
+   "name": "CatGrid",
+   "path": "store/cat-grid.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🐱",
+   "description": "Cat-placement logic puzzle: one cat per row, column and region.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 19931,
+   "sha256": "5d56658ed1c1291da459d0c0d5a69272f7b0980e5750ac739a7d6408c402d5c4",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "checkers",
+   "name": "Checkers",
+   "path": "store/checkers.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "⚫",
+   "description": "Draughts against AI or a friend, keyboard accessible.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 20398,
+   "sha256": "1da0f911667b46f741686f1b2baa6f204ab23125e1f46efe2aee36b85f10e5dd",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "chess",
+   "name": "Chess",
+   "path": "games/chess.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 27510,
+   "sha256": "5857f7bc2cf87503b9dec42d476b34d48fa8ddfdbce595b7663be8fad11e5ecc",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "chesspuzzles",
+   "name": "ChessPuzzles",
+   "path": "store/chess-puzzles.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original generated chess mate puzzles, verified by a built-in move generator.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 32257,
+   "sha256": "a4d8ff695458a61454b777ae30fd0b4edf8f15d709cddba965ee007f7e6297a1",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "chickendarts",
+   "name": "ChickenDarts",
+   "path": "games/chicken-darts.html",
+   "surface": "Play",
+   "section": "Games — More",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 25995,
+   "sha256": "c2c2190fd771b48e67d32b5d2715e96fd01bcbfcd9082afef71fd718b2cace29",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "citybuilder",
+   "name": "CityBuilder",
+   "path": "store/city-builder-lite.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Build a little town: roads, homes, shops, parks and power.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 29157,
+   "sha256": "e88425bf9f8ef36a5b6e76c7c4c34fc30489af5f84a079a71c6a73bc47b13d4c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "clock",
+   "name": "Clock",
+   "path": "apps/clock.html",
+   "surface": "Play",
+   "section": "Utilities",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 29080,
+   "sha256": "38aef8164b9194f803663ca503baa4509e0daf3698b49109ea7dc37a77816ee3",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "collagemaker",
+   "name": "CollageMaker",
+   "path": "store/collage-maker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Make a photo collage on-device and download it as PNG.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 8621,
+   "sha256": "ed4c558f88a32a8c0fa153cb257edfb559d01a9c50b8b57b64d2b3e59ee99c64",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "colourbynumber",
+   "name": "ColourByNumber",
+   "path": "store/colour-by-number.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original colour-by-number pictures: fill numbered cells with matching colours.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 23657,
+   "sha256": "d5b80108a6e2dabaa4520c20df84c7f8e2dc313485166126452bc0efa2f190c1",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "colourpicker",
+   "name": "ColourPicker",
+   "path": "store/colour-picker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎨",
+   "description": "Pick a colour, get hex and RGB, build a palette.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 21132,
+   "sha256": "8988518933d0036ec5a7589fe3fbeb25645b7763e91580d2bb22c8cdf94eb72e",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "commstools",
+   "name": "CommsTools",
+   "path": "store/comms.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "✉️",
+   "description": "mbox/EML reader and composer, chat logs, feeds, contacts, spam rules and list archives.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 66900,
+   "sha256": "81d2e8c0abdbfe3d2e54357938ab19a724078385e638b84f5bf80edb94b67bc2",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "composer",
+   "name": "Composer",
+   "path": "composer/index.html",
+   "surface": "Play",
+   "section": "Music — Composer",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 38372,
+   "sha256": "8f6ac564f5271b7bd7b8abc5379f7455041c53f362e0172d191bb67b19d90f3a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "cookingrush",
+   "name": "CookingRush",
+   "path": "store/cooking-rush.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original cooking-rush game: build orders before patience runs out.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 25303,
+   "sha256": "b6ab9c11080ab191b779d456e52d541754bb9692cd24041fc80a80dcaca149ee",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "crazygolf",
+   "name": "CrazyGolf",
+   "path": "games/crazy-golf.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 50600,
+   "sha256": "d5b6f6fbb74acb5a7175bee82391e4a8ffe8abb0902c7ded94e3503f0153c40f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "crossingguard",
+   "name": "CrossingGuard",
+   "path": "store/crossing-guard.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Hop across the traffic and the river to reach the far pavement.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 30651,
+   "sha256": "d1483b4bba0090552d55a41fde4f2b16ea9a4e7212b6db1a8d1ad71be8a8c832",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "crosswordmaker",
+   "name": "CrosswordMaker",
+   "path": "store/crossword-maker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original crossword generator from a built-in or your own word list.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 31791,
+   "sha256": "080b3147b33ebddb7c9a07072e594922f9f4decafce595f3b8e49be84eafee3d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "crowdrescue",
+   "name": "CrowdRescue",
+   "path": "store/crowd-rescue.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Crowd-rescue puzzle: bridge the gaps and guide everyone home.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 46063,
+   "sha256": "fae885677ee9c9b2e75848399b41b2fa2e9ef03f643c1d00f94fce1758d7d6ac",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "dartsscorer",
+   "name": "DartsScorer",
+   "path": "store/darts-scorer.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "501 darts scorer with busts, double finishes and checkout hints.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16336,
+   "sha256": "898469b37dfe957f211f448e5a143d839155e74544f2bc40632717e51ffb7b95",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "datatools",
+   "name": "DataTools",
+   "path": "store/database.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🗃️",
+   "description": "A working SQL playground, CSV/JSON import, schema designer with DDL and ER diagram, dump analysis.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 76552,
+   "sha256": "fc590d09d6a7edc01d6547e24e750be7c0cd491a594d7298537cb223bcd2886b",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "decisionwheel",
+   "name": "DecisionWheel",
+   "path": "games/decision.html",
+   "surface": "Play",
+   "section": "Games — More",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 21737,
+   "sha256": "9898efe44c7ad2b685739f09089e4625a81d92f58eec8990889e2431037dfa8c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "designstudio",
+   "name": "DesignStudio",
+   "path": "store/design-studio.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Poster and card designer with templates and PNG export.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 8889,
+   "sha256": "e3df7533aec76821df7c5e0b9c6ce6c93e3c0217486b8914d67eb5605fde392c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "desktoptools",
+   "name": "DesktopTools",
+   "path": "store/desktop.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🖥️",
+   "description": "Window playground and tiling, launcher builder, accessibility tools, screenshot annotator and themes.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 64960,
+   "sha256": "7756032f9a6e9c65ede558b6648b912ab0976100e4cb387ac45ced11c86dba27",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "diceroller",
+   "name": "DiceRoller",
+   "path": "store/dice-roller.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎲",
+   "description": "Roll any dice, from d4 to d100.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 15866,
+   "sha256": "90aa353b13def8dc3bb2ff72bd04e2463404b7a8ad8823b50d95e74d818ca7cd",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "digdelve",
+   "name": "DigDelve",
+   "path": "store/dig-delve.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Digging puzzle: tunnel for gems, dodge falling rocks and beetles.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 43404,
+   "sha256": "e88921ad588458646e12ca918a3d305e228322cac5fc592460236a03c45a020e",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "docassistant",
+   "name": "DocAssistant",
+   "path": "store/doc-assistant.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Local document Q&A by extractive search with citations. Not an LLM.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 9394,
+   "sha256": "3fc1cd7131d52ff6378f8e26bc6c7be6bcc3242f5f7b926bc639f6406d103341",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "dojoduel",
+   "name": "DojoDuel",
+   "path": "store/dojo-duel.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "One-on-one dojo fighting against the computer, best of three rounds.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 46042,
+   "sha256": "d4e51912fe69e04c108375d3f9c7358f24cdc928ca076e7a0c139166c7a74c64",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "dominoes",
+   "name": "Dominoes",
+   "path": "store/dominoes.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Double-six dominoes against the computer, first to 100.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 17021,
+   "sha256": "4544395ca40cb5458b4750b2ec2b56ff0c99c4c8bcf4dabef8c08e4ac2c9e448",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "dungeondelve",
+   "name": "DungeonDelve",
+   "path": "store/dungeon-delve.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Delve deeper: fight the goblins, grab the gold, find the stairs.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 32546,
+   "sha256": "eef70ca1d8be9919bda01015b8472872f316216e9b05ac3b3524b82780b6c0d2",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "email",
+   "name": "Email",
+   "path": "apps/email.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 21255,
+   "sha256": "85bff3b934cfcc0d6c08b35e092f13b2e32537a5ee90188fab3291957a937bcf",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "endlessrunner",
+   "name": "EndlessRunner",
+   "path": "store/endless-runner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original endless runner: jump crates, duck barriers, grab coins.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 14183,
+   "sha256": "fd9676b198af5c2f7f55c99ea80c7327c2cd462a96aab047598c3d574291f5f6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "flighttracker",
+   "name": "FlightTracker",
+   "path": "store/flight-tracker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Flight log with distances and live OpenSky callsign lookup.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 15480,
+   "sha256": "c6d0385c7b677a59ee9fe70e3966d72038e14d6c8be0bbab1c45fa8e4214d4e9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "foodscanner",
+   "name": "FoodScanner",
+   "path": "store/food-scanner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Barcode lookup via Open Food Facts with plain nutrition flags; honest offline mode.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 28187,
+   "sha256": "136343a72eafa627b17436e1128b1e0a0b4bf81e562c4916bb057915172f1eee",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "gpsrecorder",
+   "name": "GPSRecorder",
+   "path": "store/gps-recorder.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Record GPS tracks and export GPX, with manual and demo fallbacks.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 17408,
+   "sha256": "e2f740ea4cb6aff8c34ebda015373f4fc1bdf5e7f2f51f74cdad354ba031d4cf",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "gemmatch",
+   "name": "GemMatch",
+   "path": "store/gem-match.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "💎",
+   "description": "Original match-3 with seeded levels and cascades.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 14021,
+   "sha256": "1c64b100c5e61025fbb1ef9e1918425d0a5ab0fdf3fdeff1925fbf94cb085bde",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "generativestudio",
+   "name": "GenerativeStudio",
+   "path": "store/generative-studio.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Procedural picture and music generation from a seed, with PNG/WAV export.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11459,
+   "sha256": "792a6f5e5e251b831262b9e6ff05e23215c9726a142966a8790679b48392260e",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "golf",
+   "name": "Golf",
+   "path": "games/golf.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 37713,
+   "sha256": "9743db5e12ddde1d5ef40b74da04b0766c5eb86ad893113a022e0783314a8c53",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "heicviewer",
+   "name": "HEICViewer",
+   "path": "store/heic-viewer.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Open HEIC/HEIF photos when the browser can decode them; convert opened images to PNG or JPEG. Honest about unsupported browsers.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 28901,
+   "sha256": "aec48b8bbf0c061afaa8d6fecc6136739b4d57551c84f5ac2833309f081fed14",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "habittracker",
+   "name": "HabitTracker",
+   "path": "store/habit-tracker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "✅",
+   "description": "Tick off daily habits; stored only on this device.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 17186,
+   "sha256": "6c6cf29a4ff10f083d7fa249975c1ceff8a6d4478bb9e63848a11604c56ae0f4",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "hangman",
+   "name": "Hangman",
+   "path": "games/bsd-games/hangman.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 9257,
+   "sha256": "aa786803d057b5948a1b886b7ecb8f1f0832427a8563ed68e70aa1647664705f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "ideacards",
+   "name": "IdeaCards",
+   "path": "store/idea-cards.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original daily idea cards: one card a day, a deck to draw from, favourites.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 45917,
+   "sha256": "d02c035819d412f386523ea146e49fecd3a0095b237d7ef771891bb7fc09149f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "inertiaship",
+   "name": "InertiaShip",
+   "path": "store/inertia-ship.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Thrust, drift and shoot the splitting rocks. Momentum is the enemy.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 30433,
+   "sha256": "8c8ee96c42697f70f164b173bbe17c72b22b09b49111e342c4d47c4e0efd8501",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "inknotes",
+   "name": "InkNotes",
+   "path": "store/ink-notes.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "✒️",
+   "description": "Handwriting notebook with pages and PNG export.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 20151,
+   "sha256": "c0940eff9c888129f9c2998fbe34bee9558cd78950f3df6116ab10a89f7fcfab",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "invaders",
+   "name": "Invaders",
+   "path": "games/invaders.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 33501,
+   "sha256": "c881c6be2493213ed0e6508adfcfb201789f491c9af13a14c9fdf07f6ab1cce5",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "invoicemaker",
+   "name": "InvoiceMaker",
+   "path": "store/invoice-maker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧾",
+   "description": "Invoices with VAT, paid log and print/PDF.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 29808,
+   "sha256": "e9124946ffd24ebe49433e23298e272856a9b80e99ff10965914f9124043fa33",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "jigsawmaker",
+   "name": "JigsawMaker",
+   "path": "store/jigsaw-maker.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Turn your own picture into a jigsaw puzzle on this device.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 15852,
+   "sha256": "728e16dd3fe3dd6a04677b449f9bd5df1a727410a5a76cdf9d30966ddaf35d7a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "ladderclimb",
+   "name": "LadderClimb",
+   "path": "store/ladder-climb.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Climb the ladders, grab the gems, dodge the patrol bots.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 31610,
+   "sha256": "e15a345fc6960fd4a507199c03026606c955fc78cb9cfaff3f864179318717c5",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "languagetrainer",
+   "name": "LanguageTrainer",
+   "path": "store/language-trainer.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Spaced-repetition word trainer for Spanish, French and German.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16510,
+   "sha256": "26b37c4c2cad7e6e017bff55bb59129a775c55699b78f8583a100fd18e0ae31f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenaaudio",
+   "name": "LenaAudio",
+   "path": "store/audio.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎧",
+   "description": "Record, edit, synth, drums, MIDI, ABC notation, ID3 tags, podcasts, DJ decks and a tuner.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 81386,
+   "sha256": "8e2e3becd012578f11e43e54141d9cf203c9e18d1a1ce2e72d1423718c17939d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenaauth",
+   "name": "LenaAuth",
+   "path": "store/lena-auth.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔐",
+   "description": "Offline TOTP authenticator with encrypted local vault.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 24484,
+   "sha256": "cabcd53cf90a5aa4855284b6b71f926844be325e9d7a3da2617ca5beed6ef6f6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenabackup",
+   "name": "LenaBackup",
+   "path": "store/backup.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "💾",
+   "description": "Snapshot manifests and diffs, backup plan scripts, file carver, sync conflicts and restore checks.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 54889,
+   "sha256": "623af4bdee16fd8eb59ba1af28731889f94314b4aa50ea9c36aa4c6c243b5769",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenabase",
+   "name": "LenaBase",
+   "path": "office/base.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 274777,
+   "sha256": "45aec1ba57926f4932573a612a87c4c6818792882ea877353c3282af9a54efed",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenacalc",
+   "name": "LenaCalc",
+   "path": "office/calc.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 104295,
+   "sha256": "310de7ee2452fe89e838cd55d8d7040a5339561c8fd6e2ae4824064c432d7e67",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenadocuments",
+   "name": "LenaDocuments",
+   "path": "store/documents.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📄",
+   "description": "Convert, read EPUB/CBZ, inspect and merge PDF, BibTeX, library, writing and checking tools.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 74665,
+   "sha256": "fe6213b1e1b21481104d4ef54a37e3747181396bda09a5199182967fcba817d5",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenadraw",
+   "name": "LenaDraw",
+   "path": "office/draw.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 238462,
+   "sha256": "0d78254107f01b6bfae8e896d73ad7fe6ee7034242aaf34eca478506727cf46c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenaelectronics",
+   "name": "LenaElectronics",
+   "path": "store/electronics.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔌",
+   "description": "Circuit calculators, logic simulator, Gerber viewer, ham radio, SDR waterfall and embedded tools.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 72701,
+   "sha256": "b9c0bed97742958dced9b359cf6e451b682ecb09064461e4b930208a0674f191",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenafiles",
+   "name": "LenaFiles",
+   "path": "store/files.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🗄️",
+   "description": "ZIP/TAR/gzip archives, file manager, checksums, hex editor, ISO and partition tables.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 60197,
+   "sha256": "75f31e2497f98a301ce09e7849145c3bd04b614221a91dd776a7f44bc84c6671",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenagraphics",
+   "name": "LenaGraphics",
+   "path": "store/graphics.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🖌️",
+   "description": "Vector and raster drawing, OBJ/STL 3D viewer, CAD sketch with DXF export, colour and patterns.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 61139,
+   "sha256": "db015065a06dd654d4d6da160f2c3b0238a129e5b5da24c5563c2c682fbe3919",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenalearn",
+   "name": "LenaLearn",
+   "path": "store/learn.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎓",
+   "description": "Flashcards, typing, dictionary, maths, geography, languages, code exercises and an exam maker.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 76644,
+   "sha256": "307465e66f9ae9d8902b575948f3e13da24e7320a80b280ca53d0f94bf3c3975",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenamaps",
+   "name": "LenaMaps",
+   "path": "store/maps.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🗺️",
+   "description": "Offline GPX/KML/GeoJSON maps, coordinates and OS grid, world clock, weather data, sun and tides.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 62456,
+   "sha256": "84b9a2a7f0f0736070d1125707635eb7a8f51c3e929bf9fc3f541243693d92b2",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenamath",
+   "name": "LenaMath",
+   "path": "office/math.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 199951,
+   "sha256": "81be3696018bfc57d77958edf15c0a2ccb239f80e97d12faa48b7bad7a80779d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenamonitor",
+   "name": "LenaMonitor",
+   "path": "store/monitor.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📈",
+   "description": "Metrics charts, process analysis, benchmarks, SLA and alert rules, hardware and SMART reports.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 59266,
+   "sha256": "c8264cf0969396aa35b7b7ff065405c8cf79f35fd427b20b057a8538ecea6189",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenanetwork",
+   "name": "LenaNetwork",
+   "path": "store/network.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🕸️",
+   "description": "Subnets, DNS, pcap analysis, ports and MAC, Wake-on-LAN, diagrams and config generators.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 77281,
+   "sha256": "47bc22611c5511313b72d1b5363b130c69151e6d1fbb40301e6f0c27ea7727c5",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenaorganiser",
+   "name": "LenaOrganiser",
+   "path": "store/organiser.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🗂️",
+   "description": "Contacts, tasks, diary, double-entry finance, home inventory, genealogy, projects, time and health log.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 66304,
+   "sha256": "f0f135334c649b2b37a50dfea012e5a53919a294d647618e95ef37ebd5fb3581",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenareader",
+   "name": "LenaReader",
+   "path": "store/lena-reader.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📖",
+   "description": "EPUB reader, offline, your books stay on device.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26598,
+   "sha256": "d367019c80d26e05987339c281f90d69800d89f0411c7b704df664754eb2ff62",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenascience",
+   "name": "LenaScience",
+   "path": "store/science.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔬",
+   "description": "Graphing, matrices, statistics, units, periodic table, chemistry, bio, astronomy and physics.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 72531,
+   "sha256": "4567fb7530f447049b9113d1994155f36f8f98f940cc4299314bdff85fecefa9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenasecurity",
+   "name": "LenaSecurity",
+   "path": "store/security.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔐",
+   "description": "Encrypted vault, hashes, file encryption, TOTP, certificates, metadata stripping and forensics.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 80709,
+   "sha256": "7690fc25af5390338383eed00de82bc9a67d630cac9dd9d3ee8ea8607c4fc9af",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenasheet",
+   "name": "LenaSheet",
+   "path": "office/sheet.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 520514,
+   "sha256": "d6787c5f917cc43d3b36146bd7ea1a30e34a925a4954bfec38bb0f32f8de10d9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenashell",
+   "name": "LenaShell",
+   "path": "store/shell.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🐚",
+   "description": "A real mini-shell over an in-memory filesystem, cheat-sheets, cron builder and script linter.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 68235,
+   "sha256": "1a2c60296f6a102a11a21c2636d0b7d5305b2ebec6031ffebeffa2878f0952c7",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenaslides",
+   "name": "LenaSlides",
+   "path": "office/slides.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 336452,
+   "sha256": "9c5c35f34c4daeeaee88f5439e40304201b58b85ee363812d8afeeaf6fd82e8d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenasysadmin",
+   "name": "LenaSysAdmin",
+   "path": "store/sysadmin.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🛠️",
+   "description": "Permissions, systemd and GRUB builders, log and package analysis, config validators, disks and RAID.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 70463,
+   "sha256": "0f2c3bbfee6a5b01a03dbc0459a9842a5f530b78b2b6189de706717b646749ec",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenavideo",
+   "name": "LenaVideo",
+   "path": "store/video.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎬",
+   "description": "Player with trim and bookmarks, subtitles, EXIF, batch image tools, media info and capture.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 55783,
+   "sha256": "cf8abbfacc0c25a891103cffb45c9d24588019e92cf6730485aabb239e93ddba",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "lenavirtualisation",
+   "name": "LenaVirtualisation",
+   "path": "store/virtualisation.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📦",
+   "description": "Dockerfile and Compose builders, QEMU command generator, cloud costs, image layers and Kubernetes.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 68335,
+   "sha256": "5c3b269f81960d4cde3265f7c2eb45b306f91c363229d0c23d998c96e4a3b0d4",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "lenaword",
+   "name": "LenaWord",
+   "path": "office/richtext-editor.html",
+   "surface": "LenaOffice",
+   "section": "The editors",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 476,
+   "sha256": "f43d80d648a76edbc1c4fa892755af138da22277bf2153bc31c2d7128df61816",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "mahjong",
+   "name": "Mahjong",
+   "path": "games/mahjong.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 85280,
+   "sha256": "f738b06266079c5d236fdb57c073f8b8d8c625c04cf2f077fe590b01f7ed8ee6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "mahjongconnect",
+   "name": "MahjongConnect",
+   "path": "store/mahjong-connect.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original tile-connect game: match pairs with paths of at most two turns.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 27639,
+   "sha256": "b4fcdac6473842862f7167086eb203b4085e0d5d7ac350c25b8f2d2421b9f6db",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "managerseason",
+   "name": "ManagerSeason",
+   "path": "store/football-manager-lite.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Fictional football management: tactics, training, matches and a league table.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 25499,
+   "sha256": "697bea809e843e83ab3110254d2082d18dab354a3ce5e7969164668ad3c8c459",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "mazemuncher",
+   "name": "MazeMuncher",
+   "path": "games/80s-games/maze-muncher.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11003,
+   "sha256": "e2058ab75098a26227aaec8b01ce583265812d277a6b021769a05b771b9f88f8",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "mealplanner",
+   "name": "MealPlanner",
+   "path": "store/meal-planner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🍽️",
+   "description": "Week meal planner with generated shopping list.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26778,
+   "sha256": "58fd1085093f640fca9703646542901b01d93e0b0b43f21b89095d66ae4ebb1f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "mergetown",
+   "name": "MergeTown",
+   "path": "store/merge-town.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Merge matching buildings and grow a tent into a palace.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 14074,
+   "sha256": "f9c72ae38890e7908258141b35e178ec58a0ceff92ff168c6fe6aef404b4b7c4",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "metronome",
+   "name": "Metronome",
+   "path": "store/metronome.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎵",
+   "description": "Steady click from 40 to 208 bpm.",
+   "version": "1.0.0",
+   "stars": 3,
+   "size_bytes": 20195,
+   "sha256": "23047025321f66bdb19afae056492772b87aac2960bad3d56c3a577a5cf2d26f",
+   "permissions": [
+    "audio"
+   ]
+  },
+  {
+   "id": "mividaloca",
+   "name": "MiVidaLoca",
+   "path": "apps/mividaloca.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11646,
+   "sha256": "7a65018c40fb6635e63aaeb7cd1175d7e5947fcd7f6f768ac4a46245ed92afa9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "minesweeper",
+   "name": "Minesweeper",
+   "path": "games/minesweeper.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 18076,
+   "sha256": "26c3666459c12552cc440b9cdee6b1238106b6e31134d4421087ca2c438bbef1",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "missiledefence",
+   "name": "MissileDefence",
+   "path": "games/80s-games/missile-command.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11735,
+   "sha256": "b3e50282ddf0ea35b7c641342131490723883a1424b9380ac5631fcd353b49f6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "morsecode",
+   "name": "MorseCode",
+   "path": "store/morse-code.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📡",
+   "description": "Translate text to and from Morse code.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 25314,
+   "sha256": "f31c7eede59e4ee32ab29e671c15153b207734db266fa21b92363b226d1ebbdf",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "musicplayer",
+   "name": "MusicPlayer",
+   "path": "apps/music.html",
+   "surface": "Play",
+   "section": "Music — Composer",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 91102,
+   "sha256": "fe531f505b62b10d6415e4c3faa4d4edf9946bfb454c30881900d3e082c82030",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "netspeed",
+   "name": "NetSpeed",
+   "path": "store/speed-test.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Honest download speed test: timed fetch from a public endpoint, plus a labelled local loopback check.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 27227,
+   "sha256": "42b504e1882c668b5e3026a298a806d7d2a6476e094a1a8d363a9c3957265ed1",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "notes",
+   "name": "Notes",
+   "path": "apps/notes.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 19423,
+   "sha256": "c96d103b2ed9b6d5dc9082e3793ef91970c8dbad0776f06befd932b136f5a290",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "passwordgenerator",
+   "name": "PasswordGenerator",
+   "path": "store/password-generator.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔑",
+   "description": "Strong random passwords generated on this device only.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 17021,
+   "sha256": "321cf531f863094c4a525ad05d85ac95fea500a6bd71ba45581eeb99d624e552",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "penaltyshootout",
+   "name": "PenaltyShootout",
+   "path": "store/penalty-shootout.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original penalty shootout: five shots, nine spots, one keeper.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 20201,
+   "sha256": "11546fb326fe8ea27107da0b98e674542ea8973227dc739d8d12dda6251e0053",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "personalspending",
+   "name": "PersonalSpending",
+   "path": "apps/personal-spending.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11962,
+   "sha256": "6922711f6eb70b0f2c235278ab61125868fe29378896ad160f507fb33a56cf17",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "photofilters",
+   "name": "PhotoFilters",
+   "path": "store/photo-filters.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Photo develop and filters on canvas, entirely on-device.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26236,
+   "sha256": "414f381f5a43066ecd4ac85c9fca54b80906f2d96d107e81d97b39387716987c",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "photos",
+   "name": "Photos",
+   "path": "apps/photos.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 17324,
+   "sha256": "205b7653d5a96152c7020a8737a9426cf8573f5a2b1f0f69ab6a91301f4e830b",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "pianotutor",
+   "name": "PianoTutor",
+   "path": "store/piano-tutor.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Piano lessons with demo playback, practice mode and microphone pitch checking.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16509,
+   "sha256": "5c1d24e46fff6df3b9745af60f07564ce5808f825dd4c7675d5f603c1896ab4f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "pinballtable",
+   "name": "PinballTable",
+   "path": "store/pinball-table.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original pinball table: launch, flip and light the bumpers.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 44066,
+   "sha256": "08b7a59db99fd634ecaf347c0e78a545400abf6d99527359859a76eea2aa1354",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "platformjump",
+   "name": "PlatformJump",
+   "path": "games/platform.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 60578,
+   "sha256": "f9efa889b9d517b2275588e998bb72bb41e15d7a222bb9c6a1a1481e72a69eb0",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "playbox",
+   "name": "PlayBox",
+   "path": "store/playbox.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎮",
+   "description": "Nineteen game genres in one page: puzzle, arcade, platform, board and cards, shmup, racing, strategy, adventure, roguelike, kids and a level editor.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 92260,
+   "sha256": "e6c25b5c279a8908212846c7e51e9268ccdbcd9f88eeb20d8f62b4ecff0b4cd4",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "pointandclick",
+   "name": "PointAndClick",
+   "path": "store/point-and-click.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original mini point-and-click adventure: relight the clockwork lighthouse.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26570,
+   "sha256": "cb95be465e4e3398f6f81a864d0505ab3d35c2ab263fda79ca807583fef91778",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "pomodorotimer",
+   "name": "PomodoroTimer",
+   "path": "store/pomodoro.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🍅",
+   "description": "25-minute focus timer with breaks.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 16782,
+   "sha256": "13ed67c415428d03209ddd264fb6ef2dbcb8aec89c7c578f19d49ff02fbd99f0",
+   "permissions": [
+    "notifications (optional)"
+   ]
+  },
+  {
+   "id": "pool",
+   "name": "Pool",
+   "path": "games/pool.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 51933,
+   "sha256": "6c9abbdd6a4028509fd68673d720912c2054d7c7491a6d94412bbd27a894327a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "printtools",
+   "name": "PrintTools",
+   "path": "store/print.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🖨️",
+   "description": "Booklet imposition, labels and cards, font viewer, scan-to-PDF and printer test page.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 55850,
+   "sha256": "6e7d33d871ea42b46d4d24079f4dc44218296fa501b368fb81a90a21d37eeea3",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "qrscanner",
+   "name": "QRScanner",
+   "path": "store/qr-scanner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📷",
+   "description": "QR and barcode scanner with honest fallback and history.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 22252,
+   "sha256": "1591639e66283e4016d109bd83e93c5257a925f38419de74cf2169c377553aed",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "rssreader",
+   "name": "RSSReader",
+   "path": "store/rss-reader.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Quiet RSS and Atom reader with saved feeds and a labelled sample.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 17653,
+   "sha256": "43f8654bd8cf76e7af7361b60be83f644ca95b03c0a827ebdd9c243bc14fdb12",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "retrogames",
+   "name": "RetroGames",
+   "path": "store/retro.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🕹️",
+   "description": "Retro disk images (FAT/D64/ADF/Apple/TAP), CHIP-8 and 6502 emulators, ANSI terminal, BASIC tools, ROM identification, Fidonet and a text adventure.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 75302,
+   "sha256": "b6984aaac3bc8920de9b4712454c570d19d98086cd6feed93c3039552ad0b308",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "rhythmtiles",
+   "name": "RhythmTiles",
+   "path": "store/rhythm-tiles.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎵",
+   "description": "Rhythm tile game with generated tunes.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 18066,
+   "sha256": "f8bc091e0c8fa0379d073be6050913bf9d498deb432c4177064a92a7ec0be1f5",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "roadracer",
+   "name": "RoadRacer",
+   "path": "store/road-racer.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original road racer: steer through traffic, checkpoints and nitro.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 25270,
+   "sha256": "7f0efec197078b97674d43bc718f23c4724c08d92e2ec178d8008ba86e84d725",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "robots",
+   "name": "Robots",
+   "path": "games/bsd-games/robots.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 20444,
+   "sha256": "8bf7405e9f2ee945069999ded7e273f0d68669d2069092b0dfc26b0852d04032",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "roomplanner",
+   "name": "RoomPlanner",
+   "path": "store/room-planner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Scale 2D floor planner: drag furniture, check dimensions and fit.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16769,
+   "sha256": "f6e7992b39dc6fb421d0051380b364e0680512e1ab39962faf2058dc8be58ee8",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "runandgun",
+   "name": "RunAndGun",
+   "path": "store/run-and-gun.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Run, jump and shoot through waves of rogue robots.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 30786,
+   "sha256": "e63eb3abafcfcfbf6830aea40b9247e3b747c493dbcc49eda47a6ff682b1be7a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "runplanner",
+   "name": "RunPlanner",
+   "path": "store/run-planner.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Week-by-week running plans with cutback weeks and a taper.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 15176,
+   "sha256": "f3b1db40a8c37704ee9f2ecbce37bd86b3d1464c94876c588c173fdc876b1b04",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "segmentserpent",
+   "name": "SegmentSerpent",
+   "path": "store/segment-serpent.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Shoot the segmented serpent. Every hit splits it in two.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 29977,
+   "sha256": "2913236f1e4455dc07a3e548f6804a08fbf11d7ba42c1498104ea37ab55935a6",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "sheddingcards",
+   "name": "SheddingCards",
+   "path": "store/shedding-cards.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original shedding card game against three AI rivals.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 25397,
+   "sha256": "04b5cda3a3980611ed8abf6e866a45484d9f1b4684d66293af07c459a41b3c75",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "shoppinglist",
+   "name": "ShoppingList",
+   "path": "store/shopping-list.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🛒",
+   "description": "Simple offline shopping list with tick-off.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 16640,
+   "sha256": "77e395de66f5237377f39cbbe0c9a85b6a4d7fbf1420aa59c8aeccdfb14bc6d4",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "sleepdiary",
+   "name": "SleepDiary",
+   "path": "store/sleep-diary.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Sleep diary with duration stats and generated WebAudio sleep sounds.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11600,
+   "sha256": "9a4d457f12c88d3b69bcf1d5e37ed8f4b3a06871f958e3d95036c4eb14a41b5b",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "snake",
+   "name": "Snake",
+   "path": "games/snake.html",
+   "surface": "Play",
+   "section": "Games — 80sGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 46288,
+   "sha256": "9fac37f14fc675d111dac749ad3c326c82ca4f5e2faf253e80e44e0508aba4ac",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "solitaire",
+   "name": "Solitaire",
+   "path": "games/solitaire.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 70667,
+   "sha256": "6b51c34bd5111f5b716f5874c3c32253b27367c5eb7483bfb54b6be57d4ed495",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "solitairecollection",
+   "name": "SolitaireCollection",
+   "path": "store/solitaire-collection.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original solitaire collection: FreeCell plus one-suit Spider-lite.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 34634,
+   "sha256": "ea9a57d251a3634f308d64c968cc945f420cb90a06e7704c1a72703da43c48e8",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "spacetrader",
+   "name": "SpaceTrader",
+   "path": "store/space-trader.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original space-trading game: buy low, fly between planets, sell high.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 27425,
+   "sha256": "e883c0a2dd19fd154dc6cf6cff3b796aeab9632025b5033ed1ea788fcccbfc66",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "starvoyage",
+   "name": "StarVoyage",
+   "path": "games/bsd-games/trek.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 22580,
+   "sha256": "1219811a4295e5bd881120607cb7270aae442389eeb4701341f16da403eb348d",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "starlane",
+   "name": "Starlane",
+   "path": "store/starlane.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Scrolling shoot-em-up: weave through the starlane and blast the raiders.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 42598,
+   "sha256": "a53baa297859a4a34c854f853e9b69732bbf3d112fff26fd8b7ae60981972e4b",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "storm-pier",
+   "name": "Storm Pier",
+   "path": "playable/stormpier3.html",
+   "surface": "Play",
+   "section": "Games — More",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": null,
+   "sha256": null,
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "streetbrawl",
+   "name": "StreetBrawl",
+   "path": "store/street-brawl.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Beat-em-up: clear the lane, wave after wave.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 44716,
+   "sha256": "de01b5fa756d148d252ff3d1eb03d7db84ecd7ea8ef31d51ee7eac41aaa4c5d9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "sudoku",
+   "name": "Sudoku",
+   "path": "games/sudoku.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 18711,
+   "sha256": "b6337276170778db315b02e07f792a836984437511b08cea10b1ef91a7267111",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "sudokudaily",
+   "name": "SudokuDaily",
+   "path": "store/sudoku-daily.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original daily seeded Sudoku with a guaranteed unique solution.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 31698,
+   "sha256": "7260162cc9868046438c64401db4dc154a5b10b55b9ae1701e65c437b625ba2b",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "tennisrally",
+   "name": "TennisRally",
+   "path": "store/tennis-rally.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original tennis rally game against the computer, first to seven points.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 23132,
+   "sha256": "e447e61bb3427db1b5fc32c49c10a1dc920b8d9dd68a8e416ab835cfd9e330d2",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "textquest",
+   "name": "TextQuest",
+   "path": "store/text-quest.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "A short original text adventure: relight the great lamp before the storm.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 45566,
+   "sha256": "16703ae2dd1f29c7cb17404d290eccf7ea13332990c41d8dbfb8587c9684e9fe",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "texttools",
+   "name": "TextTools",
+   "path": "store/text-tools.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🔤",
+   "description": "Editor, regex, diff and merge, JSON/YAML/TOML/XML/CSV, markup, encoding and spell-check.",
+   "version": "1.0.0",
+   "stars": 3,
+   "size_bytes": 82520,
+   "sha256": "05d2e3b5ee3a6ca025c84548d1287fb48bd0023890fce0c0fafa889160ec4393",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "tidysort",
+   "name": "TidySort",
+   "path": "store/tidy-sort.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧺",
+   "description": "Sort and unjam puzzle pack with levels, undo and hints.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 19578,
+   "sha256": "d2fd5848c1a876e05676b104e3be269771aeb1487787af77a099b3b68ad697b9",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "tipsplitter",
+   "name": "TipSplitter",
+   "path": "store/tip-splitter.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧾",
+   "description": "Split a bill and tip between any number of people.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 17257,
+   "sha256": "46d11e3e9b6ca7af7b8509ab1dfb8b675ee5fe2df334a31f4d2e74fd6fa77483",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "toolbox",
+   "name": "Toolbox",
+   "path": "store/misc.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🎲",
+   "description": "Banner and ASCII art, cowsay and fortunes, animations, toys, beeper, egg timer and member picker.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 54104,
+   "sha256": "9eb904c2c783958b1b935eb84498acf8022fc0032bbddb6abb2e70133101b60f",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "towerdefence",
+   "name": "TowerDefence",
+   "path": "store/tower-defence.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original tower defence: build beside the path, hold the gate wave after wave.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 31908,
+   "sha256": "ce6e100924cb47e3ebfe7437c33a05f679c160d76994cdb13942b26db5c1ddc8",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "trailfinder",
+   "name": "TrailFinder",
+   "path": "store/trail-finder.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "OpenStreetMap trail map with GPX record, import and export.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11663,
+   "sha256": "4279f03928ed008d68e7fe8d4562dcd026f050e05d1a070e2435e2af7e2e0773",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "tycoon",
+   "name": "Tycoon",
+   "path": "store/tycoon-lite.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Original idle tycoon: tap, buy businesses, earn stars, offline gains.",
+   "version": "1.02",
+   "stars": 3,
+   "size_bytes": 27333,
+   "sha256": "44d6dc70ec7d6fd080ae9b94aec91249fa19bf19474ca9946270308e57e2dd23",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "unitconverter",
+   "name": "UnitConverter",
+   "path": "store/unit-converter.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "📏",
+   "description": "Convert length, mass and temperature, offline.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 17313,
+   "sha256": "049de868047cf60c1ae4561f30c1995602a2da3cf62d0b87fad08af0cddcf684",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "voxelsandbox",
+   "name": "VoxelSandbox",
+   "path": "store/voxel-sandbox.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Pocket voxel sandbox: place and remove blocks, save and share as JSON.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 11948,
+   "sha256": "475aa48e567953b6e75955055cf33a2c786ef13666c8d3d0b6072266554b3621",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "weather",
+   "name": "Weather",
+   "path": "apps/weather.html",
+   "surface": "Play",
+   "section": "Everyday",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 26022,
+   "sha256": "796220edc99b207f2974bd9250f518729a7786d171833115b1b5ac23f130dc5e",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "webtools",
+   "name": "WebTools",
+   "path": "store/web.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🌐",
+   "description": "Downloads, torrent and magnet tools, URL and HTTP tools, bookmarks, page saver and feeds.",
+   "version": "1.0.1",
+   "stars": 3,
+   "size_bytes": 81501,
+   "sha256": "2ac8f2a652287fe7befaa908f4bb32d28132ea65aea6721ec725b03fb53f4ef9",
+   "permissions": [
+    "local storage"
+   ]
+  },
+  {
+   "id": "wordsearch",
+   "name": "WordSearch",
+   "path": "store/word-search.html",
+   "surface": "web",
+   "section": "appstore",
+   "icon": "🧩",
+   "description": "Word search generator with themes and your own word lists.",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 16408,
+   "sha256": "c99ab43f67efb183cb0ab70e607c7fd24a4bdc78c535882f07049ef7f3c76b65",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "wordtiles",
+   "name": "WordTiles",
+   "path": "games/scrabble.html",
+   "surface": "Play",
+   "section": "Games — Board, cards & puzzles",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 449473,
+   "sha256": "8af4caa4abb08b15d44a675c0f8fbb64fb60247f4b1d6118bebb0fdd9e24d70a",
+   "permissions": [
+    "none"
+   ]
+  },
+  {
+   "id": "wumpus",
+   "name": "Wumpus",
+   "path": "games/bsd-games/wumpus.html",
+   "surface": "Play",
+   "section": "Games — BSDGames",
+   "icon": "🧩",
+   "description": "",
+   "version": "1.01",
+   "stars": 3,
+   "size_bytes": 17674,
+   "sha256": "fadb0829a8818f946c206b73db6a0a9619777616999a15faad2f36bae095d138",
+   "permissions": [
+    "none"
+   ]
+  }
+ ]
+}

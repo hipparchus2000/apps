@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23263238'/%3E%3Ctext x='50' y='68' font-size='55' text-anchor='middle' fill='white'%3EL%3C/text%3E%3C/svg%3E">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LenaAppStore</title>
+<meta name="description" content="Install LenaAppStore once, then choose which apps to download into your Local AppStore folder. Works offline.">
+<link rel="manifest" href="LenaAppStore.manifest.json">
+<style>
+body{font-family:sans-serif;background:#f5f5f5;color:#212f3d;margin:0;padding:20px}
+main{max-width:960px;margin:auto}.stamp{position:fixed;top:8px;left:10px;font-size:12px;color:#555}
+h1{margin:.2em 0}.sub{color:#444;max-width:65ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
+input,select,button{font-size:16px;padding:8px}button{background:#212f3d;color:#fff;border:0;border-radius:8px;cursor:pointer}
+button[disabled]{opacity:.5;cursor:default}button.ghost{background:#fff;color:#212f3d;border:1px solid #212f3d}
+:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:#fff;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card h2{font-size:18px;margin:0}.meta{font-size:13px;color:#555}.desc{font-size:14px;flex:1}
+.row{display:flex;gap:6px;flex-wrap:wrap}.badge{background:#e8f0e8;border-radius:6px;padding:1px 6px;font-size:12px}
+.badge.upd{background:#fff3cd}#status{min-height:1.4em;font-weight:600}
+footer{margin-top:24px;font-size:14px}
+</style></head><body>
+<div class="stamp">v1.01</div>
+<main>
+<h1>🛍️ LenaAppStore</h1>
+<p class="sub">Install LenaAppStore once, then choose which apps to download into your Local AppStore folder — like favourites, but the apps themselves live on your device and work offline. Nothing phones home; the catalogue is checked only when you press Check for updates.</p>
+<p id="folderline" class="meta"></p>
+<div class="bar" role="search">
+<label>Search <input id="q" type="search" placeholder="Search apps…" aria-label="Search apps"></label>
+<label>Section <select id="sec" aria-label="Section"><option value="">All sections</option></select></label>
+<label><input type="checkbox" id="onlyinstalled"> Installed only</label>
+</div>
+<div class="bar">
+<button id="choosefolder" type="button">Choose Local AppStore folder</button>
+<button id="installfavs" type="button" class="ghost">Install my favourites</button>
+<button id="checkupdates" type="button" class="ghost">Check for updates</button>
+<button id="exportmanifest" type="button" class="ghost">Export folder manifest</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<div class="grid" id="grid"></div>
+<footer>
+<p><a href="mailto:hipparchus2000@googlemail.com?subject=Bug%20report%3A%20LenaAppStore%20v1.01">Report bug</a> · LenaAppStore v1.01</p>
+<p class="meta">Downloads are verified against the catalogue sha256 pin before saving. A hash pin is an audit trail, not a signature; curated catalogue is the trust root. Removing an app deletes its file from your Local AppStore folder, never your saved data inside other apps.</p>
+</footer>
+</main>
+<script>
+'use strict';
+var VERSION='1.01';
+var CATALOG_URL='lenaappstore-catalog.json';
+var catalog=[], installed={}, dirHandle=null, updates={};
+var $=function(id){return document.getElementById(id)};
+function say(m){$('status').textContent=m}
+/* ---- IndexedDB: the virtual Local AppStore folder (fallback + registry) ---- */
+function idb(){return new Promise(function(res,rej){
+  var r=indexedDB.open('lenaappstore',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('apps',{keyPath:'id'})};
+  r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idbAll(){return idb().then(function(db){return new Promise(function(res,rej){
+  var q=db.transaction('apps').objectStore('apps').getAll();
+  q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
+function idbPut(rec){return idb().then(function(db){return new Promise(function(res,rej){
+  var q=db.transaction('apps','readwrite').objectStore('apps').put(rec);
+  q.onsuccess=res;q.onerror=function(){rej(q.error)}})})}
+function idbDel(id){return idb().then(function(db){return new Promise(function(res,rej){
+  var q=db.transaction('apps','readwrite').objectStore('apps').delete(id);
+  q.onsuccess=res;q.onerror=function(){rej(q.error)}})})}
+/* ---- favourites migration: read-only, key preserved ---- */
+function favourites(){
+  try{var f=JSON.parse(localStorage.getItem('lena-play-favourites')||'[]');
+    return Array.isArray(f)?f:[]}catch(e){return[]}}
+function isFav(app){return favourites().some(function(p){
+  return String(p).replace(/^\.?\//,'')===app.path})}
+/* ---- download + verify ---- */
+function sha256(buf){
+  if(!(crypto&&crypto.subtle))return Promise.resolve(null);
+  return crypto.subtle.digest('SHA-256',buf).then(function(h){
+    return Array.from(new Uint8Array(h)).map(function(b){
+      return b.toString(16).padStart(2,'0')}).join('')})}
+function fetchApp(app){
+  return fetch('../'+app.path).then(function(r){
+    if(!r.ok)throw new Error('download failed ('+r.status+')');
+    return r.arrayBuffer()}).then(function(buf){
+    return sha256(buf).then(function(hash){
+      if(app.sha256&&hash&&hash!==app.sha256)
+        throw new Error('hash mismatch — not saved');
+      return {buf:buf,verified:!!(app.sha256&&hash)}})})}
+function writeToFolder(app,buf){
+  if(!dirHandle)return Promise.resolve(false);
+  var name=app.name.replace(/\s+/g,'')+'.html';
+  return dirHandle.getFileHandle(name,{create:true}).then(function(fh){
+    return fh.createWritable()}).then(function(w){
+    return w.write(buf).then(function(){return w.close()})}).then(function(){
+    return writeFolderManifest()}).then(function(){return true})}
+function writeFolderManifest(){
+  if(!dirHandle)return Promise.resolve();
+  var manifest={folder:'Local AppStore',app:'LenaAppStore',version:VERSION,
+    apps:Object.values(installed).map(function(r){
+      return {id:r.id,name:r.name,version:r.version,sha256:r.sha256||null,
+              file:r.name.replace(/\s+/g,'')+'.html'}})};
+  return dirHandle.getFileHandle('lenaappstore.json',{create:true})
+    .then(function(fh){return fh.createWritable()})
+    .then(function(w){return w.write(JSON.stringify(manifest,null,1))
+      .then(function(){return w.close()})}).catch(function(){})}
+function install(app){
+  say('Downloading '+app.name+'…');
+  return fetchApp(app).then(function(got){
+    var rec={id:app.id,name:app.name,path:app.path,version:app.version,
+      sha256:app.sha256,verified:got.verified,installed_at:new Date().toISOString(),
+      html:new TextDecoder().decode(got.buf)};
+    installed[app.id]=rec;delete updates[app.id];
+    return idbPut(rec).then(function(){return writeToFolder(app,got.buf)})
+      .then(function(inFolder){
+        say(app.name+' v'+app.version+' installed'+(inFolder?
+          ' into your Local AppStore folder.':' (browser storage — choose a folder to also save the file).')+
+          (got.verified?' Hash verified.':''));
+        render()})})
+  .catch(function(e){say(app.name+': '+e.message)});
+}
+function remove(app){
+  var rec=installed[app.id];delete installed[app.id];
+  var p=idbDel(app.id);
+  if(dirHandle&&rec)p=p.then(function(){
+    return dirHandle.removeEntry(app.name.replace(/\s+/g,'')+'.html')
+      .catch(function(){})}).then(writeFolderManifest);
+  return p.then(function(){say(app.name+' removed.');render()});
+}
+function openApp(app){
+  var rec=installed[app.id];if(!rec)return;
+  var url=URL.createObjectURL(new Blob([rec.html],{type:'text/html'}));
+  window.open(url,'_blank');
+}
+/* ---- updates ---- */
+function checkUpdates(){
+  say('Checking catalogue…');
+  return fetch(CATALOG_URL+'?t='+Date.now(),{cache:'no-store'})
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+    .then(function(fresh){
+      catalog=fresh.apps;updates={};
+      catalog.forEach(function(app){var rec=installed[app.id];
+        if(rec&&(rec.version!==app.version||
+          (app.sha256&&rec.sha256&&rec.sha256!==app.sha256)))
+          updates[app.id]=app});
+      var n=Object.keys(updates).length;
+      say(n?n+' update'+(n>1?'s':'')+' available.':'Everything installed is up to date.');
+      fillSections();render()})
+    .catch(function(e){say('Update check failed (offline?): '+e.message)});
+}
+/* ---- render ---- */
+function fillSections(){
+  var secs=[...new Set(catalog.map(function(a){return a.section}).filter(Boolean))].sort();
+  var cur=$('sec').value;
+  $('sec').innerHTML='<option value="">All sections</option>'+
+    secs.map(function(s){return '<option>'+s+'</option>'}).join('');
+  $('sec').value=cur;
+}
+function render(){
+  var q=$('q').value.toLowerCase(),sec=$('sec').value,only=$('onlyinstalled').checked;
+  var list=catalog.filter(function(a){
+    return(!q||(a.name+' '+a.description+' '+a.section).toLowerCase().includes(q))&&
+      (!sec||a.section===sec)&&(!only||installed[a.id])});
+  $('grid').innerHTML=list.map(function(a){
+    var rec=installed[a.id],upd=updates[a.id];
+    return '<article class="card"><h2>'+a.icon+' '+a.name+
+      (isFav(a)?' <span aria-label="favourite">★</span>':'')+'</h2>'+
+      '<div class="meta">v'+a.version+' · '+a.section+
+      (a.size_bytes?' · '+Math.round(a.size_bytes/1024)+' KB':'')+
+      (a.stars?' · '+'★'.repeat(a.stars):'')+'</div>'+
+      '<p class="desc">'+(a.description||'Single-file app, works offline.')+'</p>'+
+      '<div class="row">'+
+      (rec?'<span class="badge">Installed v'+rec.version+'</span>'+
+        (upd?'<span class="badge upd">Update v'+upd.version+'</span>':'')+
+        '<button data-act="open" data-id="'+a.id+'">Open</button>'+
+        (upd?'<button data-act="install" data-id="'+a.id+'">Update</button>':'')+
+        '<button class="ghost" data-act="remove" data-id="'+a.id+'">Remove</button>'
+       :'<button data-act="install" data-id="'+a.id+'">Download</button>')+
+      '</div></article>'}).join('')||
+      '<p>No apps match.</p>';
+  $('folderline').textContent=Object.keys(installed).length+
+    ' app(s) in your Local AppStore'+(dirHandle?' folder.':' (browser storage).')+
+    (favourites().length?' '+favourites().length+' favourite(s) found on this device.':'');
+}
+$('grid').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-act]');if(!b)return;
+  var app=catalog.find(function(a){return a.id===b.dataset.id});if(!app)return;
+  if(b.dataset.act==='install')install(app);
+  else if(b.dataset.act==='remove')remove(app);
+  else if(b.dataset.act==='open')openApp(app);
+});
+['q','sec','onlyinstalled'].forEach(function(id){
+  $(id).addEventListener('input',render);$(id).addEventListener('change',render)});
+$('choosefolder').addEventListener('click',function(){
+  if(!window.showDirectoryPicker){
+    say('This browser cannot write to a folder; apps are kept in browser storage and work offline. Chromium browsers can choose a real Local AppStore folder.');
+    return}
+  showDirectoryPicker().then(function(h){dirHandle=h;
+    say('Local AppStore folder chosen. New downloads are saved there as files.');
+    return writeFolderManifest()}).then(render)
+  .catch(function(){say('Folder choice cancelled.')});
+});
+$('installfavs').addEventListener('click',function(){
+  var favs=catalog.filter(function(a){return isFav(a)&&!installed[a.id]});
+  if(!favs.length){say('No uninstalled favourites found on this device.');return}
+  say('Installing '+favs.length+' favourite(s)…');
+  favs.reduce(function(p,a){return p.then(function(){return install(a)})},
+    Promise.resolve());
+});
+$('checkupdates').addEventListener('click',checkUpdates);
+$('exportmanifest').addEventListener('click',function(){
+  var manifest={folder:'Local AppStore',app:'LenaAppStore',version:VERSION,
+    exported_at:new Date().toISOString(),
+    apps:Object.values(installed).map(function(r){
+      return {id:r.id,name:r.name,version:r.version,sha256:r.sha256||null}})};
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(manifest,null,1)],
+    {type:'application/json'}));
+  a.download='lenaappstore.json';a.click();
+});
+/* ---- boot: catalogue (embedded fallback via SW cache), installed registry ---- */
+Promise.all([
+  fetch(CATALOG_URL).then(function(r){return r.json()}),
+  idbAll().catch(function(){return[]})
+]).then(function(both){
+  catalog=both[0].apps;
+  both[1].forEach(function(r){installed[r.id]=r});
+  fillSections();render();
+  say(catalog.length+' apps in the catalogue. Choose what to download.');
+}).catch(function(e){say('Catalogue unavailable: '+e.message)});
+if('serviceWorker' in navigator)
+  navigator.serviceWorker.register('LenaAppStore-sw.js').catch(function(){});
+</script>
+<script>window.LenaosI18nEn=["LenaAppStore","Search apps","All sections","Installed only","Choose Local AppStore folder","Install my favourites","Check for updates","Export folder manifest","Report bug","Download","Open","Remove","Update"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body></html>
