@@ -1192,12 +1192,14 @@ if (typeof document !== "undefined") {
     }
     catch { }
     const $ = (id) => document.getElementById(id);
+    const trStr = (t) => { try { return window.lenaosI18n ? window.lenaosI18n.translate(t) : t; } catch { return t; } };
+    const dockLang = () => { try { return (window.lenaosI18n && window.lenaosI18n.language) || "en"; } catch { return "en"; } };
     const save = () => {
         try {
             localStorage.setItem("composer-song", JSON.stringify(song));
             const el = $("autosave");
             if (el) {
-                el.textContent = "✓ " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                el.textContent = "✓ " + new Intl.DateTimeFormat(dockLang(), { hour: "2-digit", minute: "2-digit" }).format(new Date());
                 el.title = "Autosaved in this browser";
             }
         }
@@ -1278,19 +1280,19 @@ if (typeof document !== "undefined") {
         for (const g of CHORD_GROUPS) {
             const b = document.createElement("button");
             b.className = "chip" + (searchGroup === g ? " on" : "");
-            b.textContent = g;
+            b.textContent = trStr(g);
             b.setAttribute("aria-pressed", String(searchGroup === g));
             b.onclick = () => { searchGroup = g; render(); };
             chips.appendChild(b);
         }
         const results = searchChords(searchQuery, searchGroup, song.keyRoot, song.keyMinor);
-        const keyName = NOTE_NAMES[song.keyRoot] + (song.keyMinor ? " minor" : " major");
+        const keyName = trStr(song.keyMinor ? "{n} minor" : "{n} major").replace("{n}", NOTE_NAMES[song.keyRoot]);
         const info = $("chordSearchInfo");
         info.textContent = (!searchQuery && searchGroup === "All")
-            ? `Typical chords in ${keyName} — press to hear, drag into a bar below.`
-            : `${results.length} chord${results.length === 1 ? "" : "s"}${searchGroup !== "All" ? " · " + searchGroup : ""}` +
-                ` in ${keyName} — scroll for all` +
-                (armedChord ? ` · picked up ${chordName(armedChord)} — tap a bar to drop it` : "");
+            ? trStr("Typical chords in {n} — press to hear, drag into a bar below.").replace("{n}", keyName)
+            : trStr("{n} chord(s) in {n} — scroll for all").replace("{n}", new Intl.NumberFormat(dockLang()).format(results.length)).replace("{n}", keyName) +
+                (searchGroup !== "All" ? " · " + trStr(searchGroup) : "") +
+                (armedChord ? " · " + trStr("picked up {n} — tap a bar to drop it").replace("{n}", chordName(armedChord)) : "");
         const el = $("chordResults");
         const keepScroll = el.scrollTop; // re-render must not jump to top
         el.innerHTML = "";
@@ -1306,13 +1308,14 @@ if (typeof document !== "undefined") {
             card.tabIndex = 0;
             const note = transitionNote(c, song.keyRoot, song.keyMinor);
             card.title = `${chordName(c)} — ${chordFormula(c)}.` +
-                (note ? ` ${note}.` : "") + ` Press to hear, drag into a bar.`;
+                (note ? ` ${note}.` : "") + " " + trStr("Press to hear, drag into a bar.");
+            card.setAttribute("aria-label", chordName(c) + ". " + trStr("Press to hear, drag into a bar."));
             card.innerHTML =
                 `<b${chordName(c).length > 6 ? ' style="font-size:11px"' : ""}>${chordName(c)}</b>` +
                     `<small><span class="roman">${chordRoman(c, song.keyRoot, song.keyMinor)}</span> · ` +
                     `${chordPitchClasses(c).map(pc => NOTE_NAMES[pc]).join(" ")}</small>` +
                     (note ? `<span class="pivot">${note}</span>` : "") +
-                    `<button class="put" title="Put ${chordName(c)} in selected bar ${selBar + 1}" aria-label="Put in selected bar">+</button>`;
+                    `<button class="put" title="${trStr("Put {n} in selected bar {n}").replace("{n}", chordName(c)).replace("{n}", selBar + 1)}" aria-label="${trStr("Put {n} in selected bar {n}").replace("{n}", chordName(c)).replace("{n}", selBar + 1)}">+</button>`;
             card.querySelector(".put").onclick = (e) => {
                 e.stopPropagation();
                 placeChord(c, selBar);
@@ -1431,7 +1434,7 @@ if (typeof document !== "undefined") {
             el.appendChild(card);
         }
         if (!results.length)
-            el.innerHTML = `<p class="note">No chords match — try "dim", "aug", "Eb" or clear the filter.</p>`;
+            el.innerHTML = `<p class="note">${trStr('No chords match — try "dim", "aug", "Eb" or clear the filter.')}</p>`;
         el.scrollTop = keepScroll;
     }
     function render() {
@@ -1459,9 +1462,14 @@ if (typeof document !== "undefined") {
             d.style.flexGrow = String(barBeats(bar));
             d.title = `Bar ${bi + 1}: ${chordName(bar.chord)}, ${barLengthLabel(bar)} — ${deg.label}. ` +
                 `Click to edit${armedChord ? ", drop " + chordName(armedChord) + " here" : ""}, double-click to play from here.`;
+            d.tabIndex = 0;
+            d.setAttribute("role", "button");
+            d.setAttribute("aria-pressed", String(bi === selBar));
+            d.setAttribute("aria-label", trStr("Bar {n}: {n}, {n}. Activate to edit.").replace("{n}", bi + 1).replace("{n}", chordName(bar.chord)).replace("{n}", barLengthLabel(bar)));
+            d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
             d.innerHTML = (bar.section ? `<span class="section-chip">${bar.section.replace(/</g, "&lt;")}</span>` : "") +
                 `<span class="roman">${chordRoman(bar.chord, song.keyRoot, song.keyMinor)}</span><b>${chordName(bar.chord)}</b>` +
-                `<span>${bi + 1} · ${barBeats(bar)} beats · ${bar.melody.filter(n => n !== null).length} notes</span>`;
+                `<span>${trStr("{n} · {n} beats · {n} notes").replace("{n}", bi + 1).replace("{n}", barBeats(bar)).replace("{n}", bar.melody.filter(n => n !== null).length)}</span>`;
             d.onclick = () => {
                 if (armedChord)
                     placeChord(armedChord, bi);
@@ -1475,8 +1483,12 @@ if (typeof document !== "undefined") {
         });
         const drop = document.createElement("div");
         drop.id = "newBarDrop";
-        drop.textContent = "+ new bar";
-        drop.title = "Drop a chord here to append a new bar";
+        drop.textContent = trStr("+ new bar");
+        drop.tabIndex = 0;
+        drop.setAttribute("role", "button");
+        drop.setAttribute("aria-label", trStr("New bar. Activate to append the picked-up chord."));
+        drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); drop.click(); } };
+        drop.title = trStr("Drop a chord here to append a new bar");
         drop.onclick = () => { if (armedChord)
             placeChord(armedChord, song.bars.length); };
         barsEl.appendChild(drop);
@@ -1486,7 +1498,7 @@ if (typeof document !== "undefined") {
         const secInfo = $("sectionInfo");
         if (secInfo) {
             const r = sectionRange(song, selBar);
-            secInfo.textContent = r.name === "Section" ? `Bars ${r.start + 1}–${r.end} (no section label)` : `Section: ${r.name} (bars ${r.start + 1}–${r.end})`;
+            secInfo.textContent = r.name === "Section" ? trStr("Bars {n}–{n} (no section label)").replace("{n}", r.start + 1).replace("{n}", r.end) : trStr("Section: {n} (bars {n}–{n})").replace("{n}", trStr(r.name)).replace("{n}", r.start + 1).replace("{n}", r.end);
         }
         const legend = $("degreeLegend");
         if (legend)
@@ -1494,13 +1506,13 @@ if (typeof document !== "undefined") {
                 const pc = (song.keyRoot + (song.keyMinor ? MINOR_SCALE : MAJOR_SCALE)[i]) % 12;
                 const d = scaleDegreeInfo(pc, song.keyRoot, song.keyMinor);
                 return `<span style="--deg:${d.color}">${d.roman} ${NOTE_NAMES[pc]}</span>`;
-            }).join("") + `<span style="--deg:#ffb43a">◆ chord tone</span>`;
+            }).join("") + `<span style="--deg:#ffb43a">${trStr("◆ chord tone")}</span>`;
         const bar = song.bars[selBar];
         $("genre").value = song.genre || "any";
         const g = GENRES.find(x => x.id === (song.genre || "any"));
-        $("genreBlurb").textContent = g ? g.blurb : "";
+        $("genreBlurb").textContent = g ? trStr(g.blurb) : "";
         $("selBarInfo").textContent =
-            `Bar ${selBar + 1}: ${chordName(bar.chord)} — length:`;
+            trStr("Bar {n}: {n} — length:").replace("{n}", selBar + 1).replace("{n}", chordName(bar.chord));
         const pb = $("prevBar"), nb = $("nextBar");
         if (pb)
             pb.disabled = selBar <= 0;
@@ -1508,13 +1520,13 @@ if (typeof document !== "undefined") {
             nb.disabled = selBar >= song.bars.length - 1;
         const bl = $("barPosLabel");
         if (bl)
-            bl.textContent = `Bar ${selBar + 1} of ${song.bars.length}`;
+            bl.textContent = trStr("Bar {n} of {n}").replace("{n}", selBar + 1).replace("{n}", song.bars.length);
         const lenEl = $("barLengthBtns");
         lenEl.innerHTML = "";
         for (const beats of BAR_BEAT_OPTIONS) {
             const b = document.createElement("button");
             b.className = barBeats(bar) === beats ? "on" : "";
-            b.textContent = beats + (beats === 1 ? " beat" : " beats");
+            b.textContent = trStr(beats === 1 ? "{n} beat" : "{n} beats").replace("{n}", beats);
             b.title = `Chord lasts ${beats} beats (${barLengthLabel({ ...bar, beats })})`;
             b.setAttribute("aria-pressed", String(barBeats(bar) === beats));
             b.onclick = () => { setBarBeats(bar, beats); previewChord(bar.chord); render(); };
@@ -1563,6 +1575,11 @@ if (typeof document !== "undefined") {
                 cell.title = cov && cov.note === n
                     ? `${noteName(n)} — ${LENGTH_NAMES[cov.length] || cov.length + " steps"}; drag the right end to resize`
                     : `${noteName(n)} step ${s + 1}${isChordTone ? " (chord tone)" : " (key note)"}`;
+                cell.setAttribute("aria-label",
+                    trStr(isStart || isTied ? "{n} step {n}, note playing" : "{n} step {n}")
+                        .replace("{n}", noteName(n)).replace("{n}", s + 1) +
+                    " (" + trStr(isChordTone ? "chord tone" : "key note") + ")");
+                cell.setAttribute("aria-pressed", String(isStart || isTied));
                 cell.textContent = isStart ? "●" : "";
                 cell.onclick = () => {
                     if (suppressClick)
@@ -1812,10 +1829,9 @@ if (typeof document !== "undefined") {
             return;
         const on = !!audioCtx && audioCtx.state === "running" &&
             (!mediaEl || !mediaEl.paused);
-        el.textContent = on ? "🔊 Sound on" : "🔇 Tap for sound";
+        el.textContent = trStr(on ? "🔊 Sound on" : "🔇 Tap for sound");
         el.setAttribute("aria-pressed", String(on));
-        el.title = on ? "Audio is running" :
-            "Tap to enable sound (needed on iPhone: silent switch + interrupted audio)";
+        el.title = trStr(on ? "Audio is running" : "Tap to enable sound (needed on iPhone: silent switch + interrupted audio)");
     }
     /** Master chain: gain -> compressor -> out, with a generated-impulse
      * reverb send, so raw oscillators sound like an instrument. */
@@ -2155,7 +2171,7 @@ if (typeof document !== "undefined") {
             render();
             const ro = $("dragReadout");
             if (ro)
-                ro.textContent = wasLast ? "Last bar deleted — fresh empty bar" : "Bar deleted";
+                                ro.textContent = trStr(wasLast ? "Last bar deleted — fresh empty bar" : "Bar deleted");
         };
         const cs = $("clearSong");
         if (cs)
@@ -2169,7 +2185,7 @@ if (typeof document !== "undefined") {
                 render();
                 const ro = $("dragReadout");
                 if (ro)
-                    ro.textContent = "Song cleared";
+                                        ro.textContent = trStr("Song cleared");
             };
         const pb = $("prevBar");
         if (pb)
@@ -2256,10 +2272,10 @@ if (typeof document !== "undefined") {
                     const blob = new Blob(recChunks, { type: recorder.mimeType });
                     $("recAudio").src = URL.createObjectURL(blob);
                     $("recDl").onclick = () => saveExport("recording", "webm", blob.type || "audio/webm", () => blob, "-recording");
-                    $("record").textContent = "● Record audio";
+                            $("record").textContent = trStr("● Record audio");
                 };
                 recorder.start();
-                $("record").textContent = "■ Stop recording";
+                                $("record").textContent = trStr("■ Stop recording");
             }
             catch {
                 setAudioSession("playback");
@@ -2276,7 +2292,7 @@ if (typeof document !== "undefined") {
                 await navigator.clipboard.writeText(url);
                 const el = $("autosave");
                 if (el)
-                    el.textContent = "Share link copied ✓";
+                                        el.textContent = trStr("Share link copied ✓");
             }
             catch {
                 window.prompt("Copy your share link:", url);

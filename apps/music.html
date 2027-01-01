@@ -10,7 +10,7 @@
 *{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',Tahoma,sans-serif;background:#eceef1;height:100vh;display:flex;flex-direction:column}
 body.drag{outline:4px dashed #454b54;outline-offset:-4px}
 .bar{background:#26292f;color:#fff;padding:6px 8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.bar button{background:#454b54;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:13px}
+.bar button{background:#454b54;min-height:24px;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:13px}
 .bar button:hover{background:#59616c}.bar button.on{background:#1b1e23;outline:2px solid #c8ced6}
 #nowPanel[hidden]{display:none}
 #main{flex:1;display:flex;min-height:0}
@@ -18,7 +18,7 @@ body.drag{outline:4px dashed #454b54;outline-offset:-4px}
 #art{width:240px;height:240px;max-width:100%;object-fit:cover;border-radius:8px;background:#1b1e23;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #nowTitle{font-size:18px;font-weight:700;margin-top:10px;word-wrap:break-word}
 #nowMeta{font-size:14px;color:#343a42;margin-top:3px;word-wrap:break-word}
-#nowSub{font-size:12px;color:#626a75;margin-top:3px;min-height:15px}
+#nowSub{font-size:12px;color:#454d57;margin-top:3px;min-height:15px}
 #viz{width:100%;height:min(42vh,340px);margin-top:12px;border-radius:8px;background:#101216;cursor:pointer;display:block}
 #vizWrap{position:relative}
 #btnVizFull{position:absolute;top:20px;right:8px;z-index:2;background:rgba(27,30,35,.82);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 11px;font-size:12px;cursor:pointer}
@@ -33,7 +33,7 @@ body.viz-full #vizWrap{position:fixed;inset:0;z-index:99998;background:#101216}
 body.viz-full #viz{height:100dvh;margin-top:0;border-radius:0}
 body.viz-full #vizLabel{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));color:#c8ced6}
 body.viz-full #btnVizFull{top:calc(12px + env(safe-area-inset-top))}
-#vizLabel{font-size:11px;color:#626a75;margin-top:4px}
+#vizLabel{font-size:11px;color:#454d57;margin-top:4px}
 #list{flex:1;overflow:auto;padding:10px;min-width:0}
 .track{background:#fff;border:1px solid #ccd1d8;border-radius:5px;padding:7px 10px;margin-bottom:6px;cursor:pointer;font-size:14px;display:flex;gap:9px;align-items:center}
 .track.cur{background:#dfe3e9;border-color:#454b54}
@@ -42,12 +42,12 @@ body.viz-full #btnVizFull{top:calc(12px + env(safe-area-inset-top))}
 .track img.thumb{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border-radius:4px;background:#1b1e23}
 .track .nm{flex:1;min-width:0}
 .track .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.track .meta{font-size:11px;color:#777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track .meta{font-size:11px;color:#595959;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .track .dur{font-size:12px;color:#555;min-width:38px;text-align:right}
-.track button{background:#e74c3c;color:#fff;border:0;border-radius:3px;padding:2px 8px;cursor:pointer}
-.badge{background:#f39c12;color:#fff;border-radius:3px;padding:0 4px;font-size:10px;font-weight:700}
+.track button{background:#c0392b;min-height:24px;color:#fff;border:0;border-radius:3px;padding:2px 8px;cursor:pointer}
+.badge{background:#935116;color:#fff;border-radius:3px;padding:0 4px;font-size:10px;font-weight:700}
 .badge.miss{background:#c0392b}
-.empty{text-align:center;color:#666;padding:40px;line-height:1.6}
+.empty{text-align:center;color:#595959;padding:40px;line-height:1.6}
 .player{background:#1b1e23;color:#fff;padding:10px}
 #now{font-size:14px;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -55,7 +55,7 @@ body.viz-full #btnVizFull{top:calc(12px + env(safe-area-inset-top))}
 .controls button:hover{background:#59616c}.controls button svg{width:22px;height:22px;display:block;fill:currentColor}
 #btnPlay{width:54px;height:46px;background:#e8eaed;color:#1b1e23}#btnPlay:hover{background:#fff}#btnPlay svg{width:25px;height:25px}
 .controls button.on{background:#111318;outline:2px solid #c8ced6}
-#prog{flex:1;min-width:120px}input[type=range]{accent-color:#59616c}.time{font-size:12px;min-width:86px;text-align:center}
+#prog{flex:1;min-width:120px}input[type=range]{accent-color:#59616c;min-height:24px}.playbtn{background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:24px}.time{font-size:12px;min-width:86px;text-align:center}
 .status{background:#f3f4f6;border-top:1px solid #c2c8d0;padding:5px 10px;font-size:12px;min-height:26px}
 @media (max-width:720px){#main{flex-direction:column}#side{width:auto;flex:0 0 auto;border-right:0;border-bottom:1px solid #c2c8d0;padding:8px}
 #art{width:130px;height:130px}#viz{height:120px}#nowTitle{font-size:16px}}
@@ -137,208 +137,24 @@ input, select, textarea { border-radius: 8px; }
 }
 </style>
 </head><body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["Add MP3 / M3U files…","Add MP3 files or sample tones to begin.","Add MP3 files, an .m3u playlist (with its MP3s), or a whole folder.","Add folder…","Add sample tones","Album art","Blocked.","Clear playlist","Click to change visualisation","Computer passes.","Create a table to get started.","Done — score {n}","End of playlist.","Export .jmusic","Export .m3u","Fullscreen","Fullscreen visualisation","Game over — score {n}","Generated tone","Generating…","Guess a letter.","Hole {n}","Import .jmusic","Import failed:","Import failed: could not read file.","Imported {n} playlist entr(ies).","Language","Level {n}","Local only — audio files play from your device and are never uploaded. ID3 title/artist/album/art are read in this page. File contents are not saved (re-add files after reloading; only playlist details are remembered). Drop MP3s and an .m3u together, or add a whole folder: playlist entries are matched to files by name, unmatched ones show as","MISSING","MISSING — re-add the file to play","Minimise","Minimise visualisation","More","Move {n}","Music","Next","No matches","No next track.","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Paused.","Play / pause","Play {n}","Player","Playing {n}.","Playlist","Playlist cleared.","Playlist is empty.","Previous","Progress","Reading {n} file(s)…","Ready.","Remove","Remove {n}","Removed track.","Repeat: off","Repeat: on","Report bug","Restored {n} track(s) saved in this browser — ready to play.","SAMPLE","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Shuffle: off","Shuffle: on","Slide {n}","Tiles: {n}","Track {n}","Type 2-15 letters.","Unknown artist","Visualisation","Visualisation. Activate to change mode.","Visualisation: {n} — changes every ~30s, click picture for next mode.","Visualisation: {n} — starts when music plays, click picture to change mode.","Visualisation: {n}. Activate to change mode.","Visualisations off.","Visualisations start when music plays. Click the picture to change mode.","Visuals: off","Visuals: on","Vol","Volume","You can also drag & drop files here.","You pass.","bars","file not loaded — re-add it to play","generated tone","plasma","shapes","starfield","tones are generated live with WebAudio, if available.","tunnel","waves","{n} KB","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
-<script>
-(function(){
-'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={"Blocked.":["Bloqueado.","Blockiert.","Bloqué.","Bloqueado.","Bloccato.","Geblokkeerd.","Zablokowane.","Заблокировано.","已阻挡。","ブロックされました。"],"Computer passes.":["El ordenador pasa.","Der Computer passt.","L'ordinateur passe.","O computador passa.","Il computer passa.","De computer past.","Komputer pasuje.","Компьютер пасует.","电脑跳过。","コンピュータはパスします。"],"Create a table to get started.":["Crea una tabla para empezar.","Erstellen Sie eine Tabelle, um zu beginnen.","Créez une table pour commencer.","Crie uma tabela para começar.","Crea una tabella per iniziare.","Maak een tabel om te beginnen.","Utwórz tabelę, aby rozpocząć.","Создайте таблицу, чтобы начать.","创建表以开始。","テーブルを作成して開始してください。"],"Done — score {n}":["Hecho — puntuación {n}","Fertig — Punktestand {n}","Terminé — score {n}","Concluído — pontuação {n}","Fatto — punteggio {n}","Klaar — score {n}","Gotowe — wynik {n}","Готово — счёт {n}","完成 — 分数 {n}","完了 — スコア {n}"],"Game over — score {n}":["Fin del juego — puntuación {n}","Spiel vorbei — Punktestand {n}","Partie terminée — score {n}","Fim do jogo — pontuação {n}","Fine della partita — punteggio {n}","Game over — score {n}","Koniec gry — wynik {n}","Игра окончена — счёт {n}","游戏结束 — 分数 {n}","ゲームオーバー — スコア {n}"],"Generating…":["Generando…","Wird erzeugt…","Génération…","A gerar…","Generazione…","Genereren…","Generowanie…","Генерация…","正在生成…","生成中…"],"Guess a letter.":["Adivina una letra.","Rate einen Buchstaben.","Devinez une lettre.","Adivinhe uma letra.","Indovina una lettera.","Raad een letter.","Zgadnij literę.","Угадайте букву.","猜一个字母。","文字を当ててください。"],"Hole {n}":["Hoyo {n}","Loch {n}","Trou {n}","Buraco {n}","Buca {n}","Hole {n}","Dołek {n}","Лунка {n}","球洞 {n}","ホール {n}"],"Level {n}":["Nivel {n}","Level {n}","Niveau {n}","Nível {n}","Livello {n}","Niveau {n}","Poziom {n}","Уровень {n}","等级 {n}","レベル {n}"],"Move {n}":["Movimiento {n}","Zug {n}","Coup {n}","Jogada {n}","Mossa {n}","Zet {n}","Ruch {n}","Ход {n}","步 {n}","手 {n}"],"No matches":["Sin coincidencias","Keine Treffer","Aucun résultat","Sem resultados","Nessuna corrispondenza","Geen resultaten","Brak wyników","Нет совпадений","无匹配","一致なし"],"No note selected":["Ninguna nota seleccionada","Keine Notiz ausgewählt","Aucune note sélectionnée","Nenhuma nota selecionada","Nessuna nota selezionata","Geen notitie geselecteerd","Nie wybrano notatki","Заметка не выбрана","未选择笔记","メモが選択されていません"],"No notes match that search.":["Ninguna nota coincide con esa búsqueda.","Keine Notizen entsprechen dieser Suche.","Aucune note ne correspond à cette recherche.","Nenhuma nota corresponde a essa pesquisa.","Nessuna nota corrisponde a questa ricerca.","Geen notities komen overeen met die zoekopdracht.","Żadne notatki nie pasują do tego wyszukiwania.","Нет заметок, соответствующих этому поиску.","没有符合该搜索的笔记。","その検索に一致するメモはありません。"],"No notes yet. Press \"New note\".":["Aún no hay notas. Pulsa «Nueva nota».","Noch keine Notizen. Drücken Sie „Neue Notiz“.","Aucune note pour le moment. Appuyez sur « Nouvelle note ».","Ainda não há notas. Prima «Nova nota».","Ancora nessuna nota. Premi «Nuova nota».","Nog geen notities. Druk op \"Nieuwe notitie\".","Brak notatek. Naciśnij „Nowa notatka”.","Заметок пока нет. Нажмите «Новая заметка».","尚无笔记。按“新建笔记”。","まだメモはありません。「新規メモ」を押してください。"],"No photos yet. Use “Add photos…” or add sample placeholders.":["Aún no hay fotos. Usa «Añadir fotos…» o añade marcadores de ejemplo.","Noch keine Fotos. Verwenden Sie „Fotos hinzufügen…“ oder fügen Sie Beispiel-Platzhalter hinzu.","Aucune photo pour le moment. Utilisez « Ajouter des photos… » ou ajoutez des exemples.","Ainda não há fotografias. Use «Adicionar fotografias…» ou adicione exemplos.","Ancora nessuna foto. Usa «Aggiungi foto…» o aggiungi esempi.","Nog geen foto's. Gebruik \"Foto's toevoegen…\" of voeg voorbeeldplaatsaanduidingen toe.","Brak zdjęć. Użyj „Dodaj zdjęcia…” lub dodaj przykładowe obrazy.","Фотографий пока нет. Используйте «Добавить фото…» или добавьте примеры.","尚无照片。使用“添加照片…”或添加示例占位图。","まだ写真はありません。「写真を追加…」を使うか、サンプルを追加してください。"],"No table selected.":["Ninguna tabla seleccionada.","Keine Tabelle ausgewählt.","Aucune table sélectionnée.","Nenhuma tabela selecionada.","Nessuna tabella selezionata.","Geen tabel geselecteerd.","Nie wybrano tabeli.","Таблица не выбрана.","未选择表。","テーブルが選択されていません。"],"Nothing playing":["Nada en reproducción","Nichts wird abgespielt","Rien en lecture","Nada a reproduzir","Nulla in riproduzione","Er speelt niets","Nic nie jest odtwarzane","Ничего не воспроизводится","未在播放","再生中のものはありません"],"Nothing playing.":["Nada reproduciéndose.","Nichts wird abgespielt.","Rien en lecture.","Nada a reproduzir.","Niente in riproduzione.","Niets aan het spelen.","Nic nie jest odtwarzane.","Ничего не воспроизводится.","没有正在播放的内容。","再生中のものはありません。"],"Pairs: {n}":["Parejas: {n}","Paare: {n}","Paires : {n}","Pares: {n}","Coppie: {n}","Paren: {n}","Pary: {n}","Пары: {n}","对子：{n}","ペア：{n}"],"Score {n} · Lives {n} · Level {n}":["Puntuación {n} · Vidas {n} · Nivel {n}","Punktestand {n} · Leben {n} · Level {n}","Score {n} · Vies {n} · Niveau {n}","Pontuação {n} · Vidas {n} · Nível {n}","Punteggio {n} · Vite {n} · Livello {n}","Score {n} · Levens {n} · Niveau {n}","Wynik {n} · Życia {n} · Poziom {n}","Счёт {n} · Жизни {n} · Уровень {n}","分数 {n} · 生命 {n} · 等级 {n}","スコア {n} · ライフ {n} · レベル {n}"],"Score {n} · Lives {n} · Level {n} · Dots {n}":["Puntuación {n} · Vidas {n} · Nivel {n} · Puntos {n}","Punktestand {n} · Leben {n} · Level {n} · Punkte {n}","Score {n} · Vies {n} · Niveau {n} · Points {n}","Pontuação {n} · Vidas {n} · Nível {n} · Pontos {n}","Punteggio {n} · Vite {n} · Livello {n} · Punti {n}","Score {n} · Levens {n} · Niveau {n} · Stippen {n}","Wynik {n} · Życia {n} · Poziom {n} · Kropki {n}","Счёт {n} · Жизни {n} · Уровень {n} · Точки {n}","分数 {n} · 生命 {n} · 等级 {n} · 豆子 {n}","スコア {n} · ライフ {n} · レベル {n} · ドット {n}"],"Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}":["Puntuación {n} · Oleada {n} · Ciudades {n}/{n} · Entrantes {n}","Punktestand {n} · Welle {n} · Städte {n}/{n} · Anfliegend {n}","Score {n} · Vague {n} · Villes {n}/{n} · En approche {n}","Pontuação {n} · Onda {n} · Cidades {n}/{n} · A caminho {n}","Punteggio {n} · Ondata {n} · Città {n}/{n} · In arrivo {n}","Score {n} · Golf {n} · Steden {n}/{n} · Inkomend {n}","Wynik {n} · Fala {n} · Miasta {n}/{n} · Nadlatujące {n}","Счёт {n} · Волна {n} · Города {n}/{n} · Приближаются {n}","分数 {n} · 波次 {n} · 城市 {n}/{n} · 来袭 {n}","スコア {n} · ウェーブ {n} · 都市 {n}/{n} · 接近中 {n}"],"Slide {n}":["Diapositiva {n}","Folie {n}","Diapositive {n}","Slide {n}","Diapositiva {n}","Dia {n}","Slajd {n}","Слайд {n}","幻灯片 {n}","スライド {n}"],"Tiles: {n}":["Fichas: {n}","Steine: {n}","Tuiles : {n}","Peças: {n}","Tessere: {n}","Stenen: {n}","Płytki: {n}","Плитки: {n}","牌：{n}","タイル：{n}"],"Type 2-15 letters.":["Escribe de 2 a 15 letras.","Geben Sie 2–15 Buchstaben ein.","Saisissez 2 à 15 lettres.","Escreva 2 a 15 letras.","Scrivi da 2 a 15 lettere.","Typ 2–15 letters.","Wpisz 2–15 liter.","Введите от 2 до 15 букв.","输入 2-15 个字母。","2〜15 文字を入力してください。"],"You pass.":["Pasas.","Du passt.","Vous passez.","Você passa.","Passi.","Je past.","Pasujesz.","Вы пасуете.","你跳过。","あなたはパスします。"],"{n} note(s) — autosaved to this browser":["{n} nota(s) — guardado automático en este navegador","{n} Notiz(en) — automatisch in diesem Browser gespeichert","{n} note(s) — enregistrement automatique dans ce navigateur","{n} nota(s) — guardado automático neste navegador","{n} nota/e — salvataggio automatico in questo browser","{n} notitie(s) — automatisch opgeslagen in deze browser","{n} notatek — automatyczny zapis w tej przeglądarce","{n} заметок — автосохранение в этом браузере","{n} 条笔记 — 已自动保存到此浏览器","{n} 件のメモ — このブラウザに自動保存"],"🎉 You made 2048! Keep going…":["🎉 ¡Has llegado a 2048! Sigue…","🎉 Du hast 2048 erreicht! Weiter so…","🎉 Vous avez atteint 2048 ! Continuez…","🎉 Chegou a 2048! Continue…","🎉 Hai raggiunto 2048! Continua…","🎉 Je hebt 2048 gehaald! Ga door…","🎉 Udało się 2048! Graj dalej…","🎉 Вы собрали 2048! Продолжайте…","🎉 你达到了 2048！继续…","🎉 2048 に到達しました！続けましょう…"],"Add MP3 / M3U files…":["Añadir archivos MP3 / M3U…","MP3-/M3U-Dateien hinzufügen…","Ajouter des fichiers MP3 / M3U…","Adicionar arquivos MP3 / M3U…","Aggiungi file MP3 / M3U…","MP3-/M3U-bestanden toevoegen…","Dodaj pliki MP3 / M3U…","Добавить файлы MP3 / M3U…","添加 MP3 / M3U 文件…","MP3 / M3Uファイルを追加…"],"Add MP3 files or sample tones to begin.":["Añade archivos MP3 o tonos de muestra para empezar.","Füge MP3-Dateien oder Beispieltöne hinzu, um zu beginnen.","Ajoute des fichiers MP3 ou des sons d’exemple pour commencer.","Adicione arquivos MP3 ou tons de exemplo para começar.","Aggiungi file MP3 o suoni di esempio per iniziare.","Voeg MP3-bestanden of voorbeeldtonen toe om te beginnen.","Dodaj pliki MP3 lub przykładowe dźwięki, aby rozpocząć.","Добавьте файлы MP3 или образцы звуков, чтобы начать.","添加 MP3 文件或示例音调即可开始。","MP3ファイルまたはサンプルトーンを追加して開始してください。"],"Add folder…":["Añadir carpeta…","Ordner hinzufügen…","Ajouter un dossier…","Adicionar pasta…","Aggiungi cartella…","Map toevoegen…","Dodaj folder…","Добавить папку…","添加文件夹…","フォルダを追加…"],"Add sample tones":["Añadir tonos de ejemplo","Beispieltöne hinzufügen","Ajouter des tonalités d'exemple","Adicionar tons de exemplo","Aggiungi toni di esempio","Voorbeeldtonen toevoegen","Dodaj przykładowe dźwięki","Добавить примеры звуков","添加示例音调","サンプルトーンを追加"],"Album art":["Portada del álbum","Albumcover","Pochette de l'album","Capa do álbum","Copertina dell'album","Albumhoes","Okładka albumu","Обложка альбома","专辑封面","アルバムアート"],"Clear playlist":["Borrar lista de reproducción","Wiedergabeliste leeren","Effacer la liste de lecture","Limpar lista de reprodução","Cancella playlist","Afspeellijst wissen","Wyczyść listę odtwarzania","Очистить плейлист","清除播放列表","プレイリストをクリア"],"Click to change visualisation":["Haz clic para cambiar la visualización","Klicken, um die Visualisierung zu ändern","Cliquez pour changer la visualisation","Clica para mudar a visualização","Fai clic per cambiare visualizzazione","Klik om de visualisatie te wijzigen","Kliknij, aby zmienić wizualizację","Нажмите, чтобы изменить визуализацию","点击更改可视化效果","クリックして表示を変更"],"Export .jmusic":["Exportar .jmusic",".jmusic exportieren","Exporter .jmusic","Exportar .jmusic","Esporta .jmusic",".jmusic exporteren","Eksportuj .jmusic","Экспорт .jmusic","导出 .jmusic",".jmusic をエクスポート"],"Export .m3u":["Exportar .m3u",".m3u exportieren","Exporter .m3u","Exportar .m3u","Esporta .m3u",".m3u exporteren","Eksportuj .m3u","Экспорт .m3u","导出 .m3u",".m3uをエクスポート"],"Import .jmusic":["Importar .jmusic",".jmusic importieren","Importer .jmusic","Importar .jmusic","Importa .jmusic",".jmusic importeren","Importuj .jmusic","Импортировать .jmusic","导入 .jmusic",".jmusicをインポート"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Local only — audio files play from your device and are never uploaded. ID3 title/artist/album/art are read in this page. File contents are not saved (re-add files after reloading; only playlist details are remembered). Drop MP3s and an .m3u together, or add a whole folder: playlist entries are matched to files by name, unmatched ones show as":["Solo local — los archivos de audio se reproducen desde tu dispositivo y nunca se suben. El título/artista/álbum/arte ID3 se leen en esta página. El contenido de los archivos no se guarda (vuelve a añadir los archivos tras recargar; solo se recuerdan los datos de la lista de reproducción). Suelta MP3s y un .m3u juntos, o añade una carpeta entera: las entradas de la lista se emparejan con los archivos por nombre; las que no coincidan se muestran como","Nur lokal — Audiodateien werden von Ihrem Gerät abgespielt und nie hochgeladen. ID3-Titel/Künstler/Album/Cover werden auf dieser Seite gelesen. Dateiinhalte werden nicht gespeichert (fügen Sie Dateien nach dem Neuladen erneut hinzu; nur Playlist-Details werden gemerkt). Legen Sie MP3s und eine .m3u zusammen ab oder fügen Sie einen ganzen Ordner hinzu: Playlist-Einträge werden per Name mit Dateien abgeglichen, nicht zugeordnete werden angezeigt als","Local uniquement — les fichiers audio sont lus depuis votre appareil et ne sont jamais téléversés. Le titre/l'artiste/l'album/la pochette ID3 sont lus sur cette page. Le contenu des fichiers n'est pas enregistré (rajoutez les fichiers après rechargement ; seuls les détails de la playlist sont mémorisés). Déposez des MP3s et un .m3u ensemble, ou ajoutez un dossier entier : les entrées de la playlist sont associées aux fichiers par nom, celles sans correspondance s'affichent comme","Apenas local — os ficheiros de áudio são reproduzidos a partir do seu dispositivo e nunca são carregados. O título/artista/álbum/capa ID3 são lidos nesta página. O conteúdo dos ficheiros não é guardado (volte a adicionar os ficheiros após recarregar; apenas os detalhes da lista de reprodução são lembrados). Largue MP3s e um .m3u juntos, ou adicione uma pasta inteira: as entradas da lista são associadas aos ficheiros pelo nome; as sem correspondência aparecem como","Solo locale — i file audio vengono riprodotti dal tuo dispositivo e non vengono mai caricati. Titolo/artista/album/copertina ID3 vengono letti in questa pagina. Il contenuto dei file non viene salvato (riaggiungi i file dopo il ricaricamento; vengono ricordati solo i dettagli della playlist). Trascina MP3s e un .m3u insieme, oppure aggiungi un'intera cartella: le voci della playlist vengono abbinate ai file per nome, quelle senza corrispondenza vengono mostrate come","Alleen lokaal — audiobestanden worden vanaf je apparaat afgespeeld en nooit geüpload. ID3-titel/artiest/album/cover worden op deze pagina gelezen. Bestandsinhoud wordt niet opgeslagen (voeg bestanden na herladen opnieuw toe; alleen afspeellijstgegevens worden onthouden). Zet MP3s en een .m3u samen neer, of voeg een hele map toe: items in de afspeellijst worden op naam aan bestanden gekoppeld, niet-gekoppelde items worden weergegeven als","Tylko lokalnie — pliki audio są odtwarzane z Twojego urządzenia i nigdy nie są przesyłane. Tytuł/wykonawca/album/okładka ID3 są odczytywane na tej stronie. Zawartość plików nie jest zapisywana (po ponownym wczytaniu dodaj pliki ponownie; zapamiętywane są tylko szczegóły listy odtwarzania). Upuść MP3s i plik .m3u razem albo dodaj cały folder: wpisy listy są dopasowywane do plików po nazwie, niedopasowane pokazują się jako","Только локально — аудиофайлы воспроизводятся с вашего устройства и никогда не загружаются. Название/исполнитель/альбом/обложка ID3 читаются на этой странице. Содержимое файлов не сохраняется (после перезагрузки добавьте файлы снова; запоминаются только сведения о плейлисте). Перетащите MP3s и .m3u вместе или добавьте целую папку: записи плейлиста сопоставляются с файлами по имени, несопоставленные отображаются как","仅限本地 — 音频文件从您的设备播放，绝不会上传。ID3 标题/艺术家/专辑/封面在此页面中读取。文件内容不会保存（重新加载后请重新添加文件；只会记住播放列表详情）。将 MP3s 和 .m3u 一起拖放，或添加整个文件夹：播放列表条目按名称与文件匹配，未匹配的条目显示为","ローカルのみ — 音声ファイルはあなたのデバイスから再生され、アップロードされることはありません。ID3 のタイトル/アーティスト/アルバム/アートはこのページで読み取られます。ファイルの内容は保存されません（再読み込み後はファイルを再追加してください。プレイリストの詳細のみが記憶されます）。MP3s と .m3u を一緒にドロップするか、フォルダ全体を追加してください：プレイリストの項目は名前でファイルと照合され、一致しないものは次のように表示されます"],"MISSING":["FALTA","FEHLT","MANQUANT","AUSENTE","MANCANTE","ONTBREEKT","BRAKUJE","ОТСУТСТВУЕТ","缺失","不足"],"Music":["Música","Musik","Musique","Música","Musica","Muziek","Muzyka","Музыка","音乐","音楽"],"Next":["Siguiente","Weiter","Suivant","Seguinte","Avanti","Volgende","Następny","Далее","下一个","次へ"],"Play / pause":["Reproducir / pausar","Abspielen / Pause","Lire / pause","Reproduzir / pausa","Riproduci / pausa","Afspelen / pauzeren","Odtwórz / pauza","Играть / пауза","播放/暂停","再生/一時停止"],"Previous":["Anterior","Vorherige","Précédent","Anterior","Precedente","Vorige","Poprzedni","Предыдущий","上一个","前へ"],"Ready.":["Listo.","Bereit.","Prêt.","Pronto.","Pronto.","Klaar.","Gotowe.","Готово.","就绪。","準備完了。"],"Repeat: off":["Repetir: desactivado","Wiederholen: aus","Répéter : désactivé","Repetir: desligado","Ripeti: disattivato","Herhalen: uit","Powtarzanie: wyłączone","Повтор: выкл.","重复：关","リピート：オフ"],"SAMPLE":["EJEMPLO","BEISPIEL","EXEMPLE","EXEMPLO","ESEMPIO","VOORBEELD","PRZYKŁAD","ОБРАЗЕЦ","示例","サンプル"],"Shuffle: off":["Aleatorio: desactivado","Zufall: aus","Lecture aléatoire : désactivée","Aleatório: desligado","Casuale: disattivato","Shuffle: uit","Losowo: wyłączone","Перемешивание: выкл.","随机播放：关","シャッフル：オフ"],"Visualisations start when music plays. Click the picture to change mode.":["Las visualizaciones empiezan cuando suena la música. Haz clic en la imagen para cambiar de modo.","Visualisierungen beginnen, wenn Musik spielt. Klicke auf das Bild, um den Modus zu wechseln.","Les visualisations commencent quand la musique joue. Clique sur l’image pour changer de mode.","As visualizações começam quando a música toca. Clique na imagem para mudar de modo.","Le visualizzazioni iniziano quando suona la musica. Clicca sull’immagine per cambiare modalità.","Visualisaties starten wanneer muziek speelt. Klik op de afbeelding om van modus te wisselen.","Wizualizacje zaczynają się, gdy gra muzyka. Kliknij obraz, aby zmienić tryb.","Визуализации начинаются, когда играет музыка. Нажмите на изображение, чтобы сменить режим.","音乐播放时可视化开始。点击图片切换模式。","音楽が再生されるとビジュアライゼーションが始まります。画像をクリックしてモードを変更してください。"],"Visuals: on":["Visuales: activados","Visuals: ein","Visuels : activés","Visuais: ligados","Elementi visivi: attivi","Beeld: aan","Wizualizacje: włączone","Визуальные эффекты: вкл.","视觉效果：开","ビジュアル：オン"],"Vol":["Vol.","Vol.","Vol.","Vol.","Vol.","Vol.","Głośn.","Громк.","音量","音量"],"tones are generated live with WebAudio, if available.":["los tonos se generan en vivo con WebAudio, si está disponible.","Töne werden live mit WebAudio erzeugt, falls verfügbar.","les tonalités sont générées en direct avec WebAudio, si disponible.","os tons são gerados ao vivo com WebAudio, se disponível.","i toni vengono generati dal vivo con WebAudio, se disponibile.","tonen worden live gegenereerd met WebAudio, indien beschikbaar.","dźwięki są generowane na żywo za pomocą WebAudio, jeśli jest dostępne.","звуки генерируются вживую с помощью WebAudio, если он доступен.","音调会通过 WebAudio 实时生成（如果可用）。","トーンは、利用可能な場合、WebAudio でライブ生成されます。"]};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
-}
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
-}
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if((node.id==='lenaosLang'||node.id==='lenaosLangDock')||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  syncSelector();
-  apply();
-}
-function syncSelector(){
-  if(!sel)return;
-  var v=override?lang:'';
-  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
-    var on=chip.getAttribute('data-lang')===v;
-    chip.classList.toggle('is-active',on);
-    chip.setAttribute('aria-pressed',on?'true':'false');
-  });
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  if(!document.getElementById('lenaosLangStyle')){
-    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;justify-content:flex-end;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
-    (document.head||document.documentElement).appendChild(st);
-  }
-  sel=document.createElement('div');
-  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
-  var row=document.createElement('div');row.className='lenaos-lang-row';
-  var btn=document.createElement('button');
-  btn.type='button';btn.className='lenaos-lang';btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
-  btn.setAttribute('aria-label','Language');btn.title='Language';
-  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
-  row.appendChild(btn);
-  var ribbon=document.createElement('div');
-  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
-  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
-  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
-  function chip(value,label){
-    var c=document.createElement('button');
-    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
-    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
-    c.onclick=function(){
-      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
-      else setLang(value,true);
-      closeRibbon();
-    };
-    return c;
-  }
-  ribbon.appendChild(chip('','Auto'));
-  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
-  btn.onclick=function(){
-    var open=ribbon.hidden;
-    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
-  };
-  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
-  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
-  sel.appendChild(row);sel.appendChild(ribbon);
-  document.body.insertBefore(sel,document.body.firstChild);
-  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
-  document.body.style.paddingTop=(pt+39)+'px';
-  syncSelector();
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
-});
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
-      });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script>
-
-<div class="bar"><b>Music</b>
-<button id="btnAdd">Add MP3 / M3U files…</button><input type="file" id="fileIn" accept=".mp3,.m3u,.m3u8,audio/*" multiple style="display:none">
-<button id="btnFolder">Add folder…</button><input type="file" id="folderIn" accept=".mp3,.m3u,.m3u8,audio/*" multiple webkitdirectory directory style="display:none">
+<header class="bar"><h1 style="font-size:16px;margin:0">Music</h1>
+<button id="btnAdd">Add MP3 / M3U files…</button><input type="file" id="fileIn" aria-label="Add MP3 / M3U files…" accept=".mp3,.m3u,.m3u8,audio/*" multiple style="display:none">
+<button id="btnFolder">Add folder…</button><input type="file" id="folderIn" aria-label="Add folder…" accept=".mp3,.m3u,.m3u8,audio/*" multiple webkitdirectory directory style="display:none">
 <details><summary>More</summary><div class="moreRow">
-<button id="btnShuffle">Shuffle: off</button><button id="btnRepeat">Repeat: off</button>
-<button id="btnViz" class="on">Visuals: on</button>
+<button id="btnShuffle" aria-pressed="false">Shuffle: off</button><button id="btnRepeat" aria-pressed="false">Repeat: off</button>
+<button id="btnViz" class="on" aria-pressed="true">Visuals: on</button>
 <button id="btnClear">Clear playlist</button>
 <button id="btnExportM3u">Export .m3u</button>
 <button id="btnExport">Export .jmusic</button><button id="btnImport">Import .jmusic</button>
 </div></details>
-<input type="file" id="impIn" accept=".jmusic,application/json" style="display:none"></div>
-<div id="viewSwitch" role="tablist"><button id="btnViewList" class="on">Playlist</button><button id="btnViewViz">Visualisation</button></div>
-<div id="main">
-<div id="side">
+<input type="file" id="impIn" aria-label="Import .jmusic" accept=".jmusic,application/json" style="display:none"></header>
+<div id="viewSwitch" role="tablist" aria-label="Music"><button id="btnViewList" class="on" role="tab" aria-selected="true" aria-controls="list">Playlist</button><button id="btnViewViz" role="tab" aria-selected="false" aria-controls="side">Visualisation</button></div>
+<main id="main">
+<section id="side" aria-label="Visualisation">
 <div id="nowPanel" hidden>
 <img id="art" alt="Album art">
 <div id="nowTitle"></div>
@@ -346,18 +162,18 @@ else init();
 <div id="nowSub"></div>
 </div>
 <div id="vizWrap">
-<canvas id="viz" width="272" height="170" title="Click to change visualisation"></canvas>
+<canvas id="viz" width="272" height="170" tabindex="0" role="button" title="Click to change visualisation" aria-label="Visualisation. Activate to change mode."></canvas>
 <button id="btnVizFull" title="Fullscreen visualisation" aria-label="Fullscreen visualisation">⛶ Fullscreen</button>
 <div id="vizLabel">Visualisations start when music plays. Click the picture to change mode.</div>
 </div>
-</div>
-<div id="list"></div>
-</div>
-<div class="player"><div id="now">Nothing playing.</div>
+</section>
+<section id="list" aria-label="Playlist"></section>
+</main>
+<section class="player" aria-label="Player"><div id="now" role="status" aria-live="polite">Nothing playing.</div>
 <div class="controls"><button id="btnPrev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.4v14H6zM19 5.8v12.4c0 .8-.9 1.3-1.6.9L9.2 13a1.1 1.1 0 0 1 0-1.9l8.2-6.1c.7-.5 1.6 0 1.6.8z"/></svg></button><button id="btnPlay" title="Play / pause" aria-label="Play / pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13c0 .8.9 1.3 1.6.9l9.7-6.5c.6-.4.6-1.4 0-1.8L9.6 4.6C8.9 4.2 8 4.7 8 5.5z"/></svg></button><button id="btnNext" title="Next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5H18v14h-2.4zM5 5.8c0-.8.9-1.3 1.6-.8l8.2 6.1c.7.5.7 1.5 0 1.9l-8.2 6.1c-.7.5-1.6 0-1.6-.9z"/></svg></button>
-<span class="time" id="tCur">0:00</span><input type="range" id="prog" min="0" max="1000" value="0"><span class="time" id="tDur">0:00</span>
-<label style="font-size:12px">Vol <input type="range" id="vol" min="0" max="100" value="80" style="width:70px"></label></div></div>
-<div class="status" id="status">Ready.</div>
+<span class="time" id="tCur">0:00</span><input type="range" id="prog" min="0" max="1000" value="0" aria-label="Progress"><span class="time" id="tDur">0:00</span>
+<label style="font-size:12px">Vol <input type="range" id="vol" min="0" max="100" value="80" style="width:70px" aria-label="Volume"></label></div></section>
+<footer class="status" id="status" role="status" aria-live="polite">Ready.</footer>
 <audio id="audio"></audio>
 <script>
 'use strict';
@@ -849,7 +665,9 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   var analyser = null, analyserData = null, analyserFailed = false;
 
   function $(id) { return document.getElementById(id); }
-  function status(m) { $('status').textContent = m; }
+  function dockLang(){try{return (window.lenaosI18n&&window.lenaosI18n.language)||'en';}catch(e){return 'en';}}
+  function trStr(t){try{return window.lenaosI18n?window.lenaosI18n.translate(t):t;}catch(e){return t;}}
+  function status(m) { $('status').textContent = trStr(m); }
   function uid() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
 
   /* ---------- persistence ----------
@@ -1015,7 +833,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       if (a && a.length !== undefined) a.forEach(function (t) { if (t && t.name && t.kind !== 'sample') tracks.push(revive(t)); });
     } catch (e) {}
     restoreBlobs(function (n) {
-      if (n) status('Restored ' + n + ' track(s) saved in this browser — ready to play.');
+      if (n) status(trStr('Restored {n} track(s) saved in this browser — ready to play.').replace('{n}', n));
     });
   }
 
@@ -1023,33 +841,34 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function metaLine(t) {
     var bits = [];
     if (t.album) bits.push(t.album);
-    if (t.track) bits.push('Track ' + t.track);
+    if (t.track) bits.push(trStr('Track {n}').replace('{n}', t.track));
     if (t.year) bits.push(t.year);
     if (t.genre) bits.push(t.genre);
-    if (t.kind === 'sample') bits.push('generated tone');
-    else if (t.kind === 'missing') bits.push('file not loaded — re-add it to play');
-    else if (t.size) bits.push(Math.round(t.size / 1024) + ' KB');
+    if (t.kind === 'sample') bits.push(trStr('generated tone'));
+    else if (t.kind === 'missing') bits.push(trStr('file not loaded — re-add it to play'));
+    else if (t.size) bits.push(trStr('{n} KB').replace('{n}', new Intl.NumberFormat(dockLang()).format(Math.round(t.size / 1024))));
     return bits.join(' · ');
   }
   function render() {
     var L = $('list');
     L.innerHTML = '';
     if (!tracks.length)
-      L.innerHTML = '<div class="empty">Playlist is empty.<br>Add MP3 files, an .m3u playlist ' +
-        '(with its MP3s), or a whole folder.<br>You can also drag &amp; drop files here.</div>';
+      L.innerHTML = '<div class="empty">' + esc(trStr('Playlist is empty.')) + '<br>' +
+        esc(trStr('Add MP3 files, an .m3u playlist (with its MP3s), or a whole folder.')) + '<br>' +
+        esc(trStr('You can also drag & drop files here.')) + '</div>';
     tracks.forEach(function (t, i) {
       var d = document.createElement('div');
       d.className = 'track' + (i === cur ? ' cur' : '') + (t.kind === 'missing' ? ' missing' : '');
       var badge = t.kind === 'sample' ? '<span class="badge">SAMPLE</span> '
         : t.kind === 'missing' ? '<span class="badge miss">MISSING</span> ' : '';
-      d.innerHTML = '<span>' + (i + 1) + '.</span>' +
+      d.innerHTML = '<span aria-hidden="true">' + (i + 1) + '.</span>' +
         '<img class="thumb" alt="" src="' + esc(t.artUrl || placeholderArt(t)) + '">' +
-        '<span class="nm"><div class="tt">' + badge + esc(trackLabel(t)) + '</div>' +
-        '<div class="meta">' + esc(metaLine(t)) + '</div></span>' +
+        '<button type="button" class="nm playbtn" aria-label="' + esc(trStr('Play {n}').replace('{n}', trackLabel(t))) + '"><span class="tt" style="display:block" data-i18n-skip>' + badge + esc(trackLabel(t)) + '</span>' +
+        '<span class="meta" style="display:block" data-i18n-skip>' + esc(metaLine(t)) + '</span></button>' +
         '<span class="dur">' + (t.dur ? fmt(t.dur) : '') + '</span>' +
-        '<button title="Remove track">Remove</button>';
+        '<button type="button" title="Remove track" aria-label="' + esc(trStr('Remove {n}').replace('{n}', trackLabel(t))) + '">' + esc(trStr('Remove')) + '</button>';
       d.onclick = function () { playAt(i); };
-      d.getElementsByTagName('button')[0].onclick = function (e) {
+      d.getElementsByTagName('button')[1].onclick = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         removeAt(i);
       };
@@ -1060,19 +879,19 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function updateNow(t) {
     if (!t) {
       $('nowPanel').hidden = true;
-      $('now').textContent = 'Nothing playing.';
+      $('now').textContent = trStr('Nothing playing.');
       return;
     }
     $('nowPanel').hidden = false;
     $('art').src = t.artUrl || placeholderArt(t);
     $('nowTitle').textContent = (t.kind === 'sample' ? '[SAMPLE] ' : '') + trackTitle(t);
-    $('nowMeta').textContent = t.artist || (t.kind === 'sample' ? 'Generated tone' : 'Unknown artist');
+    $('nowMeta').textContent = t.artist || trStr(t.kind === 'sample' ? 'Generated tone' : 'Unknown artist');
     var bits = [];
     if (t.album) bits.push(t.album);
-    if (t.track) bits.push('Track ' + t.track);
+    if (t.track) bits.push(trStr('Track {n}').replace('{n}', t.track));
     if (t.year) bits.push(t.year);
     if (t.genre) bits.push(t.genre);
-    if (t.kind === 'missing') bits.push('MISSING — re-add the file to play');
+    if (t.kind === 'missing') bits.push(trStr('MISSING — re-add the file to play'));
     $('nowSub').textContent = bits.join(' · ');
     $('now').textContent = (t.kind === 'sample' ? '[SAMPLE] ' : '') + trackLabel(t) +
       (t.album ? ' — ' + t.album : '');
@@ -1081,6 +900,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     $('tCur').textContent = fmt(c);
     $('tDur').textContent = fmt(d);
     $('prog').value = d > 0 ? Math.round(1000 * c / d) : 0;
+    $('prog').setAttribute('aria-valuetext', fmt(c) + ' / ' + fmt(d));
   }
 
   /* ---------- visualisations ----------
@@ -1093,10 +913,11 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   var vizRunning = false, vizRaf = null, vizTimer = null, vizLast = 0, vizTime = 0, vizModeSince = 0;
   var stars = [], shapes = [], plasmaCanvas = null;
   function vizLabel() {
-    $('vizLabel').textContent = !vizOn ? 'Visualisations off.'
-      : 'Visualisation: ' + VIZ_MODES[vizMode] +
-        (playing ? ' — changes every ~30s, click picture for next mode.'
-                 : ' — starts when music plays, click picture to change mode.');
+    $('vizLabel').textContent = !vizOn ? trStr('Visualisations off.')
+      : trStr(playing ? 'Visualisation: {n} — changes every ~30s, click picture for next mode.'
+                      : 'Visualisation: {n} — starts when music plays, click picture to change mode.')
+          .replace('{n}', trStr(VIZ_MODES[vizMode]));
+    $('viz').setAttribute('aria-label', trStr('Visualisation: {n}. Activate to change mode.').replace('{n}', trStr(VIZ_MODES[vizMode])));
   }
   function vizCtx() {
     try {
@@ -1122,8 +943,9 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   }
   function syncVizFullBtn() {
     var b = $('btnVizFull'), full = vizIsFull();
-    b.textContent = full ? '⛶ Minimise' : '⛶ Fullscreen';
-    b.title = full ? 'Minimise visualisation' : 'Fullscreen visualisation';
+    b.textContent = '⛶ ' + trStr(full ? 'Minimise' : 'Fullscreen');
+    b.title = trStr(full ? 'Minimise visualisation' : 'Fullscreen visualisation');
+    b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-label', b.title);
     sizeViz();
     if (!vizRunning && vizOn) drawViz(0.016);
@@ -1435,7 +1257,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
         });
       });
       playing = true;
-      status('Playing ' + trackLabel(t) + '.');
+      status(trStr('Playing {n}.').replace('{n}', trackLabel(t)));
     }
     if (playing) startViz();
     render();
@@ -1613,7 +1435,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
       return !isPlaylistName(f.name) && isAudioName(f.name, f.type);
     });
     var ignored = files.length - playlistFiles.length - audioFiles.length;
-    status('Reading ' + files.length + ' file(s)…');
+    status(trStr('Reading {n} file(s)…').replace('{n}', files.length));
 
     /* 1. Read + tag every audio file in the batch. */
     var batch = [], ai = 0;
@@ -1782,8 +1604,8 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   function setView(v) {
     document.body.className = (document.body.className.replace(/\bview-(list|viz)\b/g, '').trim() +
       ' view-' + v).trim();
-    $('btnViewList').className = v === 'list' ? 'on' : '';
-    $('btnViewViz').className = v === 'viz' ? 'on' : '';
+    $('btnViewList').className = v === 'list' ? 'on' : ''; $('btnViewList').setAttribute('aria-selected', v === 'list' ? 'true' : 'false');
+    $('btnViewViz').className = v === 'viz' ? 'on' : ''; $('btnViewViz').setAttribute('aria-selected', v === 'viz' ? 'true' : 'false');
     try { localStorage.setItem('music.view', v); } catch (e) {}
     if (v === 'viz' && !vizRunning && vizOn) drawViz(0.016);
   }
@@ -1798,23 +1620,24 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   $('folderIn').onchange = function () { addFiles(this.files); this.value = ''; };
   $('btnShuffle').onclick = function () {
     shuffle = !shuffle;
-    this.textContent = 'Shuffle: ' + (shuffle ? 'on' : 'off');
+    this.textContent = trStr(shuffle ? 'Shuffle: on' : 'Shuffle: off'); this.setAttribute('aria-pressed', shuffle ? 'true' : 'false');
     this.className = shuffle ? 'on' : '';
   };
   $('btnRepeat').onclick = function () {
     repeat = !repeat;
-    this.textContent = 'Repeat: ' + (repeat ? 'on' : 'off');
+    this.textContent = trStr(repeat ? 'Repeat: on' : 'Repeat: off'); this.setAttribute('aria-pressed', repeat ? 'true' : 'false');
     this.className = repeat ? 'on' : '';
   };
   $('btnViz').onclick = function () {
     vizOn = !vizOn;
-    this.textContent = 'Visuals: ' + (vizOn ? 'on' : 'off');
+    this.textContent = trStr(vizOn ? 'Visuals: on' : 'Visuals: off'); this.setAttribute('aria-pressed', vizOn ? 'true' : 'false');
     this.className = vizOn ? 'on' : '';
     $('vizWrap').style.display = vizOn ? 'block' : 'none';
     if (!vizOn && vizIsFull()) setVizFull(false);
     if (vizOn && playing) startViz(); else stopViz();
     vizLabel();
   };
+  $('viz').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('viz').click(); } };
   $('viz').onclick = function () {
     vizMode = (vizMode + 1) % VIZ_MODES.length;
     vizModeSince = Date.now();
@@ -1888,7 +1711,7 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
     r.onload = function () {
       try {
         var n = importData(JSON.parse(String(r.result)));
-        status('Imported ' + n + ' playlist entr(ies).');
+        status(trStr('Imported {n} playlist entr(ies).').replace('{n}', n));
         restoreBlobs(function (restored) {
           var missing = tracks.filter(function (t) { return t.kind === 'missing'; }).length;
           status('Imported ' + n + ' playlist entr(ies)' +
@@ -1896,11 +1719,12 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
             (missing ? '. ' + missing + ' still missing — re-add ' +
               (missing === 1 ? 'its file' : 'their files') + ' to play.' : ' — ready to play.'));
         });
-      } catch (e) { status('Import failed: ' + e.message); }
+      } catch (e) { status(trStr('Import failed:') + ' ' + e.message); }
     };
     r.onerror = function () { status('Import failed: could not read file.'); };
     r.readAsText(f);
   };
+  window.addEventListener('lenaos-languagechange', function () { render(); vizLabel(); syncVizFullBtn(); if (cur >= 0 && tracks[cur]) updateNow(tracks[cur]); });
   $('btnPlay').onclick = pauseResume;
   $('btnNext').onclick = function () {
     var n = nextIndex();
@@ -1977,5 +1801,5 @@ if (typeof document !== 'undefined' && document.getElementById) (function () {
   drawViz(0.016); /* one still frame so the panel is not blank */
 })();
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Music player" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Music%20player%20v1.01&body=App%3A%20Music%20player%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Music player v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Music player\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Music player" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Music%20player%20v1.02&body=App%3A%20Music%20player%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Music player v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Music player\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body></html>
