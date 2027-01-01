@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Word Tiles: a Scrabble-style word game against the computer">
+<meta name="description" content="WordTiles: a WordTiles-style word game against the computer">
 <meta name="theme-color" content="#1e5631">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Word Tiles">
+<meta name="apple-mobile-web-app-title" content="WordTiles">
 <link rel="manifest" href="./scrabble.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%23e8c87a'/%3E%3Ctext x='50' y='72' font-size='58' text-anchor='middle' fill='%23333' font-family='sans-serif' font-weight='bold'%3EW%3C/text%3E%3C/svg%3E">
-<title>Word Tiles</title>
+<title>WordTiles</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#12351f,#1e5631);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center;padding:12px}
@@ -69,13 +69,13 @@ input, select, textarea { border-radius: 8px; }
 </head>
 <body>
 <!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
-<script>window.LenaosI18nEn=["Blocked.","Check","Check a word:","Computer passes.","Create a table to get started.","Done — score {n}","Exchange all","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","In Spanish, German and French the tile set, letter values, board labels and dictionary switch to that language (16,000 commonest words; a casual list, not a tournament list). Other languages keep the English game.","Language","Level {n}","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Pass","Play word","Recall","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Shuffle","Slide {n}","Tap a rack tile, then a board square. First word must cover the centre star. Build on existing words; every word formed must be in the bundled dictionary (the open SCOWL British English word list, 76,636 words, not an official tournament list). Using all 7 tiles scores a 50-point bonus. Blank tiles score 0 — you choose their letter when placing.","Tap a rack tile, then a board square. First word must cover the centre star. Build on existing words; every word formed must be in the bundled dictionary (the open SCOWL British English word list, 76,636 words, not an official tournament list). Using all 7 tiles scores a 50-point bonus. Blank tiles score 0 — you choose their letter when placing. Keyboard: Tab to the board or rack, arrow keys move, Enter selects/places (Enter on a placed tile takes it back), or type a letter on the board to place that rack tile there, then Tab to Play word.","Tiles: {n}","Type 2-15 letters.","Word Tiles","You pass.","You {n} · Computer {n} · Bag {n}","Your move — first word covers the centre star.","Your move.","e.g. QUIZ","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
+<script>window.LenaosI18nEn=["Blocked.","Check","Check a word:","Computer passes.","Create a table to get started.","Done — score {n}","Exchange all","Game over — score {n}","Generating…","Guess a letter.","Hole {n}","In Spanish, German and French the tile set, letter values, board labels and dictionary switch to that language (16,000 commonest words; a casual list, not a tournament list). Other languages keep the English game.","Language","Level {n}","Move {n}","New game","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","Pairs: {n}","Pass","Play word","Recall","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Shuffle","Slide {n}","Tap a rack tile, then a board square. First word must cover the centre star. Build on existing words; every word formed must be in the bundled dictionary (the open SCOWL British English word list, 76,636 words, not an official tournament list). Using all 7 tiles scores a 50-point bonus. Blank tiles score 0 — you choose their letter when placing.","Tap a rack tile, then a board square. First word must cover the centre star. Build on existing words; every word formed must be in the bundled dictionary (the open SCOWL British English word list, 76,636 words, not an official tournament list). Using all 7 tiles scores a 50-point bonus. Blank tiles score 0 — you choose their letter when placing. Keyboard: Tab to the board or rack, arrow keys move, Enter selects/places (Enter on a placed tile takes it back), or type a letter on the board to place that rack tile there, then Tab to Play word.","Tiles: {n}","Type 2-15 letters.","WordTiles","You pass.","You {n} · Computer {n} · Bag {n}","Your move — first word covers the centre star.","Your move.","e.g. QUIZ","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
 <script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
-<h1>Word Tiles</h1>
+<h1>WordTiles</h1>
 <div id="scores"></div>
 <div id="info" role="status" aria-live="polite"></div>
-<div id="board" role="grid" aria-label="Word Tiles board, 15 by 15. Arrow keys move, Enter places the selected rack tile, or type a letter to place that tile."></div>
+<div id="board" role="grid" aria-label="WordTiles board, 15 by 15. Arrow keys move, Enter places the selected rack tile, or type a letter to place that tile."></div>
 <div id="rack" role="group" aria-label="Your rack. Left and right arrows move, Enter selects a tile."></div>
 <div class="bar">
 <button id="playBtn">Play word</button>
@@ -95,12 +95,12 @@ input, select, textarea { border-radius: 8px; }
 <div class="help" id="langNote">In Spanish, German and French the tile set, letter values, board labels and dictionary switch to that language (16,000 commonest words; a casual list, not a tournament list). Other languages keep the English game.</div><div class="help">Tap a rack tile, then a board square. First word must cover the centre star. Build on existing words; every word formed must be in the bundled dictionary (the open SCOWL British English word list, 76,636 words, not an official tournament list). Using all 7 tiles scores a 50-point bonus. Blank tiles score 0 — you choose their letter when placing. Keyboard: Tab to the board or rack, arrow keys move, Enter selects/places (Enter on a placed tile takes it back), or type a letter on the board to place that rack tile there, then Tab to Play word.</div>
 <script>
 'use strict';
-/* Word Tiles: original Scrabble-style game. Board premiums, tile counts and
+/* WordTiles: original WordTiles-style game. Board premiums, tile counts and
    letter values follow the familiar crossword-tile game; code and artwork
    are original to this file. The bundled dictionary is the open SCOWL
    British English word list (see the dictionary note below); it is not an
    official tournament list. */
-var ScrabbleLogic=(function(){
+var WordTilesLogic=(function(){
   var VALUES={A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,'?':0};
   var COUNTS={A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2};
   /* Localised tile sets (bug 345): official es/de/fr distributions and
@@ -592,10 +592,10 @@ var ScrabbleLogic=(function(){
     newBag:newBag,emptyBoard:emptyBoard,validateAndScore:validateAndScore,
     applyPlacements:applyPlacements,computerMove:computerMove};
 })();
-if(typeof module!=='undefined'&&module.exports){module.exports=ScrabbleLogic;}
+if(typeof module!=='undefined'&&module.exports){module.exports=WordTilesLogic;}
 if(typeof document!=='undefined'){
 (function(){
-var L=ScrabbleLogic;
+var L=WordTilesLogic;
 var board,bag,racks,scores,turn,firstMove,passes,over,selected,pending,lastPlaced;
 var focusR=7,focusC=7,rackFocus=0;
 var PREM={TW:'triple word',DW:'double word',TL:'triple letter',DL:'double letter'};
@@ -823,6 +823,6 @@ if('serviceWorker' in navigator){
 }
 </script>
 
-<!-- app-version v1.04 --><div data-app-version="1.04" aria-label="Version 1.04" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.04</div><!-- report-bug --><a data-report-bug="Scrabble" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Scrabble%20v1.04&body=App%3A%20Scrabble%0AVersion%3A%201.04%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.04&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Scrabble v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Scrabble\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.04 --><div data-app-version="1.05" aria-label="Version 1.05" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.05</div><!-- report-bug --><a data-report-bug="WordTiles" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20WordTiles%20v1.05&body=App%3A%20WordTiles%0AVersion%3A%201.05%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.04&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] WordTiles v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: WordTiles\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>
