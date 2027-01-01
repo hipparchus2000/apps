@@ -19,193 +19,9 @@ label{min-width:0;max-width:100%}td,th{overflow-wrap:anywhere}
 table{width:100%;max-width:100%;table-layout:fixed}
 @media(max-width:600px){body{padding:10px}section{padding:10px}input,select{max-width:100%}}
 </style></head><body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-
-<script>
-(function(){
-'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
-}
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
-}
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if((node.id==='lenaosLang'||node.id==='lenaosLangDock')||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  syncSelector();
-  apply();
-}
-function syncSelector(){
-  if(!sel)return;
-  var v=override?lang:'';
-  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
-    var on=chip.getAttribute('data-lang')===v;
-    chip.classList.toggle('is-active',on);
-    chip.setAttribute('aria-pressed',on?'true':'false');
-  });
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  if(!document.getElementById('lenaosLangStyle')){
-    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;justify-content:flex-end;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
-    (document.head||document.documentElement).appendChild(st);
-  }
-  sel=document.createElement('div');
-  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
-  var row=document.createElement('div');row.className='lenaos-lang-row';
-  var btn=document.createElement('button');
-  btn.type='button';btn.className='lenaos-lang';btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
-  btn.setAttribute('aria-label','Language');btn.title='Language';
-  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
-  row.appendChild(btn);
-  var ribbon=document.createElement('div');
-  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
-  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
-  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
-  function chip(value,label){
-    var c=document.createElement('button');
-    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
-    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
-    c.onclick=function(){
-      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
-      else setLang(value,true);
-      closeRibbon();
-    };
-    return c;
-  }
-  ribbon.appendChild(chip('','Auto'));
-  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
-  btn.onclick=function(){
-    var open=ribbon.hidden;
-    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
-  };
-  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
-  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
-  sel.appendChild(row);sel.appendChild(ribbon);
-  document.body.insertBefore(sel,document.body.firstChild);
-  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
-  document.body.style.paddingTop=(pt+39)+'px';
-  syncSelector();
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
-});
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
-      });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script><main>
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["(none)","(nothing in this data)","(nothing)","(starts ~{n} GB)","). Sizes, dependency edges and reverse dependencies are worked out here; nothing is installed.",", or the output of","/etc/default/grub generator with warnings. Does not install GRUB or edit EFI variables.","ACL (setfacl) builder","About {n}–{n} GB swap is a sane default; a swap file is fine and resizable.","Add","Advise","After","Again","Align","Alignment: start partitions on 1MiB boundaries (modern tools do).","All","Analyse","Ansible playbook sketch generator, config diff. It does not run Ansible/Puppet/Salt or touch remote machines.","Apps","Arrow","B","BIOS boot / /boot","Back","Backup","Bad group name \"{n}\" (same rules as usernames)","Bad octal mode.","Battery","Beginner","Best","Biggest:","Bootloader & boot management (16)","Borne off","Box","Brightness","Browser","Build","Build commands","Build sources.list","Calculate","Calculator","Calendar","Cancel","Cannot generate:","Change","Check","Check current use: free -h ; swapon --show","Clean-room single HTML file, in the spirit of the Debian packages above without copying their code. Planning and analysis only — no live system control from the browser.","Clock","Close","Cluster & workload management (11)","Coins","Columns","Compute","Config","Config editors & validators","Configuration management (25)","Configuration management sketch (Ansible)","Convert","Copy","Count","Coverage","Coverage — what SysAdmin does and does not do","Covered by the Monitor app's hardware tab; here, package inventory only.","Cut","Date","Debian sysadmin function","Default entry","Delete","Dependencies + reverse","Depends on","Depends on: {n}","Description","Desktop","Device","Device & hardware management (21)","Diff","Diff (line based)","Diff two configs","Difficulty","Disk size GB","Disks","Disks, RAID & partitions","Done","Double parity: survives a failure during rebuild.","Download","Download .service","EFI System","Each GB","Easy","Edit","Email","Error","Error: {n}","Event","ExecStart should be an absolute path: {n}","Expert","Extra cmdline","Fast","File","Filter","Filter contains","Firmware tool (6)","GPT + BIOS needs the 1MB BIOS boot partition for GRUB core.img.","GRUB / kernel command line builder","Game over","Games","Generate","Generate /etc/default/grub","Generate playbook","Generate unit","Grid","Group","Groups","Groups: {n}","Hard","Hardware/system inventory (8)","Health","Help","Hibernation: swap ≥ RAM, so about {n} GB (image is compressed, but size for the worst case).","Hint","Hole","Home","Home must be an absolute path using only letters, digits and . _ / - with no ..","Hosts","Humans: {n}","I","In SysAdmin","Init & service management (16)","Inspect","Inspect one below for its dependency edges.","Inspect package","Install","Installed","Intermediate","Issue","Issues:","Item","Job","Job scheduler (4)","Job scheduler choice","Key","Keyboard","Label","Labels","Language","Layout","Left","Level","Level {n}","Library","Line","Lines","Listen","Lives","Load","Load sample","Load sample (mixed)","Loading","Lock","Log","Log analyser","Log analysis of pasted logs; no daemon, nothing is collected.","Log in","Log out","Logging daemon (3)","Looks structurally sound. (systemd-analyze verify is the real check.)","Low RAM: 2× RAM = {n} GB swap.","MBR allows 4 primary partitions; one must be extended.","MBR cannot address beyond 2TB — use GPT.","Math","Medium","Memory/OOM management (4)","Mirroring: usable is one disk, however many you add.","Mirrors striped: fast rebuilds, half the capacity.","Mode","Mon","Monitor","Moves","Music","Name","Network","New","New Game","New game","New round","New version","Next","No","No issues spotted.","Nodes","Not in pasted data (may still be installed): {n}","Not included (Pacemaker/Slurm need real nodes).","Not included beyond dependency inspection.","Not included.","Not included: no device, firmware or peripheral control from a browser page.","Notes","OK","OS installation & image building (12)","Octal","Off","Old version","On","On the real machine: apt-cache depends {n} ; apt-cache rdepends {n}","Open","Operating-system and system-administration planning and analysis in one page: permissions, users, systemd units, GRUB, log and package analysis, config validators and a partition/RAID planner. Honest limit: a browser page cannot administer a live system — it produces correct commands and config files for you to run, and analyses files you paste in.","Pace","Package \"{n}\" not in the pasted data. Known: {n}","Package inspection from pasted dpkg data.","Package repository/mirror (7)","Package/deployment manager (36)","Packages","Packages & dependencies","Parse","Parse /etc/passwd and /etc/group","Parse → JSON","Partition planner","Partition planner is the planning half. No installer, no image building.","Pass","Password","Paste","Paste /etc/passwd (and optionally /etc/group after a line containing only ---)","Paste a .service file","Paste a dpkg status file (","Paste log lines","Paste syslog/auth.log or Apache/Nginx combined access log. Parsed locally; top talkers, status codes, failures and an hourly chart.","Path","Path is required","Pause","Pen","People","Perms","Photos","Plan","Plan partitions","Player","Plenty of RAM: 4–8 GB swap as a safety net is enough unless workloads regularly exhaust RAM.","Port","Print","Quote","RAID 10 needs an even number, at least 4","RAID 5 needs at least 3 disks","RAID 6 needs at least 4 disks","RAID calculator","RAID is not a backup.","RAID {n}: {n} GB usable of {n} GB raw ({n}% efficiency).","RAM GB","Ready","Refresh","Refusing to generate commands for root","Remove","Rename","Render","Report","Report bug","Required by: {n}","Reset","Restart","Result","Resume","Right","Roll","Roll Dice","Run","S","Salt","Save","Score","Score:","Search","Separate /home","Server: root, /var, /srv","Service","Services, timers & boot","Settings","Shell","Shell must be one of the listed shells","Shut down","Simple: ESP + root + swap","Single parity. Rebuild of a large disk is slow and risky.","Size","Size:","Sleep","Slow","Software build & packaging (5)","Software catalogue/metadata (4)","Speed","Start","Status classes: {n}","Step","Steps","Striping only: any disk failure loses everything.","Style","Suite","Survives {n} disk failure(s). {n}","Swap","Swap advice and GRUB cmdline options only. No sysctl application, no power management.","Swap sizing advice","Swap sizing advice only; no OOM daemon.","Symbolic","SysAdmin","System","System administration utility (30)","System tuning & power (20)","Table","Table: {n} — total planned {n} GB","Temperature","Test","Test before rebooting: sudo mount -a","Text","This is a plan only — no disk is touched.","Time","Timeout s","Timer","To","Today","Tomorrow","Top IPs:","Top paths:","Top programs:","Top view","Type","Type=forking usually needs PIDFile=","Type=oneshot cannot have Restart other than no","U","UID must be a whole number from 1 to 60000","URL","Umask","Undo","Update","User","User, group & session administration (13)","User/group","User/group must be a name or u:name / g:name using only lowercase letters, digits, _ and -","Username","Username must start with a lowercase letter or _ and contain only lowercase letters, digits, _ and - (max 32 chars); got \"{n}\"","Users, groups & permissions","Valid INI: {n} top-level keys/sections.","Validate","Validate a unit","Validate fstab","Validate hosts","Value","Version {n}","View","Volume","WARNING: {n} has UID 0 (root-equivalent)","Warnings:","Weather","Welcome","With umask {n}: new files get {n} ({n}), directories {n} ({n}).","Working dir","Yes","You lose","You win","[Service] has no ExecStart","[Unit] has no Description","add a timer","allow","always","any","apt sources builder","at: one-off. anacron: daily jobs on machines that are not always on.","auto","backports","book","center","chmod calculator","chmod/umask/ACL calculators, command builders. No live changes, no kernel modules, no shutdown control.","cron: simple, per-user, no catch-up after downtime.","date","default ACL (inherit)","dia","dpkg status parser with dependency/reverse-dependency analysis and size totals, apt sources builder. Installs nothing.","duplicate UID {n}: {n} and {n}","entries per hour","execute","forking","group","group r","group w","group x","hibernation wanted","home","in","incron: run on filesystem events.","label","left","line {n}: \"{n}\" is not a valid IP address","line {n}: duplicate key {n}","line {n}: duplicate mount point {n}","line {n}: expected 6 fields, got {n}","line {n}: expected 7 fields, got {n}","line {n}: key outside any section","line {n}: no \"=\" in \"{n}\"","line {n}: no hostname for {n}","line {n}: not key=value: {n}","line {n}: suspicious hostname \"{n}\"","lowercase","message","missing [Service] section","missing [Unit] section","name","no","no User= — service runs as root (consider a dedicated user)","no [Install] — systemctl enable will do nothing","no localhost entry — some software will misbehave","no root (/) filesystem entry","none","not","notify","on-failure","oneshot","other r","other w","other x","others","out","owner","owner r","owner w","owner x","pass {n}","password","path","quiet","read","real","required","root","root filesystem should have pass=1 (fsck first)","sandboxing (ProtectSystem etc.)","security updates","server","setgid: runs as file group / new files inherit group","setuid: runs as file owner","simple","size","sources.list builder only; no mirroring.","splash","srv","sticky: only owners can delete their files (like /tmp)","sudo members: {n}","swap","switch","system account","systemd timer builder + scheduler comparison; cron itself is in the Shell app.","systemd timer: Persistent=true catches up, journal logging, dependencies.","systemd unit builder","systemd unit/timer builder and validator, scheduler comparison. Cannot start/stop real services.","text","time","title","to","unknown Type={n}","unknown level","url","useradd / group builder","useradd/group command builder, passwd/group analyser (UID 0, shells, system accounts). Creates no real accounts.","username","var","warning","write","x","{n} access-log entries, {n} KB served, {n} errors (4xx/5xx).","{n} accounts: {n} human-range, {n} system.","{n} added, {n} removed.","{n} each","{n} failure-ish lines:","{n} matching lines:","{n} packages, {n} MB installed (sum of Installed-Size).","{n} syslog entries.","{n}: \"defaults\" alongside restrictive options is confusing — list options explicitly","{n}: device names can change between boots — prefer UUID= (blkid)","{n}: human-range UID but shell {n}","{n}: mount point should be an absolute path","{n}: pass=1 is only for root","{n}: system UID {n} with login shell {n}","{n}: {n}"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script><main>
 <h1>SysAdmin</h1>
 <p class="sub">Operating-system and system-administration planning and analysis in one page: permissions, users, systemd units, GRUB, log and package analysis, config validators and a partition/RAID planner. Honest limit: a browser page cannot administer a live system — it produces correct commands and config files for you to run, and analyses files you paste in.</p>
 <nav id="tabs"></nav>
@@ -394,6 +210,9 @@ tmpfs           /tmp    tmpfs defaults,size=2G   0 0</textarea><br>
 </main>
 <script>
 'use strict';
+/* fix3-store-help-d: dynamic strings via STRINGS templates; English fallback preserves logic/tests */
+function tr(t){var a=[].slice.call(arguments,1);var norm=t.replace(/\s+/g,' ').trim();var s=(typeof window!=='undefined'&&window.lenaosI18n)?window.lenaosI18n.translate(norm):norm;if(s===norm)s=t;a.forEach(function(v){s=s.replace('{n}',function(){return String(v);});});return s;}
+function trLang(){return (typeof window!=='undefined'&&window.lenaosI18n)?window.lenaosI18n.language:'en';}
 /* ---------- pure logic ---------- */
 function modeToSymbolic(octal){
  var n=parseInt(octal,8);
@@ -417,15 +236,15 @@ function symbolicToMode(sym){
  return n.toString(8);}
 function describeMode(octal){
  var n=parseInt(octal,8);
- var who=['owner','group','others'],out=[];
+ var who=[tr('owner'),tr('group'),tr('others')],out=[];
  for(var i=0;i<3;i++){var bits=(n>>(6-3*i))&7,perms=[];
-  if(bits&4)perms.push('read');
-  if(bits&2)perms.push('write');
-  if(bits&1)perms.push('execute');
-  out.push(who[i]+': '+(perms.join('+')||'none'));}
- if(n&0o4000)out.push('setuid: runs as file owner');
- if(n&0o2000)out.push('setgid: runs as file group / new files inherit group');
- if(n&0o1000)out.push('sticky: only owners can delete their files (like /tmp)');
+  if(bits&4)perms.push(tr('read'));
+  if(bits&2)perms.push(tr('write'));
+  if(bits&1)perms.push(tr('execute'));
+  out.push(tr('{n}: {n}',who[i],perms.join('+')||tr('none')));}
+ if(n&0o4000)out.push(tr('setuid: runs as file owner'));
+ if(n&0o2000)out.push(tr('setgid: runs as file group / new files inherit group'));
+ if(n&0o1000)out.push(tr('sticky: only owners can delete their files (like /tmp)'));
  return out;}
 function umaskResult(umask,isDir){
  var base=isDir?0o777:0o666;
@@ -435,19 +254,19 @@ function parsePasswd(text){
  text.split('\n').forEach(function(line,i){
   if(!line.trim()||line[0]==='#')return;
   var f=line.split(':');
-  if(f.length!==7){issues.push('line '+(i+1)+': expected 7 fields, got '+f.length);return;}
+  if(f.length!==7){issues.push(tr('line {n}: expected 7 fields, got {n}',i+1,f.length));return;}
   var u={name:f[0],uid:+f[2],gid:+f[3],gecos:f[4],home:f[5],shell:f[6]};
   users.push(u);
   if(u.uid===0&&u.name!=='root')
-   issues.push('WARNING: '+u.name+' has UID 0 (root-equivalent)');
+   issues.push(tr('WARNING: {n} has UID 0 (root-equivalent)',u.name));
   if(u.uid>=1000&&u.uid<60000&&/nologin|false/.test(u.shell))
-   issues.push(u.name+': human-range UID but shell '+u.shell);
+   issues.push(tr('{n}: human-range UID but shell {n}',u.name,u.shell));
   if(u.uid<1000&&u.uid!==0&&!/nologin|false|sync/.test(u.shell)&&
      u.name!=='root')
-   issues.push(u.name+': system UID '+u.uid+' with login shell '+u.shell);});
+   issues.push(tr('{n}: system UID {n} with login shell {n}',u.name,u.uid,u.shell));});
  var seen={};
  users.forEach(function(u){
-  if(seen[u.uid])issues.push('duplicate UID '+u.uid+': '+seen[u.uid]+' and '+u.name);
+  if(seen[u.uid])issues.push(tr('duplicate UID {n}: {n} and {n}',u.uid,seen[u.uid],u.name));
   seen[u.uid]=u.name;});
  return {users:users,issues:issues,
   humans:users.filter(function(u){return u.uid>=1000&&u.uid<60000;}),
@@ -483,31 +302,30 @@ function validateUnit(text){
   var sm=/^\[(\w+)\]$/.exec(t);
   if(sm){current=sm[1];sections[current]=sections[current]||{};return;}
   var eq=t.indexOf('=');
-  if(eq<0){issues.push('line '+(i+1)+': not key=value: '+t);return;}
-  if(!current){issues.push('line '+(i+1)+': key outside any section');return;}
+  if(eq<0){issues.push(tr('line {n}: not key=value: {n}',i+1,t));return;}
+  if(!current){issues.push(tr('line {n}: key outside any section',i+1));return;}
   sections[current][t.slice(0,eq).trim()]=t.slice(eq+1).trim();});
- if(!sections.Unit)issues.push('missing [Unit] section');
+ if(!sections.Unit)issues.push(tr('missing [Unit] section'));
  if(sections.Unit&&!sections.Unit.Description)
-  issues.push('[Unit] has no Description');
- if(!sections.Service)issues.push('missing [Service] section');
+  issues.push(tr('[Unit] has no Description'));
+ if(!sections.Service)issues.push(tr('missing [Service] section'));
  else{
-  if(!sections.Service.ExecStart)issues.push('[Service] has no ExecStart');
+  if(!sections.Service.ExecStart)issues.push(tr('[Service] has no ExecStart'));
   else if(sections.Service.ExecStart[0]!=='/'&&
     sections.Service.ExecStart.indexOf('=')<0)
-   issues.push('ExecStart should be an absolute path: '+
-    sections.Service.ExecStart);
+   issues.push(tr('ExecStart should be an absolute path: {n}',sections.Service.ExecStart));
   var type=sections.Service.Type||'simple';
   if(['simple','exec','forking','oneshot','dbus','notify','idle']
-     .indexOf(type)<0)issues.push('unknown Type='+type);
+     .indexOf(type)<0)issues.push(tr('unknown Type={n}',type));
   if(type==='oneshot'&&sections.Service.Restart&&
      sections.Service.Restart!=='no')
-   issues.push('Type=oneshot cannot have Restart other than no');
+   issues.push(tr('Type=oneshot cannot have Restart other than no'));
   if(type==='forking'&&!sections.Service.PIDFile)
-   issues.push('Type=forking usually needs PIDFile=');
+   issues.push(tr('Type=forking usually needs PIDFile='));
   if(!sections.Service.User)
-   issues.push('no User= — service runs as root (consider a dedicated user)');}
+   issues.push(tr('no User= — service runs as root (consider a dedicated user)'));}
  if(!sections.Install)
-  issues.push('no [Install] — systemctl enable will do nothing');
+  issues.push(tr('no [Install] — systemctl enable will do nothing'));
  return {sections:sections,issues:issues};}
 function parseSyslog(text){
  var entries=[];
@@ -579,11 +397,11 @@ function parseIni(text){
   var sm=/^\[(.+)\]$/.exec(t);
   if(sm){section=sm[1].trim();out[section]=out[section]||{};return;}
   var eq=t.indexOf('=');
-  if(eq<0){issues.push('line '+(i+1)+': no "=" in "'+t+'"');return;}
+  if(eq<0){issues.push(tr('line {n}: no "=" in "{n}"',i+1,t));return;}
   var key=t.slice(0,eq).trim(),val=t.slice(eq+1).trim();
   if(!section){out[key]=val;return;}
   if(out[section][key]!==undefined)
-   issues.push('line '+(i+1)+': duplicate key '+section+'.'+key);
+   issues.push(tr('line {n}: duplicate key {n}',i+1,section+'.'+key));
   out[section][key]=val;});
  return {data:out,issues:issues};}
 function validateFstab(text){
@@ -592,25 +410,25 @@ function validateFstab(text){
   var t=line.trim();
   if(!t||t[0]==='#')return;
   var f=t.split(/\s+/);
-  if(f.length!==6){issues.push('line '+(i+1)+': expected 6 fields, got '+f.length);return;}
+  if(f.length!==6){issues.push(tr('line {n}: expected 6 fields, got {n}',i+1,f.length));return;}
   var e={device:f[0],mount:f[1],type:f[2],options:f[3].split(','),
    dump:+f[4],pass:+f[5]};
   entries.push(e);
   if(mounts[e.mount]&&e.type!=='swap')
-   issues.push('line '+(i+1)+': duplicate mount point '+e.mount);
+   issues.push(tr('line {n}: duplicate mount point {n}',i+1,e.mount));
   mounts[e.mount]=true;
   if(e.mount==='/'&&e.pass!==1)
-   issues.push('root filesystem should have pass=1 (fsck first)');
+   issues.push(tr('root filesystem should have pass=1 (fsck first)'));
   if(e.mount!=='/'&&e.pass===1)
-   issues.push(e.mount+': pass=1 is only for root');
+   issues.push(tr('{n}: pass=1 is only for root',e.mount));
   if(/^\/dev\/sd/.test(e.device))
-   issues.push(e.device+': device names can change between boots — prefer UUID= (blkid)');
+   issues.push(tr('{n}: device names can change between boots — prefer UUID= (blkid)',e.device));
   if(e.type!=='swap'&&e.mount[0]!=='/')
-   issues.push(e.mount+': mount point should be an absolute path');
+   issues.push(tr('{n}: mount point should be an absolute path',e.mount));
   if(e.options.indexOf('defaults')>=0&&e.options.length>1&&
      e.options.some(function(o){return ['ro','noexec','nosuid'].indexOf(o)>=0;}))
-   issues.push(e.mount+': "defaults" alongside restrictive options is confusing — list options explicitly');});
- if(!mounts['/'])issues.push('no root (/) filesystem entry');
+   issues.push(tr('{n}: "defaults" alongside restrictive options is confusing — list options explicitly',e.mount));});
+ if(!mounts['/'])issues.push(tr('no root (/) filesystem entry'));
  return {entries:entries,issues:issues};}
 function validateHosts(text){
  var entries=[],issues=[];
@@ -622,14 +440,14 @@ function validateHosts(text){
   var v4=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
   var valid=v4?v4.slice(1).every(function(o){return +o<=255;}):
    /^[0-9a-fA-F:]+$/.test(ip)&&ip.indexOf(':')>=0;
-  if(!valid)issues.push('line '+(i+1)+': "'+ip+'" is not a valid IP address');
-  if(!names.length)issues.push('line '+(i+1)+': no hostname for '+ip);
+  if(!valid)issues.push(tr('line {n}: "{n}" is not a valid IP address',i+1,ip));
+  if(!names.length)issues.push(tr('line {n}: no hostname for {n}',i+1,ip));
   names.forEach(function(n){
    if(!/^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(n))
-    issues.push('line '+(i+1)+': suspicious hostname "'+n+'"');});
+    issues.push(tr('line {n}: suspicious hostname "{n}"',i+1,n));});
   entries.push({ip:ip,names:names});});
  if(!entries.some(function(e){return e.names.indexOf('localhost')>=0;}))
-  issues.push('no localhost entry — some software will misbehave');
+  issues.push(tr('no localhost entry — some software will misbehave'));
  return {entries:entries,issues:issues};}
 function diffLines(a,b){
  var A=a.split('\n'),B=b.split('\n');
@@ -670,32 +488,32 @@ function planPartitions(diskGB,table,uefi,ramGB,layout){
  add('swap',swapGB,'swap','—');
  var warnings=[];
  if(table==='MBR'&&diskGB>2048)
-  warnings.push('MBR cannot address beyond 2TB — use GPT.');
+  warnings.push(tr('MBR cannot address beyond 2TB — use GPT.'));
  if(table==='MBR'&&parts.length>4)
-  warnings.push('MBR allows 4 primary partitions; one must be extended.');
+  warnings.push(tr('MBR allows 4 primary partitions; one must be extended.'));
  if(!uefi&&table==='GPT')
-  warnings.push('GPT + BIOS needs the 1MB BIOS boot partition for GRUB core.img.');
+  warnings.push(tr('GPT + BIOS needs the 1MB BIOS boot partition for GRUB core.img.'));
  return {parts:parts,warnings:warnings,totalGB:Math.round(used*10)/10};}
 function raidCalc(level,disks,eachGB){
  var usable,fault,note='';
  switch(String(level)){
   case '0':usable=disks*eachGB;fault=0;
-   note='Striping only: any disk failure loses everything.';break;
+   note=tr('Striping only: any disk failure loses everything.');break;
   case '1':usable=eachGB;fault=disks-1;
-   note='Mirroring: usable is one disk, however many you add.';break;
+   note=tr('Mirroring: usable is one disk, however many you add.');break;
   case '5':
-   if(disks<3)return {error:'RAID 5 needs at least 3 disks'};
+   if(disks<3)return {error:tr('RAID 5 needs at least 3 disks')};
    usable=(disks-1)*eachGB;fault=1;
-   note='Single parity. Rebuild of a large disk is slow and risky.';break;
+   note=tr('Single parity. Rebuild of a large disk is slow and risky.');break;
   case '6':
-   if(disks<4)return {error:'RAID 6 needs at least 4 disks'};
+   if(disks<4)return {error:tr('RAID 6 needs at least 4 disks')};
    usable=(disks-2)*eachGB;fault=2;
-   note='Double parity: survives a failure during rebuild.';break;
+   note=tr('Double parity: survives a failure during rebuild.');break;
   case '10':
-   if(disks<4||disks%2)return {error:'RAID 10 needs an even number, at least 4'};
+   if(disks<4||disks%2)return {error:tr('RAID 10 needs an even number, at least 4')};
    usable=disks/2*eachGB;fault=1;
-   note='Mirrors striped: fast rebuilds, half the capacity.';break;
-  default:return {error:'unknown level'};}
+   note=tr('Mirrors striped: fast rebuilds, half the capacity.');break;
+  default:return {error:tr('unknown level')};}
  return {usableGB:usable,rawGB:disks*eachGB,
   efficiency:Math.round(usable/(disks*eachGB)*100),
   faultTolerance:fault,note:note};}
@@ -733,28 +551,25 @@ function renderChmod(){
   var lab=document.createElement('label');
   lab.style.marginRight='10px';
   var cb=document.createElement('input');cb.type='checkbox';
-  cb.checked=!!(chmodState&bit);
+  cb.checked=!!(chmodState&bit);cb.dataset.i=i;
   cb.onchange=function(){chmodState^=bit;syncChmod();};
   lab.appendChild(cb);
   lab.appendChild(document.createTextNode(' '+chmodLabels[i]));
   grid.appendChild(lab);
   if(i%3===2)grid.appendChild(document.createElement('br'));});}
 function syncChmod(){
+ var ae=document.activeElement,fi=(ae&&ae.dataset&&ae.dataset.i!==undefined)?ae.dataset.i:null;
  var oct=chmodState.toString(8).padStart(3,'0');
  $('chmodoct').value=oct;
  $('chmodsym').value=modeToSymbolic(oct);
- showChmod();renderChmod();}
+ showChmod();renderChmod();if(fi!==null){var nc=document.querySelector('#chmodgrid input[data-i="'+fi+'"]');if(nc)nc.focus();}}
 function showChmod(){
  var oct=$('chmodoct').value.trim();
  var sym=modeToSymbolic(oct);
- if(!sym){$('chmodout').textContent='Bad octal mode.';return;}
+ if(!sym){$('chmodout').textContent=tr('Bad octal mode.');return;}
  $('chmodout').textContent=oct+'  =  '+sym+'\n'+
   describeMode(oct).join('\n')+'\n'+
-  'With umask '+$('umask').value+': new files get '+
-  umaskResult($('umask').value,false)+' ('+
-  modeToSymbolic(umaskResult($('umask').value,false))+'), directories '+
-  umaskResult($('umask').value,true)+' ('+
-  modeToSymbolic(umaskResult($('umask').value,true))+').';}
+  tr('With umask {n}: new files get {n} ({n}), directories {n} ({n}).',$('umask').value,umaskResult($('umask').value,false),modeToSymbolic(umaskResult($('umask').value,false)),umaskResult($('umask').value,true),modeToSymbolic(umaskResult($('umask').value,true)));}
 $('chmodgo').onclick=function(){
  var oct=$('chmodoct').value.trim();
  if($('chmodsym').value.trim()!==modeToSymbolic(oct)){
@@ -762,29 +577,29 @@ $('chmodgo').onclick=function(){
   if(fromSym)oct=fromSym;}
  chmodState=parseInt(oct,8);
  $('chmodoct').value=oct;syncChmod();};
-syncChmod();
+syncChmod();window.addEventListener('lenaos-languagechange',function(){showChmod();renderChmod();});
 function validAccountName(s){return /^[a-z_][a-z0-9_-]{0,31}$/.test(s);}
 function shellQuote(s){s=String(s);
  return /^[A-Za-z0-9_@%+=:,\.\/-]+$/.test(s)?s:"'"+s.replace(/'/g,"'\\''")+"'";}
 $('uago').onclick=function(){
  var name=$('uaname').value.trim(),errors=[];
  if(!validAccountName(name))
-  errors.push('Username must start with a lowercase letter or _ and contain only lowercase letters, digits, _ and - (max 32 chars); got "'+name+'"');
- if(name==='root')errors.push('Refusing to generate commands for root');
+  errors.push(tr('Username must start with a lowercase letter or _ and contain only lowercase letters, digits, _ and - (max 32 chars); got "{n}"',name));
+ if(name==='root')errors.push(tr('Refusing to generate commands for root'));
  var shell=$('uashell').value;
  if(['/bin/bash','/bin/sh','/usr/sbin/nologin','/bin/zsh'].indexOf(shell)<0)
-  errors.push('Shell must be one of the listed shells');
+  errors.push(tr('Shell must be one of the listed shells'));
  var uid=$('uauid').value.trim();
  if(uid&&(!/^\d+$/.test(uid)||+uid<1||+uid>60000))
-  errors.push('UID must be a whole number from 1 to 60000');
+  errors.push(tr('UID must be a whole number from 1 to 60000'));
  var home=$('uahome').value.trim();
  if(home&&(!/^\/[A-Za-z0-9._\/-]*$/.test(home)||home.indexOf('..')>=0))
-  errors.push('Home must be an absolute path using only letters, digits and . _ / - with no ..');
+  errors.push(tr('Home must be an absolute path using only letters, digits and . _ / - with no ..'));
  var groups=$('uagroups').value.split(',').map(function(g){return g.trim();})
   .filter(Boolean);
  groups.forEach(function(g){if(!validAccountName(g))
-  errors.push('Bad group name "'+g+'" (same rules as usernames)');});
- if(errors.length){$('uaout').textContent='Cannot generate:\n'+
+  errors.push(tr('Bad group name "{n}" (same rules as usernames)',g));});
+ if(errors.length){$('uaout').textContent=tr('Cannot generate:')+'\n'+
   errors.map(function(e){return '• '+e;}).join('\n');return;}
  var lines=[];
  if($('uasystem').checked)
@@ -813,24 +628,22 @@ $('passwdsample').onclick=function(){
 $('passwdgo').onclick=function(){
  var parts=$('passwdin').value.split(/\n---\n/);
  var r=parsePasswd(parts[0]);
- var lines=[r.users.length+' accounts: '+r.humans.length+' human-range, '+
-  r.system.length+' system.','Humans: '+
-  r.humans.map(function(u){return u.name+'('+u.uid+')';}).join(', ')];
+ var lines=[tr('{n} accounts: {n} human-range, {n} system.',r.users.length,r.humans.length,r.system.length),tr('Humans: {n}',r.humans.map(function(u){return u.name+'('+u.uid+')';}).join(', '))];
  if(parts[1]){var groups=parseGroup(parts[1]);
-  lines.push('Groups: '+groups.map(function(g){
+  lines.push(tr('Groups: {n}',groups.map(function(g){
    return g.name+'('+g.gid+')'+(g.members.length?
-    '=['+g.members.join(',')+']':'');}).join('  '));
+    '=['+g.members.join(',')+']':'');}).join('  ')));
   var sudo=groups.filter(function(g){return g.name==='sudo';})[0];
-  if(sudo)lines.push('sudo members: '+(sudo.members.join(', ')||'(none)'));}
- lines.push('',r.issues.length?'Issues:\n'+r.issues.map(function(i){
-  return '  • '+i;}).join('\n'):'No issues spotted.');
+  if(sudo)lines.push(tr('sudo members: {n}',sudo.members.join(', ')||tr('(none)')));}
+ lines.push('',r.issues.length?tr('Issues:')+'\n'+r.issues.map(function(i){
+  return '  • '+i;}).join('\n'):tr('No issues spotted.'));
  $('passwdout').textContent=lines.join('\n');};
 $('aclgo').onclick=function(){
  var who=$('aclwho').value.trim(),path=$('aclpath').value.trim(),errors=[];
  if(!/^[ug]:[a-z_][a-z0-9_-]{0,31}$/.test(who)&&!/^[a-z_][a-z0-9_-]{0,31}$/.test(who))
-  errors.push('User/group must be a name or u:name / g:name using only lowercase letters, digits, _ and -');
- if(!path)errors.push('Path is required');
- if(errors.length){$('aclout').textContent='Cannot generate:\n'+
+  errors.push(tr('User/group must be a name or u:name / g:name using only lowercase letters, digits, _ and -'));
+ if(!path)errors.push(tr('Path is required'));
+ if(errors.length){$('aclout').textContent=tr('Cannot generate:')+'\n'+
   errors.map(function(e){return '• '+e;}).join('\n');return;}
  var qpath=shellQuote(path);
  $('aclout').textContent=
@@ -861,7 +674,7 @@ $('unitvalgo').onclick=function(){
  var r=validateUnit($('unitvalin').value);
  $('unitvalout').textContent=r.issues.length?
   r.issues.map(function(i){return '• '+i;}).join('\n'):
-  'Looks structurally sound. (systemd-analyze verify is the real check.)';};
+  tr('Looks structurally sound. (systemd-analyze verify is the real check.)');};
 $('grubgo').onclick=function(){
  var cmd=[];
  if($('grubquiet').checked)cmd.push('quiet');
@@ -895,19 +708,18 @@ $('loggo').onclick=function(){
  var r=analyseLog($('login').value);
  var lines=[];
  if(r.kind==='apache'){
-  lines.push(r.apache.length+' access-log entries, '+
-   (r.bytes/1024).toFixed(1)+' KB served, '+r.errors+' errors (4xx/5xx).');
-  lines.push('Status classes: '+r.statuses.map(function(s){
-   return s[0]+'='+s[1];}).join('  '));
-  lines.push('Top IPs:\n'+r.topIps.map(function(s){
+  lines.push(tr('{n} access-log entries, {n} KB served, {n} errors (4xx/5xx).',r.apache.length,new Intl.NumberFormat(trLang(),{minimumFractionDigits:1,maximumFractionDigits:1}).format(r.bytes/1024),r.errors));
+  lines.push(tr('Status classes: {n}',r.statuses.map(function(s){
+   return s[0]+'='+s[1];}).join('  ')));
+  lines.push(tr('Top IPs:')+'\n'+r.topIps.map(function(s){
    return '  '+s[1]+'\t'+s[0];}).join('\n'));
-  lines.push('Top paths:\n'+r.topPaths.map(function(s){
+  lines.push(tr('Top paths:')+'\n'+r.topPaths.map(function(s){
    return '  '+s[1]+'\t'+s[0];}).join('\n'));
  }else{
-  lines.push(r.syslog.length+' syslog entries.');
-  lines.push('Top programs:\n'+r.topProgs.map(function(s){
+  lines.push(tr('{n} syslog entries.',r.syslog.length));
+  lines.push(tr('Top programs:')+'\n'+r.topProgs.map(function(s){
    return '  '+s[1]+'\t'+s[0];}).join('\n'));
-  lines.push(r.failures.length+' failure-ish lines:');
+  lines.push(tr('{n} failure-ish lines:',r.failures.length));
   r.failures.slice(0,12).forEach(function(e){
    lines.push('  '+e.prog+': '+e.msg);});
  }
@@ -922,12 +734,12 @@ $('loggo').onclick=function(){
   ctx.fillRect(i*bw+3,cv.height-20-bh,bw-6,bh);});
  ctx.fillStyle='#8fa3b3';ctx.font='11px monospace';
  for(var i2=0;i2<24;i2+=3)ctx.fillText(i2+':00',i2*bw+3,cv.height-5);
- ctx.fillText('entries per hour',8,14);};
+ ctx.fillText(tr('entries per hour'),8,14);};
 $('logfiltergo').onclick=function(){
  var q=$('logfilter').value.toLowerCase();
  var hits=$('login').value.split('\n').filter(function(l){
   return l.toLowerCase().indexOf(q)>=0;});
- $('logout').textContent=hits.length+' matching lines:\n'+
+ $('logout').textContent=tr('{n} matching lines:',hits.length)+'\n'+
   hits.slice(0,80).join('\n');};
 
 /* packages */
@@ -952,28 +764,23 @@ $('dpkggo').onclick=function(){
  var totalKB=names.reduce(function(s,n){return s+dpkgPkgs[n].sizeKB;},0);
  var biggest=names.slice().sort(function(a,b){
   return dpkgPkgs[b].sizeKB-dpkgPkgs[a].sizeKB;}).slice(0,8);
- $('dpkgout').textContent=names.length+' packages, '+
-  (totalKB/1024).toFixed(1)+' MB installed (sum of Installed-Size).\n'+
-  'Biggest:\n'+biggest.map(function(n){
-   return '  '+(dpkgPkgs[n].sizeKB/1024).toFixed(1)+' MB\t'+n+' '+
+ $('dpkgout').textContent=tr('{n} packages, {n} MB installed (sum of Installed-Size).',names.length,new Intl.NumberFormat(trLang(),{minimumFractionDigits:1,maximumFractionDigits:1}).format(totalKB/1024))+'\n'+
+  tr('Biggest:')+'\n'+biggest.map(function(n){
+   return '  '+new Intl.NumberFormat(trLang(),{minimumFractionDigits:1,maximumFractionDigits:1}).format(dpkgPkgs[n].sizeKB/1024)+' MB\t'+n+' '+
     (dpkgPkgs[n].Version||'');}).join('\n')+
-  '\n\nInspect one below for its dependency edges.';};
+  '\n\n'+tr('Inspect one below for its dependency edges.');};
 $('dpkginspect').onclick=function(){
  if(!Object.keys(dpkgPkgs).length)$('dpkggo').onclick();
  var name=$('dpkgname').value.trim();
  var p=dpkgPkgs[name];
- if(!p){$('dpkgout').textContent='Package "'+name+
-  '" not in the pasted data. Known: '+
-  Object.keys(dpkgPkgs).join(', ');return;}
+ if(!p){$('dpkgout').textContent=tr('Package "{n}" not in the pasted data. Known: {n}',name,Object.keys(dpkgPkgs).join(', '));return;}
  var missing=p.deps.filter(function(d){return !dpkgPkgs[d];});
  $('dpkgout').textContent=name+' '+(p.Version||'')+' — '+
   (p.Description||'').split('\n')[0]+'\n'+
-  'Depends on: '+(p.deps.join(', ')||'(nothing)')+'\n'+
-  'Required by: '+(reverseDeps(dpkgPkgs,name).join(', ')||'(nothing in this data)')+'\n'+
-  (missing.length?'Not in pasted data (may still be installed): '+
-   missing.join(', ')+'\n':'')+
-  'On the real machine: apt-cache depends '+name+
-  ' ; apt-cache rdepends '+name;};
+  tr('Depends on: {n}',p.deps.join(', ')||tr('(nothing)'))+'\n'+
+  tr('Required by: {n}',reverseDeps(dpkgPkgs,name).join(', ')||tr('(nothing in this data)'))+'\n'+
+  (missing.length?tr('Not in pasted data (may still be installed): {n}',missing.join(', '))+'\n':'')+
+  tr('On the real machine: apt-cache depends {n} ; apt-cache rdepends {n}',name,name);};
 $('aptgo').onclick=function(){
  var suite=$('aptsuite').value;
  var comps='main'+($('aptcontrib').checked?' contrib':'')+
@@ -994,31 +801,30 @@ $('aptgo').onclick();
 $('inigo').onclick=function(){
  var r=parseIni($('iniin').value);
  $('iniout').textContent=JSON.stringify(r.data,null,2)+
-  (r.issues.length?'\nIssues:\n'+r.issues.join('\n'):'');};
+  (r.issues.length?'\n'+tr('Issues:')+'\n'+r.issues.join('\n'):'');};
 $('inival').onclick=function(){
  var r=parseIni($('iniin').value);
  $('iniout').textContent=r.issues.length?r.issues.join('\n'):
-  'Valid INI: '+Object.keys(r.data).length+' top-level keys/sections.';};
+  tr('Valid INI: {n} top-level keys/sections.',Object.keys(r.data).length);};
 $('fstabgo').onclick=function(){
  var r=validateFstab($('fstabin').value);
  $('fstabout').textContent=r.entries.map(function(e){
   return e.mount+'  ← '+e.device+' ('+e.type+', '+
-   e.options.join(',')+', pass '+e.pass+')';}).join('\n')+'\n\n'+
-  (r.issues.length?'Issues:\n'+r.issues.map(function(i){
-   return '  • '+i;}).join('\n'):'No issues spotted.')+
-  '\nTest before rebooting: sudo mount -a';};
+   e.options.join(',')+', '+tr('pass {n}',e.pass)+')';}).join('\n')+'\n\n'+
+  (r.issues.length?tr('Issues:')+'\n'+r.issues.map(function(i){
+   return '  • '+i;}).join('\n'):tr('No issues spotted.'))+
+  '\n'+tr('Test before rebooting: sudo mount -a');};
 $('hostsgo').onclick=function(){
  var r=validateHosts($('hostsin').value);
  $('hostsout').textContent=r.entries.map(function(e){
   return e.ip+'  '+e.names.join(' ');}).join('\n')+'\n\n'+
   (r.issues.length?r.issues.map(function(i){return '• '+i;}).join('\n'):
-   'No issues spotted.');};
+   tr('No issues spotted.'));};
 $('diffgo').onclick=function(){
  var d=diffLines($('diffa').value,$('diffb').value);
  $('diffout').textContent=d.map(function(l){
   return l.type+' '+l.text;}).join('\n')+'\n\n'+
-  d.filter(function(l){return l.type==='+';}).length+' added, '+
-  d.filter(function(l){return l.type==='-';}).length+' removed.';};
+  tr('{n} added, {n} removed.',d.filter(function(l){return l.type==='+';}).length,d.filter(function(l){return l.type==='-';}).length);};
 $('ansgo').onclick=function(){
  var pkgs=$('anspkgs').value.split(',').map(function(s){return s.trim();})
   .filter(Boolean);
@@ -1039,39 +845,34 @@ $('diskgo').onclick=function(){
   $('disktable').value,$('diskuefi').checked,
   parseFloat($('diskram').value)||16,$('disklayout').value);
  $('diskout').textContent=
-  'Table: '+$('disktable').value+($('diskuefi').checked?', UEFI':', BIOS')+
-  ' — total planned '+r.totalGB+' GB\n'+
+  tr('Table: {n} — total planned {n} GB',$('disktable').value+($('diskuefi').checked?', UEFI':', BIOS'),new Intl.NumberFormat(trLang()).format(r.totalGB))+'\n'+
   r.parts.map(function(p,i){
-   return (i+1)+'. '+p.name.padEnd(18)+String(p.sizeGB).padStart(8)+
-    ' GB  '+p.fs.padEnd(6)+' '+p.mount+'  (starts ~'+p.startGB+' GB)';
+   return (i+1)+'. '+tr(p.name).padEnd(18)+String(new Intl.NumberFormat(trLang()).format(p.sizeGB)).padStart(8)+
+    ' GB  '+p.fs.padEnd(6)+' '+p.mount+'  '+tr('(starts ~{n} GB)',new Intl.NumberFormat(trLang()).format(p.startGB));
   }).join('\n')+
-  (r.warnings.length?'\n\nWarnings:\n'+r.warnings.map(function(w){
+  (r.warnings.length?'\n\n'+tr('Warnings:')+'\n'+r.warnings.map(function(w){
    return '  • '+w;}).join('\n'):'')+
-  '\n\nAlignment: start partitions on 1MiB boundaries (modern tools do).'+
-  '\nThis is a plan only — no disk is touched.';};
-$('diskgo').onclick();
+  '\n\n'+tr('Alignment: start partitions on 1MiB boundaries (modern tools do).')+
+  '\n'+tr('This is a plan only — no disk is touched.');};
+$('diskgo').onclick();window.addEventListener('lenaos-languagechange',function(){$('diskgo').onclick();$('raidgo').onclick();$('swapgo').onclick();});
 $('raidgo').onclick=function(){
  var r=raidCalc($('raidlevel').value,
   parseInt($('raiddisks').value)||0,parseFloat($('raidgb').value)||0);
- $('raidout').textContent=r.error?('Error: '+r.error):
-  'RAID '+$('raidlevel').value+': '+r.usableGB.toLocaleString()+
-  ' GB usable of '+r.rawGB.toLocaleString()+' GB raw ('+r.efficiency+
-  '% efficiency).\nSurvives '+r.faultTolerance+' disk failure(s). '+r.note+
-  '\nRAID is not a backup.';};
+ $('raidout').textContent=r.error?tr('Error: {n}',r.error):
+  tr('RAID {n}: {n} GB usable of {n} GB raw ({n}% efficiency).',$('raidlevel').value,r.usableGB.toLocaleString(trLang()),r.rawGB.toLocaleString(trLang()),r.efficiency)+
+  '\n'+tr('Survives {n} disk failure(s). {n}',r.faultTolerance,r.note)+
+  '\n'+tr('RAID is not a backup.');};
 $('raidgo').onclick();
 $('swapgo').onclick=function(){
  var ram=parseFloat($('swapram').value)||16;
  var advice;
  if($('swaphb').checked)
-  advice='Hibernation: swap ≥ RAM, so about '+Math.ceil(ram*1.05)+
-   ' GB (image is compressed, but size for the worst case).';
- else if(ram<=4)advice='Low RAM: 2× RAM = '+(ram*2)+' GB swap.';
- else if(ram<=16)advice='About '+Math.ceil(ram/2)+'–'+ram+
-  ' GB swap is a sane default; a swap file is fine and resizable.';
- else advice='Plenty of RAM: 4–8 GB swap as a safety net is enough '+
-  'unless workloads regularly exhaust RAM.';
+  advice=tr('Hibernation: swap ≥ RAM, so about {n} GB (image is compressed, but size for the worst case).',Math.ceil(ram*1.05));
+ else if(ram<=4)advice=tr('Low RAM: 2× RAM = {n} GB swap.',ram*2);
+ else if(ram<=16)advice=tr('About {n}–{n} GB swap is a sane default; a swap file is fine and resizable.',Math.ceil(ram/2),ram);
+ else advice=tr('Plenty of RAM: 4–8 GB swap as a safety net is enough unless workloads regularly exhaust RAM.');
  $('swapout').textContent=advice+
-  '\nCheck current use: free -h ; swapon --show';};
+  '\n'+tr('Check current use: free -h ; swapon --show');};
 $('swapgo').onclick();
 
 if('serviceWorker' in navigator){
@@ -1087,5 +888,186 @@ if(typeof module!=='undefined'&&module.exports){
   validateHosts:validateHosts,diffLines:diffLines,
   planPartitions:planPartitions,raidCalc:raidCalc};}
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="SysAdmin" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SysAdmin%20v1.01&body=App%3A%20SysAdmin%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] SysAdmin v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: SysAdmin\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.04 --><div data-app-version="1.04" aria-label="Version 1.04" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.04</div><!-- report-bug --><a data-report-bug="SysAdmin" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SysAdmin%20v1.04&body=App%3A%20SysAdmin%0AVersion%3A%201.04%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] SysAdmin v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: SysAdmin\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- a11y-fix-1jan: WCAG 2.2 AA systemic fixes (Jeff fix-everything) -->
+<style id="a11y-fix-css">
+*{box-sizing:border-box}
+:focus-visible{outline:3px solid #ffb000!important;outline-offset:2px;box-shadow:0 0 0 5px #000!important}
+button,input,select,textarea{max-width:100%}
+input[type=file]{width:100%;max-width:100%}
+textarea{width:100%}
+button{min-height:44px}
+input:not([type=checkbox]):not([type=radio]),select{min-height:44px}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;min-width:24px;vertical-align:middle;accent-color:#1e6b4a}
+nav button.on,button.on,.gridbtn button.on{font-weight:700;text-decoration:underline;text-underline-offset:3px;box-shadow:inset 0 -4px 0 #ffb000}
+img,canvas,video,svg{max-width:100%;height:auto}
+table{max-width:100%}
+pre{max-width:100%;overflow:auto}
+.gridbtn{max-width:100%!important}
+.gridbtn button{min-height:24px;min-width:0;padding-left:2px;padding-right:2px;overflow:hidden}
+.badge{background:#1e6b4a!important;color:#fff!important}
+.small,.sub{color:#a8bfd0}
+.msg{min-height:44px}
+a[data-report-bug]{min-height:24px;display:inline-flex;align-items:center}
+.win .bar button{min-width:44px;min-height:44px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:480px){
+ body{padding:8px!important}
+ section{padding:10px!important}
+ table{display:block;overflow-x:auto}
+ .grid{grid-template-columns:1fr!important}
+ h1,h2,h3{overflow-wrap:anywhere}
+ input,select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+<script id="a11y-fix-js">
+(function(){
+"use strict";
+var DICT={rcband:"resistor colour band",conv:"document to convert",epub:"EPUB ebook",cbz:"comic archive",bib:"BibTeX",lib:"library",csv:"CSV",sql:"SQL",msg:"message",out:"output",in:"input",cv:"canvas",ana:"anagram",sud:"sudoku",mine:"minesweeper",ed:"editor",v:"value",u:"conversion",o:"result",b:"value",t:"value",n:"value",l:"length",h:"item",d:"dice sides",c:"colour",g:"generate",s:"start",r:"reset",q:"search apps",cat:"category",sqlin:"SQL query",boxin:"text to put in a box",binin:"text or binary to convert",bannerin:"banner text",ct:"contacts",gdata:"CSV plot data",csvin:"metrics CSV data",logtailin:"log lines",passwdin:"passwd file contents",dflintin:"Dockerfile to lint",edtext:"document text",anyfile:"any file",mailfile:"mailbox file",mapfile:"map track file",deckfile:"flashcard deck file"};
+function human(id){
+ if(!id)return"";
+ var m=id.match(/^rcband(\d+)$/);if(m)return"Resistor colour band "+(+m[1]+1);
+ var words=id.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").split(/\s+/).filter(Boolean);
+ words=words.map(function(w){var lw=w.toLowerCase();return DICT[lw]||lw;});
+ var s=words.join(" ").replace(/\s+/g," ").trim();
+ return s?s.charAt(0).toUpperCase()+s.slice(1):"";
+}
+function headingFor(el){
+ var sec=el.closest?el.closest("section"):null,heads=(sec||document).querySelectorAll("h2,h3"),best="";
+ for(var i=0;i<heads.length;i++){if(heads[i].compareDocumentPosition(el)&4)best=heads[i].textContent.trim();}
+ return best;
+}
+function prevText(el){
+ var n=el.previousSibling,t="";
+ while(n){if(n.nodeType===3)t=n.textContent+t;else if(n.nodeType===1&&!/^(BR|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName))t=n.textContent+" "+t;else break;n=n.previousSibling;}
+ return t.replace(/\s+/g," ").trim().replace(/[:£%]+$/,"").trim();
+}
+function hasName(el){
+ if(el.getAttribute("aria-label")||el.getAttribute("aria-labelledby")||el.title)return true;
+ if(el.id&&document.querySelector('label[for="'+el.id.replace(/"/g,'')+'"]'))return true;
+ if(el.closest&&el.closest("label"))return true;
+ return false;
+}
+function labelControl(el){
+ if(hasName(el)||el.type==="hidden")return;
+ var name="";
+ var li=el.closest?el.closest("li"):null;
+ if((el.type==="checkbox"||el.type==="radio")&&li&&li.textContent.trim())name=li.textContent.trim();
+ if(!name&&el.type==="file"){var h=headingFor(el);name=(h?h+" — ":"")+"choose file"+(el.id?" ("+human(el.id)+")":"");}
+ if(!name&&el.placeholder)name=el.placeholder.replace(/…+$/,"").trim();
+ if(!name){var p=prevText(el);if(p&&p.length<=60)name=p;}
+ if(!name)name=human(el.id||el.name||"");
+ if(!name){var h2=headingFor(el);name=(h2?h2+" ":"")+(el.tagName.toLowerCase())+" field";}
+ if(el.type==="file"&&!/file/i.test(name))name+=" file";
+ el.setAttribute("aria-label",name);
+}
+function syncPressed(scope){
+ (scope||document).querySelectorAll("nav button,button[data-tool],button.plain,button.act").forEach(function(b){
+  if(b.closest&&b.closest(".gridbtn"))return;
+  /* only toggle-like groups: nav tabs and tool pickers use .on */
+  if(b.closest("nav")||b.hasAttribute("data-tool")||b.classList.contains("on")||b.hasAttribute("aria-pressed")){
+   b.setAttribute("aria-pressed",b.classList.contains("on")?"true":"false");
+   if(b.closest("nav")){if(b.classList.contains("on"))b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");}
+  }
+ });
+}
+var SYM={"_":"Minimise","☐":"Maximise or restore","✕":"Close","×":"Close","x":"Close","+":"Add","−":"Remove","-":"Remove","⚑":"Flagged","💣":"Mine","·":"Empty","●":"Beat","○":"Beat"};
+function labelButtons(scope){
+ (scope||document).querySelectorAll("button").forEach(function(b){
+  var grid=b.closest?b.closest(".gridbtn"):null;
+  if(b.getAttribute("aria-label")&&!grid)return;
+  var txt=b.textContent.trim();
+  if(grid){
+   var cells=[].slice.call(grid.querySelectorAll("button")),i=cells.indexOf(b);
+   var cols=getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length||1;
+   var state=b.classList.contains("on")?", selected":"";
+   var what=txt?(SYM[txt]||txt):"empty";
+   b.setAttribute("aria-label","Row "+(Math.floor(i/cols)+1)+", column "+(i%cols+1)+": "+what+state);
+   return;
+  }
+  if(!txt||SYM[txt]){
+   var win=b.closest?b.closest(".win"):null;
+   var title=win?win.querySelector(".bar span"):null;
+   b.setAttribute("aria-label",(SYM[txt]||"Button")+(title?" "+title.textContent.trim():""));
+  }
+ });
+}
+function roving(scope){
+ (scope||document).querySelectorAll(".gridbtn").forEach(function(g){
+  var cells=[].slice.call(g.querySelectorAll("button"));
+  if(!cells.length)return;
+  var cur=cells.findIndex(function(c){return c.tabIndex===0;});
+  cells.forEach(function(c,i){c.tabIndex=(i===(cur<0?0:cur))?0:-1;});
+  if(!g.getAttribute("aria-label"))g.setAttribute("aria-label","Grid. Tab to the grid, then use arrow keys to move between cells, Enter to choose.");
+  g.setAttribute("role","group");
+ });
+}
+var lastGridCell=null;
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest(".gridbtn button"):null;
+ if(b){var g=b.closest(".gridbtn");lastGridCell={grid:g.id,index:[].slice.call(g.querySelectorAll("button")).indexOf(b)};}
+},true);
+document.addEventListener("click",function(){syncPressed(document);});
+document.addEventListener("keydown",function(e){
+ var b=e.target.closest?e.target.closest(".gridbtn button"):null;
+ if(!b)return;
+ var g=b.closest(".gridbtn"),cells=[].slice.call(g.querySelectorAll("button")),i=cells.indexOf(b);
+ var cols=getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length||1;
+ var j=null;
+ if(e.key==="ArrowRight")j=i+1;else if(e.key==="ArrowLeft")j=i-1;
+ else if(e.key==="ArrowDown")j=i+cols;else if(e.key==="ArrowUp")j=i-cols;
+ else if(e.key==="Home")j=0;else if(e.key==="End")j=cells.length-1;
+ if(j!==null&&cells[j]){e.preventDefault();cells.forEach(function(c){c.tabIndex=-1;});cells[j].tabIndex=0;cells[j].focus();}
+});
+function enhance(scope){
+ scope=scope||document;
+ scope.querySelectorAll("input,select,textarea").forEach(labelControl);
+ scope.querySelectorAll("canvas").forEach(function(cv){
+  if(!cv.getAttribute("aria-label")){
+   var h=headingFor(cv);
+   cv.setAttribute("role","img");
+   cv.setAttribute("aria-label",(h?h+" — ":"")+"canvas"+(cv.id?" ("+human(cv.id)+")":"")+". Text results are given in the output area for this section.");
+  }
+ });
+ scope.querySelectorAll("pre,[id]").forEach(function(el){
+  if(el.hasAttribute("data-a11y-no-live"))return;
+  if(/^(INPUT|SELECT|TEXTAREA|BUTTON|CANVAS|SECTION|NAV)$/.test(el.tagName))return;
+  var id=el.id||"";
+  var isPre=el.tagName==="PRE";
+  var isOut=/(out|output|result|msg|status|feedback|identify|mailview|cardface|scoreout)$/i.test(id)||id==="o"||el.classList.contains("big");
+  if((isPre||isOut)&&!el.hasAttribute("aria-live")){
+   el.setAttribute("aria-live","polite");
+   if(isOut&&!isPre&&!el.getAttribute("role"))el.setAttribute("role","status");
+   if(isOut&&!el.getAttribute("aria-label")&&id==="o")el.setAttribute("aria-label","Result");
+  }
+ });
+ scope.querySelectorAll("th").forEach(function(th){if(!th.getAttribute("scope"))th.setAttribute("scope","col");});
+ /* clickable non-interactive elements (e.g. mailbox rows) */
+ scope.querySelectorAll("div,li,tr,span").forEach(function(el){
+  if(el.onclick&&!el.hasAttribute("tabindex")&&!el.closest("button,a")){
+   el.setAttribute("tabindex","0");el.setAttribute("role","button");
+   if(!el.getAttribute("aria-label")&&el.textContent.trim())el.setAttribute("aria-label","Open: "+el.textContent.replace(/\s+/g," ").trim().slice(0,120));
+   el.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();el.click();}});
+  }
+ });
+ labelButtons(scope);roving(scope);syncPressed(scope);
+ /* restore focus after a grid redraw destroys the clicked cell */
+ if(lastGridCell&&document.activeElement===document.body){
+  var g=document.getElementById(lastGridCell.grid);
+  if(g){var cells=g.querySelectorAll("button"),c=cells[Math.min(lastGridCell.index,cells.length-1)];
+   if(c){cells.forEach(function(x){x.tabIndex=-1;});c.tabIndex=0;c.focus();}}
+  lastGridCell=null;
+ }
+}
+enhance(document);
+var pending=false;
+new MutationObserver(function(){
+ if(pending)return;pending=true;
+ setTimeout(function(){pending=false;enhance(document);},30);
+}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body></html>

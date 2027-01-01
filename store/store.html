@@ -4,193 +4,9 @@
 <title>LenaOS App Store</title>
 <style>body{font-family:sans-serif;background:#f5f5f5;color:#212f3d;margin:0;padding:20px}main{max-width:900px;margin:auto}input,select{font-size:16px;padding:8px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:16px}.card{background:#fff;border-radius:12px;padding:16px}.icon{font-size:44px}.perms{color:#666;font-size:13px}button{background:#212f3d;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;margin-right:6px}button:disabled{background:#999}</style>
 </head><body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-
-<script>
-(function(){
-'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
-}
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
-}
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if((node.id==='lenaosLang'||node.id==='lenaosLangDock')||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  syncSelector();
-  apply();
-}
-function syncSelector(){
-  if(!sel)return;
-  var v=override?lang:'';
-  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
-    var on=chip.getAttribute('data-lang')===v;
-    chip.classList.toggle('is-active',on);
-    chip.setAttribute('aria-pressed',on?'true':'false');
-  });
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  if(!document.getElementById('lenaosLangStyle')){
-    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;justify-content:flex-end;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
-    (document.head||document.documentElement).appendChild(st);
-  }
-  sel=document.createElement('div');
-  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
-  var row=document.createElement('div');row.className='lenaos-lang-row';
-  var btn=document.createElement('button');
-  btn.type='button';btn.className='lenaos-lang';btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
-  btn.setAttribute('aria-label','Language');btn.title='Language';
-  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
-  row.appendChild(btn);
-  var ribbon=document.createElement('div');
-  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
-  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
-  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
-  function chip(value,label){
-    var c=document.createElement('button');
-    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
-    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
-    c.onclick=function(){
-      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
-      else setLang(value,true);
-      closeRibbon();
-    };
-    return c;
-  }
-  ribbon.appendChild(chip('','Auto'));
-  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
-  btn.onclick=function(){
-    var open=ribbon.hidden;
-    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
-  };
-  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
-  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
-  sel.appendChild(row);sel.appendChild(ribbon);
-  document.body.insertBefore(sel,document.body.firstChild);
-  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
-  document.body.style.paddingTop=(pt+39)+'px';
-  syncSelector();
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
-});
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
-      });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script><main>
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["Add","Apps","Back","Battery","Beginner","Best","Borne off","Brightness","Browser","Calculator","Calendar","Cancel","Change","Clock","Close","Coins","Copy","Cut","Date","Delete","Desktop","Difficulty","Done","Easy","Edit","Email","Error","Expert","Fast","File","Game over","Games","Hard","Health","Help","Hint","Hole","Home","Install","Intermediate","Keyboard","Language","Level","Lives","Loading","Lock","Log in","Log out","Medium","Moves","Music","Network","New","New Game","New game","New round","Next","No","Notes","OK","Off","On","Open","Password","Paste","Pause","People","Photos","Player","Print","Ready","Refresh","Remove","Rename","Reset","Restart","Resume","Roll","Roll Dice","Save","Score","Search","Settings","Shut down","Sleep","Slow","Speed","Start","Temperature","Time","Timer","Today","Tomorrow","Top view","Undo","Update","User","View","Volume","Weather","Welcome","Yes","You lose","You win"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script><main>
 <h1>LenaOS App Store</h1>
 <p>Curated single-file apps. Every app works offline, declares its permissions, and is hash-pinned in the catalog. Install saves it to your apps folder (APPS/ADDED on LenaOS; browser storage here) - audit or remove any time below.</p>
 <p><input id=q placeholder="Search apps..." size="30"> <select id=cat><option value="">All categories</option></select></p>
@@ -217,8 +33,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 38475,
-      "sha256": "f73d2553c6e26def54c1fbd3b1c17377a3829910e907895846dc2609ede1d312"
+      "size_bytes": 17326,
+      "sha256": "4b5a75f13fae03f4a04a7d64a03499e2605044ecf1d026612d0f023c1468a079"
     },
     {
       "id": "tip-splitter",
@@ -234,8 +50,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 38216,
-      "sha256": "65d854b334202fa18e68494a54b0c9b9d9335c8bd8a2f360e150b96946a0c76b"
+      "size_bytes": 17270,
+      "sha256": "6026d771e63efc1733f5eb6b523b06797b005cf47c6d231ef4eddf7762e3c9d6"
     },
     {
       "id": "password-generator",
@@ -251,8 +67,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 38593,
-      "sha256": "199d137a85ed5d56f07111af2b3b394b87adf725b4411b05e93fd2190fed8492"
+      "size_bytes": 17034,
+      "sha256": "b4308f7395be75ba32b77acda85fd7836c0f30fc99383e6afc4f140d33ace937"
     },
     {
       "id": "pomodoro",
@@ -268,8 +84,8 @@ var FALLBACK={
         "notifications (optional)"
       ],
       "offline": true,
-      "size_bytes": 38444,
-      "sha256": "91037960176c26b49e07fc671b33b61b1a7a5177039dce2e2bcf86c68389348c"
+      "size_bytes": 16795,
+      "sha256": "a317cfac62d4fdc88f5093a1679aa62d5991a6ddd276c339e682666ecb7f8552"
     },
     {
       "id": "habit-tracker",
@@ -285,8 +101,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 38529,
-      "sha256": "0e623dbbb569a24b7dce09836b761c5b5421aa4871464ee45f13f1f7fa30881d"
+      "size_bytes": 17199,
+      "sha256": "b6ae0240ab5ad06ac67e1799cc969b18375ae62eedec1dcc93300cc563ea2b94"
     },
     {
       "id": "shopping-list",
@@ -302,8 +118,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 38662,
-      "sha256": "bd31a6aea8d1838a9218b687ff02d81bd9461d9b17bf0cc157b206c2733a13fb"
+      "size_bytes": 16653,
+      "sha256": "29ac04e7780e5439ae4f6dc5167d2b995f12979d5f4e0a25e37107755c6224bc"
     },
     {
       "id": "dice-roller",
@@ -319,8 +135,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 37729,
-      "sha256": "02357c507850ae393e9e65c54e095cf15acff3a4671d64690c3def64a9feca84"
+      "size_bytes": 15879,
+      "sha256": "ac01a44851ee4891489647c371c7b3e6ae07b73f51a2b4231f631e850ffed26c"
     },
     {
       "id": "metronome",
@@ -336,8 +152,8 @@ var FALLBACK={
         "audio"
       ],
       "offline": true,
-      "size_bytes": 38228,
-      "sha256": "6d43e3019c77c42736f58a8b4053c566187dfccd7a8bf3957b8da9ce7cb2847d"
+      "size_bytes": 20195,
+      "sha256": "23047025321f66bdb19afae056492772b87aac2960bad3d56c3a577a5cf2d26f"
     },
     {
       "id": "colour-picker",
@@ -353,8 +169,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 38359,
-      "sha256": "199be6899fa356188badb9fdf3e72f9c7c59122823b679972eb4bc7068aa3190"
+      "size_bytes": 21145,
+      "sha256": "c2096ceab690aa8553c6ab7082783a8bc7cad8a9fc72601c7977ea9943868a84"
     },
     {
       "id": "morse-code",
@@ -370,8 +186,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 38078,
-      "sha256": "7f40d2d49dfcf838f685cd50b9586fd34efb794e5d0347481c12c0790c1002bf"
+      "size_bytes": 23666,
+      "sha256": "b56aa7806d17bdfe91ea6272e4992ea6b3f47497212528c98f564923c66d26f9"
     },
     {
       "id": "retro",
@@ -387,8 +203,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 54442,
-      "sha256": "c476f00ca0c0ab09f5927b5dad14b2dfa6515e21210a759693f072d29663f580"
+      "size_bytes": 75267,
+      "sha256": "dfd5b105118aa70a40cd7956ec702f8d4e18cc482b7b6b6e06a58feac19273c9"
     },
     {
       "id": "playbox",
@@ -404,8 +220,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 68632,
-      "sha256": "0a253ba6232e6690be76a82fe34cbb812304303e6e784ab65a3feee604b96c55"
+      "size_bytes": 92260,
+      "sha256": "16dc6d9d3cb6b57617485f4130375436d8d53fcc0ac413547475f751590c23d1"
     },
     {
       "id": "documents",
@@ -421,8 +237,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 52649,
-      "sha256": "d3564c519b2ab71db37b5d825de57729fdaae803090915440f4c6418d6cda92a"
+      "size_bytes": 74637,
+      "sha256": "7001d30308e00beca81d4374ead062ebdb0315e24038dac3a1d1b5c9a0b02f31"
     },
     {
       "id": "organiser",
@@ -438,8 +254,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 46853,
-      "sha256": "629101c0c3d39a5a6abd6a1a2cc18d0a9d3f03c3650086c45e6a3b4696098d42"
+      "size_bytes": 66276,
+      "sha256": "242646b403771f0087c6a75e76595b72d15d7e5dec50ba29eaaea07a028c5e1d"
     },
     {
       "id": "learn",
@@ -455,8 +271,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 52976,
-      "sha256": "15a840e860b6ce62584e7ccf1022a92965b48a8272a9c7638e489ba595610da8"
+      "size_bytes": 76616,
+      "sha256": "38717f4208453d18fb905c56a6bbfbd8ff041b39a0dffbef33d63e111f18484d"
     },
     {
       "id": "audio",
@@ -472,8 +288,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 60122,
-      "sha256": "e945b0f5125158b95ad8c09a30a74afcb8744312187eadc6d34331a45da132c9"
+      "size_bytes": 81358,
+      "sha256": "6903da393db2bfb9465b862bc6371fea2b0ee30ca6054728d4a96bfc44920522"
     },
     {
       "id": "video",
@@ -489,8 +305,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 32666,
-      "sha256": "46612bb7b7aee64319bbc5a1e2af2d20725230ccd82ae99b9a566b03d9582607"
+      "size_bytes": 55755,
+      "sha256": "41193daaf76425b9475664162d35d062b8e28572e1b3daac62d92811548d8f69"
     },
     {
       "id": "graphics",
@@ -506,8 +322,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 39537,
-      "sha256": "9436d78f837bbba52bb3a4b1d29c7bfbca31a9a774294177d37d57863b08c2a7"
+      "size_bytes": 61111,
+      "sha256": "0c2b1fa499aa4ec6126919343e6437a07af2efd460dd9025529d18135fd04ac8"
     },
     {
       "id": "electronics",
@@ -523,8 +339,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 51504,
-      "sha256": "2edcf4027f4186c845aaeda07677890f7992b10d1ba0414d84919135af68c1a0"
+      "size_bytes": 72673,
+      "sha256": "c7ab0ac439e6927d056641904875484de642bcce2a18789948e29bc2226d0023"
     },
     {
       "id": "science",
@@ -540,8 +356,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 51737,
-      "sha256": "d1ce376c0f73a495b0c0a0fb0e86ce4af19bec8e6e8974c388acf168bd4ed19d"
+      "size_bytes": 72503,
+      "sha256": "d35f78e8cef174e6cbb3138c0f00b726b5baaf594a4cbb569cdde63b6b554903"
     },
     {
       "id": "maps",
@@ -557,8 +373,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 40545,
-      "sha256": "34e762122224b6e24fe52f7756f9aa63c0f8383bb8b36ebfda54a582bc7f911b"
+      "size_bytes": 62424,
+      "sha256": "928007ee9ae49b1117647f674aa9cebf17a0cce47ace0c6fc6b7ff6a55087c6c"
     },
     {
       "id": "comms",
@@ -574,8 +390,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 41706,
-      "sha256": "de97f035949d6334a7bba87bf4141ae7876b005a2a245e15c14c8254ac25c223"
+      "size_bytes": 66860,
+      "sha256": "73df0839ed7153f5df81e3c6bf2ac05faa17e1a6ce20e3cbb667c3dbda29c3a4"
     },
     {
       "id": "web",
@@ -591,8 +407,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 46758,
-      "sha256": "526056c075d7ba42e2f2ea6e194cfec021435bceeab2f7781412a9d54346cf29"
+      "size_bytes": 81466,
+      "sha256": "ac42f3e5a6dcec6bc7ebdda9e850cf35d9fdcedc43bf9dcbc218f182ffa3703a"
     },
     {
       "id": "text-tools",
@@ -608,8 +424,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 57376,
-      "sha256": "66c1f856bccb0a9418a9ad233b40350fc67b0e58cd2fa652d1a21ba1b0089186"
+      "size_bytes": 82520,
+      "sha256": "05d2e3b5ee3a6ca025c84548d1287fb48bd0023890fce0c0fafa889160ec4393"
     },
     {
       "id": "files",
@@ -625,8 +441,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 39769,
-      "sha256": "8743b59fd9045b46b033eed25d6de97f3085dd9f5fab1c51123e7931194f3b68"
+      "size_bytes": 60169,
+      "sha256": "e869926cff4295a9da30726858addcc69cccb830a2e9177f68bb9ebc0a875e41"
     },
     {
       "id": "backup",
@@ -642,8 +458,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 31949,
-      "sha256": "189f795b7f6b63079470f2217c93af9ed54a1fdac24400fc919e7ad78ea0c97a"
+      "size_bytes": 54861,
+      "sha256": "e7eaef35450bd1b4d63206632ad7306b154b75dd6df4eb12b57eb9f54dee47fe"
     },
     {
       "id": "print",
@@ -659,8 +475,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 37015,
-      "sha256": "430c2e03d087f2feccb014cb3ddf200f1c8193a39770c4ab6d1bf76ce3879028"
+      "size_bytes": 55815,
+      "sha256": "1edcac32a54e03e0e46e225697f92644e9ec57812b664e6ba56e84309c3ab9b1"
     },
     {
       "id": "desktop",
@@ -676,8 +492,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 41316,
-      "sha256": "4689b3f1cfc6be4be8f40cfba2a970bddef6d302cfe1d3316b72f8960f7d1ffa"
+      "size_bytes": 64920,
+      "sha256": "b223b2cb32a8ee4c5aef510b8d4c168d09c875d4815fe08f8dfc2baa7862ec91"
     },
     {
       "id": "shell",
@@ -693,8 +509,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 50940,
-      "sha256": "6a610992600b575006b0b5b897bbd55ef662a1fd45e071ff9d85ccb201db564f"
+      "size_bytes": 68207,
+      "sha256": "7e98208e94b0a63d1c72c7db91d5d441cca1ebaeab8ff3625c149529185efa0f"
     },
     {
       "id": "sysadmin",
@@ -710,8 +526,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 43966,
-      "sha256": "ffaf3459d1801a05126306be744b2f7c400e79775d220f62ced193e0bfc5ee8a"
+      "size_bytes": 70435,
+      "sha256": "1edebd9308be83d5676b0b82bf6824c89f315a04dcb10b5eaa9f681c4d947013"
     },
     {
       "id": "monitor",
@@ -727,8 +543,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 37720,
-      "sha256": "f9b92da6a49021f2a040e28280e0a8a473885a1da34e193e60d31d71ecde78d4"
+      "size_bytes": 59238,
+      "sha256": "32e9ca35872a743a81fb6ef272beb7ccd0ba3ba8ab2cce76e93b19b75edcdcac"
     },
     {
       "id": "security",
@@ -744,8 +560,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 57803,
-      "sha256": "ab15ac9148f0c54f8625928c752cb9019502108aeb3a44ae73c75da440de3e1f"
+      "size_bytes": 80681,
+      "sha256": "88639a0b64fbd537535e2b363b433fdaa4fafe8a36cb9601d63c8b20ab8f2efe"
     },
     {
       "id": "network",
@@ -761,8 +577,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 55771,
-      "sha256": "10185fac446f42b8e43c307fd48a2c7eb2b875f7b01cf09d96bf27a66655202d"
+      "size_bytes": 77253,
+      "sha256": "bd43e9e3dccdbf7e58d8eb1a48a770d13d86c25f00786b435ed4f1d5b2d7c26a"
     },
     {
       "id": "database",
@@ -778,8 +594,8 @@ var FALLBACK={
         "local storage"
       ],
       "offline": true,
-      "size_bytes": 53366,
-      "sha256": "6088904689fc6fff736c8f76733dd20bb7f7be0ef205b78859a9f8959cfad817"
+      "size_bytes": 76545,
+      "sha256": "8a5be8431d7f7a655f6cf8e0f88b3ebc711ce7d905fc023c3b9710cded6a6898"
     },
     {
       "id": "virtualisation",
@@ -795,8 +611,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 40059,
-      "sha256": "9d27dce1fb4c3eddbd59edbf74e2f6707963cc86cb133ccc59f6768b2710d678"
+      "size_bytes": 68307,
+      "sha256": "f8adcd88e7b7fdb661e7564476dc89a91fcef4878f410b06ff813481c51b0fa5"
     },
     {
       "id": "misc",
@@ -812,8 +628,8 @@ var FALLBACK={
         "none"
       ],
       "offline": true,
-      "size_bytes": 35345,
-      "sha256": "ed3427c54778d02808be56683a44d62347ceae6c8168a76db34fb6cb49de03c0"
+      "size_bytes": 54083,
+      "sha256": "5e4930813af0fefafae29474f76c950ac730aeb8dd0c613aaf7f0e050fcba02f"
     }
   ]
 };
@@ -853,4 +669,185 @@ var cats={};catalog.forEach(function(a){cats[a.category]=1;});
 Object.keys(cats).forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;document.getElementById('cat').appendChild(o);});
 document.getElementById('q').oninput=draw;document.getElementById('cat').onchange=draw;
 if(location.protocol.indexOf('http')===0){fetch('catalog.json').then(function(r){return r.json();}).then(function(j){catalog=j.apps;draw();}).catch(draw);}else{draw();}
-</script></body></html>
+</script><!-- a11y-fix-1jan: WCAG 2.2 AA systemic fixes (Jeff fix-everything) -->
+<style id="a11y-fix-css">
+*{box-sizing:border-box}
+:focus-visible{outline:3px solid #ffb000!important;outline-offset:2px;box-shadow:0 0 0 5px #000!important}
+button,input,select,textarea{max-width:100%}
+input[type=file]{width:100%;max-width:100%}
+textarea{width:100%}
+button{min-height:44px}
+input:not([type=checkbox]):not([type=radio]),select{min-height:44px}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;min-width:24px;vertical-align:middle;accent-color:#1e6b4a}
+nav button.on,button.on,.gridbtn button.on{font-weight:700;text-decoration:underline;text-underline-offset:3px;box-shadow:inset 0 -4px 0 #ffb000}
+img,canvas,video,svg{max-width:100%;height:auto}
+table{max-width:100%}
+pre{max-width:100%;overflow:auto}
+.gridbtn{max-width:100%!important}
+.gridbtn button{min-height:24px;min-width:0;padding-left:2px;padding-right:2px;overflow:hidden}
+.badge{background:#1e6b4a!important;color:#fff!important}
+.small,.sub{color:#a8bfd0}
+.msg{min-height:44px}
+a[data-report-bug]{min-height:24px;display:inline-flex;align-items:center}
+.win .bar button{min-width:44px;min-height:44px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:480px){
+ body{padding:8px!important}
+ section{padding:10px!important}
+ table{display:block;overflow-x:auto}
+ .grid{grid-template-columns:1fr!important}
+ h1,h2,h3{overflow-wrap:anywhere}
+ input,select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
+<script id="a11y-fix-js">
+(function(){
+"use strict";
+var DICT={rcband:"resistor colour band",conv:"document to convert",epub:"EPUB ebook",cbz:"comic archive",bib:"BibTeX",lib:"library",csv:"CSV",sql:"SQL",msg:"message",out:"output",in:"input",cv:"canvas",ana:"anagram",sud:"sudoku",mine:"minesweeper",ed:"editor",v:"value",u:"conversion",o:"result",b:"value",t:"value",n:"value",l:"length",h:"item",d:"dice sides",c:"colour",g:"generate",s:"start",r:"reset",q:"search apps",cat:"category",sqlin:"SQL query",boxin:"text to put in a box",binin:"text or binary to convert",bannerin:"banner text",ct:"contacts",gdata:"CSV plot data",csvin:"metrics CSV data",logtailin:"log lines",passwdin:"passwd file contents",dflintin:"Dockerfile to lint",edtext:"document text",anyfile:"any file",mailfile:"mailbox file",mapfile:"map track file",deckfile:"flashcard deck file"};
+function human(id){
+ if(!id)return"";
+ var m=id.match(/^rcband(\d+)$/);if(m)return"Resistor colour band "+(+m[1]+1);
+ var words=id.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").split(/\s+/).filter(Boolean);
+ words=words.map(function(w){var lw=w.toLowerCase();return DICT[lw]||lw;});
+ var s=words.join(" ").replace(/\s+/g," ").trim();
+ return s?s.charAt(0).toUpperCase()+s.slice(1):"";
+}
+function headingFor(el){
+ var sec=el.closest?el.closest("section"):null,heads=(sec||document).querySelectorAll("h2,h3"),best="";
+ for(var i=0;i<heads.length;i++){if(heads[i].compareDocumentPosition(el)&4)best=heads[i].textContent.trim();}
+ return best;
+}
+function prevText(el){
+ var n=el.previousSibling,t="";
+ while(n){if(n.nodeType===3)t=n.textContent+t;else if(n.nodeType===1&&!/^(BR|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(n.tagName))t=n.textContent+" "+t;else break;n=n.previousSibling;}
+ return t.replace(/\s+/g," ").trim().replace(/[:£%]+$/,"").trim();
+}
+function hasName(el){
+ if(el.getAttribute("aria-label")||el.getAttribute("aria-labelledby")||el.title)return true;
+ if(el.id&&document.querySelector('label[for="'+el.id.replace(/"/g,'')+'"]'))return true;
+ if(el.closest&&el.closest("label"))return true;
+ return false;
+}
+function labelControl(el){
+ if(hasName(el)||el.type==="hidden")return;
+ var name="";
+ var li=el.closest?el.closest("li"):null;
+ if((el.type==="checkbox"||el.type==="radio")&&li&&li.textContent.trim())name=li.textContent.trim();
+ if(!name&&el.type==="file"){var h=headingFor(el);name=(h?h+" — ":"")+"choose file"+(el.id?" ("+human(el.id)+")":"");}
+ if(!name&&el.placeholder)name=el.placeholder.replace(/…+$/,"").trim();
+ if(!name){var p=prevText(el);if(p&&p.length<=60)name=p;}
+ if(!name)name=human(el.id||el.name||"");
+ if(!name){var h2=headingFor(el);name=(h2?h2+" ":"")+(el.tagName.toLowerCase())+" field";}
+ if(el.type==="file"&&!/file/i.test(name))name+=" file";
+ el.setAttribute("aria-label",name);
+}
+function syncPressed(scope){
+ (scope||document).querySelectorAll("nav button,button[data-tool],button.plain,button.act").forEach(function(b){
+  if(b.closest&&b.closest(".gridbtn"))return;
+  /* only toggle-like groups: nav tabs and tool pickers use .on */
+  if(b.closest("nav")||b.hasAttribute("data-tool")||b.classList.contains("on")||b.hasAttribute("aria-pressed")){
+   b.setAttribute("aria-pressed",b.classList.contains("on")?"true":"false");
+   if(b.closest("nav")){if(b.classList.contains("on"))b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");}
+  }
+ });
+}
+var SYM={"_":"Minimise","☐":"Maximise or restore","✕":"Close","×":"Close","x":"Close","+":"Add","−":"Remove","-":"Remove","⚑":"Flagged","💣":"Mine","·":"Empty","●":"Beat","○":"Beat"};
+function labelButtons(scope){
+ (scope||document).querySelectorAll("button").forEach(function(b){
+  var grid=b.closest?b.closest(".gridbtn"):null;
+  if(b.getAttribute("aria-label")&&!grid)return;
+  var txt=b.textContent.trim();
+  if(grid){
+   var cells=[].slice.call(grid.querySelectorAll("button")),i=cells.indexOf(b);
+   var cols=getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length||1;
+   var state=b.classList.contains("on")?", selected":"";
+   var what=txt?(SYM[txt]||txt):"empty";
+   b.setAttribute("aria-label","Row "+(Math.floor(i/cols)+1)+", column "+(i%cols+1)+": "+what+state);
+   return;
+  }
+  if(!txt||SYM[txt]){
+   var win=b.closest?b.closest(".win"):null;
+   var title=win?win.querySelector(".bar span"):null;
+   b.setAttribute("aria-label",(SYM[txt]||"Button")+(title?" "+title.textContent.trim():""));
+  }
+ });
+}
+function roving(scope){
+ (scope||document).querySelectorAll(".gridbtn").forEach(function(g){
+  var cells=[].slice.call(g.querySelectorAll("button"));
+  if(!cells.length)return;
+  var cur=cells.findIndex(function(c){return c.tabIndex===0;});
+  cells.forEach(function(c,i){c.tabIndex=(i===(cur<0?0:cur))?0:-1;});
+  if(!g.getAttribute("aria-label"))g.setAttribute("aria-label","Grid. Tab to the grid, then use arrow keys to move between cells, Enter to choose.");
+  g.setAttribute("role","group");
+ });
+}
+var lastGridCell=null;
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest(".gridbtn button"):null;
+ if(b){var g=b.closest(".gridbtn");lastGridCell={grid:g.id,index:[].slice.call(g.querySelectorAll("button")).indexOf(b)};}
+},true);
+document.addEventListener("click",function(){syncPressed(document);});
+document.addEventListener("keydown",function(e){
+ var b=e.target.closest?e.target.closest(".gridbtn button"):null;
+ if(!b)return;
+ var g=b.closest(".gridbtn"),cells=[].slice.call(g.querySelectorAll("button")),i=cells.indexOf(b);
+ var cols=getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length||1;
+ var j=null;
+ if(e.key==="ArrowRight")j=i+1;else if(e.key==="ArrowLeft")j=i-1;
+ else if(e.key==="ArrowDown")j=i+cols;else if(e.key==="ArrowUp")j=i-cols;
+ else if(e.key==="Home")j=0;else if(e.key==="End")j=cells.length-1;
+ if(j!==null&&cells[j]){e.preventDefault();cells.forEach(function(c){c.tabIndex=-1;});cells[j].tabIndex=0;cells[j].focus();}
+});
+function enhance(scope){
+ scope=scope||document;
+ scope.querySelectorAll("input,select,textarea").forEach(labelControl);
+ scope.querySelectorAll("canvas").forEach(function(cv){
+  if(!cv.getAttribute("aria-label")){
+   var h=headingFor(cv);
+   cv.setAttribute("role","img");
+   cv.setAttribute("aria-label",(h?h+" — ":"")+"canvas"+(cv.id?" ("+human(cv.id)+")":"")+". Text results are given in the output area for this section.");
+  }
+ });
+ scope.querySelectorAll("pre,[id]").forEach(function(el){
+  if(el.hasAttribute("data-a11y-no-live"))return;
+  if(/^(INPUT|SELECT|TEXTAREA|BUTTON|CANVAS|SECTION|NAV)$/.test(el.tagName))return;
+  var id=el.id||"";
+  var isPre=el.tagName==="PRE";
+  var isOut=/(out|output|result|msg|status|feedback|identify|mailview|cardface|scoreout)$/i.test(id)||id==="o"||el.classList.contains("big");
+  if((isPre||isOut)&&!el.hasAttribute("aria-live")){
+   el.setAttribute("aria-live","polite");
+   if(isOut&&!isPre&&!el.getAttribute("role"))el.setAttribute("role","status");
+   if(isOut&&!el.getAttribute("aria-label")&&id==="o")el.setAttribute("aria-label","Result");
+  }
+ });
+ scope.querySelectorAll("th").forEach(function(th){if(!th.getAttribute("scope"))th.setAttribute("scope","col");});
+ /* clickable non-interactive elements (e.g. mailbox rows) */
+ scope.querySelectorAll("div,li,tr,span").forEach(function(el){
+  if(el.onclick&&!el.hasAttribute("tabindex")&&!el.closest("button,a")){
+   el.setAttribute("tabindex","0");el.setAttribute("role","button");
+   if(!el.getAttribute("aria-label")&&el.textContent.trim())el.setAttribute("aria-label","Open: "+el.textContent.replace(/\s+/g," ").trim().slice(0,120));
+   el.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();el.click();}});
+  }
+ });
+ labelButtons(scope);roving(scope);syncPressed(scope);
+ /* restore focus after a grid redraw destroys the clicked cell */
+ if(lastGridCell&&document.activeElement===document.body){
+  var g=document.getElementById(lastGridCell.grid);
+  if(g){var cells=g.querySelectorAll("button"),c=cells[Math.min(lastGridCell.index,cells.length-1)];
+   if(c){cells.forEach(function(x){x.tabIndex=-1;});c.tabIndex=0;c.focus();}}
+  lastGridCell=null;
+ }
+}
+enhance(document);
+var pending=false;
+new MutationObserver(function(){
+ if(pending)return;pending=true;
+ setTimeout(function(){pending=false;enhance(document);},30);
+}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body></html>

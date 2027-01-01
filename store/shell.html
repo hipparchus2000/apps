@@ -14,204 +14,24 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #2a3644;padding:5px
 .small{color:#8fa3b3;font-size:13px}a{color:#7ee2a8}
 #term{background:#05080a;border:1px solid #2a3644;border-radius:10px;padding:12px;height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word}
 #term .prompt{color:#7ee2a8}#term .err{color:#ff9a9a}
-#termin{width:96%;background:#05080a}
+#termin{width:96%;background:#05080a;box-sizing:border-box}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.lo-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+input,select,textarea{max-width:100%;box-sizing:border-box}
+@media(max-width:480px){body{padding:8px}section{padding:10px}table{display:block;overflow-x:auto}}
 input,select,textarea{max-width:100%;box-sizing:border-box}.gridbtn{max-width:100%}.gridbtn button{min-width:0}table{display:block;overflow-x:auto;max-width:100%}canvas,img{max-width:100%}
 </style></head><body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-
-<script>
-(function(){
-'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
-}
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
-}
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if((node.id==='lenaosLang'||node.id==='lenaosLangDock')||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  syncSelector();
-  apply();
-}
-function syncSelector(){
-  if(!sel)return;
-  var v=override?lang:'';
-  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
-    var on=chip.getAttribute('data-lang')===v;
-    chip.classList.toggle('is-active',on);
-    chip.setAttribute('aria-pressed',on?'true':'false');
-  });
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  if(!document.getElementById('lenaosLangStyle')){
-    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;justify-content:flex-end;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
-    (document.head||document.documentElement).appendChild(st);
-  }
-  sel=document.createElement('div');
-  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
-  var row=document.createElement('div');row.className='lenaos-lang-row';
-  var btn=document.createElement('button');
-  btn.type='button';btn.className='lenaos-lang';btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
-  btn.setAttribute('aria-label','Language');btn.title='Language';
-  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
-  row.appendChild(btn);
-  var ribbon=document.createElement('div');
-  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
-  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
-  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
-  function chip(value,label){
-    var c=document.createElement('button');
-    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
-    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
-    c.onclick=function(){
-      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
-      else setLang(value,true);
-      closeRibbon();
-    };
-    return c;
-  }
-  ribbon.appendChild(chip('','Auto'));
-  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
-  btn.onclick=function(){
-    var open=ribbon.hidden;
-    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
-  };
-  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
-  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
-  sel.appendChild(row);sel.appendChild(ribbon);
-  document.body.insertBefore(sel,document.body.firstChild);
-  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
-  document.body.style.paddingTop=(pt+39)+'px';
-  syncSelector();
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
-});
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
-      });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script><main>
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["$ type a command and press Enter","(at boot only)","(no run in the next 40 years — check the expression)","(not connected)",". ↑/↓ history, Tab completes, Shift+Tab moves back, Escape leaves the terminal input.","== inside [ ] is a bashism; use = or [[ ]]","A working mini-shell: quoting, variables, pipes, >/>> redirection, &&/;, globs, ~, history and tab completion over an in-memory filesystem, with ls/cat/grep/sed-lite/awk-lite/cut/sort/uniq/wc/find/tree and friends. It is not bash: no functions, loops, job control, or real programs.","Add","Add your own","All","Apply","Apply safe fixes (quotes, $(…))","Apps","Arrow","Ask nicely / force kill","At minute {n}","B","Back","Backticks: prefer $(...) — nestable and readable","Bad JSON: {n}","Bad pattern: {n}","Battery","Baud","Beginner","Best","Block","Block devices","Borne off","Box","Brightness","Browser","Build","Build PS1 + aliases","Build crontab line","Build one","Built-ins: ls cd pwd cat echo mkdir touch rm cp mv grep wc sort uniq head tail cut tr sed awk find tree env export history clear date whoami hostname seq rev tac basename dirname du stat chmod true false Pipes |, redirection > >>, && and ;, $VARS, globs *, ~, quotes.","CSV columns 1 and 3","Calculator","Calendar","Cancel","Category","Change","Change owner","Check","Clean-room single HTML file, in the spirit of the Debian packages above without copying their code.","Clear","Clock","Close","Code","Coins","Colour","Command","Command cheat-sheet","Command shell (bash, zsh, fish, dash…)","Compute","Config","Configuration/dotfiles management","Connect serial device…","Connected at {n} baud.","Copy","Copy over SSH","Copy preserving everything","Count","Count duplicates, most common first","Count lines","Coverage","Coverage — what Shell does and does not do","Create compressed archive","Cron explainer & builder","Cut","DNS lookup","Date","Day","Day of month","Day of week","Debian package update","Debian shell/terminal function","Decode","Delete","Desktop","Device","Difficulty","Directory sizes, smallest first","Does","Done","Download","Download cheat-sheet (.md)","Download, resumable","Easy","Edit","Email","Error","Error: {n}","Errors sent to /dev/null — failures will be silent","Event","Exit status of last command","Expert","Explain","Explain + next runs","Export","Export filesystem (JSON)","Expression","Extract archive","Fast","Fields accept *, lists (1,15), ranges (1-5), steps (*/15) and names (jan, mon). @daily/@hourly/@weekly/@monthly/@reboot understood. Next runs are computed in your local time; note cron's day-of-month/day-of-week OR rule.","File","File: {n} Type: {n} Size: {n}","Files","Files a package installed","Filesystem imported.","Filesystem reset.","Find","Find a process","Find big files","Find logs older than a week","Find/inspect packages","First lines / follow a log live","Follow a service log","Free disk space","Fri","From","Full-text search (ack)","Game over","Games","Generate","Generate tmux script","Generated tmux script","Git","HTTP headers only","Hard","Health","Help","Hint","Hole","Home","Hour","Hours","I","Import","In Shell","Install","Install with: crontab -e (check with: crontab -l)","Intermediate","Is a directory","Item","Kernel messages","Key","Keyboard","Language","Layout","Layout/script generator for tmux. This page itself is a single terminal: no detach/reattach, no session recording/playback.","Level","Line","Line-numbered viewer with light highlighting and search hits. No paging, no syntax themes per language.","Lines","Lines that are not comments","Lint","List all files, long format","Listen","Listening TCP ports and processes","Live process monitor","Lives","Load","Load averages","Loading","Lock","Log in","Log out","Loop over files safely","Match","Math","Medium","Memory use","Mine","Minute","Minutes","Mon","Month","Mounted filesystems","Moves","Multiplexer & session layout (tmux/screen)","Music","Name","Network","New","New Game","New game","New round","Next","Next runs (local time):","Next: {n}","No","No \"set -e\" — script continues after errors","No issues found by the lite rules. (Still run ShellCheck for real.)","No matches","No matches.","No shebang (#!/bin/bash) on line 1","No such directory","Nodes","Not connected. Equivalent on Debian: picocom -b 115200 /dev/ttyUSB0","Not connected: {n}","Note","Note: both day fields are restricted, so cron runs when EITHER matches.","Notes","Number","OK","Off","On","Open","Other","PS1/alias builder and filesystem export/import as JSON. No dotfile syncing to a real home directory.","Packages","Panes in first window","Parsing ls output breaks on spaces — use a glob: for f in *.txt","Password","Paste","Paste a file to view/search","Paste a shell script","Paste text","Paste text/code for line numbers and light highlighting, or search it with a pattern (the ack/bat corner of the Debian list).","Path","Pause","Pen","People","Permissions: rwxr-xr-x / make executable","Photos","Piping a download straight into a shell — download, read, then run","Player","Port","Print","Print second column","Process","Prompt & alias builder (.bashrc)","Quote","Rate","Reachability check","Ready","Recent history","Recursive search with line numbers","Redirect stdout and stderr","Refresh","Remote shell","Remove","Rename","Render","Repeat last command / last argument","Replace","Replace in place","Report","Report bug","Reset","Reset filesystem","Restart","Resume","Reverse","Reverse history search","Roll","Roll Dice","Run","Run at low priority","Run on success / on failure","Runs once at boot (@reboot).","S","Sat","Save","Score","Score:","Scrolling terminal with prompt, history and completion, styled like one. No VT100/ANSI escape interpretation for full-screen programs (vim, htop) — those need a real emulator.","Search","Search command history","Search pattern","Seconds","Send","Serial output","Serial terminal (guarded)","Serial terminal/console (minicom, picocom…)","Service","Service state","Session name","Settings","Shell","Shell job control","Shell script linter-lite & text viewer","Shell tools","Shell/command-line utility (27 families)","Shells, terminals and command-line utilities in one page: a real mini-shell over an in-memory filesystem (pipes, redirection, grep/sed/awk-lite), a command cheat-sheet, a cron explainer, and a shell-script linter. It runs no real programs and touches no real files — the filesystem lives in this tab and can be exported.","Shelve work in progress","Shut down","Size","Size:","Sleep","Slow","Speed","Start","Step","Steps","Style","Sun","Survive logout","Symbolic","Symbolic link","Sync directories (trailing slash matters)","System","Temperature","Terminal","Terminal command","Terminal command. Tab completes, Shift+Tab moves back, Escape leaves the input.","Terminal emulator","Terminal multiplexer/session (tmux, screen, asciinema)","Terminal output","Terminal — mini-shell","Text","Text to send to serial device","Text/document viewer (bat)","The common text utilities are implemented in the mini-shell; cheat-sheet, prompt/alias builder and cron tools cover the “make the shell nicer” corner. Directory jumpers (zoxide), history search (atuin) and zsh plugins are not reproduced.","This page is one terminal, not tmux — but it will write the tmux commands/config for the layout you want.","Thu","Time","Timer","To","Today","Tomorrow","Top view","Try:","Tue","Type","U","URL","Undo","Unified diff","Unquoted {n} — word-splitting/globbing will bite on spaces; use \"{n}\"","Update","User","Value","Version {n}","View","View / search","Volume","Weather","Web","Web Serial connection where the browser supports it (you pick the device), plus the equivalent picocom command. No modem control lines or file-transfer protocols (x/y/zmodem).","Web Serial is not supported in this browser (Chromium-based browsers only, and not on all platforms). On Debian: picocom -b {n} /dev/ttyUSB0","Web Serial, where the browser supports it, can talk to a real USB serial device after you pick it. Otherwise this is the minicom/picocom command you want.","Wed","Welcome","What changed","What it does","Which package owns a file","Windows","Windows (comma list)","Year","Yes","You lose","You win","auto","awk-lite: supports {print $n, $m}, /pat/ {print}, NR conditions, {s+=$n} END {print s}, BEGIN{FS=\"x\"}","bad cron field: {n}","bat-style viewer + ack-style search","case-sensitive","cat: {n}: No such file or directory","cd without error check — add || exit 1","cd: no such directory: {n}","cd: not a directory: {n}","center","chmod 777 — world-writable; use the narrowest mode that works","chmod: permissions are pretend here, but the mode {n} was noted.","cyan","date","dia","directory","du: cannot access {n}: No such file or directory","du: unsupported option: -{n} (supported: -h -s)","e.g. find, tar, permission","eval with variable data is an injection risk","every {n}","expected 5 fields (minute hour day month weekday), got {n}","find: {n}: No such file or directory","git branch","green","grep in the mini-shell (recursive, -i/-n/-v/-c) and regex search in the viewer. Not a code-search indexer.","grep: bad pattern: {n}","history: bad count: {n}","https://example.com","in","in {n}","label","left","line numbers","line {n} [{n}] {n}","ls: cannot access {n}: No such file or directory","magenta","message","minish — a small shell in a web page. Type \"help\".","minish: {n}: command not found (try help)","minish: {n}: {n}","mkdir: {n}: File exists","mkdir: {n}: No such directory","monthly","name","no","none","not","notes","on day-of-month {n}","on {n}","out","past hour {n}","path","real","regex","regular file","rm -rf with unquoted/root path — one empty variable from disaster","rm: cannot remove {n}: No such file","rm: refusing to remove /","rm: {n}: Is a directory (use -r)","sed-lite: only s/old/new/[gi] is supported","server","size","stat: cannot stat {n}","switch","text","text to send","time","title","to","touch: {n}: No such directory","url","usage: grep [-invcr] PATTERN [FILE...]","usage: tr SET1 SET2","user@host","value","value {n} out of range {n}-{n}","weekly","x","yellow","{n} each","{n} entries. Click a command in the table to copy it.","{n} issue(s). This is a small rule set, not ShellCheck — run shellcheck for the real thing.","{n} matching line(s) of {n}.","{n}: Is a directory","{n}: missing operand","{n}: {n}: No such directory","{n}: {n}: No such file"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script><main>
 <h1>Shell</h1>
 <p class="sub">Shells, terminals and command-line utilities in one page: a real mini-shell over an in-memory filesystem (pipes, redirection, grep/sed/awk-lite), a command cheat-sheet, a cron explainer, and a shell-script linter. It runs no real programs and touches no real files — the filesystem lives in this tab and can be exported.</p>
-<nav id="tabs"></nav>
+<nav id="tabs" aria-label="Shell tools" data-i18n-aria-label="shell.tabs"></nav>
 
 <section id="tab-term"><h2>Terminal — mini-shell</h2>
-<p class="small">Try: <code>ls -la</code> · <code>cat notes.txt | grep -i sea</code> · <code>awk '{print $1}' data.csv</code> · <code>echo hello &gt; /tmp/x.txt &amp;&amp; cat /tmp/x.txt</code> · <code>find / -name '*.txt'</code> · <code>help</code>. ↑/↓ history, Tab completes.</p>
-<div id="term"></div>
-<input id="termin" placeholder="$ type a command and press Enter" autocomplete="off" spellcheck="false">
+<p class="small" data-i18n="shell.try">Try: <code>ls -la</code> · <code>cat notes.txt | grep -i sea</code> · <code>awk '{print $1}' data.csv</code> · <code>echo hello &gt; /tmp/x.txt &amp;&amp; cat /tmp/x.txt</code> · <code>find / -name '*.txt'</code> · <code>help</code>. ↑/↓ history, Tab completes, Shift+Tab moves back, Escape leaves the terminal input.</p>
+<div id="term" role="log" aria-live="polite" aria-label="Terminal output" data-i18n-aria-label="shell.output"></div>
+<label class="lo-sr-only" for="termin" data-i18n="shell.command">Terminal command</label><input id="termin" aria-label="Terminal command. Tab completes, Shift+Tab moves back, Escape leaves the input." data-i18n-aria-label="shell.command" placeholder="$ type a command and press Enter" autocomplete="off" spellcheck="false">
 <br>
 <button class="plain" id="termclear">Clear</button>
 <button class="plain" id="termexport">Export filesystem (JSON)</button>
@@ -223,14 +43,14 @@ else init();
 <label>Windows (comma list) <input id="tmuxwins" value="editor,server,logs" size="30"></label>
 <label>Panes in first window <input id="tmuxpanes" type="number" value="3" min="1" max="8"></label>
 <button class="act" id="tmuxgo">Generate tmux script</button>
-<textarea id="tmuxout"></textarea>
+<label class="lo-sr-only" for="tmuxout" data-i18n="shell.tmuxOut">Generated tmux script</label><textarea id="tmuxout" aria-label="Generated tmux script"></textarea>
 <h3>Serial terminal (guarded)</h3>
 <p class="small">Web Serial, where the browser supports it, can talk to a real USB serial device after you pick it. Otherwise this is the minicom/picocom command you want.</p>
 <label>Baud <input id="serialbaud" type="number" value="115200"></label>
 <button class="plain" id="serialgo">Connect serial device…</button>
-<input id="serialsend" size="30" placeholder="text to send">
+<label class="lo-sr-only" for="serialsend" data-i18n="shell.serialSend">Text to send to serial device</label><input id="serialsend" aria-label="Text to send to serial device" size="30" placeholder="text to send">
 <button class="plain" id="serialsendgo">Send</button>
-<pre id="serialout">Not connected. Equivalent on Debian: picocom -b 115200 /dev/ttyUSB0</pre>
+<pre id="serialout" role="status" aria-live="polite" aria-label="Serial output">Not connected. Equivalent on Debian: picocom -b 115200 /dev/ttyUSB0</pre>
 </section>
 
 <section id="tab-cheat"><h2>Command cheat-sheet</h2>
@@ -306,6 +126,9 @@ if [ "$1" == "go" ]; then echo go; fi</textarea><br>
 </main>
 <script>
 'use strict';
+/* fix3-store-help-d: dynamic strings via STRINGS templates; English fallback preserves logic/tests */
+function tr(t){var a=[].slice.call(arguments,1);var norm=t.replace(/\s+/g,' ').trim();var s=(typeof window!=='undefined'&&window.lenaosI18n)?window.lenaosI18n.translate(norm):norm;if(s===norm)s=t;a.forEach(function(v){s=s.replace('{n}',function(){return String(v);});});return s;}
+function trLang(){return (typeof window!=='undefined'&&window.lenaosI18n)?window.lenaosI18n.language:'en';}
 /* ---------- pure logic: mini-shell ---------- */
 function seedFs(){
  return {'/':{type:'dir',children:{
@@ -404,17 +227,17 @@ Shell.prototype.expandGlobs=function(args){
  return out;};
 Shell.prototype.readFile=function(path){
  var node=fsNode(this.root,resolvePath(this.cwd,path,this.home));
- if(!node)return {error:'cat: '+path+': No such file or directory'};
- if(node.type==='dir')return {error:path+': Is a directory'};
+ if(!node)return {error:tr('cat: {n}: No such file or directory',path)};
+ if(node.type==='dir')return {error:tr('{n}: Is a directory',path)};
  return {content:node.content};};
 Shell.prototype.writeFile=function(path,content,append){
  var abs=resolvePath(this.cwd,path,this.home);
  var existing=fsNode(this.root,abs);
- if(existing&&existing.type==='dir')return 'Is a directory';
+ if(existing&&existing.type==='dir')return tr('Is a directory');
  if(existing){existing.content=append?existing.content+content:content;
   return null;}
  var p=fsParent(this.root,abs);
- if(!p.parent||p.parent.type!=='dir')return 'No such directory';
+ if(!p.parent||p.parent.type!=='dir')return tr('No such directory');
  p.parent.children[p.name]={type:'file',content:content};
  return null;};
 function splitSegments(line){
@@ -455,7 +278,7 @@ Shell.prototype.execPipeline=function(toks){
   out=r.out;status=r.status;stdin=r.out;}
  if(redirect){
   var err=this.writeFile(redirect,out,append);
-  if(err)return {out:'minish: '+redirect+': '+err+'\n',status:1};
+  if(err)return {out:tr('minish: {n}: {n}',redirect,err)+'\n',status:1};
   return {out:'',status:0};}
  return {out:out,status:status};};
 Shell.prototype.runCommand=function(args,stdin){
@@ -477,15 +300,11 @@ Shell.prototype.runCommand=function(args,stdin){
    else if(a!=='--')files.push(a);});
   return {f:f,files:files};}
  switch(cmd){
- case 'help':return ok(
-  'Built-ins: ls cd pwd cat echo mkdir touch rm cp mv grep wc sort uniq\n'+
-  'head tail cut tr sed awk find tree env export history clear date\n'+
-  'whoami hostname seq rev tac basename dirname du stat chmod true false\n'+
-  'Pipes |, redirection > >>, && and ;, $VARS, globs *, ~, quotes.\n');
+ case 'help':return ok(tr('Built-ins: ls cd pwd cat echo mkdir touch rm cp mv grep wc sort uniq\nhead tail cut tr sed awk find tree env export history clear date\nwhoami hostname seq rev tac basename dirname du stat chmod true false\nPipes |, redirection > >>, && and ;, $VARS, globs *, ~, quotes.')+'\n');
  case 'pwd':return ok(this.cwd+'\n');
  case 'whoami':return ok('jeff\n');
  case 'hostname':return ok('lenaos-playground\n');
- case 'date':return ok(new Date().toString()+'\n');
+ case 'date':return ok(new Date().toLocaleString(trLang())+'\n');
  case 'true':return ok('');
  case 'false':return fail('');
  case 'clear':return ok('\x1b[clear]\n');
@@ -493,7 +312,7 @@ Shell.prototype.runCommand=function(args,stdin){
   if(rest[0]==='-c'){this.history=[];return ok('');}
   var hFrom=0;
   if(rest[0]!==undefined){var hn=parseInt(rest[0],10);
-   if(!isFinite(hn)||hn<0)return fail('history: bad count: '+rest[0]+'\n');
+   if(!isFinite(hn)||hn<0)return fail(tr('history: bad count: {n}',rest[0])+'\n');
    hFrom=Math.max(0,this.history.length-hn);}
   var hLines=this.history.slice(hFrom).map(function(h,i){
    return '  '+(hFrom+i+1)+'  '+h;});
@@ -509,14 +328,14 @@ Shell.prototype.runCommand=function(args,stdin){
   return ok(rest.join(' ')+(nl?'\n':''));}
  case 'cd':{var dest=resolvePath(this.cwd,rest[0]||'~',this.home);
   var node=fsNode(this.root,dest);
-  if(!node)return fail('cd: no such directory: '+(rest[0]||'')+'\n');
-  if(node.type!=='dir')return fail('cd: not a directory: '+rest[0]+'\n');
+  if(!node)return fail(tr('cd: no such directory: {n}',rest[0]||'')+'\n');
+  if(node.type!=='dir')return fail(tr('cd: not a directory: {n}',rest[0])+'\n');
   this.cwd=dest;return ok('');}
  case 'ls':{var lf=flags(rest);
   var target=lf.files[0]||'.';
   var abs=resolvePath(this.cwd,target,this.home);
   var n=fsNode(this.root,abs);
-  if(!n)return fail('ls: cannot access '+target+': No such file or directory\n');
+  if(!n)return fail(tr('ls: cannot access {n}: No such file or directory',target)+'\n');
   if(n.type==='file')return ok(target+'\n');
   var names=Object.keys(n.children).sort();
   if(!lf.f.a)names=names.filter(function(x){return x[0]!=='.';});
@@ -533,21 +352,21 @@ Shell.prototype.runCommand=function(args,stdin){
  case 'mkdir':{var mf=flags(rest);
   for(var mi=0;mi<mf.files.length;mi++){
    var mabs=resolvePath(this.cwd,mf.files[mi],this.home);
-   if(fsNode(this.root,mabs))return fail('mkdir: '+mf.files[mi]+': File exists\n');
+   if(fsNode(this.root,mabs))return fail(tr('mkdir: {n}: File exists',mf.files[mi])+'\n');
    if(mf.f.p){var parts=splitPath(mabs),cur='';
     for(var pi=0;pi<parts.length;pi++){cur+='/'+parts[pi];
      if(!fsNode(this.root,cur)){
       var pp=fsParent(this.root,cur);
       pp.parent.children[pp.name]={type:'dir',children:{}};}}}
    else{var mp=fsParent(this.root,mabs);
-    if(!mp.parent)return fail('mkdir: '+mf.files[mi]+': No such directory\n');
+    if(!mp.parent)return fail(tr('mkdir: {n}: No such directory',mf.files[mi])+'\n');
     mp.parent.children[mp.name]={type:'dir',children:{}};}}
   return ok('');}
  case 'touch':for(var ti=0;ti<rest.length;ti++){
    var tabs=resolvePath(this.cwd,rest[ti],this.home);
    if(!fsNode(this.root,tabs)){
     var tp=fsParent(this.root,tabs);
-    if(!tp.parent)return fail('touch: '+rest[ti]+': No such directory\n');
+    if(!tp.parent)return fail(tr('touch: {n}: No such directory',rest[ti])+'\n');
     tp.parent.children[tp.name]={type:'file',content:''};}}
   return ok('');
  case 'rm':{var rf=flags(rest);
@@ -555,23 +374,23 @@ Shell.prototype.runCommand=function(args,stdin){
    var rabs=resolvePath(this.cwd,rf.files[ri],this.home);
    var rn=fsNode(this.root,rabs);
    if(!rn){if(rf.f.f)continue;
-    return fail('rm: cannot remove '+rf.files[ri]+': No such file\n');}
-   if(rn.type==='dir'&&!rf.f.r)return fail('rm: '+rf.files[ri]+': Is a directory (use -r)\n');
-   if(rabs==='/')return fail('rm: refusing to remove /\n');
+    return fail(tr('rm: cannot remove {n}: No such file',rf.files[ri])+'\n');}
+   if(rn.type==='dir'&&!rf.f.r)return fail(tr('rm: {n}: Is a directory (use -r)',rf.files[ri])+'\n');
+   if(rabs==='/')return fail(tr('rm: refusing to remove /')+'\n');
    var rp=fsParent(this.root,rabs);
    delete rp.parent.children[rp.name];}
   return ok('');}
  case 'cp':case 'mv':{
-  if(rest.length<2)return fail(cmd+': missing operand\n');
+  if(rest.length<2)return fail(tr('{n}: missing operand',cmd)+'\n');
   var src=fsNode(this.root,resolvePath(this.cwd,rest[0],this.home));
-  if(!src)return fail(cmd+': '+rest[0]+': No such file\n');
+  if(!src)return fail(tr('{n}: {n}: No such file',cmd,rest[0])+'\n');
   var dstAbs=resolvePath(this.cwd,rest[1],this.home);
   var dst=fsNode(this.root,dstAbs);
   if(dst&&dst.type==='dir')
    dstAbs=(dstAbs==='/'?'':dstAbs)+'/'+splitPath(rest[0]).pop();
   var clone=JSON.parse(JSON.stringify(src));
   var dp=fsParent(this.root,dstAbs);
-  if(!dp.parent)return fail(cmd+': '+rest[1]+': No such directory\n');
+  if(!dp.parent)return fail(tr('{n}: {n}: No such directory',cmd,rest[1])+'\n');
   dp.parent.children[dp.name]=clone;
   if(cmd==='mv'){var sp=fsParent(this.root,
     resolvePath(this.cwd,rest[0],this.home));
@@ -579,9 +398,9 @@ Shell.prototype.runCommand=function(args,stdin){
   return ok('');}
  case 'grep':{var gf=flags(rest);
   var pattern=gf.files[0];
-  if(pattern===undefined)return fail('usage: grep [-invcr] PATTERN [FILE...]\n');
+  if(pattern===undefined)return fail(tr('usage: grep [-invcr] PATTERN [FILE...]')+'\n');
   var re;try{re=new RegExp(pattern,gf.f.i?'i':'');}
-  catch(e){return fail('grep: bad pattern: '+e.message+'\n');}
+  catch(e){return fail(tr('grep: bad pattern: {n}',e.message)+'\n');}
   var sources=[];
   if(gf.f.r||(gf.files[1]&&
     (fsNode(this.root,resolvePath(this.cwd,gf.files[1],this.home))||{}).type==='dir')){
@@ -663,7 +482,7 @@ Shell.prototype.runCommand=function(args,stdin){
    return idxs.map(function(i){return p[i]||'';}).join(delim);})
    .join('\n')+'\n');}
  case 'tr':{
-  if(rest.length<2)return fail('usage: tr SET1 SET2\n');
+  if(rest.length<2)return fail(tr('usage: tr SET1 SET2')+'\n');
   function expandSet(s){var out='';
    for(var i=0;i<s.length;i++){
     if(s[i+1]==='-'&&i+2<s.length){
@@ -680,7 +499,7 @@ Shell.prototype.runCommand=function(args,stdin){
  case 'sed':{
   var expr=rest[0],sfiles=rest.slice(1);
   var m=/^s(.)((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1([gi]*)$/.exec(expr||'');
-  if(!m)return fail('sed-lite: only s/old/new/[gi] is supported\n');
+  if(!m)return fail(tr('sed-lite: only s/old/new/[gi] is supported')+'\n');
   var sin=input(sfiles);
   if(sin.error)return fail(sin.error);
   var sre=new RegExp(m[2],(m[4].indexOf('g')>=0?'g':'')+
@@ -701,7 +520,7 @@ Shell.prototype.runCommand=function(args,stdin){
    if(rest[fi]==='-type')typeF=rest[++fi];}
   var fabs=resolvePath(this.cwd,start,this.home);
   if(!fsNode(this.root,fabs))
-   return fail('find: '+start+': No such file or directory\n');
+   return fail(tr('find: {n}: No such file or directory',start)+'\n');
   var fout=[];
   (function walk(abs,node){
    if(!node)return;
@@ -748,8 +567,7 @@ Shell.prototype.runCommand=function(args,stdin){
  case 'du':{
   var df=flags(rest),dHuman=!!df.f.h,dSummary=!!df.f.s;
   var dBad=Object.keys(df.f).filter(function(c){return 'hs'.indexOf(c)<0;});
-  if(dBad.length)return fail('du: unsupported option: -'+dBad[0]+
-   ' (supported: -h -s)\n');
+  if(dBad.length)return fail(tr('du: unsupported option: -{n} (supported: -h -s)',dBad[0])+'\n');
   function size(node){if(!node)return 0;
    if(node.type==='file')return node.content.length;
    return Object.keys(node.children).reduce(function(s,k){
@@ -762,8 +580,7 @@ Shell.prototype.runCommand=function(args,stdin){
   for(var di=0;di<dTargets.length;di++){
    var dabs=resolvePath(this.cwd,dTargets[di],this.home);
    var dnode=fsNode(this.root,dabs);
-   if(!dnode){dOut.push('du: cannot access '+dTargets[di]+
-     ': No such file or directory');dStatus=1;continue;}
+   if(!dnode){dOut.push(tr('du: cannot access {n}: No such file or directory',dTargets[di]));dStatus=1;continue;}
    if(dnode.type==='dir'&&!dSummary){
     var self2=this;
     (function walkDu(abs,node){
@@ -775,17 +592,14 @@ Shell.prototype.runCommand=function(args,stdin){
   return {out:dOut.join('\n')+(dOut.length?'\n':''),status:dStatus};}
  case 'stat':{
   var st=fsNode(this.root,resolvePath(this.cwd,rest[0]||'.',this.home));
-  if(!st)return fail('stat: cannot stat '+(rest[0]||'')+'\n');
-  return ok('  File: '+(rest[0]||'.')+'\n  Type: '+
-   (st.type==='dir'?'directory':'regular file')+'\n  Size: '+
-   (st.type==='dir'?4096:st.content.length)+'\n');}
- case 'chmod':return ok('chmod: permissions are pretend here, but the mode '+
-   (rest[0]||'')+' was noted.\n');
+  if(!st)return fail(tr('stat: cannot stat {n}',rest[0]||'')+'\n');
+  return ok(tr('  File: {n}\n  Type: {n}\n  Size: {n}',rest[0]||'.',tr(st.type==='dir'?'directory':'regular file'),st.type==='dir'?4096:st.content.length)+'\n');}
+ case 'chmod':return ok(tr('chmod: permissions are pretend here, but the mode {n} was noted.',rest[0]||'')+'\n');
  default:
   if(/^[A-Za-z_][A-Za-z0-9_]*=/.test(cmd)&&rest.length===0){
    var eq=cmd.indexOf('=');
    this.env[cmd.slice(0,eq)]=cmd.slice(eq+1);return ok('');}
-  return fail('minish: '+cmd+': command not found (try help)\n');
+  return fail(tr('minish: {n}: command not found (try help)',cmd)+'\n');
  }};
 function awkLite(prog,text){
  var fs=' ';
@@ -801,7 +615,7 @@ function awkLite(prog,text){
    var f=fs===' '?l.trim().split(/\s+/):l.split(fs);
    total+=parseFloat(f[+sumM[1]-1])||0;});
   return {out:total+'\n',status:0};}
- if(!printM)return {out:'awk-lite: supports {print $n, $m}, /pat/ {print}, NR conditions, {s+=$n} END {print s}, BEGIN{FS="x"}\n',status:1};
+ if(!printM)return {out:tr('awk-lite: supports {print $n, $m}, /pat/ {print}, NR conditions, {s+=$n} END {print s}, BEGIN{FS="x"}')+'\n',status:1};
  lines.forEach(function(l,idx){
   if(condM&&l.indexOf(condM[1])<0)return;
   if(nrCond){var nr=idx+1,v=+nrCond[2],op=nrCond[1];
@@ -843,9 +657,9 @@ function parseCronField(field,min,max){
   else{lo=hi=val(range);
    if(part.indexOf('/')>=0)hi=max;}
   if(isNaN(lo)||isNaN(hi)||isNaN(step)||step<1)
-   throw new Error('bad cron field: '+field);
+   throw new Error(tr('bad cron field: {n}',field));
   for(var v=lo;v<=hi;v+=step){
-   if(v<min||v>max)throw new Error('value '+v+' out of range '+min+'-'+max);
+   if(v<min||v>max)throw new Error(tr('value {n} out of range {n}-{n}',v,min,max));
    values[v]=true;}});
  return Object.keys(values).map(Number).sort(function(a,b){return a-b;});}
 function parseCron(expr){
@@ -853,7 +667,7 @@ function parseCron(expr){
  if(expr==='@reboot')return {reboot:true};
  if(CRON_ALIASES[expr])expr=CRON_ALIASES[expr];
  var f=expr.split(/\s+/);
- if(f.length!==5)throw new Error('expected 5 fields (minute hour day month weekday), got '+f.length);
+ if(f.length!==5)throw new Error(tr('expected 5 fields (minute hour day month weekday), got {n}',f.length));
  return {minute:parseCronField(f[0],0,59),hour:parseCronField(f[1],0,23),
   dom:parseCronField(f[2],1,31),month:parseCronField(f[3],1,12),
   dow:parseCronField(f[4],0,7).map(function(d){return d===7?0:d;}),
@@ -890,67 +704,62 @@ function cronNext(expr,from,count){
   d.setMinutes(d.getMinutes()+1);}
  return out;}
 function describeCronField(values,min,max,names){
- if(values.length===max-min+1)return 'every '+(names?names[0]:'value');
+ if(values.length===max-min+1)return tr('every {n}',names?names[0]:tr('value'));
  return values.map(function(v){return names&&names[1][v]?names[1][v]:v;})
   .join(', ');}
 function explainCron(expr){
  var c=parseCron(expr);
- if(c.reboot)return 'Runs once at boot (@reboot).';
- var days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
- var months=['','January','February','March','April','May','June','July',
-  'August','September','October','November','December'];
+ if(c.reboot)return tr('Runs once at boot (@reboot).');
+ var days=[0,1,2,3,4,5,6].map(function(d){return new Intl.DateTimeFormat(trLang(),{weekday:'long'}).format(new Date(2024,0,d));});
+ var months=[''].concat([0,1,2,3,4,5,6,7,8,9,10,11].map(function(m){return new Intl.DateTimeFormat(trLang(),{month:'long'}).format(new Date(2024,m,1));}));
  var parts=[];
- parts.push('At minute '+describeCronField(c.minute,0,59));
- parts.push('past hour '+describeCronField(c.hour,0,23));
- if(c.domRestricted)parts.push('on day-of-month '+
-  describeCronField(c.dom,1,31));
- if(c.month.length<12)parts.push('in '+
-  c.month.map(function(m){return months[m];}).join(', '));
- if(c.dowRestricted)parts.push('on '+
-  c.dow.map(function(d){return days[d];}).join(', '));
+ parts.push(tr('At minute {n}',describeCronField(c.minute,0,59)));
+ parts.push(tr('past hour {n}',describeCronField(c.hour,0,23)));
+ if(c.domRestricted)parts.push(tr('on day-of-month {n}',describeCronField(c.dom,1,31)));
+ if(c.month.length<12)parts.push(tr('in {n}',c.month.map(function(m){return months[m];}).join(', ')));
+ if(c.dowRestricted)parts.push(tr('on {n}',c.dow.map(function(d){return days[d];}).join(', ')));
  var s=parts.join(', ')+'.';
  if(c.domRestricted&&c.dowRestricted)
-  s+=' Note: both day fields are restricted, so cron runs when EITHER matches.';
+  s+=' '+tr('Note: both day fields are restricted, so cron runs when EITHER matches.');
  return s;}
 
 /* ---------- linter ---------- */
 function lintShell(script){
  var issues=[],lines=script.split('\n');
  if(!/^#!/.test(lines[0]||''))
-  issues.push({line:1,level:'warn',msg:'No shebang (#!/bin/bash) on line 1'});
+  issues.push({line:1,level:'warn',msg:tr('No shebang (#!/bin/bash) on line 1')});
  if(!/set\s+-[a-z]*e/.test(script))
-  issues.push({line:1,level:'info',msg:'No "set -e" — script continues after errors'});
+  issues.push({line:1,level:'info',msg:tr('No "set -e" — script continues after errors')});
  lines.forEach(function(line,i){
   var n=i+1,t=line.trim();
   if(!t||t[0]==='#')return;
   if(/rm\s+-[a-z]*r[a-z]*f?\s+(\/|\$)/.test(line)&&
      !/rm\s+-[a-z]*r[a-z]*f?\s+"\$/.test(line))
-   issues.push({line:n,level:'error',msg:'rm -rf with unquoted/root path — one empty variable from disaster'});
+   issues.push({line:n,level:'error',msg:tr('rm -rf with unquoted/root path — one empty variable from disaster')});
   if(/\$\([^)]*\)/.test(line)&&/for\s+\w+\s+in\s+\$\(ls/.test(line))
-   issues.push({line:n,level:'warn',msg:'Parsing ls output breaks on spaces — use a glob: for f in *.txt'});
+   issues.push({line:n,level:'warn',msg:tr('Parsing ls output breaks on spaces — use a glob: for f in *.txt')});
   if(/`[^`]+`/.test(line))
-   issues.push({line:n,level:'info',msg:'Backticks: prefer $(...) — nestable and readable'});
+   issues.push({line:n,level:'info',msg:tr('Backticks: prefer $(...) — nestable and readable')});
   if(/^\s*cd\s+\S+\s*$/.test(line))
-   issues.push({line:n,level:'warn',msg:'cd without error check — add || exit 1'});
+   issues.push({line:n,level:'warn',msg:tr('cd without error check — add || exit 1')});
   if(/curl[^|]*\|\s*(sudo\s+)?(ba)?sh/.test(line)||
      /wget[^|]*\|\s*(ba)?sh/.test(line))
-   issues.push({line:n,level:'error',msg:'Piping a download straight into a shell — download, read, then run'});
+   issues.push({line:n,level:'error',msg:tr('Piping a download straight into a shell — download, read, then run')});
   if(/\[\s[^\]]*==/.test(line))
-   issues.push({line:n,level:'warn',msg:'== inside [ ] is a bashism; use = or [[ ]]'});
+   issues.push({line:n,level:'warn',msg:tr('== inside [ ] is a bashism; use = or [[ ]]')});
   if(/\beval\b/.test(line))
-   issues.push({line:n,level:'warn',msg:'eval with variable data is an injection risk'});
+   issues.push({line:n,level:'warn',msg:tr('eval with variable data is an injection risk')});
   if(/chmod\s+(-R\s+)?777/.test(line))
-   issues.push({line:n,level:'warn',msg:'chmod 777 — world-writable; use the narrowest mode that works'});
+   issues.push({line:n,level:'warn',msg:tr('chmod 777 — world-writable; use the narrowest mode that works')});
   /* unquoted variables in command position (rough) */
   var stripped=line.replace(/"[^"]*"/g,'""').replace(/'[^']*'/g,"''");
   var vm=/\s\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/.exec(stripped);
   if(vm&&!/^\s*[A-Za-z_][A-Za-z0-9_]*=/.test(line)&&
      !/^\s*(if|while|until|\[\[)/.test(line))
-   issues.push({line:n,level:'warn',msg:'Unquoted $'+vm[1]+
-    ' — word-splitting/globbing will bite on spaces; use "$'+vm[1]+'"'});
+   issues.push({line:n,level:'warn',msg:tr('Unquoted {n} — word-splitting/globbing will bite on spaces; use "{n}"','$'+vm[1],'$'+vm[1])});
   if(/>>?\s*\/dev\/null\s+2>&1|2>\/dev\/null/.test(line)&&
      !/command -v/.test(line))
-   issues.push({line:n,level:'info',msg:'Errors sent to /dev/null — failures will be silent'});
+   issues.push({line:n,level:'info',msg:tr('Errors sent to /dev/null — failures will be silent')});
  });
  return issues;}
 function fixShell(script){
@@ -1055,7 +864,7 @@ function termPrint(text,cls){
 function promptText(){
  var cwd=sh.cwd===sh.home?'~':sh.cwd.replace(sh.home,'~');
  return 'jeff@lenaos:'+cwd+'$ ';}
-termPrint('minish — a small shell in a web page. Type "help".\n');
+termPrint(tr('minish — a small shell in a web page. Type "help".')+'\n');
 termPrint(promptText(),'prompt');
 function runLine(line){
  termPrint(line+'\n');
@@ -1073,6 +882,8 @@ $('termin').addEventListener('keydown',function(e){
  else if(e.key==='ArrowDown'){e.preventDefault();
   if(histIdx<sh.history.length)this.value=sh.history[++histIdx]||'';
   else this.value='';}
+ else if(e.key==='Escape'){e.preventDefault();$('termclear').focus();}
+ else if(e.key==='Tab'&&e.shiftKey){/* Shift+Tab: move focus back, no completion */}
  else if(e.key==='Tab'){e.preventDefault();
   var parts=this.value.split(/\s+/),last=parts[parts.length-1];
   var cmds=['ls','cd','cat','echo','mkdir','touch','rm','cp','mv','grep',
@@ -1095,12 +906,12 @@ $('termexport').onclick=function(){
  download('minish-fs.json',JSON.stringify(sh.root,null,1),'application/json');};
 $('termimport').onchange=function(){var f=this.files[0];if(!f)return;
  f.text().then(function(t){try{sh.root=JSON.parse(t);sh.cwd=sh.home;
-  store('fs',sh.root);termPrint('\nFilesystem imported.\n');
+  store('fs',sh.root);termPrint('\n'+tr('Filesystem imported.')+'\n');
   termPrint(promptText(),'prompt');}
-  catch(e){termPrint('\nBad JSON: '+e.message+'\n');}});};
+  catch(e){termPrint('\n'+tr('Bad JSON: {n}',e.message)+'\n');}});};
 $('termreset').onclick=function(){sh=new Shell();store('fs',sh.root);
  $('term').innerHTML='';
- termPrint('Filesystem reset.\n');termPrint(promptText(),'prompt');};
+ termPrint(tr('Filesystem reset.')+'\n');termPrint(promptText(),'prompt');};
 function shQuote(v){return "'"+String(v).replace(/'/g,"'\\''")+"'";}
 $('tmuxgo').onclick=function(){
  var name=$('tmuxname').value||'work';
@@ -1126,14 +937,12 @@ $('tmuxgo').onclick=function(){
 var serialPort=null,serialWriter=null;
 $('serialgo').onclick=function(){
  if(!('serial' in navigator)){
-  $('serialout').textContent='Web Serial is not supported in this browser '+
-   '(Chromium-based browsers only, and not on all platforms).\n'+
-   'On Debian: picocom -b '+$('serialbaud').value+' /dev/ttyUSB0';return;}
+  $('serialout').textContent=tr('Web Serial is not supported in this browser (Chromium-based browsers only, and not on all platforms).\nOn Debian: picocom -b {n} /dev/ttyUSB0',$('serialbaud').value);return;}
  navigator.serial.requestPort().then(function(port){
   serialPort=port;
   return port.open({baudRate:parseInt($('serialbaud').value)||115200});
  }).then(function(){
-  $('serialout').textContent='Connected at '+$('serialbaud').value+' baud.\n';
+  $('serialout').textContent=tr('Connected at {n} baud.',$('serialbaud').value)+'\n';
   serialWriter=serialPort.writable.getWriter();
   var reader=serialPort.readable.getReader();
   var dec=new TextDecoder();
@@ -1142,9 +951,9 @@ $('serialgo').onclick=function(){
    $('serialout').textContent+=dec.decode(r.value);
    pump();}).catch(function(){});})();
  }).catch(function(e){
-  $('serialout').textContent='Not connected: '+e.message;});};
+  $('serialout').textContent=tr('Not connected: {n}',e.message);});};
 $('serialsendgo').onclick=function(){
- if(!serialWriter){$('serialout').textContent+='\n(not connected)';return;}
+ if(!serialWriter){$('serialout').textContent+='\n'+tr('(not connected)');return;}
  serialWriter.write(new TextEncoder().encode($('serialsend').value+'\r\n'));};
 
 /* cheat-sheet */
@@ -1159,15 +968,15 @@ function renderCheat(){
  var rows=all.filter(function(c){
   return (!cat||c[0]===cat)&&
    (!q||(c[1]+' '+c[2]).toLowerCase().indexOf(q)>=0);});
- $('cheatlist').innerHTML='<table><tr><th>Category</th><th>Command</th><th>Does</th></tr>'+
-  rows.map(function(c){return '<tr><td>'+esc(c[0])+'</td><td><code>'+
-   esc(c[1])+'</code></td><td>'+esc(c[2])+'</td></tr>';}).join('')+
-  '</table><p class="small">'+rows.length+' entries. Click a command in the table to copy it.</p>';
+ $('cheatlist').innerHTML='<table><tr><th>'+tr('Category')+'</th><th>'+tr('Command')+'</th><th>'+tr('Does')+'</th></tr>'+
+  rows.map(function(c){return '<tr><td>'+esc(tr(c[0]))+'</td><td><code>'+
+   esc(c[1])+'</code></td><td>'+esc(tr(c[2]))+'</td></tr>';}).join('')+
+  '</table><p class="small">'+tr('{n} entries. Click a command in the table to copy it.',rows.length)+'</p>';
  $('cheatlist').querySelectorAll('code').forEach(function(el){
   el.style.cursor='pointer';
   el.onclick=function(){if(navigator.clipboard)
    navigator.clipboard.writeText(el.textContent);};});}
-$('cheatq').oninput=renderCheat;$('cheatcat').onchange=renderCheat;
+$('cheatq').oninput=renderCheat;$('cheatcat').onchange=renderCheat;window.addEventListener('lenaos-languagechange',renderCheat);
 renderCheat();
 $('cheatadd').onclick=function(){
  if(!$('cheatcmd').value.trim())return;
@@ -1206,32 +1015,31 @@ function showCron(){
  var expr=$('cronexpr').value;
  try{
   var next=cronNext(expr,new Date(),8);
-  $('cronout').textContent=explainCron(expr)+'\n\nNext runs (local time):\n'+
-   (next.length?next.map(function(d){return '  '+d.toLocaleString();})
-    .join('\n'):(expr.trim()==='@reboot'?'  (at boot only)':
-     '  (no run in the next 40 years — check the expression)'));
- }catch(e){$('cronout').textContent='Error: '+e.message;}}
-$('crongo').onclick=showCron;showCron();
+  $('cronout').textContent=explainCron(expr)+'\n\n'+tr('Next runs (local time):')+'\n'+
+   (next.length?next.map(function(d){return '  '+d.toLocaleString(trLang());})
+    .join('\n'):(expr.trim()==='@reboot'?'  '+tr('(at boot only)'):
+     '  '+tr('(no run in the next 40 years — check the expression)')));
+ }catch(e){$('cronout').textContent=tr('Error: {n}',e.message);}}
+$('crongo').onclick=showCron;showCron();window.addEventListener('lenaos-languagechange',showCron);
 $('cronbuild').onclick=function(){
  var expr=[$('cronmin').value,$('cronhour').value,$('crondom').value,
   $('cronmon').value,$('crondow').value].join(' ');
  try{
   var next=cronNext(expr,new Date(),3);
   $('cronbuildout').textContent=expr+'  '+$('croncmd').value+'\n'+
-   explainCron(expr)+'\nNext: '+next.map(function(d){
-    return d.toLocaleString();}).join(' · ')+
-   '\nInstall with: crontab -e   (check with: crontab -l)';
+   explainCron(expr)+'\n'+tr('Next: {n}',next.map(function(d){
+    return d.toLocaleString(trLang());}).join(' · '))+
+   '\n'+tr('Install with: crontab -e (check with: crontab -l)');
   $('cronexpr').value=expr;
- }catch(e){$('cronbuildout').textContent='Error: '+e.message;}};
+ }catch(e){$('cronbuildout').textContent=tr('Error: {n}',e.message);}};
 
 /* linter + viewer */
 $('lintgo').onclick=function(){
  var issues=lintShell($('lintin').value);
  $('lintout').textContent=issues.length?
-  issues.map(function(i){return 'line '+i.line+' ['+i.level+'] '+i.msg;})
-   .join('\n')+'\n\n'+issues.length+' issue(s). This is a small rule set, '+
-   'not ShellCheck — run shellcheck for the real thing.':
-  'No issues found by the lite rules. (Still run ShellCheck for real.)';};
+  issues.map(function(i){return tr('line {n} [{n}] {n}',i.line,i.level,i.msg);})
+   .join('\n')+'\n\n'+tr('{n} issue(s). This is a small rule set, not ShellCheck — run shellcheck for the real thing.',issues.length):
+  tr('No issues found by the lite rules. (Still run ShellCheck for real.)');};
 $('lintfix').onclick=function(){
  $('lintin').value=fixShell($('lintin').value);
  $('lintgo').onclick();};
@@ -1241,13 +1049,13 @@ $('viewgo').onclick=function(){
  if(!q){$('viewout').textContent=lines.map(function(l,i){
    return String(i+1).padStart(4)+' │ '+l;}).join('\n');return;}
  var re;try{re=new RegExp(q,$('viewcase').checked?'':'i');}
- catch(e){$('viewout').textContent='Bad pattern: '+e.message;return;}
+ catch(e){$('viewout').textContent=tr('Bad pattern: {n}',e.message);return;}
  var hits=[];
  lines.forEach(function(l,i){if(re.test(l))
   hits.push(String(i+1).padStart(4)+' │ '+l);});
  $('viewout').textContent=hits.length?
-  hits.join('\n')+'\n\n'+hits.length+' matching line(s) of '+lines.length+'.':
-  'No matches.';};
+  hits.join('\n')+'\n\n'+tr('{n} matching line(s) of {n}.',hits.length,lines.length):
+  tr('No matches.');};
 
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('shell-sw.js').catch(function(){});}
@@ -1258,5 +1066,5 @@ if(typeof module!=='undefined'&&module.exports){
   parseCron:parseCron,parseCronField:parseCronField,cronNext:cronNext,
   explainCron:explainCron,lintShell:lintShell,fixShell:fixShell,CHEAT:CHEAT};}
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Shell" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Shell%20v1.01&body=App%3A%20Shell%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Shell v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Shell\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.04 --><div data-app-version="1.04" aria-label="Version 1.04" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.04</div><!-- report-bug --><a data-report-bug="Shell" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Shell%20v1.04&body=App%3A%20Shell%0AVersion%3A%201.04%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Shell v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Shell\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body></html>

@@ -1,7 +1,7 @@
-var C='metronome-v5';
+var C='metronome-v6';
 self.addEventListener('install',function(e){
   self.skipWaiting();
-  e.waitUntil(caches.open(C).then(function(c){return c.addAll(['metronome.html','metronome.manifest.json']);}));
+  e.waitUntil(caches.open(C).then(function(c){return c.addAll(['../i18n/loader.js','metronome.html','metronome.manifest.json']);}));
 });
 self.addEventListener('activate',function(e){
   e.waitUntil(caches.keys().then(function(keys){
@@ -19,5 +19,5 @@ self.addEventListener('fetch',function(e){
     }).catch(function(){return caches.match(e.request);}));
     return;
   }
-  e.respondWith(caches.match(e.request).then(function(r){return r||fetch(e.request);}));
+  e.respondWith(caches.match(e.request).then(function(r){return r||fetch(e.request).then(function(res){var copy=res.clone();caches.open(C).then(function(c){c.put(e.request,copy);});return res;});}));
 });

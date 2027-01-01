@@ -18,8 +18,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 38475,
-   "sha256": "f73d2553c6e26def54c1fbd3b1c17377a3829910e907895846dc2609ede1d312"
+   "size_bytes": 17326,
+   "sha256": "4b5a75f13fae03f4a04a7d64a03499e2605044ecf1d026612d0f023c1468a079"
   },
   {
    "id": "tip-splitter",
@@ -35,8 +35,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 38216,
-   "sha256": "65d854b334202fa18e68494a54b0c9b9d9335c8bd8a2f360e150b96946a0c76b"
+   "size_bytes": 17270,
+   "sha256": "6026d771e63efc1733f5eb6b523b06797b005cf47c6d231ef4eddf7762e3c9d6"
   },
   {
    "id": "password-generator",
@@ -52,8 +52,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 38593,
-   "sha256": "199d137a85ed5d56f07111af2b3b394b87adf725b4411b05e93fd2190fed8492"
+   "size_bytes": 17034,
+   "sha256": "b4308f7395be75ba32b77acda85fd7836c0f30fc99383e6afc4f140d33ace937"
   },
   {
    "id": "pomodoro",
@@ -69,8 +69,8 @@
     "notifications (optional)"
    ],
    "offline": true,
-   "size_bytes": 38444,
-   "sha256": "91037960176c26b49e07fc671b33b61b1a7a5177039dce2e2bcf86c68389348c"
+   "size_bytes": 16795,
+   "sha256": "a317cfac62d4fdc88f5093a1679aa62d5991a6ddd276c339e682666ecb7f8552"
   },
   {
    "id": "habit-tracker",
@@ -86,8 +86,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 38529,
-   "sha256": "0e623dbbb569a24b7dce09836b761c5b5421aa4871464ee45f13f1f7fa30881d"
+   "size_bytes": 17199,
+   "sha256": "b6ae0240ab5ad06ac67e1799cc969b18375ae62eedec1dcc93300cc563ea2b94"
   },
   {
    "id": "shopping-list",
@@ -103,8 +103,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 38662,
-   "sha256": "bd31a6aea8d1838a9218b687ff02d81bd9461d9b17bf0cc157b206c2733a13fb"
+   "size_bytes": 16653,
+   "sha256": "29ac04e7780e5439ae4f6dc5167d2b995f12979d5f4e0a25e37107755c6224bc"
   },
   {
    "id": "dice-roller",
@@ -120,8 +120,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 37729,
-   "sha256": "02357c507850ae393e9e65c54e095cf15acff3a4671d64690c3def64a9feca84"
+   "size_bytes": 15879,
+   "sha256": "ac01a44851ee4891489647c371c7b3e6ae07b73f51a2b4231f631e850ffed26c"
   },
   {
    "id": "metronome",
@@ -137,8 +137,8 @@
     "audio"
    ],
    "offline": true,
-   "size_bytes": 38228,
-   "sha256": "6d43e3019c77c42736f58a8b4053c566187dfccd7a8bf3957b8da9ce7cb2847d"
+   "size_bytes": 20195,
+   "sha256": "23047025321f66bdb19afae056492772b87aac2960bad3d56c3a577a5cf2d26f"
   },
   {
    "id": "colour-picker",
@@ -154,8 +154,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 38359,
-   "sha256": "199be6899fa356188badb9fdf3e72f9c7c59122823b679972eb4bc7068aa3190"
+   "size_bytes": 21145,
+   "sha256": "c2096ceab690aa8553c6ab7082783a8bc7cad8a9fc72601c7977ea9943868a84"
   },
   {
    "id": "morse-code",
@@ -171,8 +171,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 38078,
-   "sha256": "7f40d2d49dfcf838f685cd50b9586fd34efb794e5d0347481c12c0790c1002bf"
+   "size_bytes": 23666,
+   "sha256": "a1c489adf3bd3b4fd643e13e2bf4418bce838f041422f6fb39dee759363c6dbc"
   },
   {
    "id": "retro",
@@ -188,8 +188,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 54442,
-   "sha256": "c476f00ca0c0ab09f5927b5dad14b2dfa6515e21210a759693f072d29663f580"
+   "size_bytes": 75267,
+   "sha256": "dfd5b105118aa70a40cd7956ec702f8d4e18cc482b7b6b6e06a58feac19273c9"
   },
   {
    "id": "playbox",
@@ -205,8 +205,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 68632,
-   "sha256": "0a253ba6232e6690be76a82fe34cbb812304303e6e784ab65a3feee604b96c55"
+   "size_bytes": 92260,
+   "sha256": "16dc6d9d3cb6b57617485f4130375436d8d53fcc0ac413547475f751590c23d1"
   },
   {
    "id": "documents",
@@ -222,8 +222,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 52649,
-   "sha256": "d3564c519b2ab71db37b5d825de57729fdaae803090915440f4c6418d6cda92a"
+   "size_bytes": 74637,
+   "sha256": "7001d30308e00beca81d4374ead062ebdb0315e24038dac3a1d1b5c9a0b02f31"
   },
   {
    "id": "organiser",
@@ -239,8 +239,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 46853,
-   "sha256": "629101c0c3d39a5a6abd6a1a2cc18d0a9d3f03c3650086c45e6a3b4696098d42"
+   "size_bytes": 66276,
+   "sha256": "242646b403771f0087c6a75e76595b72d15d7e5dec50ba29eaaea07a028c5e1d"
   },
   {
    "id": "learn",
@@ -256,8 +256,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 52976,
-   "sha256": "15a840e860b6ce62584e7ccf1022a92965b48a8272a9c7638e489ba595610da8"
+   "size_bytes": 76616,
+   "sha256": "38717f4208453d18fb905c56a6bbfbd8ff041b39a0dffbef33d63e111f18484d"
   },
   {
    "id": "audio",
@@ -273,8 +273,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 60122,
-   "sha256": "e945b0f5125158b95ad8c09a30a74afcb8744312187eadc6d34331a45da132c9"
+   "size_bytes": 81358,
+   "sha256": "6903da393db2bfb9465b862bc6371fea2b0ee30ca6054728d4a96bfc44920522"
   },
   {
    "id": "video",
@@ -290,8 +290,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 32666,
-   "sha256": "46612bb7b7aee64319bbc5a1e2af2d20725230ccd82ae99b9a566b03d9582607"
+   "size_bytes": 55755,
+   "sha256": "41193daaf76425b9475664162d35d062b8e28572e1b3daac62d92811548d8f69"
   },
   {
    "id": "graphics",
@@ -307,8 +307,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 39537,
-   "sha256": "9436d78f837bbba52bb3a4b1d29c7bfbca31a9a774294177d37d57863b08c2a7"
+   "size_bytes": 61111,
+   "sha256": "0c2b1fa499aa4ec6126919343e6437a07af2efd460dd9025529d18135fd04ac8"
   },
   {
    "id": "electronics",
@@ -324,8 +324,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 51504,
-   "sha256": "2edcf4027f4186c845aaeda07677890f7992b10d1ba0414d84919135af68c1a0"
+   "size_bytes": 72673,
+   "sha256": "c7ab0ac439e6927d056641904875484de642bcce2a18789948e29bc2226d0023"
   },
   {
    "id": "science",
@@ -341,8 +341,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 51737,
-   "sha256": "d1ce376c0f73a495b0c0a0fb0e86ce4af19bec8e6e8974c388acf168bd4ed19d"
+   "size_bytes": 72503,
+   "sha256": "d35f78e8cef174e6cbb3138c0f00b726b5baaf594a4cbb569cdde63b6b554903"
   },
   {
    "id": "maps",
@@ -358,8 +358,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 40545,
-   "sha256": "34e762122224b6e24fe52f7756f9aa63c0f8383bb8b36ebfda54a582bc7f911b"
+   "size_bytes": 62424,
+   "sha256": "928007ee9ae49b1117647f674aa9cebf17a0cce47ace0c6fc6b7ff6a55087c6c"
   },
   {
    "id": "comms",
@@ -375,8 +375,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 41706,
-   "sha256": "de97f035949d6334a7bba87bf4141ae7876b005a2a245e15c14c8254ac25c223"
+   "size_bytes": 66860,
+   "sha256": "73df0839ed7153f5df81e3c6bf2ac05faa17e1a6ce20e3cbb667c3dbda29c3a4"
   },
   {
    "id": "web",
@@ -392,8 +392,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 46758,
-   "sha256": "526056c075d7ba42e2f2ea6e194cfec021435bceeab2f7781412a9d54346cf29"
+   "size_bytes": 81466,
+   "sha256": "ac42f3e5a6dcec6bc7ebdda9e850cf35d9fdcedc43bf9dcbc218f182ffa3703a"
   },
   {
    "id": "text-tools",
@@ -409,8 +409,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 57376,
-   "sha256": "66c1f856bccb0a9418a9ad233b40350fc67b0e58cd2fa652d1a21ba1b0089186"
+   "size_bytes": 82520,
+   "sha256": "05d2e3b5ee3a6ca025c84548d1287fb48bd0023890fce0c0fafa889160ec4393"
   },
   {
    "id": "files",
@@ -426,8 +426,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 39769,
-   "sha256": "8743b59fd9045b46b033eed25d6de97f3085dd9f5fab1c51123e7931194f3b68"
+   "size_bytes": 60169,
+   "sha256": "e869926cff4295a9da30726858addcc69cccb830a2e9177f68bb9ebc0a875e41"
   },
   {
    "id": "backup",
@@ -443,8 +443,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 31949,
-   "sha256": "189f795b7f6b63079470f2217c93af9ed54a1fdac24400fc919e7ad78ea0c97a"
+   "size_bytes": 54861,
+   "sha256": "e7eaef35450bd1b4d63206632ad7306b154b75dd6df4eb12b57eb9f54dee47fe"
   },
   {
    "id": "print",
@@ -460,8 +460,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 37015,
-   "sha256": "430c2e03d087f2feccb014cb3ddf200f1c8193a39770c4ab6d1bf76ce3879028"
+   "size_bytes": 55815,
+   "sha256": "1edcac32a54e03e0e46e225697f92644e9ec57812b664e6ba56e84309c3ab9b1"
   },
   {
    "id": "desktop",
@@ -477,8 +477,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 41316,
-   "sha256": "4689b3f1cfc6be4be8f40cfba2a970bddef6d302cfe1d3316b72f8960f7d1ffa"
+   "size_bytes": 64920,
+   "sha256": "b223b2cb32a8ee4c5aef510b8d4c168d09c875d4815fe08f8dfc2baa7862ec91"
   },
   {
    "id": "shell",
@@ -494,8 +494,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 50940,
-   "sha256": "6a610992600b575006b0b5b897bbd55ef662a1fd45e071ff9d85ccb201db564f"
+   "size_bytes": 68207,
+   "sha256": "7e98208e94b0a63d1c72c7db91d5d441cca1ebaeab8ff3625c149529185efa0f"
   },
   {
    "id": "sysadmin",
@@ -511,8 +511,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 43966,
-   "sha256": "ffaf3459d1801a05126306be744b2f7c400e79775d220f62ced193e0bfc5ee8a"
+   "size_bytes": 70435,
+   "sha256": "1edebd9308be83d5676b0b82bf6824c89f315a04dcb10b5eaa9f681c4d947013"
   },
   {
    "id": "monitor",
@@ -528,8 +528,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 37720,
-   "sha256": "f9b92da6a49021f2a040e28280e0a8a473885a1da34e193e60d31d71ecde78d4"
+   "size_bytes": 59238,
+   "sha256": "32e9ca35872a743a81fb6ef272beb7ccd0ba3ba8ab2cce76e93b19b75edcdcac"
   },
   {
    "id": "security",
@@ -545,8 +545,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 57803,
-   "sha256": "ab15ac9148f0c54f8625928c752cb9019502108aeb3a44ae73c75da440de3e1f"
+   "size_bytes": 80681,
+   "sha256": "88639a0b64fbd537535e2b363b433fdaa4fafe8a36cb9601d63c8b20ab8f2efe"
   },
   {
    "id": "network",
@@ -562,8 +562,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 55771,
-   "sha256": "10185fac446f42b8e43c307fd48a2c7eb2b875f7b01cf09d96bf27a66655202d"
+   "size_bytes": 77253,
+   "sha256": "bd43e9e3dccdbf7e58d8eb1a48a770d13d86c25f00786b435ed4f1d5b2d7c26a"
   },
   {
    "id": "database",
@@ -579,8 +579,8 @@
     "local storage"
    ],
    "offline": true,
-   "size_bytes": 53366,
-   "sha256": "6088904689fc6fff736c8f76733dd20bb7f7be0ef205b78859a9f8959cfad817"
+   "size_bytes": 76545,
+   "sha256": "8a5be8431d7f7a655f6cf8e0f88b3ebc711ce7d905fc023c3b9710cded6a6898"
   },
   {
    "id": "virtualisation",
@@ -596,8 +596,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 40059,
-   "sha256": "9d27dce1fb4c3eddbd59edbf74e2f6707963cc86cb133ccc59f6768b2710d678"
+   "size_bytes": 68307,
+   "sha256": "f8adcd88e7b7fdb661e7564476dc89a91fcef4878f410b06ff813481c51b0fa5"
   },
   {
    "id": "misc",
@@ -613,8 +613,8 @@
     "none"
    ],
    "offline": true,
-   "size_bytes": 35345,
-   "sha256": "ed3427c54778d02808be56683a44d62347ceae6c8168a76db34fb6cb49de03c0"
+   "size_bytes": 54083,
+   "sha256": "5e4930813af0fefafae29474f76c950ac730aeb8dd0c613aaf7f0e050fcba02f"
   },
   {
    "id": "tidy-sort",
