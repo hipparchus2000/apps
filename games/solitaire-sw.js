@@ -1,7 +1,9 @@
-const CACHE_NAME = 'solitaire-v5';
+const CACHE_NAME = 'solitaire-v6';
 const urlsToCache = [
   './solitaire.html',
-  './solitaire.manifest.json'
+  './solitaire.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

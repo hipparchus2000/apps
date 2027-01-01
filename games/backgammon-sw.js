@@ -1,7 +1,9 @@
-const CACHE_NAME = 'backgammon-v4';
+const CACHE_NAME = 'backgammon-v5';
 const urlsToCache = [
   './backgammon.html',
-  './backgammon.manifest.json'
+  './backgammon.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

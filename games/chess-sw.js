@@ -1,7 +1,9 @@
-const CACHE_NAME = 'chess-v4';
+const CACHE_NAME = 'chess-v5';
 const urlsToCache = [
   './chess.html',
-  './chess.manifest.json'
+  './chess.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

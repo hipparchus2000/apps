@@ -1,7 +1,9 @@
-const CACHE_NAME = 'space-invaders-v4';
+const CACHE_NAME = 'space-invaders-v5';
 const urlsToCache = [
   './invaders.html',
-  './invaders.manifest.json'
+  './invaders.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 self.addEventListener('install', event => {

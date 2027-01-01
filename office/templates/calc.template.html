@@ -263,9 +263,9 @@ input, select, textarea { border-radius: 8px; }
 </style>
 </head>
 <body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-<style>.lenaos-lang{position:fixed;top:6px;right:6px;z-index:99999;width:42px;max-width:42px;height:34px;font-size:17px;border:1px solid #c2c8d0;border-radius:6px;padding:0 0 0 9px;background:rgba(255,255,255,.92);color:#111;text-align:left;appearance:none;-webkit-appearance:none;cursor:pointer}</style>
-<script>/*__TS:calc.0.ts__*/</script>
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["2nd","BIN","Blocked.","Computer passes.","Create a table to get started.","DEG","DEG/RAD/GRAD","Data ▾","Done — score {n}","Error","File ▾","GRAD","Game over — score {n}","Generating…","Guess a letter.","HEX","Hole {n}","Insert ▾","Instruments","LED/LCD","Language","Level {n}","More ▾","Move {n}","No matches","No note selected","No notes match that search.","No notes yet. Press \"New note\".","No photos yet. Use “Add photos…” or add sample placeholders.","No table selected.","Nothing playing","Nothing playing.","PROGRAMMER","Pairs: {n}","RAD","Review ▾","SCIENTIFIC","Scientific Calculator","Score {n} · Lives {n} · Level {n}","Score {n} · Lives {n} · Level {n} · Dots {n}","Score {n} · Wave {n} · Cities {n}/{n} · Incoming {n}","Slide {n}","Tiles: {n}","Type 2-15 letters.","You pass.","mean","{n} note(s) — autosaved to this browser","🎉 You made 2048! Keep going…"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
 
     <div class="calculator">
         <div class="brand">Instruments</div>

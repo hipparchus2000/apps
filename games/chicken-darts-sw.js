@@ -1,7 +1,9 @@
-const CACHE_NAME = 'chicken-darts-v4';
+const CACHE_NAME = 'chicken-darts-v5';
 const urlsToCache = [
   './chicken-darts.html',
-  './chicken-darts.manifest.json'
+  './chicken-darts.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install service worker and cache resources

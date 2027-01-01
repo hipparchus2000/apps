@@ -1,7 +1,9 @@
-const CACHE_NAME = 'blocks-v4';
+const CACHE_NAME = 'blocks-v5';
 const urlsToCache = [
   './blocks.html',
-  './blocks.manifest.json'
+  './blocks.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

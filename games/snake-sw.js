@@ -1,7 +1,9 @@
-const CACHE_NAME = 'snake-v4';
+const CACHE_NAME = 'snake-v5';
 const urlsToCache = [
   './snake.html',
-  './snake.manifest.json'
+  './snake.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

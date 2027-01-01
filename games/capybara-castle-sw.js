@@ -1,7 +1,9 @@
-const CACHE_NAME = 'capybara-castle-v4';
+const CACHE_NAME = 'capybara-castle-v5';
 const urlsToCache = [
   './capybara-castle.html',
-  './capybara-castle.manifest.json'
+  './capybara-castle.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

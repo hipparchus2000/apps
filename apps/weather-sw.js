@@ -2,10 +2,12 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'weather-v3';
+const CACHE_NAME = 'weather-v4';
 const urlsToCache = [
   './weather.html',
-  './weather.manifest.json'
+  './weather.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 self.addEventListener('install', (event) => {

@@ -89,8 +89,11 @@ async function waitLang(page, code) {
   await page.goto(`${base}/games/bsd-games/hangman.html`);
   await page.waitForSelector('#lenaosLangDock');
   check('hangman en: dock + h1', (await h1(page)) === 'Hangman');
-  check('hangman en: version stamp v1.02',
-        (await page.textContent('[data-app-version]')) === 'v1.02');
+  const hangmanStamp = await page.getAttribute('[data-app-version]',
+                                                'data-app-version');
+  check('hangman en: version stamp matches data-app-version',
+        (await page.textContent('[data-app-version]')) ===
+          'v' + hangmanStamp, hangmanStamp);
   await shot(page, 'hangman-en.png');
 
   await pickLang(page, 'es');
@@ -134,7 +137,11 @@ async function waitLang(page, code) {
   check('notes es: New note button',
         (await page.textContent('#btn-new')) === 'Nueva nota',
         await page.textContent('#btn-new'));
-  check('notes es: stamp v1.02', (await page.textContent('[data-app-version]')) === 'v1.02');
+  const notesStamp = await page.getAttribute('[data-app-version]',
+                                             'data-app-version');
+  check('notes es: stamp matches data-app-version',
+        (await page.textContent('[data-app-version]')) === 'v' + notesStamp,
+        notesStamp);
   check('notes es: empty-state translated',
         (await page.textContent('#note-list')).includes('Aún no hay notas'),
         (await page.textContent('#note-list')).trim());
@@ -161,6 +168,33 @@ async function waitLang(page, code) {
         await page.textContent('#btn-new'));
   await shot(page, 'notes-zh.png');
   check('notes http: no page errors',
+        !page.consoleMsgs.some(m => m.startsWith('pageerror')),
+        page.consoleMsgs.join(' | '));
+  await page.context().close();
+}
+
+// --- Arabic (RTL) + all 30 languages in the dock ---
+{
+  const page = await newPage();
+  await page.goto(`${base}/apps/notes.html?lang=ar`);
+  await waitLang(page, 'ar');
+  check('notes ar: html lang/dir rtl',
+        await page.evaluate(() => document.documentElement.lang + '/' +
+                                  document.documentElement.dir) === 'ar/rtl');
+  check('notes ar: New note button translated',
+        (await page.textContent('#btn-new')) === 'ملاحظة جديدة',
+        await page.textContent('#btn-new'));
+  const chips = await page.$$eval('.lenaos-lang-chip',
+    els => els.map(e => e.getAttribute('data-lang')));
+  check('dock offers Auto + 30 languages', chips.length === 31,
+        chips.join(','));
+  await shot(page, 'notes-ar.png');
+  await page.goto(`${base}/apps/notes.html?lang=he`);
+  await waitLang(page, 'he');
+  check('notes he: html lang/dir rtl',
+        await page.evaluate(() => document.documentElement.lang + '/' +
+                                  document.documentElement.dir) === 'he/rtl');
+  check('notes he: no page errors',
         !page.consoleMsgs.some(m => m.startsWith('pageerror')),
         page.consoleMsgs.join(' | '));
   await page.context().close();

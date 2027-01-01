@@ -1,7 +1,9 @@
-const CACHE_NAME = 'richtext-editor-v7';
+const CACHE_NAME = 'richtext-editor-v8';
 const urlsToCache = [
   './richtext-editor.html',
-  './richtext-editor.manifest.json'
+  './richtext-editor.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

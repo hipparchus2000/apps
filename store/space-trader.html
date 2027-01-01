@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceTrader</title>
+<meta name="description" content="Original space-trading game: buy low, fly between planets, sell high.">
+<link rel="manifest" href="space-trader.manifest.json">
+<meta name="theme-color" content="#0b5cad">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>SpaceTrader</h1>
+<p class="sub">Buy low, fly far, sell high. Reach the goal before day 60.</p>
+
+<section class="card" aria-label="SpaceTrader">
+<div class="controls"><button id="newBtn" class="primary" type="button">New game</button>
+<label for="qty">Quantity</label><input id="qty" type="number" min="1" max="99" value="5" style="width:90px">
+<button id="refuelBtn" type="button">Refuel</button></div>
+<div class="stats" aria-live="polite">
+<span>Day <b id="day">1</b> / 60</span><span>Credits <b id="credits">0</b></span>
+<span>Fuel <b id="fuel">0</b></span><span>Cargo <b id="cargo">0</b> / 40</span>
+<span>Net worth <b id="worth">0</b></span><span>Goal <b>10000</b></span>
+<span>Planet <b id="planet" data-i18n-skip></b></span></div>
+<table><thead><tr><th>Goods</th><th>Price</th><th>Owned</th><th>Average cost</th><th></th></tr></thead>
+<tbody id="goods"></tbody></table>
+<h2 style="margin-top:16px">Destination</h2><div class="grid" id="planets"></div>
+<p id="status" aria-live="polite"></p>
+<h2>Log</h2><ul id="log" class="help" data-i18n-skip></ul>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var GOODS=[{name:"Grain",base:12},{name:"Water ice",base:20},{name:"Medicine",base:85},
+{name:"Circuit boards",base:140},{name:"Rare spices",base:220},{name:"Star charts",base:60}];
+var PLANETS=[{name:"Aurelia Prime",x:0,y:0,mod:[0.7,1.2,1.4,1.1,0.8,1.0]},
+{name:"Brineworld",x:3,y:1,mod:[1.3,0.6,1.2,1.3,1.1,0.9]},
+{name:"Cinder Dock",x:6,y:4,mod:[1.1,1.5,0.8,0.7,1.4,1.2]},
+{name:"Verdant",x:2,y:6,mod:[0.55,0.9,1.1,1.5,0.65,1.3]},
+{name:"The Hollow",x:8,y:8,mod:[1.4,1.1,0.65,0.9,1.6,0.7]},
+{name:"Port Saffron",x:5,y:10,mod:[0.9,1.3,1.5,1.2,0.55,1.5]}];
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function priceFor(day,planet,good){var r=rng(day*100003+planet*1009+good*9176+12345)();
+return Math.max(1,Math.round(GOODS[good].base*PLANETS[planet].mod[good]*(0.65+r*0.9)));}
+function fuelCost(from,to){var dx=PLANETS[from].x-PLANETS[to].x,dy=PLANETS[from].y-PLANETS[to].y;
+return Math.max(1,Math.ceil(Math.sqrt(dx*dx+dy*dy)));}
+function newGame(seed){return{seed:seed||1,day:1,credits:1200,fuel:20,planet:0,cap:40,
+hold:GOODS.map(function(){return{qty:0,cost:0};}),over:false,won:false,log:[]};}
+function cargoUsed(s){return s.hold.reduce(function(a,h){return a+h.qty;},0);}
+function netWorth(s){var v=s.credits;for(var i=0;i<GOODS.length;i++)v+=s.hold[i].qty*priceFor(s.day,s.planet,i);return v;}
+function clone(s){return JSON.parse(JSON.stringify(s));}
+function buy(s,good,qty){qty=Math.floor(qty);if(s.over||qty<1)return{ok:false,why:"quantity"};
+var p=priceFor(s.day,s.planet,good);
+if(p*qty>s.credits)return{ok:false,why:"credits"};
+if(cargoUsed(s)+qty>s.cap)return{ok:false,why:"cargo"};
+var n=clone(s);var h=n.hold[good];h.cost=h.qty?Math.round((h.cost*h.qty+p*qty)/(h.qty+qty)):p;
+h.qty+=qty;n.credits-=p*qty;n.log.unshift("Day "+n.day+": bought "+qty+" "+GOODS[good].name+" @ "+p);
+return{ok:true,state:n,price:p};}
+function sell(s,good,qty){qty=Math.floor(qty);if(s.over||qty<1||qty>s.hold[good].qty)return{ok:false,why:"hold"};
+var p=priceFor(s.day,s.planet,good);var n=clone(s);n.hold[good].qty-=qty;
+if(!n.hold[good].qty)n.hold[good].cost=0;n.credits+=p*qty;
+n.log.unshift("Day "+n.day+": sold "+qty+" "+GOODS[good].name+" @ "+p);
+if(n.credits>=10000){n.over=true;n.won=true;}return{ok:true,state:n,price:p};}
+function travel(s,to){if(s.over||to===s.planet)return{ok:false,why:"same"};
+var f=fuelCost(s.planet,to);if(f>s.fuel)return{ok:false,why:"fuel"};
+var n=clone(s);n.fuel-=f;n.planet=to;n.day+=1;
+var r=rng(n.seed*7919+n.day*104729)();
+if(r<0.16){var bonus=80+Math.floor(r*1000);n.credits+=bonus;n.log.unshift("Day "+n.day+": salvage bonus +"+bonus+" credits");}
+else if(r>0.9){var fee=Math.min(n.credits,60);n.credits-=fee;n.log.unshift("Day "+n.day+": docking fee -"+fee+" credits");}
+n.log.unshift("Day "+n.day+": arrived at "+PLANETS[to].name);
+if(n.day>60){n.over=true;n.won=netWorth(n)>=10000;}
+return{ok:true,state:n,fuel:f};}
+function refuel(s){var need=30-s.fuel;if(need<=0)return{ok:false,why:"full"};
+var cost=need*4;if(cost>s.credits)return{ok:false,why:"credits"};
+var n=clone(s);n.fuel=30;n.credits-=cost;n.log.unshift("Day "+n.day+": refuelled for "+cost);return{ok:true,state:n,cost:cost};}
+globalThis.SpaceTraderLogic={GOODS:GOODS,PLANETS:PLANETS,priceFor:priceFor,fuelCost:fuelCost,
+newGame:newGame,cargoUsed:cargoUsed,netWorth:netWorth,buy:buy,sell:sell,travel:travel,refuel:refuel};
+
+</script>
+<script>
+"use strict";
+
+var L=window.SpaceTraderLogic,$=function(id){return document.getElementById(id);};
+var s;try{s=JSON.parse(localStorage.getItem("spacetrader-v1")||"null");}catch(e){}
+if(!s||!s.hold)s=L.newGame(7);
+function save(){try{localStorage.setItem("spacetrader-v1",JSON.stringify(s));}catch(e){}}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function qty(){return Math.max(1,Math.min(99,Number($("qty").value)||1));}
+function act(r,okMsg){if(!r.ok){status("✗ "+r.why,"bad");return;}s=r.state;save();render();status(okMsg,"good");}
+function render(){
+$("day").textContent=s.day;$("credits").textContent=s.credits;$("fuel").textContent=s.fuel;
+$("cargo").textContent=L.cargoUsed(s);$("worth").textContent=L.netWorth(s);
+$("planet").textContent=L.PLANETS[s.planet].name;
+var tb=$("goods");tb.innerHTML="";
+L.GOODS.forEach(function(g,i){var tr=document.createElement("tr");
+tr.innerHTML="<td data-i18n-skip></td><td><b></b></td><td></td><td></td><td></td>";
+tr.children[0].textContent=g.name;tr.children[1].firstChild.textContent=L.priceFor(s.day,s.planet,i);
+tr.children[2].textContent=s.hold[i].qty;tr.children[3].textContent=s.hold[i].cost||"—";
+var b=document.createElement("button");b.type="button";b.textContent="Buy";
+b.setAttribute("aria-label","Buy "+g.name);b.disabled=s.over;
+b.onclick=function(){act(L.buy(s,i,qty()),"Buy: "+g.name+" × "+qty());};
+var v=document.createElement("button");v.type="button";v.textContent="Sell";
+v.setAttribute("aria-label","Sell "+g.name);v.disabled=s.over||!s.hold[i].qty;
+v.onclick=function(){act(L.sell(s,i,Math.min(qty(),s.hold[i].qty)),"Sell: "+g.name);};
+tr.children[4].appendChild(b);tr.children[4].appendChild(document.createTextNode(" "));tr.children[4].appendChild(v);
+tb.appendChild(tr);});
+var pg=$("planets");pg.innerHTML="";
+L.PLANETS.forEach(function(p,i){var d=document.createElement("div");d.className="tile";
+var h=document.createElement("div");h.setAttribute("data-i18n-skip","");h.innerHTML="<b></b>";
+h.firstChild.textContent=p.name+(i===s.planet?" ●":"");d.appendChild(h);
+var info=document.createElement("p");info.className="help";
+info.textContent=i===s.planet?"●":"Fuel "+L.fuelCost(s.planet,i);d.appendChild(info);
+var b=document.createElement("button");b.type="button";b.textContent="Travel";
+b.disabled=s.over||i===s.planet;b.setAttribute("aria-label","Travel to "+p.name);
+b.onclick=function(){act(L.travel(s,i),"Travel: "+p.name);};d.appendChild(b);pg.appendChild(d);});
+var log=$("log");log.innerHTML="";s.log.slice(0,8).forEach(function(m){
+var li=document.createElement("li");li.textContent=m;log.appendChild(li);});
+if(s.over)status(s.won?"★ 10000":"Day 60 — "+L.netWorth(s),s.won?"good":"bad");
+}
+$("newBtn").onclick=function(){s=L.newGame(Math.floor(Math.random()*99999)+1);save();render();status("Day 1");};
+$("refuelBtn").onclick=function(){act(L.refuel(s),"Fuel 30");};
+render();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("space-trader-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="SpaceTrader" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SpaceTrader%20v1.01&amp;body=App%3A%20SpaceTrader%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] SpaceTrader v'+v)+'&amp;body='+encodeURIComponent('App: SpaceTrader\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["SpaceTrader", "Buy low, fly far, sell high. Reach the goal before day 60.", "How to play", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.", "New game", "Day", "Credits", "Fuel", "Cargo", "Net worth", "Goal", "Planet", "Goods", "Price", "Owned", "Average cost", "Quantity", "Buy", "Sell", "Destination", "Travel", "Refuel", "Log", "Report bug", "Day {n}"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Compra barato, vuela lejos, vende caro. Alcanza el objetivo antes del día 60.", "How to play": "Cómo jugar", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Los precios cambian cada día y varían por planeta. Viajar usa combustible y un día. El espacio de carga es limitado, así que el margen importa más que el volumen.", "New game": "Partida nueva", "Day": "Día", "Credits": "Créditos", "Fuel": "Combustible", "Cargo": "Carga", "Net worth": "Patrimonio neto", "Goal": "Objetivo", "Planet": "Planeta", "Goods": "Mercancías", "Price": "Precio", "Owned": "En posesión", "Average cost": "Coste medio", "Quantity": "Cantidad", "Buy": "Comprar", "Sell": "Vender", "Destination": "Destino", "Travel": "Viajar", "Refuel": "Repostar", "Log": "Registro", "Report bug": "Informar de un error", "Day {n}": "Día {n}"}, "phrases": {}}, "de": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Billig kaufen, weit fliegen, teuer verkaufen. Erreiche das Ziel vor Tag 60.", "How to play": "Spielanleitung", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Preise ändern sich täglich und unterscheiden sich je Planet. Reisen verbraucht Treibstoff und einen Tag. Frachtraum ist begrenzt, Marge zählt mehr als Menge.", "New game": "Neues Spiel", "Day": "Tag", "Credits": "Credits", "Fuel": "Treibstoff", "Cargo": "Fracht", "Net worth": "Nettovermögen", "Goal": "Ziel", "Planet": "Planet", "Goods": "Waren", "Price": "Preis", "Owned": "Besitz", "Average cost": "Durchschnittskosten", "Quantity": "Menge", "Buy": "Kaufen", "Sell": "Verkaufen", "Destination": "Reiseziel", "Travel": "Reisen", "Refuel": "Auftanken", "Log": "Protokoll", "Report bug": "Fehler melden", "Day {n}": "Tag {n}"}, "phrases": {}}, "fr": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Achetez bas, volez loin, vendez haut. Atteignez l'objectif avant le jour 60.", "How to play": "Comment jouer", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Les prix changent chaque jour et varient selon la planète. Voyager consomme du carburant et un jour. La cargaison est limitée : la marge compte plus que le volume.", "New game": "Nouvelle partie", "Day": "Jour", "Credits": "Crédits", "Fuel": "Carburant", "Cargo": "Cargaison", "Net worth": "Valeur nette", "Goal": "Objectif", "Planet": "Planète", "Goods": "Marchandises", "Price": "Prix", "Owned": "Possédé", "Average cost": "Coût moyen", "Quantity": "Quantité", "Buy": "Acheter", "Sell": "Vendre", "Destination": "Destination", "Travel": "Voyager", "Refuel": "Ravitailer", "Log": "Journal", "Report bug": "Signaler un bug", "Day {n}": "Jour {n}"}, "phrases": {}}, "pt": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Compre barato, voe longe, venda caro. Alcance o objetivo antes do dia 60.", "How to play": "Como jogar", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Os preços mudam todos os dias e variam por planeta. Viajar usa combustível e um dia. O espaço de carga é limitado, por isso a margem importa mais que o volume.", "New game": "Novo jogo", "Day": "Dia", "Credits": "Créditos", "Fuel": "Combustível", "Cargo": "Carga", "Net worth": "Património líquido", "Goal": "Objetivo", "Planet": "Planeta", "Goods": "Mercadorias", "Price": "Preço", "Owned": "Possuído", "Average cost": "Custo médio", "Quantity": "Quantidade", "Buy": "Comprar", "Sell": "Vender", "Destination": "Destino", "Travel": "Viajar", "Refuel": "Reabastecer", "Log": "Registo", "Report bug": "Reportar erro", "Day {n}": "Dia {n}"}, "phrases": {}}, "it": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Compra basso, vola lontano, vendi alto. Raggiungi l'obiettivo entro il giorno 60.", "How to play": "Come giocare", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "I prezzi cambiano ogni giorno e variano per pianeta. Viaggiare usa carburante e un giorno. Lo spazio è limitato: conta il margine più del volume.", "New game": "Nuova partita", "Day": "Giorno", "Credits": "Crediti", "Fuel": "Carburante", "Cargo": "Carico", "Net worth": "Patrimonio netto", "Goal": "Obiettivo", "Planet": "Pianeta", "Goods": "Merci", "Price": "Prezzo", "Owned": "Posseduti", "Average cost": "Costo medio", "Quantity": "Quantità", "Buy": "Compra", "Sell": "Vendi", "Destination": "Destinazione", "Travel": "Viaggia", "Refuel": "Rifornisci", "Log": "Registro", "Report bug": "Segnala un errore", "Day {n}": "Giorno {n}"}, "phrases": {}}, "nl": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Koop laag, vlieg ver, verkoop hoog. Bereik het doel vóór dag 60.", "How to play": "Hoe te spelen", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Prijzen veranderen dagelijks en verschillen per planeet. Reizen kost brandstof en een dag. Laadruimte is beperkt, marge telt meer dan volume.", "New game": "Nieuw spel", "Day": "Dag", "Credits": "Credits", "Fuel": "Brandstof", "Cargo": "Lading", "Net worth": "Nettovermogen", "Goal": "Doel", "Planet": "Planeet", "Goods": "Goederen", "Price": "Prijs", "Owned": "In bezit", "Average cost": "Gemiddelde kosten", "Quantity": "Aantal", "Buy": "Kopen", "Sell": "Verkopen", "Destination": "Bestemming", "Travel": "Reizen", "Refuel": "Tanken", "Log": "Logboek", "Report bug": "Bug melden", "Day {n}": "Dag {n}"}, "phrases": {}}, "pl": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Kupuj tanio, leć daleko, sprzedawaj drogo. Osiągnij cel przed dniem 60.", "How to play": "Jak grać", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Ceny zmieniają się codziennie i różnią się między planetami. Podróż zużywa paliwo i dzień. Miejsce jest ograniczone, liczy się marża.", "New game": "Nowa gra", "Day": "Dzień", "Credits": "Kredyty", "Fuel": "Paliwo", "Cargo": "Ładunek", "Net worth": "Wartość netto", "Goal": "Cel", "Planet": "Planeta", "Goods": "Towary", "Price": "Cena", "Owned": "Posiadane", "Average cost": "Średni koszt", "Quantity": "Ilość", "Buy": "Kup", "Sell": "Sprzedaj", "Destination": "Cel podróży", "Travel": "Podróżuj", "Refuel": "Tankuj", "Log": "Dziennik", "Report bug": "Zgłoś błąd", "Day {n}": "Dzień {n}"}, "phrases": {}}, "ru": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "Покупайте дёшево, летите далеко, продавайте дорого. Достигните цели до дня 60.", "How to play": "Как играть", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "Цены меняются каждый день и различаются по планетам. Перелёт тратит топливо и день. Места мало, важна маржа.", "New game": "Новая игра", "Day": "День", "Credits": "Кредиты", "Fuel": "Топливо", "Cargo": "Груз", "Net worth": "Чистый капитал", "Goal": "Цель", "Planet": "Планета", "Goods": "Товары", "Price": "Цена", "Owned": "В наличии", "Average cost": "Средняя цена", "Quantity": "Количество", "Buy": "Купить", "Sell": "Продать", "Destination": "Пункт назначения", "Travel": "Лететь", "Refuel": "Заправиться", "Log": "Журнал", "Report bug": "Сообщить об ошибке", "Day {n}": "День {n}"}, "phrases": {}}, "zh": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "低买远飞高卖。在第60天前达成目标。", "How to play": "玩法", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "价格每天变化，各星球不同。旅行消耗燃料和一天。货舱有限，利润比数量重要。", "New game": "新游戏", "Day": "天", "Credits": "信用点", "Fuel": "燃料", "Cargo": "货舱", "Net worth": "净资产", "Goal": "目标", "Planet": "星球", "Goods": "货物", "Price": "价格", "Owned": "持有", "Average cost": "平均成本", "Quantity": "数量", "Buy": "买入", "Sell": "卖出", "Destination": "目的地", "Travel": "旅行", "Refuel": "加燃料", "Log": "日志", "Report bug": "报告问题", "Day {n}": "第{n}天"}, "phrases": {}}, "ja": {"strings": {"Buy low, fly far, sell high. Reach the goal before day 60.": "安く買い、遠くへ飛び、高く売ろう。60日目までに目標達成。", "How to play": "遊び方", "Prices change every day and differ by planet. Travel uses fuel and a day. Cargo space is limited, so margins matter more than volume.": "価格は毎日変わり惑星ごとに違う。移動には燃料と1日かかる。積荷は限られ、量より利益率が大事。", "New game": "新しいゲーム", "Day": "日", "Credits": "クレジット", "Fuel": "燃料", "Cargo": "積荷", "Net worth": "純資産", "Goal": "目標", "Planet": "惑星", "Goods": "商品", "Price": "価格", "Owned": "所有", "Average cost": "平均原価", "Quantity": "数量", "Buy": "買う", "Sell": "売る", "Destination": "目的地", "Travel": "移動", "Refuel": "給油", "Log": "ログ", "Report bug": "バグを報告", "Day {n}": "{n}日目"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

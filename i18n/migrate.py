@@ -47,7 +47,20 @@ BLOCK_RE = re.compile(
     r"<script>.*?</script>",
     re.S,
 )
-STRINGS_RE = re.compile(r"var STRINGS=(\{.*?\});\n", re.S)
+STRINGS_RE = re.compile(r"var STRINGS\s*=\s*")
+PHRASES_RE = re.compile(r"var PHRASES\s*=\s*")
+DECODER = json.JSONDecoder()
+
+
+def extract_table(block, pattern):
+    m = pattern.search(block)
+    if not m:
+        return {}
+    try:
+        value, _ = DECODER.raw_decode(block[m.end():])
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
 MIGRATED_RE = re.compile(
     r"<!-- LenaOS i18n: shared language packs.*?-->\s*"
     r"<script>window\.LenaosI18nEn=(\[.*?\]);</script>\s*"
@@ -80,9 +93,8 @@ def migrate(text, rel_loader, version=None, add=False):
     english = None
     action = None
     m = BLOCK_RE.search(text)
-    if m and "var STRINGS=" in m.group(0):
-        sm = STRINGS_RE.search(m.group(0))
-        english = list(json.loads(sm.group(1)).keys()) if sm else []
+    if m and STRINGS_RE.search(m.group(0)):
+        english = sorted(extract_table(m.group(0), STRINGS_RE))
         text = text[:m.start()] + loader_block(english, rel_loader) + text[m.end():]
         action = "migrated embedded tables -> shared packs"
     else:
@@ -105,6 +117,24 @@ def migrate(text, rel_loader, version=None, add=False):
                 "no embedded i18n block found (and not already migrated); "
                 "use --add for an app that never had one")
     if version:
+        old_stamp = LIVE_STAMP_RE.search(text)
+        if old_stamp:
+            old_version = re.search(r'data-app-version="([\d.]+)"',
+                                    old_stamp.group(0)).group(1)
+            if old_version != version:
+                # Keep the Report-bug link's static mailto in step with
+                # the stamp (its onclick already refreshes from the stamp).
+                def sync_report(m):
+                    return (m.group(0)
+                            .replace("v" + old_version, "v" + version)
+                            .replace("Version%3A%20" + old_version,
+                                     "Version%3A%20" + version)
+                            .replace("Version: " + old_version,
+                                     "Version: " + version)
+                            .replace("'" + old_version + "'",
+                                     "'" + version + "'"))
+                text = re.sub(r'<a data-report-bug=.*?</a>', sync_report,
+                              text, count=1, flags=re.S)
         if LIVE_STAMP_RE.search(text):
             text = LIVE_STAMP_RE.sub(
                 lambda m: (f"<!-- app-version v{version} -->"

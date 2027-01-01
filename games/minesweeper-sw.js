@@ -1,7 +1,9 @@
-const CACHE_NAME = 'minesweeper-v4';
+const CACHE_NAME = 'minesweeper-v5';
 const urlsToCache = [
   './minesweeper.html',
-  './minesweeper.manifest.json'
+  './minesweeper.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

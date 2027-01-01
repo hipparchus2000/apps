@@ -1,7 +1,9 @@
-const CACHE_NAME = 'scrabble-v4';
+const CACHE_NAME = 'scrabble-v5';
 const urlsToCache = [
   './scrabble.html',
-  './scrabble.manifest.json'
+  './scrabble.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

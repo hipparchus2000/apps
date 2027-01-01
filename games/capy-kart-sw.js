@@ -1,7 +1,9 @@
-const CACHE_NAME = 'capy-kart-v4';
+const CACHE_NAME = 'capy-kart-v5';
 const urlsToCache = [
   './capy-kart.html',
-  './capy-kart.manifest.json'
+  './capy-kart.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

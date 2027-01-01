@@ -1,7 +1,9 @@
-const CACHE_NAME = 'golf-v4';
+const CACHE_NAME = 'golf-v5';
 const urlsToCache = [
   './golf.html',
-  './golf.manifest.json'
+  './golf.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

@@ -1,7 +1,9 @@
-const CACHE_NAME = 'mahjong-v5';
+const CACHE_NAME = 'mahjong-v6';
 const urlsToCache = [
   './mahjong.html',
-  './mahjong.manifest.json'
+  './mahjong.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

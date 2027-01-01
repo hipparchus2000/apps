@@ -192,13 +192,15 @@
                 set('A1', '10'); set('A2', '20'); set('A3', '=SUM(A1:A2)');
                 const tdA3 = doc.querySelector('td[data-row="2"][data-col="0"]');
                 eq(tdA3.textContent, '30', 'formula result rendered');
-                tdA3.dispatchEvent(new w.MouseEvent('mousedown',
-                    { bubbles: true, button: 0 }));
+                tdA3.dispatchEvent(new w.PointerEvent('pointerdown',
+                    { bubbles: true, button: 0, pointerType: 'mouse',
+                      pointerId: 1 }));
                 eq(doc.getElementById('cellRef').textContent, 'A3',
                    'click selects re-rendered cell (delegated handlers)');
                 doc.querySelector('th[data-col="1"]')
-                    .dispatchEvent(new w.MouseEvent('mousedown',
-                        { bubbles: true, button: 0 }));
+                    .dispatchEvent(new w.PointerEvent('pointerdown',
+                        { bubbles: true, button: 0, pointerType: 'mouse',
+                          pointerId: 1 }));
                 eq(doc.getElementById('cellRef').textContent, 'B1:B50',
                    'column header selects whole column');
                 log('=== New functions ===', 'info');

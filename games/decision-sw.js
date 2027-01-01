@@ -1,8 +1,10 @@
-const CACHE_NAME = 'decision-fatigue-v5';
+const CACHE_NAME = 'decision-fatigue-v6';
 const urlsToCache = [
   './decision.html',
   './decision.manifest.json',
-  'https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

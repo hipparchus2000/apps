@@ -1,7 +1,9 @@
-const CACHE_NAME = 'platform-v4';
+const CACHE_NAME = 'platform-v5';
 const urlsToCache = [
   './platform.html',
-  './platform.manifest.json'
+  './platform.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install service worker and cache resources

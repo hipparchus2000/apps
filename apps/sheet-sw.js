@@ -2,10 +2,12 @@
 // Network-first for HTML/navigations so app updates reach installed
 // users immediately; cache-first for other same-origin assets, with
 // the cache as offline fallback for everything.
-const CACHE_NAME = 'spreadsheet-v7';
+const CACHE_NAME = 'spreadsheet-v8';
 const urlsToCache = [
   './sheet.html',
-  './sheet.manifest.json'
+  './sheet.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 self.addEventListener('install', (event) => {

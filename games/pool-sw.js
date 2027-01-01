@@ -1,7 +1,9 @@
-const CACHE_NAME = 'pool-v4';
+const CACHE_NAME = 'pool-v5';
 const urlsToCache = [
   './pool.html',
-  './pool.manifest.json'
+  './pool.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

@@ -1,11 +1,13 @@
-const CACHE_NAME = 'judge-v2';
+const CACHE_NAME = 'judge-v3';
 const urlsToCache = [
   './judge.html',
   './judge.manifest.json',
   'https://cdn.tailwindcss.com',
   'https://unpkg.com/react@18/umd/react.development.js',
   'https://unpkg.com/react-dom@18/umd/react-dom.development.js',
-  'https://unpkg.com/@babel/standalone/babel.min.js'
+  'https://unpkg.com/@babel/standalone/babel.min.js',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install service worker and cache resources

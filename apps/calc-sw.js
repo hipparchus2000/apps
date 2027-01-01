@@ -1,7 +1,9 @@
-const CACHE_NAME = 'calculator-v4';
+const CACHE_NAME = 'calculator-v5';
 const urlsToCache = [
   './calc.html',
-  './calc.manifest.json'
+  './calc.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

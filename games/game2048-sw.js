@@ -1,7 +1,9 @@
-const CACHE_NAME = 'game2048-v4';
+const CACHE_NAME = 'game2048-v5';
 const urlsToCache = [
   './game2048.html',
-  './game2048.manifest.json'
+  './game2048.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

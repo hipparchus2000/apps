@@ -13,20 +13,34 @@
  * loader is served from somewhere its own URL does not reveal.
  * Mark user content that must never be translated with data-i18n-skip.
  *
+ * 30 languages: en plus 29 packs. Strings a pack does not cover fall back
+ * to the embedded English exactly as written — there is deliberately no
+ * phrase-substitution fallback (it garbled untranslated sentences).
+ * Translation is exact-match, numeric-template ({n}) or string-template
+ * ({s}/{t}/{u} captures, themselves translated only on an exact/template
+ * hit, so user content is never mangled).
+ *
  * Adding a language: generate packs/<lang>.js, add the code to LANGS and a
- * label to FLAGS below. RTL languages (ar, he, fa, ur) get dir="rtl"
+ * label to FLAGS below. RTL languages (ar, he, ur) get dir="rtl"
  * automatically via the RTL set.
  */
 (function () {
   'use strict';
   if (window.lenaosI18n) return; // one loader per page
 
-  var LANGS = ['en', 'es', 'de', 'fr', 'pt', 'it', 'nl', 'pl', 'ru', 'zh', 'ja'];
+  var LANGS = ['en', 'es', 'de', 'fr', 'pt', 'it', 'nl', 'pl', 'ru', 'zh', 'ja',
+    'ar', 'bn', 'cs', 'da', 'el', 'fi', 'he', 'hi', 'hu', 'id', 'ko', 'no',
+    'ro', 'sv', 'th', 'tr', 'uk', 'ur', 'vi'];
   var FLAGS = {
     en: '🇬🇧 English', es: '🇪🇸 Español', de: '🇩🇪 Deutsch', fr: '🇫🇷 Français',
     pt: '🇵🇹 Português', it: '🇮🇹 Italiano', nl: '🇳🇱 Nederlands', pl: '🇵🇱 Polski',
-    ru: '🇷🇺 Русский', zh: '🇨🇳 中文', ja: '🇯🇵 日本語'
-    /* ar: '🇸🇦 العربية', he: '🇮🇱 עברית' — add with their packs + LANGS entry */
+    ru: '🇷🇺 Русский', zh: '🇨🇳 中文', ja: '🇯🇵 日本語',
+    ar: '🇸🇦 العربية', bn: '🇧🇩 বাংলা', cs: '🇨🇿 Čeština', da: '🇩🇰 Dansk',
+    el: '🇬🇷 Ελληνικά', fi: '🇫🇮 Suomi', he: '🇮🇱 עברית', hi: '🇮🇳 हिन्दी',
+    hu: '🇭🇺 Magyar', id: '🇮🇩 Bahasa Indonesia', ko: '🇰🇷 한국어',
+    no: '🇳🇴 Norsk', ro: '🇷🇴 Română', sv: '🇸🇪 Svenska', th: '🇹🇭 ไทย',
+    tr: '🇹🇷 Türkçe', uk: '🇺🇦 Українська', ur: '🇵🇰 اردو',
+    vi: '🇻🇳 Tiếng Việt'
   };
   var RTL = { ar: 1, he: 1, fa: 1, ur: 1 };
   var STORE_KEY = 'lenaos-lang'; // same key the embedded engine used
@@ -68,13 +82,12 @@
   // ?lang= wins over the stored preference for this view (shareable links),
   // but does not overwrite it; only picking from the dock persists.
   var lang = urlLang || override || desktop();
-  var pack = null;          // {strings:{en:xx}, phrases:{en:xx}} for `lang`
+  var pack = null;          // {strings:{en:xx}} for `lang`
   var packLang = 'en';      // language `pack` actually provides ('en' = identity)
   var cache = {};           // lang -> pack, loaded this page view
   var waiters = {};         // lang -> [resolve]
   var requestToken = 0;
   var CACHE = {};
-  var phraseKeys = [], phraseRegexes = [];
 
   window.__lenaosPacks = window.__lenaosPacks || {};
   window.__lenaosPack = function (code) {
@@ -115,34 +128,33 @@
   }
 
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-  function buildPhrases() {
-    phraseKeys = pack && pack.phrases
-      ? Object.keys(pack.phrases).sort(function (a, b) { return b.length - a.length; })
-      : [];
-    phraseRegexes = phraseKeys.map(function (key) {
-      return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])(' + esc(key) +
-        ')(?=$|[^A-Za-z\\u00C0-\\u024F])', 'gi');
+
+  // String templates: keys carrying {s}/{t}/{u} (or another named) capture
+  // alongside any {n} numeric captures, e.g. 'Saved "{s}" on {n}.'
+  // Precompiled per pack, longest key first so specific templates win.
+  var templates = [];
+  function buildTemplates() {
+    templates = [];
+    if (!pack || !pack.strings) return;
+    Object.keys(pack.strings).forEach(function (key) {
+      if (!/\{(s|t|u|name|page|pages|arg|date|ext|print)\}/.test(key)) return;
+      var names = [];
+      var pat = esc(key).replace(/\\\{(n|s|t|u|name|page|pages|arg|date|ext|print)\\\}/g,
+        function (m, name) {
+          names.push(name);
+          return name === 'n' ? '(-?\\d+(?:[.,]\\d+)?)' : '(.+?)';
+        });
+      templates.push({ key: key, names: names, re: new RegExp('^' + pat + '$') });
     });
-  }
-  function phraseFallback(orig) {
-    var out = orig, subs = [];
-    phraseKeys.forEach(function (key, ki) {
-      var re = phraseRegexes[ki]; re.lastIndex = 0;
-      out = out.replace(re, function (m, pre, hit) {
-        var t = pack.phrases[key] || key;
-        if (hit === hit.toUpperCase() && hit !== hit.toLowerCase()) t = t.toUpperCase();
-        subs.push(t);
-        return pre + '\uE000' + (subs.length - 1) + '\uE001';
-      });
-    });
-    return out.replace(/\uE000(\d+)\uE001/g, function (m, i) { return subs[+i]; });
+    templates.sort(function (a, b) { return b.key.length - a.key.length; });
   }
 
-  function translate(orig) {
+  function translate(orig, exactOnly, depth) {
     if (typeof orig !== 'string' || packLang === 'en' || !pack || !/[A-Za-z]/.test(orig)) {
       return orig;
     }
-    var ck = packLang + '\u0000' + orig;
+    depth = depth || 0;
+    var ck = packLang + '\u0000' + (exactOnly ? '1' : '0') + orig;
     if (CACHE[ck] !== undefined) return CACHE[ck];
     var lead = (orig.match(/^\s*/) || [''])[0];
     var trail = (orig.match(/\s*$/) || [''])[0];
@@ -162,7 +174,26 @@
         }) + trail;
       }
     }
-    if (out === null) out = phraseFallback(orig);
+    if (out === null && !exactOnly && depth < 2) {
+      for (var i = 0; i < templates.length && out === null; i++) {
+        var tp = templates[i];
+        var mm = core.match(tp.re);
+        if (!mm) continue;
+        var queues = {};
+        tp.names.forEach(function (name, ci) {
+          (queues[name] = queues[name] || []).push(mm[ci + 1]);
+        });
+        out = lead + pack.strings[tp.key].replace(
+          /\{(n|s|t|u|name|page|pages|arg|date|ext|print)\}/g,
+          function (m, name) {
+            var v = queues[name] && queues[name].length ? queues[name].shift() : m;
+            // Captured text is translated only on an exact/template hit;
+            // filenames and user content pass through untouched.
+            return name === 'n' ? v : translate(v, false, depth + 1);
+          }) + trail;
+      }
+    }
+    if (out === null) out = orig; // English fallback, never phrase garble
     CACHE[ck] = out;
     return out;
   }
@@ -184,7 +215,7 @@
     }
   } catch (e) { /* no canvas: DOM translation still applies */ }
 
-  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
+  var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1 };
   var applying = false, sel = null, titleOrig = null;
 
   function trText(node) {
@@ -192,7 +223,11 @@
     if (node._lenaosApplied === undefined || cur !== node._lenaosApplied) {
       node._lenaosOrig = cur;
     }
-    var next = translate(node._lenaosOrig);
+    // Inside <pre> only exact/numeric matches translate (help text yes,
+    // code examples no string-template rewriting).
+    var inPre = node.parentElement && node.parentElement.closest &&
+      node.parentElement.closest('pre');
+    var next = translate(node._lenaosOrig, !!inPre);
     node._lenaosApplied = next;
     if (next !== cur) node.nodeValue = next;
   }
@@ -213,7 +248,9 @@
     if (!node) return;
     if (node.nodeType === 3) { trText(node); return; }
     if (node.nodeType !== 1) return;
-    if ((node.id === 'lenaosLang' || node.id === 'lenaosLangDock') || SKIP[node.tagName] || node.isContentEditable) return;
+    if ((node.id === 'lenaosLang' || node.id === 'lenaosLangDock') || node.isContentEditable) return;
+    if (SKIP[node.tagName]) return;
+    if (node.tagName === 'TEXTAREA') { trAttrs(node); return; }
     // Skip user-content subtrees, including nodes added inside one later.
     if (node.closest && node.closest('[data-i18n-skip]')) return;
     trAttrs(node);
@@ -229,7 +266,12 @@
     if (document.body) tr(document.body);
     var langLabel = (pack && pack.strings && pack.strings.Language) || 'Language';
     if (dockBtn) { dockBtn.setAttribute('aria-label', langLabel); dockBtn.title = langLabel; }
-    if (dockRibbon) dockRibbon.setAttribute('aria-label', langLabel);
+    if (dockRibbon) {
+      dockRibbon.setAttribute('aria-label', langLabel);
+      var autoChip = dockRibbon.querySelector('.lenaos-lang-chip[data-lang=""]');
+      if (autoChip) autoChip.textContent =
+        (pack && pack.strings && pack.strings.Auto) || 'Auto';
+    }
     applying = false;
     try {
       window.dispatchEvent(new CustomEvent('lenaos-languagechange', {
@@ -257,7 +299,7 @@
         pack = null; packLang = 'en'; // labelled English fallback (see loadPack)
       }
       CACHE = {};
-      buildPhrases();
+      buildTemplates();
       apply();
       readyResolve(packLang);
     });
@@ -286,6 +328,7 @@
     }
     sel = document.createElement('div');
     sel.id = 'lenaosLangDock'; sel.className = 'lenaos-lang-dock';
+    sel.dir = 'ltr'; // dock chrome stays put in RTL pages (stamp is top-left)
     var row = document.createElement('div'); row.className = 'lenaos-lang-row';
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'lenaos-lang';
@@ -320,7 +363,7 @@
       };
       return c;
     }
-    ribbon.appendChild(chip('', 'Auto'));
+    ribbon.appendChild(chip('', (pack && pack.strings && pack.strings.Auto) || 'Auto'));
     LANGS.forEach(function (k) { ribbon.appendChild(chip(k, FLAGS[k])); });
     btn.onclick = function () {
       var open = ribbon.hidden;

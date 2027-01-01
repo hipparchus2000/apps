@@ -1,7 +1,9 @@
-const CACHE_NAME = 'sudoku-v4';
+const CACHE_NAME = 'sudoku-v5';
 const urlsToCache = [
   './sudoku.html',
-  './sudoku.manifest.json'
+  './sudoku.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

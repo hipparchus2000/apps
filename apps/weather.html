@@ -12,12 +12,12 @@
 <title>Weather</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--card:rgba(255,255,255,.14);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.22);--ink:#fff;--dim:rgba(255,255,255,.78)}
-body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);min-height:100vh;background:linear-gradient(180deg,#2e7fc2,#7ec3ee 55%,#cfeafb);transition:background .8s}
+:root{--card:rgba(0,0,0,.22);--card2:rgba(0,0,0,.18);--line:rgba(255,255,255,.22);--ink:#fff;--dim:rgba(255,255,255,.94)}
+body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);min-height:100vh;background:linear-gradient(180deg,#124a73,#1f6396 55%,#2c739f);transition:background .8s}
 body.night{background:linear-gradient(180deg,#06182e,#123a63 55%,#2c5f8a)}
-body.grey{background:linear-gradient(180deg,#546e7e,#8aa5b5 55%,#c3d3dc)}
-body.rain{background:linear-gradient(180deg,#274b63,#4a7a99 55%,#93b8cc)}
-body.sunset{background:linear-gradient(180deg,#3a4a8c,#c96f4a 60%,#f2b879)}
+body.grey{background:linear-gradient(180deg,#33454f,#465f6d 55%,#546e7e)}
+body.rain{background:linear-gradient(180deg,#1d3a4d,#2f5a75 55%,#3d6d8a)}
+body.sunset{background:linear-gradient(180deg,#2c3866,#8a4a30 60%,#a05a38)}
 .wrap{max-width:880px;margin:0 auto;padding:18px 16px 40px}
 .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .top h1{font-size:20px;letter-spacing:.02em;margin-right:auto}
@@ -27,12 +27,12 @@ body.sunset{background:linear-gradient(180deg,#3a4a8c,#c96f4a 60%,#f2b879)}
 .results{position:absolute;top:46px;left:0;right:0;background:#fff;color:#123;border-radius:14px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.35);z-index:20;display:none}
 .results button{display:block;width:100%;text-align:left;padding:11px 14px;border:0;background:#fff;font-size:14px;cursor:pointer}
 .results button:hover{background:#eef6fc}
-.results small{color:#678}
+.results small{color:#445566}
 .iconbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.18);color:#fff;font-size:17px;cursor:pointer}
 .favs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:#fff;font-size:14px;cursor:pointer}
 .chip.on{background:#fff;color:#0b3d66;font-weight:700}
-.chip .x{border:0;background:transparent;color:inherit;opacity:.55;font-size:14px;cursor:pointer;padding:0 4px}
+.chip .x{border:0;background:transparent;color:inherit;opacity:.85;font-size:14px;cursor:pointer;padding:0 4px;min-width:24px;min-height:24px}.chipwrap{display:inline-flex;align-items:center;gap:2px}button.chip{font:inherit}
 .hero{text-align:center;padding:26px 10px 8px}
 .place{font-size:30px;font-weight:700}
 .region{color:var(--dim);font-size:15px;margin-top:2px}
@@ -74,197 +74,14 @@ details.card summary{cursor:pointer;font-size:15px;font-weight:600}
 .foot a{color:#fff}
 .err{display:none;background:rgba(160,30,30,.35);border:1px solid rgba(255,255,255,.4);border-radius:14px;padding:12px 16px;margin-top:14px;font-size:14.5px}
 @media(max-width:560px){.bigtemp{font-size:84px}.place{font-size:25px}.heroicon{width:96px;height:96px}}
+@media(max-width:400px){.wrap{padding:14px 10px 32px}.day{grid-template-columns:44px 28px 38px 1fr 38px;gap:6px}.search{min-width:140px}.bigtemp{font-size:72px}.card{padding:14px 12px}}
 </style>
 </head>
 <body>
-<!-- LenaOS i18n: per-app full-sentence strings (this page), desktop-language detection with persisted override, canvas text translation. 22 Dec 2026. -->
-
-<script>
-(function(){
-'use strict';
-var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
-var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
-var STRINGS={};
-var PHRASES={"Welcome":{"es":"Bienvenido","de":"Willkommen","fr":"Bienvenue","pt":"Bem-vindo","it":"Benvenuto","nl":"Welkom","pl":"Witaj","ru":"Добро пожаловать","zh":"欢迎","ja":"ようこそ"},"Settings":{"es":"Ajustes","de":"Einstellungen","fr":"Paramètres","pt":"Definições","it":"Impostazioni","nl":"Instellingen","pl":"Ustawienia","ru":"Настройки","zh":"设置","ja":"設定"},"Shut down":{"es":"Apagar","de":"Herunterfahren","fr":"Éteindre","pt":"Desligar","it":"Spegnere","nl":"Afsluiten","pl":"Wyłącz","ru":"Выключить","zh":"关机","ja":"シャットダウン"},"Restart":{"es":"Reiniciar","de":"Neustart","fr":"Redémarrer","pt":"Reiniciar","it":"Riavvia","nl":"Herstarten","pl":"Uruchom ponownie","ru":"Перезагрузить","zh":"重启","ja":"再起動"},"Sleep":{"es":"Reposo","de":"Ruhezustand","fr":"Veille","pt":"Suspender","it":"Sospensione","nl":"Slaapstand","pl":"Uśpienie","ru":"Сон","zh":"睡眠","ja":"スリープ"},"Copy":{"es":"Copiar","de":"Kopieren","fr":"Copier","pt":"Copiar","it":"Copia","nl":"Kopiëren","pl":"Kopiuj","ru":"Копировать","zh":"复制","ja":"コピー"},"Paste":{"es":"Pegar","de":"Einfügen","fr":"Coller","pt":"Colar","it":"Incolla","nl":"Plakken","pl":"Wklej","ru":"Вставить","zh":"粘贴","ja":"貼り付け"},"Cut":{"es":"Cortar","de":"Ausschneiden","fr":"Couper","pt":"Cortar","it":"Taglia","nl":"Knippen","pl":"Wytnij","ru":"Вырезать","zh":"剪切","ja":"切り取り"},"Print":{"es":"Imprimir","de":"Drucken","fr":"Imprimer","pt":"Imprimir","it":"Stampa","nl":"Afdrukken","pl":"Drukuj","ru":"Печать","zh":"打印","ja":"印刷"},"File":{"es":"Archivo","de":"Datei","fr":"Fichier","pt":"Ficheiro","it":"File","nl":"Bestand","pl":"Plik","ru":"Файл","zh":"文件","ja":"ファイル"},"Edit":{"es":"Editar","de":"Bearbeiten","fr":"Modifier","pt":"Editar","it":"Modifica","nl":"Bewerken","pl":"Edytuj","ru":"Правка","zh":"编辑","ja":"編集"},"View":{"es":"Ver","de":"Ansicht","fr":"Affichage","pt":"Ver","it":"Vista","nl":"Weergave","pl":"Widok","ru":"Вид","zh":"查看","ja":"表示"},"Help":{"es":"Ayuda","de":"Hilfe","fr":"Aide","pt":"Ajuda","it":"Aiuto","nl":"Help","pl":"Pomoc","ru":"Справка","zh":"帮助","ja":"ヘルプ"},"Search":{"es":"Buscar","de":"Suchen","fr":"Rechercher","pt":"Pesquisar","it":"Cerca","nl":"Zoeken","pl":"Wyszukaj","ru":"Поиск","zh":"搜索","ja":"検索"},"Save":{"es":"Guardar","de":"Speichern","fr":"Enregistrer","pt":"Guardar","it":"Salva","nl":"Opslaan","pl":"Zapisz","ru":"Сохранить","zh":"保存","ja":"保存"},"Open":{"es":"Abrir","de":"Öffnen","fr":"Ouvrir","pt":"Abrir","it":"Apri","nl":"Openen","pl":"Otwórz","ru":"Открыть","zh":"打开","ja":"開く"},"Close":{"es":"Cerrar","de":"Schließen","fr":"Fermer","pt":"Fechar","it":"Chiudi","nl":"Sluiten","pl":"Zamknij","ru":"Закрыть","zh":"关闭","ja":"閉じる"},"Cancel":{"es":"Cancelar","de":"Abbrechen","fr":"Annuler","pt":"Cancelar","it":"Annulla","nl":"Annuleren","pl":"Anuluj","ru":"Отмена","zh":"取消","ja":"キャンセル"},"OK":{"es":"Aceptar","de":"OK","fr":"OK","pt":"OK","it":"OK","nl":"OK","pl":"OK","ru":"ОК","zh":"确定","ja":"OK"},"Delete":{"es":"Eliminar","de":"Löschen","fr":"Supprimer","pt":"Eliminar","it":"Elimina","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"删除","ja":"削除"},"Rename":{"es":"Renombrar","de":"Umbenennen","fr":"Renommer","pt":"Renomear","it":"Rinomina","nl":"Hernoemen","pl":"Zmień nazwę","ru":"Переименовать","zh":"重命名","ja":"名前の変更"},"New":{"es":"Nuevo","de":"Neu","fr":"Nouveau","pt":"Novo","it":"Nuovo","nl":"Nieuw","pl":"Nowy","ru":"Новый","zh":"新建","ja":"新規"},"Back":{"es":"Atrás","de":"Zurück","fr":"Retour","pt":"Voltar","it":"Indietro","nl":"Terug","pl":"Wstecz","ru":"Назад","zh":"返回","ja":"戻る"},"Home":{"es":"Inicio","de":"Startseite","fr":"Accueil","pt":"Início","it":"Home","nl":"Home","pl":"Strona główna","ru":"Главная","zh":"主页","ja":"ホーム"},"Refresh":{"es":"Actualizar","de":"Aktualisieren","fr":"Actualiser","pt":"Atualizar","it":"Aggiorna","nl":"Vernieuwen","pl":"Odśwież","ru":"Обновить","zh":"刷新","ja":"更新"},"Install":{"es":"Instalar","de":"Installieren","fr":"Installer","pt":"Instalar","it":"Installa","nl":"Installeren","pl":"Instaluj","ru":"Установить","zh":"安装","ja":"インストール"},"Update":{"es":"Actualizar","de":"Aktualisieren","fr":"Mettre à jour","pt":"Atualizar","it":"Aggiorna","nl":"Bijwerken","pl":"Aktualizuj","ru":"Обновить","zh":"更新","ja":"アップデート"},"Language":{"es":"Idioma","de":"Sprache","fr":"Langue","pt":"Idioma","it":"Lingua","nl":"Taal","pl":"Język","ru":"Язык","zh":"语言","ja":"言語"},"Keyboard":{"es":"Teclado","de":"Tastatur","fr":"Clavier","pt":"Teclado","it":"Tastiera","nl":"Toetsenbord","pl":"Klawiatura","ru":"Клавиатура","zh":"键盘","ja":"キーボード"},"Weather":{"es":"Tiempo","de":"Wetter","fr":"Météo","pt":"Tempo","it":"Meteo","nl":"Weer","pl":"Pogoda","ru":"Погода","zh":"天气","ja":"天気"},"Calendar":{"es":"Calendario","de":"Kalender","fr":"Calendrier","pt":"Calendário","it":"Calendario","nl":"Kalender","pl":"Kalendarz","ru":"Календарь","zh":"日历","ja":"カレンダー"},"Clock":{"es":"Reloj","de":"Uhr","fr":"Horloge","pt":"Relógio","it":"Orologio","nl":"Klok","pl":"Zegar","ru":"Часы","zh":"时钟","ja":"時計"},"Photos":{"es":"Fotos","de":"Fotos","fr":"Photos","pt":"Fotografias","it":"Foto","nl":"Foto's","pl":"Zdjęcia","ru":"Фотографии","zh":"照片","ja":"写真"},"Music":{"es":"Música","de":"Musik","fr":"Musique","pt":"Música","it":"Musica","nl":"Muziek","pl":"Muzyka","ru":"Музыка","zh":"音乐","ja":"音楽"},"Email":{"es":"Correo","de":"E-Mail","fr":"E-mail","pt":"E-mail","it":"E-mail","nl":"E-mail","pl":"Poczta","ru":"Почта","zh":"邮件","ja":"メール"},"Notes":{"es":"Notas","de":"Notizen","fr":"Notes","pt":"Notas","it":"Note","nl":"Notities","pl":"Notatki","ru":"Заметки","zh":"笔记","ja":"メモ"},"Calculator":{"es":"Calculadora","de":"Rechner","fr":"Calculatrice","pt":"Calculadora","it":"Calcolatrice","nl":"Rekenmachine","pl":"Kalkulator","ru":"Калькулятор","zh":"计算器","ja":"電卓"},"Browser":{"es":"Navegador","de":"Browser","fr":"Navigateur","pt":"Navegador","it":"Browser","nl":"Browser","pl":"Przeglądarka","ru":"Браузер","zh":"浏览器","ja":"ブラウザ"},"Desktop":{"es":"Escritorio","de":"Desktop","fr":"Bureau","pt":"Ambiente de trabalho","it":"Desktop","nl":"Bureaublad","pl":"Pulpit","ru":"Рабочий стол","zh":"桌面","ja":"デスクトップ"},"Apps":{"es":"Aplicaciones","de":"Apps","fr":"Applications","pt":"Aplicações","it":"App","nl":"Apps","pl":"Aplikacje","ru":"Приложения","zh":"应用","ja":"アプリ"},"Games":{"es":"Juegos","de":"Spiele","fr":"Jeux","pt":"Jogos","it":"Giochi","nl":"Games","pl":"Gry","ru":"Игры","zh":"游戏","ja":"ゲーム"},"Score":{"es":"Puntuación","de":"Punktestand","fr":"Score","pt":"Pontuação","it":"Punteggio","nl":"Score","pl":"Wynik","ru":"Счёт","zh":"分数","ja":"スコア"},"New game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Pause":{"es":"Pausa","de":"Pause","fr":"Pause","pt":"Pausa","it":"Pausa","nl":"Pauze","pl":"Pauza","ru":"Пауза","zh":"暂停","ja":"一時停止"},"Resume":{"es":"Continuar","de":"Fortsetzen","fr":"Reprendre","pt":"Continuar","it":"Riprendi","nl":"Hervatten","pl":"Wznów","ru":"Продолжить","zh":"继续","ja":"再開"},"Level":{"es":"Nivel","de":"Level","fr":"Niveau","pt":"Nível","it":"Livello","nl":"Niveau","pl":"Poziom","ru":"Уровень","zh":"等级","ja":"レベル"},"Lives":{"es":"Vidas","de":"Leben","fr":"Vies","pt":"Vidas","it":"Vite","nl":"Levens","pl":"Życia","ru":"Жизни","zh":"生命","ja":"ライフ"},"Time":{"es":"Hora","de":"Zeit","fr":"Heure","pt":"Hora","it":"Ora","nl":"Tijd","pl":"Czas","ru":"Время","zh":"时间","ja":"時間"},"Date":{"es":"Fecha","de":"Datum","fr":"Date","pt":"Data","it":"Data","nl":"Datum","pl":"Data","ru":"Дата","zh":"日期","ja":"日付"},"Today":{"es":"Hoy","de":"Heute","fr":"Aujourd'hui","pt":"Hoje","it":"Oggi","nl":"Vandaag","pl":"Dzisiaj","ru":"Сегодня","zh":"今天","ja":"今日"},"Tomorrow":{"es":"Mañana","de":"Morgen","fr":"Demain","pt":"Amanhã","it":"Domani","nl":"Morgen","pl":"Jutro","ru":"Завтра","zh":"明天","ja":"明日"},"Yes":{"es":"Sí","de":"Ja","fr":"Oui","pt":"Sim","it":"Sì","nl":"Ja","pl":"Tak","ru":"Да","zh":"是","ja":"はい"},"No":{"es":"No","de":"Nein","fr":"Non","pt":"Não","it":"No","nl":"Nee","pl":"Nie","ru":"Нет","zh":"否","ja":"いいえ"},"On":{"es":"Activado","de":"Ein","fr":"Activé","pt":"Ligado","it":"Attivo","nl":"Aan","pl":"Włączone","ru":"Вкл","zh":"开","ja":"オン"},"Off":{"es":"Desactivado","de":"Aus","fr":"Désactivé","pt":"Desligado","it":"Disattivo","nl":"Uit","pl":"Wyłączone","ru":"Выкл","zh":"关","ja":"オフ"},"Volume":{"es":"Volumen","de":"Lautstärke","fr":"Volume","pt":"Volume","it":"Volume","nl":"Volume","pl":"Głośność","ru":"Громкость","zh":"音量","ja":"音量"},"Brightness":{"es":"Brillo","de":"Helligkeit","fr":"Luminosité","pt":"Brilho","it":"Luminosità","nl":"Helderheid","pl":"Jasność","ru":"Яркость","zh":"亮度","ja":"明るさ"},"Network":{"es":"Red","de":"Netzwerk","fr":"Réseau","pt":"Rede","it":"Rete","nl":"Netwerk","pl":"Sieć","ru":"Сеть","zh":"网络","ja":"ネットワーク"},"Battery":{"es":"Batería","de":"Akku","fr":"Batterie","pt":"Bateria","it":"Batteria","nl":"Batterij","pl":"Bateria","ru":"Батарея","zh":"电池","ja":"バッテリー"},"User":{"es":"Usuario","de":"Benutzer","fr":"Utilisateur","pt":"Utilizador","it":"Utente","nl":"Gebruiker","pl":"Użytkownik","ru":"Пользователь","zh":"用户","ja":"ユーザー"},"Password":{"es":"Contraseña","de":"Passwort","fr":"Mot de passe","pt":"Palavra-passe","it":"Password","nl":"Wachtwoord","pl":"Hasło","ru":"Пароль","zh":"密码","ja":"パスワード"},"Log in":{"es":"Iniciar sesión","de":"Anmelden","fr":"Se connecter","pt":"Iniciar sessão","it":"Accedi","nl":"Inloggen","pl":"Zaloguj się","ru":"Войти","zh":"登录","ja":"ログイン"},"Log out":{"es":"Cerrar sesión","de":"Abmelden","fr":"Se déconnecter","pt":"Terminar sessão","it":"Esci","nl":"Uitloggen","pl":"Wyloguj się","ru":"Выйти","zh":"退出","ja":"ログアウト"},"Lock":{"es":"Bloquear","de":"Sperren","fr":"Verrouiller","pt":"Bloquear","it":"Blocca","nl":"Vergrendelen","pl":"Zablokuj","ru":"Заблокировать","zh":"锁定","ja":"ロック"},"Error":{"es":"Error","de":"Fehler","fr":"Erreur","pt":"Erro","it":"Errore","nl":"Fout","pl":"Błąd","ru":"Ошибка","zh":"错误","ja":"エラー"},"Loading":{"es":"Cargando","de":"Lädt","fr":"Chargement","pt":"A carregar","it":"Caricamento","nl":"Laden","pl":"Ładowanie","ru":"Загрузка","zh":"加载中","ja":"読み込み中"},"Ready":{"es":"Listo","de":"Bereit","fr":"Prêt","pt":"Pronto","it":"Pronto","nl":"Gereed","pl":"Gotowe","ru":"Готово","zh":"就绪","ja":"準備完了"},"Done":{"es":"Hecho","de":"Fertig","fr":"Terminé","pt":"Concluído","it":"Fatto","nl":"Klaar","pl":"Gotowe","ru":"Готово","zh":"完成","ja":"完了"},"Add":{"es":"Añadir","de":"Hinzufügen","fr":"Ajouter","pt":"Adicionar","it":"Aggiungi","nl":"Toevoegen","pl":"Dodaj","ru":"Добавить","zh":"添加","ja":"追加"},"Remove":{"es":"Quitar","de":"Entfernen","fr":"Retirer","pt":"Remover","it":"Rimuovi","nl":"Verwijderen","pl":"Usuń","ru":"Удалить","zh":"移除","ja":"削除"},"Temperature":{"es":"Temperatura","de":"Temperatur","fr":"Température","pt":"Temperatura","it":"Temperatura","nl":"Temperatuur","pl":"Temperatura","ru":"Температура","zh":"温度","ja":"気温"},"Change":{"es":"Cambiar","de":"Ändern","fr":"Changer","pt":"Alterar","it":"Modifica","nl":"Wijzigen","pl":"Zmień","ru":"Изменить","zh":"更改","ja":"変更"},"Game over":{"es":"Fin del juego","de":"Spiel vorbei","fr":"Partie terminée","pt":"Fim do jogo","it":"Fine della partita","nl":"Game over","pl":"Koniec gry","ru":"Игра окончена","zh":"游戏结束","ja":"ゲームオーバー"},"You win":{"es":"Has ganado","de":"Du gewinnst","fr":"Vous gagnez","pt":"Você venceu","it":"Hai vinto","nl":"Je wint","pl":"Wygrana","ru":"Вы выиграли","zh":"你赢了","ja":"勝ちました"},"You lose":{"es":"Has perdido","de":"Du verlierst","fr":"Vous perdez","pt":"Você perdeu","it":"Hai perso","nl":"Je verliest","pl":"Przegrana","ru":"Вы проиграли","zh":"你输了","ja":"負けました"},"Start":{"es":"Empezar","de":"Start","fr":"Commencer","pt":"Começar","it":"Inizia","nl":"Start","pl":"Start","ru":"Старт","zh":"开始","ja":"スタート"},"Undo":{"es":"Deshacer","de":"Rückgängig","fr":"Annuler","pt":"Desfazer","it":"Annulla","nl":"Ongedaan maken","pl":"Cofnij","ru":"Отменить","zh":"撤销","ja":"元に戻す"},"Hint":{"es":"Pista","de":"Hinweis","fr":"Indice","pt":"Dica","it":"Suggerimento","nl":"Hint","pl":"Podpowiedź","ru":"Подсказка","zh":"提示","ja":"ヒント"},"Moves":{"es":"Movimientos","de":"Züge","fr":"Coups","pt":"Jogadas","it":"Mosse","nl":"Zetten","pl":"Ruchy","ru":"Ходы","zh":"步数","ja":"手数"},"Best":{"es":"Mejor","de":"Bestleistung","fr":"Meilleur","pt":"Melhor","it":"Migliore","nl":"Beste","pl":"Najlepszy","ru":"Лучший","zh":"最佳","ja":"ベスト"},"Easy":{"es":"Fácil","de":"Leicht","fr":"Facile","pt":"Fácil","it":"Facile","nl":"Makkelijk","pl":"Łatwy","ru":"Лёгкий","zh":"简单","ja":"簡単"},"Medium":{"es":"Medio","de":"Mittel","fr":"Moyen","pt":"Médio","it":"Medio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中等","ja":"普通"},"Hard":{"es":"Difícil","de":"Schwer","fr":"Difficile","pt":"Difícil","it":"Difficile","nl":"Moeilijk","pl":"Trudny","ru":"Сложный","zh":"困难","ja":"難しい"},"Player":{"es":"Jugador","de":"Spieler","fr":"Joueur","pt":"Jogador","it":"Giocatore","nl":"Speler","pl":"Gracz","ru":"Игрок","zh":"玩家","ja":"プレイヤー"},"New Game":{"es":"Nueva partida","de":"Neues Spiel","fr":"Nouvelle partie","pt":"Novo jogo","it":"Nuova partita","nl":"Nieuw spel","pl":"Nowa gra","ru":"Новая игра","zh":"新游戏","ja":"新しいゲーム"},"Difficulty":{"es":"Dificultad","de":"Schwierigkeit","fr":"Difficulté","pt":"Dificuldade","it":"Difficoltà","nl":"Moeilijkheid","pl":"Poziom trudności","ru":"Сложность","zh":"难度","ja":"難易度"},"Beginner":{"es":"Principiante","de":"Anfänger","fr":"Débutant","pt":"Iniciante","it":"Principiante","nl":"Beginner","pl":"Początkujący","ru":"Новичок","zh":"初级","ja":"初級"},"Intermediate":{"es":"Intermedio","de":"Fortgeschritten","fr":"Intermédiaire","pt":"Intermédio","it":"Intermedio","nl":"Gemiddeld","pl":"Średni","ru":"Средний","zh":"中级","ja":"中級"},"Expert":{"es":"Experto","de":"Experte","fr":"Expert","pt":"Especialista","it":"Esperto","nl":"Expert","pl":"Ekspert","ru":"Эксперт","zh":"专家","ja":"上級"},"Next":{"es":"Siguiente","de":"Weiter","fr":"Suivant","pt":"Seguinte","it":"Avanti","nl":"Volgende","pl":"Następny","ru":"Далее","zh":"下一个","ja":"次へ"},"Speed":{"es":"Velocidad","de":"Geschwindigkeit","fr":"Vitesse","pt":"Velocidade","it":"Velocità","nl":"Snelheid","pl":"Prędkość","ru":"Скорость","zh":"速度","ja":"速度"},"Slow":{"es":"Lento","de":"Langsam","fr":"Lent","pt":"Lento","it":"Lento","nl":"Langzaam","pl":"Wolno","ru":"Медленно","zh":"慢","ja":"遅い"},"Fast":{"es":"Rápido","de":"Schnell","fr":"Rapide","pt":"Rápido","it":"Veloce","nl":"Snel","pl":"Szybko","ru":"Быстро","zh":"快","ja":"速い"},"Health":{"es":"Salud","de":"Gesundheit","fr":"Santé","pt":"Saúde","it":"Salute","nl":"Gezondheid","pl":"Zdrowie","ru":"Здоровье","zh":"健康","ja":"体力"},"Coins":{"es":"Monedas","de":"Münzen","fr":"Pièces","pt":"Moedas","it":"Monete","nl":"Munten","pl":"Monety","ru":"Монеты","zh":"金币","ja":"コイン"},"Roll Dice":{"es":"Tirar dados","de":"Würfeln","fr":"Lancer les dés","pt":"Lançar dados","it":"Tira i dadi","nl":"Gooi dobbelstenen","pl":"Rzuć kostką","ru":"Бросить кубики","zh":"掷骰子","ja":"サイコロを振る"},"Top view":{"es":"Vista superior","de":"Draufsicht","fr":"Vue du dessus","pt":"Vista de cima","it":"Vista dall'alto","nl":"Bovenaanzicht","pl":"Widok z góry","ru":"Вид сверху","zh":"俯视图","ja":"上面図"},"Hole":{"es":"Hoyo","de":"Loch","fr":"Trou","pt":"Buraco","it":"Buca","nl":"Hole","pl":"Dołek","ru":"Лунка","zh":"球洞","ja":"ホール"},"Borne off":{"es":"Fichas fuera","de":"Abgetragen","fr":"Sorties","pt":"Retiradas","it":"Uscite","nl":"Uitgespeeld","pl":"Zebrane","ru":"Выведено","zh":"已移出","ja":"上がり"},"Roll":{"es":"Tirar","de":"Würfeln","fr":"Lancer","pt":"Lançar","it":"Tira","nl":"Gooi","pl":"Rzuć","ru":"Бросить","zh":"掷","ja":"振る"},"Reset":{"es":"Reiniciar","de":"Zurücksetzen","fr":"Réinitialiser","pt":"Repor","it":"Ripristina","nl":"Resetten","pl":"Resetuj","ru":"Сброс","zh":"重置","ja":"リセット"},"People":{"es":"Personas","de":"Personen","fr":"Personnes","pt":"Pessoas","it":"Persone","nl":"Personen","pl":"Osoby","ru":"Люди","zh":"人数","ja":"人数"},"Timer":{"es":"Temporizador","de":"Zeitgeber","fr":"Minuteur","pt":"Temporizador","it":"Timer","nl":"Timer","pl":"Minutnik","ru":"Таймер","zh":"计时器","ja":"タイマー"},"New round":{"es":"Nueva ronda","de":"Neue Runde","fr":"Nouvelle manche","pt":"Nova rodada","it":"Nuovo giro","nl":"Nieuwe ronde","pl":"Nowa runda","ru":"Новый раунд","zh":"新一轮","ja":"新しいラウンド"}};
-function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
-function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
-function desktop(){
-  try{
-    if(window.lenaos&&window.lenaos.language){var a=norm(window.lenaos.language);if(a)return a;}
-    if(window.__lenaosLanguage){var b=norm(window.__lenaosLanguage);if(b)return b;}
-  }catch(e){}
-  var list=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language];
-  for(var i=0;i<list.length;i++){var c=norm(list[i]);if(c)return c;}
-  return 'en';
-}
-var override=stored();
-var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
-var lang=override||urlLang||desktop();
-var CACHE={};
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
-var KEYS=Object.keys(PHRASES).sort(function(a,b){return b.length-a.length;});
-var REGEXES=KEYS.map(function(key){return new RegExp('(^|[^A-Za-z\\u00C0-\\u024F])('+esc(key)+')(?=$|[^A-Za-z\\u00C0-\\u024F])','gi');});
-function phraseFallback(orig){
-  var out=orig,subs=[];
-  KEYS.forEach(function(key,ki){
-    var re=REGEXES[ki];re.lastIndex=0;
-    out=out.replace(re,function(m,pre,hit){
-      var t=(PHRASES[key]&&PHRASES[key][lang])||key;
-      if(hit===hit.toUpperCase()&&hit!==hit.toLowerCase())t=t.toUpperCase();
-      subs.push(t);return pre+'\uE000'+(subs.length-1)+'\uE001';});
-  });
-  return out.replace(/\uE000(\d+)\uE001/g,function(m,i){return subs[+i];});
-}
-function translate(orig){
-  if(typeof orig!=='string'||lang==='en'||!/[A-Za-z]/.test(orig))return orig;
-  var ck=lang+'\u0000'+orig;
-  if(CACHE[ck]!==undefined)return CACHE[ck];
-  var lead=(orig.match(/^\s*/)||[''])[0], trail=(orig.match(/\s*$/)||[''])[0];
-  var core=orig.trim().replace(/\s+/g,' ');
-  var idx=LANGS.indexOf(lang)-1, out=null;
-  if(STRINGS[core]&&STRINGS[core][idx])out=lead+STRINGS[core][idx]+trail;
-  if(out===null){
-    // numeric template: "Score: 12" / "3 lives left" via {n} keys
-    var nums=[];var tmpl=core.replace(/-?\d+(?:[.,]\d+)?/g,function(n){nums.push(n);return '{n}';});
-    if(nums.length&&STRINGS[tmpl]&&STRINGS[tmpl][idx]){
-      var k=0;out=lead+STRINGS[tmpl][idx].replace(/\{n\}/g,function(){return nums[k++];})+trail;
-    }
-  }
-  if(out===null)out=phraseFallback(orig);
-  CACHE[ck]=out;return out;
-}
-// Canvas text: translate at draw time (games redraw continuously; languagechange event lets static canvases redraw)
-try{
-  var proto=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
-  if(proto&&!proto.__lenaosI18n){
-    proto.__lenaosI18n=true;
-    ['fillText','strokeText','measureText'].forEach(function(name){
-      var origFn=proto[name];
-      proto[name]=function(text){var args=[].slice.call(arguments);args[0]=translate(String(text));return origFn.apply(this,args);};
-    });
-  }
-}catch(e){}
-var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
-var applying=false, sel=null, titleOrig=null;
-function trText(node){
-  var cur=node.nodeValue;
-  if(node._lenaosApplied===undefined||cur!==node._lenaosApplied)node._lenaosOrig=cur;
-  var next=translate(node._lenaosOrig);
-  node._lenaosApplied=next;
-  if(next!==cur)node.nodeValue=next;
-}
-function trAttrs(el){
-  ['title','placeholder','aria-label','alt'].forEach(function(a){
-    if(!el.getAttribute)return;
-    var cur=el.getAttribute(a);if(cur===null)return;
-    el._lenaosAttrs=el._lenaosAttrs||{};
-    var rec=el._lenaosAttrs[a];
-    if(!rec||cur!==rec.applied)rec=el._lenaosAttrs[a]={orig:cur,applied:cur};
-    var next=translate(rec.orig);
-    if(next!==cur)el.setAttribute(a,next);
-    rec.applied=next;
-  });
-}
-function tr(node){
-  if(!node)return;
-  if(node.nodeType===3){trText(node);return;}
-  if(node.nodeType!==1)return;
-  if((node.id==='lenaosLang'||node.id==='lenaosLangDock')||SKIP[node.tagName]||node.isContentEditable)return;
-  trAttrs(node);
-  for(var i=0;i<node.childNodes.length;i++)tr(node.childNodes[i]);
-}
-function apply(){
-  applying=true;
-  document.documentElement.lang=lang;
-  if(titleOrig===null)titleOrig=document.title;
-  document.title=translate(titleOrig);
-  if(document.body)tr(document.body);
-  applying=false;
-  try{window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}catch(e){}
-}
-function setLang(next,manual){
-  lang=norm(next)||'en';CACHE={};
-  if(manual){override=lang;try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
-  syncSelector();
-  apply();
-}
-function syncSelector(){
-  if(!sel)return;
-  var v=override?lang:'';
-  sel.querySelectorAll('.lenaos-lang-chip').forEach(function(chip){
-    var on=chip.getAttribute('data-lang')===v;
-    chip.classList.toggle('is-active',on);
-    chip.setAttribute('aria-pressed',on?'true':'false');
-  });
-}
-function buildSelector(){
-  if(sel||!document.body)return;
-  if(!document.getElementById('lenaosLangStyle')){
-    var st=document.createElement('style');st.id='lenaosLangStyle';st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;flex:0 0 auto;order:-999;grid-column:1/-1;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;white-space:normal;justify-content:flex-end;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
-    (document.head||document.documentElement).appendChild(st);
-  }
-  sel=document.createElement('div');
-  sel.id='lenaosLangDock';sel.className='lenaos-lang-dock';
-  var row=document.createElement('div');row.className='lenaos-lang-row';
-  var btn=document.createElement('button');
-  btn.type='button';btn.className='lenaos-lang';btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
-  btn.setAttribute('aria-label','Language');btn.title='Language';
-  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
-  row.appendChild(btn);
-  var ribbon=document.createElement('div');
-  ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';ribbon.hidden=true;
-  ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label','Language');
-  function closeRibbon(){ribbon.hidden=true;btn.setAttribute('aria-expanded','false');}
-  function chip(value,label){
-    var c=document.createElement('button');
-    c.type='button';c.className='lenaos-lang-chip';c.textContent=label;
-    c.setAttribute('data-lang',value);c.setAttribute('aria-pressed','false');
-    c.onclick=function(){
-      if(value===''){override=null;try{localStorage.removeItem('lenaos-lang');}catch(e){}lang=desktop();CACHE={};syncSelector();apply();}
-      else setLang(value,true);
-      closeRibbon();
-    };
-    return c;
-  }
-  ribbon.appendChild(chip('','Auto'));
-  LANGS.forEach(function(k){ribbon.appendChild(chip(k,FLAGS[k]));});
-  btn.onclick=function(){
-    var open=ribbon.hidden;
-    ribbon.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){syncSelector();var active=ribbon.querySelector('.is-active');if(active)active.scrollIntoView({block:'nearest',inline:'center'});}
-  };
-  sel.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeRibbon();btn.focus();}});
-  document.addEventListener('click',function(ev){if(!ribbon.hidden&&sel&&!sel.contains(ev.target))closeRibbon();});
-  sel.appendChild(row);sel.appendChild(ribbon);
-  document.body.insertBefore(sel,document.body.firstChild);
-  var pt=parseFloat(window.getComputedStyle(document.body).paddingTop)||0;
-  document.body.style.paddingTop=(pt+39)+'px';
-  syncSelector();
-}
-window.addEventListener('languagechange',function(){if(!override){lang=desktop();CACHE={};apply();}});
-window.addEventListener('message',function(ev){
-  var d=ev&&ev.data;
-  if(d&&d.type==='lenaos-language'&&!override){var c=norm(d.language);if(c){lang=c;CACHE={};apply();}}
-});
-window.lenaosI18n={get language(){return lang;},setLanguage:function(l){setLang(l,true);},translate:translate};
-function init(){buildSelector();apply();
-  if(window.MutationObserver&&document.body){
-    new MutationObserver(function(m){
-      if(applying)return;applying=true;
-      m.forEach(function(x){
-        if(x.type==='characterData')trText(x.target);
-        else x.addedNodes.forEach(tr);
-      });
-      applying=false;
-    }).observe(document.body,{childList:true,subtree:true,characterData:true});
-  }
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-else init();
-})();
-
-</script>
-<div class="wrap">
+<!-- LenaOS i18n: shared language packs (i18n/loader.js + i18n/packs/<lang>.js on demand), English embedded fallback. -->
+<script>window.LenaosI18nEn=["(CC BY 4.0) — free, no account, no key.","7-day forecast","Clear","Clear sky","Cloudy","Conditions","Could not reach Open-Meteo. Check the connection and try again.","Drizzle","Extreme","Favourites and observations stay in this browser.","Fog","Forecast data:","Freezing drizzle","Freezing fog","Freezing rain","From the {n} · gusts {n} km/h","Heavy drizzle","Heavy rain","Heavy snow","High","Highest chance today","Humidity","Light drizzle","Light rain","Light showers","Light snow","Loading forecast…","Location was not shared. Search for a place instead.","Low","Mainly clear","Mean sea level","Moderate","My location","My observations","Next 24 hours","No forecast available","No observations yet.","No places found","Note (optional)","Now","Offline — showing last forecast from {n}","Overcast","Partly cloudy","Pressure","Rain","Rain chance","Record","Relative humidity now","Remove {n}","Report bug","Save as favourite","Search a place","Search a place…","Showers","Snow","Snow grains","Snow showers","Sunny intervals","Sunrise","Sunset {n}","Temp °C","This browser has no geolocation. Search for a place instead.","Thunderstorm","Thunderstorm, hail","Today","UV index","Updated {n}","Use my location","Very high","Violent showers","Weather","Wind","Windy","Your own readings, kept on this device only. The forecast above is the main event; this is the notebook.","feels like {n}°","{n} at today’s peak","{n}% rain"];</script>
+<script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader failed to load from ../i18n/loader.js; page stays in embedded English.')"></script>
+<main class="wrap">
   <div class="top">
     <h1>Weather</h1>
     <div class="search">
@@ -275,21 +92,21 @@ else init();
     <button class="iconbtn" id="star" title="Save as favourite" aria-label="Save as favourite">☆</button>
   </div>
   <div class="favs" id="favs"></div>
-  <div class="err" id="err"></div>
+  <div class="err" id="err" role="alert"></div>
 
   <section class="hero">
     <div class="place" id="place">—</div>
     <div class="region" id="region"></div>
     <div class="heroicon" id="heroicon"></div>
     <div class="bigtemp" id="bigtemp">--°</div>
-    <div class="cond" id="cond">Loading forecast…</div>
+    <div class="cond" id="cond" role="status" aria-live="polite">Loading forecast…</div>
     <div class="hilo" id="hilo"></div>
     <div class="updated" id="updated"></div>
   </section>
 
   <section class="card" id="hourcard" hidden>
     <h2>Next 24 hours</h2>
-    <div class="hourly" id="hourly"></div>
+    <div class="hourly" id="hourly" tabindex="0" role="region" aria-label="Next 24 hours"></div>
     <svg class="curve" id="curve" preserveAspectRatio="none" aria-hidden="true"></svg>
   </section>
 
@@ -304,20 +121,22 @@ else init();
     <summary>My observations</summary>
     <p style="color:var(--dim);font-size:13.5px;margin-top:8px">Your own readings, kept on this device only. The forecast above is the main event; this is the notebook.</p>
     <div class="obsform">
-      <input id="obstemp" type="number" step="0.1" placeholder="Temp °C" style="width:110px">
-      <select id="obscond"><option>Clear</option><option>Sunny intervals</option><option>Cloudy</option><option>Drizzle</option><option>Rain</option><option>Heavy rain</option><option>Snow</option><option>Fog</option><option>Windy</option></select>
-      <input id="obsnote" type="text" placeholder="Note (optional)" style="flex:1;min-width:140px">
+      <label>Temp °C <input id="obstemp" type="number" step="0.1" placeholder="Temp °C" style="width:110px"></label>
+      <label>Conditions <select id="obscond"><option>Clear</option><option>Sunny intervals</option><option>Cloudy</option><option>Drizzle</option><option>Rain</option><option>Heavy rain</option><option>Snow</option><option>Fog</option><option>Windy</option></select></label>
+      <label style="flex:1;min-width:140px">Note (optional) <input id="obsnote" type="text" placeholder="Note (optional)" style="width:100%"></label>
       <button class="btn" id="obsadd">Record</button>
     </div>
     <div class="obs" id="obslist"></div>
   </details>
 
-  <p class="foot">Forecast data: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) — free, no account, no key.<br>Favourites and observations stay in this browser.</p>
-</div>
+  <p class="foot"><span>Forecast data:</span> <a href="https://open-meteo.com" target="_blank" rel="noopener" data-i18n-skip>Open-Meteo</a> <span>(CC BY 4.0) — free, no account, no key.</span><br><span>Favourites and observations stay in this browser.</span></p>
+</main>
 
 <script>
 'use strict';
 var $=function(id){return document.getElementById(id)};
+function dockLang(){try{return (window.lenaosI18n&&window.lenaosI18n.language)||document.documentElement.lang||'en';}catch(e){return 'en';}}
+function trStr(t){try{return window.lenaosI18n?window.lenaosI18n.translate(t):t;}catch(e){return t;}}
 var LS_FAV='lena-weather-favourites',LS_CUR='lena-weather-current',LS_OBS='lena-weather-observations',LS_CACHE='lena-weather-cache';
 var DEFAULT={name:'Aberystwyth',region:'Wales, United Kingdom',lat:52.4155,lon:-4.0829,tz:'Europe/London'};
 var current=load(LS_CUR,DEFAULT), favs=load(LS_FAV,[DEFAULT]), obs=load(LS_OBS,[]);
@@ -364,7 +183,7 @@ function hhmm(iso){return iso?iso.slice(11,16):'—'}
 function renderFavs(){
   $('favs').innerHTML=favs.map(function(f,i){
     var on=f.name===current.name&&Math.abs(f.lat-current.lat)<.01;
-    return '<span class="chip'+(on?' on':'')+'" data-i="'+i+'">'+esc(f.name)+'<button class="x" data-x="'+i+'" aria-label="Remove '+esc(f.name)+'">×</button></span>';
+    return '<span class="chipwrap"><button type="button" class="chip'+(on?' on':'')+'" data-i="'+i+'" aria-pressed="'+(on?'true':'false')+'" data-i18n-skip>'+esc(trStr(f.name))+'</button><button type="button" class="x" data-x="'+i+'" aria-label="'+esc(trStr('Remove {n}').replace('{n}',f.name))+'">×</button></span>';
   }).join('');
   var isFav=favs.some(function(f){return f.name===current.name&&Math.abs(f.lat-current.lat)<.01});
   $('star').textContent=isFav?'★':'☆';
@@ -372,7 +191,7 @@ function renderFavs(){
 $('favs').addEventListener('click',function(e){
   var x=e.target.getAttribute('data-x');
   if(x!==null){favs.splice(+x,1);save(LS_FAV,favs);renderFavs();return}
-  var chip=e.target.closest('.chip');if(!chip)return;
+  var chip=e.target.closest('button.chip');if(!chip)return;
   current=favs[+chip.getAttribute('data-i')];save(LS_CUR,current);renderFavs();fetchForecast();
 });
 $('star').addEventListener('click',function(){
@@ -387,12 +206,12 @@ $('q').addEventListener('input',function(){
   clearTimeout(searchTimer);var q=$('q').value.trim();
   if(q.length<2){$('results').style.display='none';return}
   searchTimer=setTimeout(function(){
-    fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name='+encodeURIComponent(q))
+    fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language='+dockLang()+'&format=json&name='+encodeURIComponent(q))
     .then(function(r){return r.json()}).then(function(d){
       var res=d.results||[];
       $('results').innerHTML=res.length?res.map(function(p,i){
         return '<button data-i="'+i+'">'+esc(p.name)+' <small>'+esc([p.admin1,p.country].filter(Boolean).join(', '))+'</small></button>';
-      }).join(''):'<button disabled>No places found</button>';
+      }).join(''):'<button disabled>'+esc(trStr('No places found'))+'</button>';
       $('results').style.display='block';
       $('results').querySelectorAll('button[data-i]').forEach(function(b){
         b.addEventListener('click',function(){
@@ -416,11 +235,11 @@ $('geo').addEventListener('click',function(){
   },function(){showErr('Location was not shared. Search for a place instead.')});
 });
 
-function showErr(msg){var e=$('err');e.textContent=msg;e.style.display=msg?'block':'none'}
+function showErr(msg){var e=$('err');e.textContent=msg?trStr(msg):'';e.style.display=msg?'block':'none'}
 
 function fetchForecast(){
   showErr('');
-  $('place').textContent=current.name;$('region').textContent=current.region||'';
+  $('place').textContent=trStr(current.name);$('place').setAttribute('data-i18n-skip','');$('region').textContent=current.region||'';
   var url='https://api.open-meteo.com/v1/forecast?latitude='+current.lat+'&longitude='+current.lon+
    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl'+
    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'+
@@ -431,19 +250,20 @@ function fetchForecast(){
   .catch(function(){
     var c=load(LS_CACHE,null);
     if(c&&c.place.name===current.name){render(c.data,true)}
-    else{$('cond').textContent='No forecast available';showErr('Could not reach Open-Meteo. Check the connection and try again.')}
+    else{$('cond').textContent=trStr('No forecast available');showErr('Could not reach Open-Meteo. Check the connection and try again.')}
   });
 }
 
-function render(d,stale){
+var lastData=null,lastStale=false;
+function render(d,stale){lastData=d;lastStale=stale;
   var c=d.current,day=c.is_day===1,w=wmo(c.weather_code,day);
   document.body.className=!day?'night':(w[1]==='rain'||w[1]==='storm'||w[1]==='drizzle')?'rain':(w[1]==='cloud'||w[1]==='fog')?'grey':'';
   $('heroicon').innerHTML=icon(w[1]);
   $('bigtemp').textContent=r0(c.temperature_2m)+'°';
-  $('cond').textContent=w[0]+' · feels like '+r0(c.apparent_temperature)+'°';
+  $('cond').textContent=trStr(w[0])+' · '+trStr('feels like {n}°').replace('{n}',r0(c.apparent_temperature));
   $('hilo').textContent='H '+r0(d.daily.temperature_2m_max[0])+'°   L '+r0(d.daily.temperature_2m_min[0])+'°';
-  $('updated').textContent=(stale?'Offline — showing last forecast from ':'Updated ')+
-    new Date(stale?load(LS_CACHE,{}).at:Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+
+  $('updated').textContent=trStr(stale?'Offline — showing last forecast from {n}':'Updated {n}').replace('{n}',
+    new Intl.DateTimeFormat(dockLang(),{hour:'2-digit',minute:'2-digit'}).format(new Date(stale?load(LS_CACHE,{}).at:Date.now())))+
     ' · '+d.timezone.replace('_',' ');
 
   /* hourly: from current hour, 24 entries */
@@ -455,7 +275,7 @@ function render(d,stale){
       pop:d.hourly.precipitation_probability?d.hourly.precipitation_probability[i]:null,day:d.hourly.is_day[i]===1});
   }
   $('hourly').innerHTML=hours.map(function(h,j){
-    return '<div class="hour"><div class="t">'+(j===0?'Now':hhmm(h.t))+'</div>'+icon(wmo(h.code,h.day)[1])+
+    return '<div class="hour"><div class="t">'+(j===0?esc(trStr('Now')):hhmm(h.t))+'</div>'+icon(wmo(h.code,h.day)[1])+
       '<div class="temp">'+r0(h.temp)+'°</div><div class="pop">'+(h.pop>=20?h.pop+'%':'')+'</div></div>';
   }).join('');
   /* temperature curve */
@@ -469,51 +289,53 @@ function render(d,stale){
   /* daily */
   var lo=Math.min.apply(null,d.daily.temperature_2m_min),hi=Math.max.apply(null,d.daily.temperature_2m_max),span=Math.max(1,hi-lo);
   $('days').innerHTML=d.daily.time.map(function(t,j){
-    var name=j===0?'Today':new Date(t+'T12:00:00').toLocaleDateString([],{weekday:'short'});
+    var name=j===0?trStr('Today'):new Intl.DateTimeFormat(dockLang(),{weekday:'short'}).format(new Date(t+'T12:00:00'));
     var l=((d.daily.temperature_2m_min[j]-lo)/span*100).toFixed(1),wd=((d.daily.temperature_2m_max[j]-d.daily.temperature_2m_min[j])/span*100).toFixed(1);
     var pop=d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[j]:null;
     return '<div class="day"><span>'+name+'</span>'+icon(wmo(d.daily.weather_code[j],true)[1])+
       '<span class="lo">'+r0(d.daily.temperature_2m_min[j])+'°</span>'+
       '<span class="bar"><i style="left:'+l+'%;width:'+wd+'%"></i></span>'+
       '<span class="hi">'+r0(d.daily.temperature_2m_max[j])+'°</span>'+
-      (pop>=20?'<span class="pop">'+pop+'% rain</span>':'')+'</div>';
+      (pop>=20?'<span class="pop">'+esc(trStr('{n}% rain').replace('{n}',pop))+'</span>':'')+'</div>';
   }).join('');
   $('daycard').hidden=false;
 
   /* detail tiles */
   var uv=d.daily.uv_index_max?d.daily.uv_index_max[0]:null;
-  var uvWord=uv==null?'—':uv<3?'Low':uv<6?'Moderate':uv<8?'High':uv<11?'Very high':'Extreme';
+  var uvWord=uv==null?'—':trStr(uv<3?'Low':uv<6?'Moderate':uv<8?'High':uv<11?'Very high':'Extreme');
+  var nf=new Intl.NumberFormat(dockLang());
   var tiles=[
-    ['Wind',r0(c.wind_speed_10m)+' km/h','From the '+compass(c.wind_direction_10m)+' · gusts '+r0(c.wind_gusts_10m)+' km/h'],
-    ['Humidity',r0(c.relative_humidity_2m)+'%','Relative humidity now'],
-    ['Pressure',r0(c.pressure_msl)+' hPa','Mean sea level'],
-    ['UV index',uv==null?'—':uv.toFixed(1),uvWord+' at today’s peak'],
-    ['Sunrise',hhmm(d.daily.sunrise[0]),'Sunset '+hhmm(d.daily.sunset[0])],
-    ['Rain chance',(d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[0]+'%':'—'),'Highest chance today']
+    [trStr('Wind'),nf.format(r0(c.wind_speed_10m))+' km/h',trStr('From the {n} · gusts {n} km/h').replace('{n}',compass(c.wind_direction_10m)).replace('{n}',nf.format(r0(c.wind_gusts_10m)))],
+    [trStr('Humidity'),nf.format(r0(c.relative_humidity_2m))+'%',trStr('Relative humidity now')],
+    [trStr('Pressure'),nf.format(r0(c.pressure_msl))+' hPa',trStr('Mean sea level')],
+    [trStr('UV index'),uv==null?'—':new Intl.NumberFormat(dockLang(),{minimumFractionDigits:1,maximumFractionDigits:1}).format(uv),trStr('{n} at today’s peak').replace('{n}',uvWord)],
+    [trStr('Sunrise'),hhmm(d.daily.sunrise[0]),trStr('Sunset {n}').replace('{n}',hhmm(d.daily.sunset[0]))],
+    [trStr('Rain chance'),(d.daily.precipitation_probability_max?nf.format(d.daily.precipitation_probability_max[0])+'%':'—'),trStr('Highest chance today')]
   ];
   $('tiles').innerHTML=tiles.map(function(t){
-    return '<div class="tile"><h3>'+t[0]+'</h3><div class="v">'+t[1]+'</div><div class="s">'+t[2]+'</div></div>';
+    return '<div class="tile" data-i18n-skip><h3>'+esc(t[0])+'</h3><div class="v">'+esc(t[1])+'</div><div class="s">'+esc(t[2])+'</div></div>';
   }).join('');
 }
 
 /* observations (secondary) */
 function renderObs(){
   $('obslist').innerHTML=obs.length?obs.slice(-8).reverse().map(function(o){
-    return '<div><b>'+esc(o.when)+'</b> · '+esc(o.place)+' · '+esc(o.temp)+'°C · '+esc(o.cond)+(o.note?' · '+esc(o.note):'')+'</div>';
-  }).join(''):'No observations yet.';
+    return '<div data-i18n-skip><b>'+esc(o.when)+'</b> · '+esc(o.place)+' · '+esc(new Intl.NumberFormat(dockLang()).format(parseFloat(o.temp)))+'°C · '+esc(trStr(o.cond))+(o.note?' · '+esc(o.note):'')+'</div>';
+  }).join(''):esc(trStr('No observations yet.'));
 }
 $('obsadd').addEventListener('click',function(){
   var t=$('obstemp').value;if(t===''){$('obstemp').focus();return}
-  obs.push({when:new Date().toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),
+  obs.push({when:new Intl.DateTimeFormat(dockLang(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date()),
     place:current.name,temp:t,cond:$('obscond').value,note:$('obsnote').value.trim()});
   save(LS_OBS,obs);$('obstemp').value='';$('obsnote').value='';renderObs();
 });
 
 renderFavs();renderObs();fetchForecast();
+window.addEventListener('lenaos-languagechange',function(){renderFavs();renderObs();if(lastData)render(lastData,lastStale);});
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
   navigator.serviceWorker.register('./weather-sw.js').catch(function(){});
 }
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Weather" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Weather%20v1.01&body=App%3A%20Weather%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Weather v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Weather\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<!-- app-version v1.02 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="Weather" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Weather%20v1.02&body=App%3A%20Weather%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector(&#x27;[data-app-version]&#x27;);var v=s?s.getAttribute(&#x27;data-app-version&#x27;):null;if(!v){var c=document.getElementById(&#x27;versionStamp&#x27;);var m=c&amp;&amp;c.textContent.match(/v([0-9]+\.[0-9]+)/);v=m?m[1]:&#x27;1.01&#x27;;}this.href=&#x27;mailto:hipparchus2000+bugs@googlemail.com?subject=&#x27;+encodeURIComponent(&#x27;[LenaOS bug] Weather v&#x27;+v)+&#x27;&amp;body=&#x27;+encodeURIComponent(&#x27;App: Weather\nVersion: &#x27;+v+&#x27;\nDevice/browser: &#x27;+navigator.userAgent+&#x27;\nWhat happened: \nSteps to reproduce: &#x27;);" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
 </body>
 </html>

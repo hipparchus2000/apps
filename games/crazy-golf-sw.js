@@ -1,7 +1,9 @@
-const CACHE_NAME = 'crazy-golf-v4';
+const CACHE_NAME = 'crazy-golf-v5';
 const urlsToCache = [
   './crazy-golf.html',
-  './crazy-golf.manifest.json'
+  './crazy-golf.manifest.json',
+  // Shared i18n loader; language packs are cached on first use.
+  '../i18n/loader.js'
 ];
 
 // Install event - cache resources

@@ -1,0 +1,20 @@
+{
+  "name": "TycoonLite",
+  "short_name": "TycoonLite",
+  "description": "Original idle tycoon: tap, buy businesses, earn stars, offline gains.",
+  "start_url": "./tycoon-lite.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#9a6a00",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%239a6a00'/%3E%3Ccircle%20cx='96'%20cy='96'%20r='52'%20fill='%23ffd166'/%3E%3Ctext%20x='96'%20y='122'%20font-size='72'%20text-anchor='middle'%20fill='%239a6a00'%3ET%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}
