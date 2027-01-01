@@ -4910,7 +4910,8 @@ function formulaToODF(body) { return 'of:=' + astToODF(parseFormula(String(body)
 function odfEndpointToApp(endpoint) {
     let s = endpoint.trim();
     let sheet = null;
-    const quoted = s.match(/^'((?:[^']|'')+)'\.(.*)$/);
+    /* LibreOffice writes absolute sheet refs as $'My Sheet'.B2. */
+    const quoted = s.match(/^\$?'((?:[^']|'')+)'\.(.*)$/);
     if (quoted) {
         sheet = quoted[1].replace(/''/g, "'");
         s = quoted[2];
@@ -5435,15 +5436,45 @@ function buildODSEntries() {
                 format: format || {}, condRules: condRules || [] });
         return cellStyles.get(key).name;
     };
-    // Colour scales / data bars: LibreOffice calcext extension.
-    // The container must be the last child of table:table or
-    // LibreOffice silently drops it.
+    /* Conditional-format styles, shared by style:map (content.xml
+       automatic styles) and calcext:condition (styles.xml named
+       styles — LibreOffice only resolves calcext apply-style-name
+       there, and drops plain style:map rules on ODS import). */
+    const condStyleRegistry = new Map(); // style JSON -> {name, style, emitted}
+    const condStyleNameFor = (style) => {
+        const key = JSON.stringify(style || {});
+        if (!condStyleRegistry.has(key))
+            condStyleRegistry.set(key, { name: 'cf' + (condStyleRegistry.size + 1),
+                style: style || {}, emitted: false });
+        return condStyleRegistry.get(key).name;
+    };
+    // Conditional formats: LibreOffice calcext extension (cellIs /
+    // between / contains as calcext:condition, colour scales and
+    // data bars likewise). The container must be the last child of
+    // table:table or LibreOffice silently drops it.
     const calcextForSheet = (sheet) => {
         const rules = [];
         for (const rule of sheetExtras(sheet).condFormats) {
-            if (rule.op !== 'colorscale' && rule.op !== 'databar')
-                continue;
             const addr = odfRangeAddress(sheet.name, rule.range.startRow, rule.range.startCol, rule.range.endRow, rule.range.endCol);
+            if (rule.op !== 'colorscale' && rule.op !== 'databar') {
+                const base = odfRangeAddress(sheet.name, rule.range.startRow,
+                    rule.range.startCol, rule.range.startRow, rule.range.startCol)
+                    .split(':')[0];
+                const quoted = '"' + String(rule.value).replace(/"/g, '""') + '"';
+                const value = rule.op === 'between'
+                    ? 'between(' + rule.value + ',' + rule.value2 + ')'
+                    : rule.op === 'contains'
+                        ? 'formula-is(NOT(ISERROR(SEARCH(' + quoted + ';[.' +
+                            getCellRef(rule.range.startRow, rule.range.startCol) + ']))))'
+                        : rule.op + (typeof rule.value === 'number'
+                            ? rule.value : quoted);
+                rules.push('<calcext:conditional-format calcext:target-range-address="' +
+                    xmlAttr(addr) + '"><calcext:condition calcext:apply-style-name="' +
+                    condStyleNameFor(rule.style) + '" calcext:value="' +
+                    xmlAttr(value) + '" calcext:base-cell-address="' +
+                    xmlAttr(base) + '"/></calcext:conditional-format>');
+                continue;
+            }
             if (rule.op === 'colorscale') {
                 let entries = '<calcext:color-scale-entry calcext:type="minimum" calcext:value="0" calcext:color="' +
                     (rule.minColor || '#f8696b') + '"/>';
@@ -5653,33 +5684,36 @@ function buildODSEntries() {
         const conds = Object.keys(f.criteria).map(colKey => {
             const crit = f.criteria[colKey];
             const field = parseInt(colKey, 10) - f.range.startCol;
-            const isNum = typeof crit.value === 'number';
             const op = crit.op === 'contains' ? 'match' : crit.op;
             const val = crit.op === 'contains' ? '.*' + crit.value + '.*' : crit.value;
+            /* No table:data-type: LibreOffice drops the criterion
+               value when it is present (its own ODS omits it). */
             return '<table:filter-condition table:field-number="' + field +
-                '" table:data-type="' + (isNum ? 'number' : 'string') +
                 '" table:value="' + xmlAttr(String(val)) +
                 '" table:operator="' + xmlAttr(op) + '"/>';
         }).join('');
-        dbEntries.push('<table:database-range table:name="__Anonymous_DB__' + si +
+        /* __Anonymous_Sheet_DB__ is the name LibreOffice recognises
+           as the sheet AutoFilter; other names import as a plain
+           database range and lose the filter buttons/criteria. */
+        dbEntries.push('<table:database-range table:name="__Anonymous_Sheet_DB__' + si +
             '" table:target-range-address="' + xmlAttr(odfRangeAddress(sheet.name, f.range.startRow, f.range.startCol, f.range.endRow, f.range.endCol)) +
             '" table:display-filter-buttons="true">' +
-            (conds ? '<table:filter>' + conds + '</table:filter>' : '') +
+            (conds ? '<table:filter><table:filter-and>' + conds +
+                '</table:filter-and></table:filter>' : '') +
             '</table:database-range>');
     });
     if (dbEntries.length)
         dbRangesXml = '<table:database-ranges>' + dbEntries.join('') + '</table:database-ranges>';
     // Cell styles first: generating them registers the number styles.
     let cellStylesXml = '';
-    const condStyleNames = new Map();
     const condStyleName = (style) => {
-        const key = JSON.stringify(style || {});
-        if (!condStyleNames.has(key)) {
-            const name = 'cf' + (condStyleNames.size + 1);
-            condStyleNames.set(key, name);
-            cellStylesXml += odsCellStyleXml(name, style || {}, numStyleName);
+        const name = condStyleNameFor(style);
+        const entry = condStyleRegistry.get(JSON.stringify(style || {}));
+        if (!entry.emitted) {
+            entry.emitted = true;
+            cellStylesXml += odsCellStyleXml(name, entry.style, numStyleName);
         }
-        return condStyleNames.get(key);
+        return name;
     };
     cellStyles.forEach(entry => {
         let maps = '';
@@ -5716,8 +5750,13 @@ function buildODSEntries() {
         'table:use-regular-expressions="false" table:use-wildcards="true"/>' +
         tablesXml + namedXml + dbRangesXml +
         '</office:spreadsheet></office:body></office:document-content>';
+    /* Cond-format styles also live here as named styles: that is
+       where LibreOffice resolves calcext apply-style-name. */
+    const condNamedStylesXml = [...condStyleRegistry.values()]
+        .map(entry => odsCellStyleXml(entry.name, entry.style, numStyleName)).join('');
     const stylesXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<office:document-styles ' + ns + ' office:version="1.2"><office:styles/></office:document-styles>';
+        '<office:document-styles ' + ns + ' office:version="1.2"><office:styles>' +
+        condNamedStylesXml + '</office:styles></office:document-styles>';
     const metaXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
         'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" ' +
@@ -6078,7 +6117,7 @@ function collectODSStyles(doc, cellStyles, numberStyles, columnStyles) {
             continue;
         const family = odsAttr(st, 'family');
         if (family === 'table-cell') {
-            cellStyles.set(name, {
+            const entry = {
                 parent: odsAttr(st, 'parent-style-name'),
                 dataStyle: odsAttr(st, 'data-style-name'),
                 format: odsFormatFromStyleEl(st),
@@ -6086,7 +6125,15 @@ function collectODSStyles(doc, cellStyles, numberStyles, columnStyles) {
                     condition: odsAttr(m, 'condition'),
                     applyStyle: odsAttr(m, 'apply-style-name')
                 }))
-            });
+            };
+            cellStyles.set(name, entry);
+            /* LibreOffice encodes style:name (ConditionalStyle_5f_1)
+               but calcext references the display name
+               (ConditionalStyle_1); register both. */
+            const displayName = odsAttr(st, 'display-name');
+            if (displayName && displayName !== name &&
+                !cellStyles.has(displayName))
+                cellStyles.set(displayName, entry);
         }
         else if (family === 'table-column') {
             const props = odsChildEls(st, 'table-column-properties')[0];
@@ -6486,6 +6533,48 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
                 endRow: addr.r2, endCol: addr.c2 };
             const scale = odsChildEls(cf, 'color-scale')[0];
             const bar = odsChildEls(cf, 'data-bar')[0];
+            const condEl = odsChildEls(cf, 'condition')[0];
+            if (condEl) {
+                /* calcext:condition (LibreOffice form). The same rule
+                   usually also arrives via style:map; dedupe on
+                   range+op+value so it is imported once. This is the
+                   only carrier for 'contains' rules. */
+                const raw = String(odsAttr(condEl, 'value') || '');
+                let rule = null;
+                const between = raw.match(/^between\(\s*([^,]+),([^)]+)\)$/i);
+                const search = raw.match(/SEARCH\(\s*"((?:[^"]|"")*)"/i) ||
+                    raw.match(/^contains-text\(\s*"((?:[^"]|"")*)"\)$/i);
+                const cmp = raw.match(/^(>=|<=|<>|=|>|<)\s*(.+)$/);
+                if (between)
+                    rule = { op: 'between', value: parseFloat(between[1]),
+                        value2: parseFloat(between[2]) };
+                else if (search && (/^formula-is\(/i.test(raw) ||
+                    /^contains-text\(/i.test(raw)))
+                    rule = { op: 'contains',
+                        value: search[1].replace(/""/g, '"') };
+                else if (cmp) {
+                    const v = cmp[2].trim().replace(/^"|"$/g, '');
+                    rule = { op: cmp[1],
+                        value: isFinite(parseFloat(v)) && /^[+-]?[\d.]/.test(v)
+                            ? parseFloat(v) : v };
+                }
+                if (rule) {
+                    const applied = resolveStyle(
+                        odsAttr(condEl, 'apply-style-name')).format;
+                    const candidate = Object.assign({ range, style: {
+                        backgroundColor: applied.backgroundColor || '',
+                        color: applied.color || '',
+                        fontWeight: applied.fontWeight || '' } }, rule);
+                    const dupe = outCond.some(r => r.op === candidate.op &&
+                        String(r.value) === String(candidate.value) &&
+                        r.range.startRow === range.startRow &&
+                        r.range.endRow === range.endRow &&
+                        r.range.startCol === range.startCol &&
+                        r.range.endCol === range.endCol);
+                    if (!dupe)
+                        outCond.push(candidate);
+                }
+            }
             if (scale) {
                 const entries = odsChildEls(scale, 'color-scale-entry');
                 const byType = (t) => entries.find(e => odsAttr(e, 'type') === t);
@@ -6524,7 +6613,13 @@ function parseODSContent(contentXml, stylesXml, chartObjects, settingsXml) {
             const field = parseInt(odsAttr(condEl, 'field-number') || '0', 10);
             const opRaw = odsAttr(condEl, 'operator') || '=';
             const valRaw = odsAttr(condEl, 'value') || '';
-            const isNum = odsAttr(condEl, 'data-type') === 'number';
+            /* LibreOffice omits data-type; infer numbers for
+               comparison operators (equality keeps text, so a
+               "00123" criterion stays text). */
+            const isNum = odsAttr(condEl, 'data-type') === 'number' ||
+                (odsAttr(condEl, 'data-type') === null &&
+                 ['>', '<', '>=', '<='].includes(opRaw) &&
+                 /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(valRaw.trim()));
             criteria[addr.c1 + field] = {
                 op: opRaw === 'match' ? 'contains' : opRaw,
                 value: opRaw === 'match' ? valRaw.replace(/^\.\*|\.\*$/g, '')
@@ -6742,7 +6837,10 @@ function xlsxParseColorAttrs(attrs) {
         return null;
     const rgb = xlsxAttr(attrs, 'rgb');
     if (rgb && /^[0-9a-fA-F]{8}$/.test(rgb)) {
-        if (/^00/.test(rgb) && !/^00000000$/.test(rgb))
+        /* Alpha is ignored by Excel/LibreOffice (openpyxl writes
+           00RRGGBB for plain colours); 00000000 is the auto/none
+           sentinel, not black. */
+        if (/^00000000$/.test(rgb))
             return null;
         return '#' + rgb.slice(2).toLowerCase();
     }
@@ -7380,10 +7478,15 @@ function buildXLSXEntries() {
                 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
                 '<dimension ref="' + xlsxRangeRef(0, 0, maxRow, maxCol) + '"/>' +
                 freezeXml + (() => {
-                const cols = (sheet.colWidths || []).map((w, c) => w && Math.round(w) !== DEFAULT_COL_WIDTH
-                    ? '<col min="' + (c + 1) + '" max="' + (c + 1) +
+                /* Every used column gets a width: the app default
+                   (132px) is far wider than Excel's, so omitting
+                   default columns renders dates as ### there. */
+                const cols = Array.from({ length: maxCol + 1 }, (_, c) => {
+                    const w = (sheet.colWidths || [])[c] || DEFAULT_COL_WIDTH;
+                    return '<col min="' + (c + 1) + '" max="' + (c + 1) +
                         '" width="' + Math.max(1, (Math.round(w) - 5) / 7).toFixed(2) +
-                        '" customWidth="1"/>' : '').join('');
+                        '" customWidth="1"/>';
+                }).join('');
                 return cols ? '<cols>' + cols + '</cols>' : '';
             })() +
                 '<sheetData>' + rowsXml + '</sheetData>' + filterXml +
@@ -8006,6 +8109,20 @@ function xlsxParseCondFormats(sheetXml, styles, stats) {
                 const hex = color && xlsxParseColorAttrs(color.attrs);
                 addRule({ range, op: 'databar', style: {},
                     barColor: hex || '#638ec6' }, priority);
+            }
+            else if (type === 'expression' && formulas[0] &&
+                /SEARCH\(\s*"/i.test(xlsxUnescape(formulas[0]))) {
+                /* LibreOffice rewrites containsText as an expression
+                   NOT(ISERROR(SEARCH("ear",A3))); map it back. */
+                const m = xlsxUnescape(formulas[0])
+                    .match(/SEARCH\(\s*"((?:[^"]|"")*)"/i);
+                if (!m) {
+                    stats.condDropped++;
+                    continue;
+                }
+                addRule({ range, op: 'contains',
+                    value: xlsxCleanText(m[1].replace(/""/g, '"'), 512),
+                    style }, priority);
             }
             else {
                 stats.condDropped++; // top10/expression/duplicate/...
