@@ -1,8 +1,185 @@
 {
- "format": 1,
+ "conflicting_keys": 0,
+ "conflicts": {},
+ "counts": {
+  "ar": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 61,
+   "strings": 1221
+  },
+  "bn": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 87,
+   "strings": 1221
+  },
+  "cs": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 86,
+   "strings": 1221
+  },
+  "da": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 125,
+   "strings": 1221
+  },
+  "de": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 371,
+   "strings": 7108
+  },
+  "el": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 61,
+   "strings": 1221
+  },
+  "es": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 252,
+   "strings": 7108
+  },
+  "fi": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 96,
+   "strings": 1221
+  },
+  "fr": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 370,
+   "strings": 7108
+  },
+  "he": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 61,
+   "strings": 1221
+  },
+  "hi": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 86,
+   "strings": 1221
+  },
+  "hu": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 97,
+   "strings": 1221
+  },
+  "id": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 162,
+   "strings": 1221
+  },
+  "it": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 333,
+   "strings": 7108
+  },
+  "ja": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 164,
+   "strings": 7108
+  },
+  "ko": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 86,
+   "strings": 1221
+  },
+  "nl": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 486,
+   "strings": 7108
+  },
+  "no": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 114,
+   "strings": 1221
+  },
+  "pl": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 259,
+   "strings": 7108
+  },
+  "pt": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 270,
+   "strings": 7108
+  },
+  "ro": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 121,
+   "strings": 1221
+  },
+  "ru": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 160,
+   "strings": 7108
+  },
+  "sv": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 106,
+   "strings": 1221
+  },
+  "th": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 92,
+   "strings": 1221
+  },
+  "tr": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 78,
+   "strings": 1221
+  },
+  "uk": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 60,
+   "strings": 1221
+  },
+  "ur": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 87,
+   "strings": 1221
+  },
+  "vi": {
+   "coverage_of_known_keys": 1221,
+   "coverage_pct": 16.0,
+   "identical_to_english": 108,
+   "strings": 1221
+  },
+  "zh": {
+   "coverage_of_known_keys": 7108,
+   "coverage_pct": 93.4,
+   "identical_to_english": 160,
+   "strings": 7108
+  }
+ },
+ "format": 2,
  "generated": "2027-01-01",
- "source": "/home/hatch/workspace/i18n-apps",
- "source_files": 70,
+ "known_english_keys": 7613,
  "languages": [
   "en",
   "es",
@@ -14,146 +191,32 @@
   "pl",
   "ru",
   "zh",
-  "ja"
+  "ja",
+  "ar",
+  "bn",
+  "cs",
+  "da",
+  "el",
+  "fi",
+  "he",
+  "hi",
+  "hu",
+  "id",
+  "ko",
+  "no",
+  "ro",
+  "sv",
+  "th",
+  "tr",
+  "uk",
+  "ur",
+  "vi"
  ],
- "string_keys": 1141,
- "phrase_keys": 104,
- "counts": {
-  "en": {
-   "strings": 0,
-   "phrases": 0
-  },
-  "es": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "de": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "fr": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "pt": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "it": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "nl": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "pl": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "ru": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "zh": {
-   "strings": 1141,
-   "phrases": 104
-  },
-  "ja": {
-   "strings": 1141,
-   "phrases": 104
-  }
- },
- "conflicts": {
-  "Nothing playing": {
-   "chosen_variant_files": 69,
-   "variants": [
-    {
-     "translations": [
-      "Nada en reproducción",
-      "Es läuft nichts",
-      "Rien en lecture",
-      "Nada a tocar",
-      "Niente in riproduzione",
-      "Niets aan het spelen",
-      "Nic nie gra",
-      "Ничего не играет",
-      "没有正在播放",
-      "再生中はありません"
-     ],
-     "files": [
-      "apps.html",
-      "apps/base.html",
-      "apps/calc.html",
-      "apps/calendar.html",
-      "apps/clock.html"
-     ],
-     "file_count": 69
-    },
-    {
-     "translations": [
-      "Nada en reproducción",
-      "Nichts wird abgespielt",
-      "Rien en lecture",
-      "Nada a reproduzir",
-      "Nulla in riproduzione",
-      "Er speelt niets",
-      "Nic nie jest odtwarzane",
-      "Ничего не воспроизводится",
-      "未在播放",
-      "再生中のものはありません"
-     ],
-     "files": [
-      "apps/music.html"
-     ],
-     "file_count": 1
-    }
-   ]
-  },
-  "Nothing playing.": {
-   "chosen_variant_files": 69,
-   "variants": [
-    {
-     "translations": [
-      "Nada en reproducción.",
-      "Es läuft nichts.",
-      "Rien en lecture.",
-      "Nada a tocar.",
-      "Niente in riproduzione.",
-      "Niets aan het spelen.",
-      "Nic nie gra.",
-      "Ничего не играет.",
-      "没有正在播放。",
-      "再生中はありません。"
-     ],
-     "files": [
-      "apps.html",
-      "apps/base.html",
-      "apps/calc.html",
-      "apps/calendar.html",
-      "apps/clock.html"
-     ],
-     "file_count": 69
-    },
-    {
-     "translations": [
-      "Nada reproduciéndose.",
-      "Nichts wird abgespielt.",
-      "Rien en lecture.",
-      "Nada a reproduzir.",
-      "Niente in riproduzione.",
-      "Niets aan het spelen.",
-      "Nic nie jest odtwarzane.",
-      "Ничего не воспроизводится.",
-      "没有正在播放的内容。",
-      "再生中のものはありません。"
-     ],
-     "files": [
-      "apps/music.html"
-     ],
-     "file_count": 1
-    }
-   ]
-  }
- }
+ "layers_low_to_high_precedence": [
+  "existing-packs",
+  "embedded-tables",
+  "translations",
+  "supplemental"
+ ],
+ "source_files_scanned": 167
 }
