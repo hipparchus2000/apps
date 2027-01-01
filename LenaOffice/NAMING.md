@@ -4,7 +4,7 @@ Jeff, 22 Dec 2026 (reversed same day): display names always unspaced — always 
 
 | Lena name | Current file (canonical for now) | Planned path after tidy session |
 |---|---|---|
-| LenaWord | office/richtext-editor.html (+ apps/richtext-editor.html original) | LenaOffice/LenaWord.html |
+| LenaWord | office/LenaWord.html (+ apps/LenaWord.html original) | LenaOffice/LenaWord.html |
 | LenaSheet | office/sheet.html (+ apps/sheet.html original) | LenaOffice/LenaSheet.html |
 | LenaBase | office/base.html (+ apps/base.html original) | LenaOffice/LenaBase.html |
 | LenaSlides | office/slides.html (+ apps/slides.html original) | LenaOffice/LenaSlides.html |

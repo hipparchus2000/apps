@@ -27,7 +27,7 @@ APPS -click link to open
 
 [SpreadSheet](https://hipparchus2000.github.io/play/?app=apps:office/sheet.html)
 
-[LenaWord](https://hipparchus2000.github.io/play/?app=apps:office/richtext-editor.html)
+[LenaWord](https://hipparchus2000.github.io/play/?app=apps:office/LenaWord.html)
 
 [Calculator](https://hipparchus2000.github.io/play/?app=apps:office/calc.html)
 
