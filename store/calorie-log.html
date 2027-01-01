@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalorieLog</title>
+<link rel="manifest" href="calorie-log.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:760px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{color:var(--ink);font-weight:400;min-width:0}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row input{flex:1 1 110px}
+ul.entries{list-style:none;margin:8px 0;padding:0}
+ul.entries li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+ul.entries .grow{flex:1;overflow-wrap:anywhere}
+ul.entries button{min-height:36px;padding:4px 10px}
+.meter{height:18px;background:#e3e9f2;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+.meter div{height:100%;background:var(--accent);width:0}
+.bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin:10px 0 2px}
+.bars figure{flex:1;margin:0;text-align:center;font-size:.78rem;color:var(--muted)}
+.bars .bar{background:var(--accent);border-radius:6px 6px 0 0;min-height:2px;margin:0 auto;width:70%}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+</style>
+</head>
+<body>
+<main>
+<h1>CalorieLog</h1>
+<p class="sub">Log what you eat, see the day add up. Works offline; barcode lookup is a bonus when you are online.</p>
+
+<section class="card" aria-label="Today">
+<div class="controls">
+<label for="dateInput">Day</label>
+<input id="dateInput" type="date">
+<label for="goalInput">Daily goal (kcal)</label>
+<input id="goalInput" type="number" min="500" max="10000" step="50" style="width:110px">
+</div>
+<div class="stats" aria-live="polite">
+<span>Total <b id="totalKcal">0 kcal</b></span>
+<span>Remaining <b id="leftKcal">0 kcal</b></span>
+<span>Protein <b id="totalProtein">0 g</b></span>
+</div>
+<div class="meter" role="img" aria-label="Progress towards daily goal"><div id="meterFill"></div></div>
+<ul class="entries" id="entryList"></ul>
+<p id="emptyNote" class="help">Nothing logged for this day yet.</p>
+<h2>Last 7 days</h2>
+<div class="bars" id="weekBars" role="img" aria-label="Calories for the last seven days"></div>
+</section>
+
+<section class="card">
+<h2>Add food</h2>
+<div class="row">
+<label for="quickSel">Quick add</label>
+<select id="quickSel"></select>
+<button id="quickBtn" type="button">Add</button>
+</div>
+<div class="row">
+<label for="nameInput">Food</label>
+<input id="nameInput" type="text" data-i18n-skip>
+<label for="kcalInput">kcal</label>
+<input id="kcalInput" type="number" min="0" max="10000" style="flex:0 1 110px">
+<label for="proteinInput">Protein g</label>
+<input id="proteinInput" type="number" min="0" max="1000" style="flex:0 1 110px">
+<button id="addBtn" type="button" class="primary">Add</button>
+</div>
+<h2>Barcode</h2>
+<p class="help">Type the number under the barcode. Online, the app asks Open Food Facts for the product; offline, type the food in by hand above.</p>
+<div class="row">
+<label for="barcodeInput">Barcode number</label>
+<input id="barcodeInput" type="text" inputmode="numeric" autocomplete="off" placeholder="3017620422003">
+<label for="gramsInput">Grams eaten</label>
+<input id="gramsInput" type="number" min="1" max="5000" value="100" style="flex:0 1 110px">
+<button id="lookupBtn" type="button">Look up</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>Honest limits</h2>
+<ul class="help">
+<li>Quick-add figures are rough estimates for typical portions, not lab values. Labels on your food win.</li>
+<li>Barcode results come from Open Food Facts, a public database. If it has no match, the app says so and you can log the food by hand.</li>
+<li>Your log is saved on this device only. This is a notebook, not medical advice.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* CalorieLog pure logic: no DOM, testable in Node. */
+/* Rough typical-portion estimates, labelled as estimates in the UI. */
+var QUICK=[
+ ["Apple",95,0.5],["Banana",105,1.3],["Slice of toast",80,3],
+ ["Boiled egg",78,6],["Cheddar 30 g",125,7.5],["Cooked rice 150 g",195,4],
+ ["Chicken breast 150 g",248,46],["Oats 40 g",150,5],["Milk 200 ml",96,6.6],
+ ["Pasta cooked 200 g",262,9],["Potato baked",161,4],["Yoghurt pot",120,6]
+];
+function dayKey(date){
+  var d=date instanceof Date?date:new Date(date);
+  function pad(n){return (n<10?"0":"")+n;}
+  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+}
+function entriesFor(entries,key){
+  return entries.filter(function(e){return e.day===key;});
+}
+function totals(list){
+  var t={kcal:0,protein:0,count:list.length};
+  list.forEach(function(e){
+    t.kcal+=Number(e.kcal)||0;
+    t.protein+=Number(e.protein)||0;
+  });
+  t.kcal=Math.round(t.kcal);
+  t.protein=Math.round(t.protein*10)/10;
+  return t;
+}
+function last7Days(entries,today){
+  var out=[];
+  for(var i=6;i>=0;i--){
+    var d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);
+    var key=dayKey(d);
+    out.push({day:key,kcal:totals(entriesFor(entries,key)).kcal});
+  }
+  return out;
+}
+/* EAN-13 / UPC-A check digit. Returns true only for a valid code. */
+function validBarcode(code){
+  var s=String(code||"").replace(/[\s-]/g,"");
+  if(!/^\d{12,13}$/.test(s))return false;
+  var digits=s.split("").map(Number);
+  var check=digits.pop(),sum=0;
+  digits.reverse().forEach(function(d,i){sum+=d*(i%2===0?3:1);});
+  return (10-(sum%10))%10===check;
+}
+function scalePer100(per100,grams){
+  if(!isFinite(per100)||!isFinite(grams)||grams<=0)return null;
+  return Math.round(per100*grams/100*10)/10;
+}
+/* Parse an Open Food Facts v2 product response into a loggable food,
+   or null when the product or its energy value is missing. */
+function parseOpenFoodFacts(json,grams){
+  if(!json||json.status!==1||!json.product)return null;
+  var p=json.product,n=p.nutriments||{};
+  var kcal100=n["energy-kcal_100g"];
+  if(!isFinite(kcal100)&&isFinite(n["energy_100g"]))kcal100=n["energy_100g"]/4.184;
+  if(!isFinite(kcal100))return null;
+  var g=isFinite(grams)&&grams>0?grams:100;
+  return {
+    name:(p.product_name||"Barcode product").trim()||"Barcode product",
+    kcal:Math.round(scalePer100(kcal100,g)),
+    protein:isFinite(n.proteins_100g)?scalePer100(n.proteins_100g,g):0,
+    grams:g
+  };
+}
+function validEntry(name,kcal){
+  return typeof name==="string"&&name.trim().length>0&&
+    isFinite(kcal)&&kcal>=0&&kcal<=10000;
+}
+globalThis.CalorieLogLogic={QUICK:QUICK,dayKey:dayKey,entriesFor:entriesFor,
+  totals:totals,last7Days:last7Days,validBarcode:validBarcode,
+  scalePer100:scalePer100,parseOpenFoodFacts:parseOpenFoodFacts,validEntry:validEntry};
+</script>
+
+<script>
+"use strict";
+var L=window.CalorieLogLogic;
+var $=function(id){return document.getElementById(id);};
+var store={entries:[],goal:2000};
+try{
+  var raw=JSON.parse(localStorage.getItem("calorielog-v1")||"null");
+  if(raw&&Array.isArray(raw.entries))store=raw;
+}catch(e){}
+function save(){try{localStorage.setItem("calorielog-v1",JSON.stringify(store));}catch(e){}}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+$("dateInput").value=L.dayKey(new Date());
+$("goalInput").value=store.goal;
+var quickSel=$("quickSel");
+L.QUICK.forEach(function(q,i){
+  var o=document.createElement("option");
+  o.value=String(i);o.textContent=q[0]+" — "+q[1]+" kcal";
+  o.setAttribute("data-i18n-skip","");quickSel.appendChild(o);
+});
+function render(){
+  var key=$("dateInput").value||L.dayKey(new Date());
+  var list=L.entriesFor(store.entries,key);
+  var t=L.totals(list);
+  $("totalKcal").textContent=t.kcal+" kcal";
+  $("leftKcal").textContent=(store.goal-t.kcal)+" kcal";
+  $("totalProtein").textContent=t.protein+" g";
+  $("meterFill").style.width=Math.min(100,store.goal?100*t.kcal/store.goal:0)+"%";
+  $("emptyNote").hidden=list.length>0;
+  var ul=$("entryList");ul.innerHTML="";
+  list.forEach(function(e){
+    var li=document.createElement("li");
+    var span=document.createElement("span");span.className="grow";
+    span.setAttribute("data-i18n-skip","");
+    span.textContent=e.name+" — "+e.kcal+" kcal"+(e.protein?" · "+e.protein+" g protein":"");
+    var del=document.createElement("button");
+    del.type="button";del.textContent="Delete";
+    del.setAttribute("aria-label","Delete "+e.name);
+    del.addEventListener("click",function(){
+      store.entries=store.entries.filter(function(x){return x!==e;});
+      save();render();setStatus("Entry deleted.");
+    });
+    li.appendChild(span);li.appendChild(del);ul.appendChild(li);
+  });
+  var days=L.last7Days(store.entries,new Date());
+  var max=Math.max(store.goal,Math.max.apply(null,days.map(function(d){return d.kcal;})));
+  var bars=$("weekBars");bars.innerHTML="";
+  days.forEach(function(d){
+    var fig=document.createElement("figure");
+    var bar=document.createElement("div");bar.className="bar";
+    bar.style.height=Math.max(2,Math.round(56*d.kcal/max))+"px";
+    var cap=document.createElement("figcaption");
+    cap.textContent=d.day.slice(5)+" "+d.kcal;
+    fig.appendChild(bar);fig.appendChild(cap);bars.appendChild(fig);
+  });
+  $("weekBars").setAttribute("aria-label",
+    "Calories for the last seven days: "+
+    days.map(function(d){return d.day+" "+d.kcal+" kcal";}).join(", "));
+}
+function addEntry(name,kcal,protein){
+  if(!L.validEntry(name,kcal)){
+    setStatus("Give the food a name and a kcal value from 0 to 10000.","bad");return false;
+  }
+  store.entries.push({day:$("dateInput").value||L.dayKey(new Date()),
+    name:name.trim(),kcal:Math.round(kcal),
+    protein:isFinite(protein)?Math.round(protein*10)/10:0});
+  save();render();return true;
+}
+$("addBtn").addEventListener("click",function(){
+  if(addEntry($("nameInput").value,parseFloat($("kcalInput").value),
+      parseFloat($("proteinInput").value))){
+    $("nameInput").value="";$("kcalInput").value="";$("proteinInput").value="";
+    setStatus("Added.","good");
+  }
+});
+$("quickBtn").addEventListener("click",function(){
+  var q=L.QUICK[Number(quickSel.value)];
+  if(q&&addEntry(q[0],q[1],q[2]))setStatus("Added (estimate).","good");
+});
+$("dateInput").addEventListener("change",render);
+$("goalInput").addEventListener("change",function(){
+  var g=parseInt(this.value,10);
+  if(isFinite(g)&&g>=500&&g<=10000){store.goal=g;save();render();}
+  else{this.value=store.goal;setStatus("Goal must be 500 to 10000 kcal.","bad");}
+});
+$("lookupBtn").addEventListener("click",function(){
+  var code=$("barcodeInput").value.replace(/[\s-]/g,"");
+  var grams=parseFloat($("gramsInput").value);
+  if(!L.validBarcode(code)){
+    setStatus("That barcode number does not check out. Re-type it, or log the food by hand.","bad");
+    return;
+  }
+  if(!navigator.onLine){
+    setStatus("You appear to be offline. Log the food by hand above; the barcode will keep.","bad");
+    return;
+  }
+  setStatus("Looking up barcode…");
+  $("lookupBtn").disabled=true;
+  fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+
+        ".json?fields=product_name,nutriments")
+    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+    .then(function(json){
+      var food=L.parseOpenFoodFacts(json,grams);
+      if(!food){
+        setStatus("No match in Open Food Facts for that barcode. Log it by hand above.","bad");
+        return;
+      }
+      if(addEntry(food.name+" ("+food.grams+" g)",food.kcal,food.protein)){
+        setStatus("Added from Open Food Facts. Check it against the label.","good");
+      }
+    })
+    .catch(function(){
+      setStatus("Lookup failed — no connection or the service is down. Log the food by hand above.","bad");
+    })
+    .then(function(){$("lookupBtn").disabled=false;});
+});
+render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("calorie-log-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CalorieLog" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CalorieLog%20v1.01&amp;body=App%3A%20CalorieLog%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CalorieLog v'+v)+'&amp;body='+encodeURIComponent('App: CalorieLog\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["CalorieLog","Log what you eat, see the day add up. Works offline; barcode lookup is a bonus when you are online.","Today","Day","Daily goal (kcal)","Total","Remaining","Protein","Progress towards daily goal","Nothing logged for this day yet.","Last 7 days","Calories for the last seven days","Add food","Quick add","Add","Food","Protein g","Barcode","Type the number under the barcode. Online, the app asks Open Food Facts for the product; offline, type the food in by hand above.","Barcode number","Grams eaten","Look up","Honest limits","Quick-add figures are rough estimates for typical portions, not lab values. Labels on your food win.","Barcode results come from Open Food Facts, a public database. If it has no match, the app says so and you can log the food by hand.","Your log is saved on this device only. This is a notebook, not medical advice.","Delete","Entry deleted.","Give the food a name and a kcal value from 0 to 10000.","Added.","Added (estimate).","Goal must be 500 to 10000 kcal.","That barcode number does not check out. Re-type it, or log the food by hand.","You appear to be offline. Log the food by hand above; the barcode will keep.","Looking up barcode…","No match in Open Food Facts for that barcode. Log it by hand above.","Lookup failed — no connection or the service is down. Log the food by hand above.","Added from Open Food Facts. Check it against the label.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

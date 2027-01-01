@@ -1,0 +1,20 @@
+{
+  "name": "PointAndClick",
+  "short_name": "PointAndClick",
+  "description": "Original mini point-and-click adventure: relight the clockwork lighthouse.",
+  "start_url": "./point-and-click.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#6b4fa1",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%236b4fa1'/%3E%3Cpath%20d='M96%2020%20L130%20172%20H62z'%20fill='white'/%3E%3Ccircle%20cx='96'%20cy='52'%20r='16'%20fill='%23ffd166'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

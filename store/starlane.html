@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlane</title>
+<meta name="description" content="Scrolling shoot-em-up: weave through the starlane and blast the raiders.">
+<meta name="theme-color" content="#212f3d">
+<link rel="manifest" href="starlane.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:44px 14px 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem);letter-spacing:.01em}
+h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:62ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.stage.narrow{flex:0 1 520px;margin:0 auto}
+.side{flex:0 1 260px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:104px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+label.slider{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);font-weight:600}
+label.slider input{width:130px;accent-color:var(--accent)}
+label.slider output{min-width:3ch;font-variant-numeric:tabular-nums}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}
+#banner.bad{color:var(--bad)} #banner.good{color:var(--good)}
+.help{color:var(--muted)} .help p{margin:6px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:44px 8px 20px}.stat{min-width:88px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+button:disabled{opacity:.45;cursor:default}
+
+canvas{aspect-ratio:960/600}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Starlane<span class="dot">.</span></h1>
+</header>
+<p class="tagline" data-i18n="tag"></p>
+<div class="layout">
+<section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="aria"></canvas>
+<div class="stats">
+<div class="stat"><span class="k" data-i18n="score"></span><span class="v" id="score">0</span></div>
+<div class="stat"><span class="k" data-i18n="hull"></span><span class="v" id="stat3">–</span></div>
+<div class="stat"><span class="k" data-i18n="best"></span><span class="v" id="best">0</span></div>
+</div>
+<p id="banner" role="status"></p>
+<div class="controls">
+<button id="startBtn" class="primary" type="button" data-i18n="start"></button>
+<button id="pauseBtn" type="button" data-i18n="pause" disabled></button>
+<button id="restartBtn" type="button" data-i18n="restart"></button>
+<button id="fireBtn" type="button" data-i18n="fire"></button>
+<label class="check"><input type="checkbox" id="reduced"><span data-i18n="reduced"></span></label>
+</div>
+</section>
+<aside class="side">
+<section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="how"></h2>
+<p data-i18n="help"></p>
+</section>
+</aside>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>
+window.__STRINGS={"en": {"score": "Score", "best": "Best", "start": "Start", "pause": "Pause", "resume": "Resume", "restart": "Restart", "reduced": "Reduced motion", "how": "How to play", "gameover": "Game over", "paused": "Paused", "ready": "Ready", "playing": "Playing", "playagain": "Play again", "youwin": "You win!", "youlose": "You lose", "level": "Level", "lives": "Lives", "time": "Time", "health": "Health", "round": "Round", "report": "Report bug", "language": "Language", "newbest": "New best score!", "fire": "Fire", "bomb": "Bomb", "launch": "Launch", "angle": "Angle", "power": "Power", "wind": "Wind", "rescued": "Rescued", "gems": "Gems", "hull": "Hull", "balls": "Balls", "plank": "Plank", "step": "Step", "sign": "Sign", "punch": "Punch", "kick": "Kick", "block": "Block", "jump": "Jump", "left": "Left", "right": "Right", "wave": "Wave", "wins": "Wins", "enemy": "Enemy", "you": "You", "tools": "Tools", "place": "Place", "tag": "Weave up the starlane and blast the raiders before they slip past.", "help": "Move with arrow keys or W A S D, or drag. Hold Space to fire. P pauses. Catch gold cores to widen your shots; a raider that slips past costs hull.", "aria": "Starlane game. Steer with arrow keys and hold Space to fire."}, "es": {"score": "Puntuación", "best": "Mejor", "start": "Empezar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimiento reducido", "how": "Cómo jugar", "gameover": "Fin del juego", "paused": "En pausa", "ready": "Listo", "playing": "Jugando", "playagain": "Jugar otra vez", "youwin": "¡Has ganado!", "youlose": "Has perdido", "level": "Nivel", "lives": "Vidas", "time": "Tiempo", "health": "Salud", "round": "Ronda", "report": "Informar de un error", "language": "Idioma", "newbest": "¡Nuevo récord!", "fire": "Disparar", "bomb": "Bomba", "launch": "Lanzar", "angle": "Ángulo", "power": "Potencia", "wind": "Viento", "rescued": "Rescatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tabla", "step": "Escalón", "sign": "Señal", "punch": "Puñetazo", "kick": "Patada", "block": "Bloquear", "jump": "Saltar", "left": "Izquierda", "right": "Derecha", "wave": "Oleada", "wins": "Victorias", "enemy": "Enemigo", "you": "Tú", "tools": "Herramientas", "place": "Colocar", "tag": "Surca la ruta estelar y destruye a los asaltantes antes de que pasen.", "help": "Muévete con las flechas o W A S D, o arrastra. Mantén Espacio para disparar. P pausa. Recoge núcleos dorados para ampliar tus disparos; un asaltante que pasa daña el casco.", "aria": "Juego Starlane. Dirige con las flechas y mantén Espacio para disparar."}, "de": {"score": "Punkte", "best": "Bestwert", "start": "Start", "pause": "Pause", "resume": "Weiter", "restart": "Neustart", "reduced": "Reduzierte Bewegung", "how": "Spielanleitung", "gameover": "Spiel vorbei", "paused": "Pausiert", "ready": "Bereit", "playing": "Spielt", "playagain": "Nochmal spielen", "youwin": "Du gewinnst!", "youlose": "Du verlierst", "level": "Level", "lives": "Leben", "time": "Zeit", "health": "Gesundheit", "round": "Runde", "report": "Fehler melden", "language": "Sprache", "newbest": "Neuer Bestwert!", "fire": "Feuern", "bomb": "Bombe", "launch": "Abschuss", "angle": "Winkel", "power": "Kraft", "wind": "Wind", "rescued": "Gerettet", "gems": "Edelsteine", "hull": "Rumpf", "balls": "Kugeln", "plank": "Brett", "step": "Stufe", "sign": "Schild", "punch": "Schlag", "kick": "Tritt", "block": "Blocken", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Welle", "wins": "Siege", "enemy": "Feind", "you": "Du", "tools": "Werkzeuge", "place": "Setzen", "tag": "Fliege die Sternenroute hinauf und zerstöre die Räuber, bevor sie vorbeikommen.", "help": "Bewege dich mit Pfeiltasten oder W A S D oder ziehe. Halte Leertaste zum Feuern. P pausiert. Sammle goldene Kerne für breitere Schüsse; ein durchgebrochener Räuber kostet Rumpf.", "aria": "Starlane-Spiel. Steuere mit Pfeiltasten und halte Leertaste zum Feuern."}, "fr": {"score": "Score", "best": "Meilleur", "start": "Commencer", "pause": "Pause", "resume": "Reprendre", "restart": "Recommencer", "reduced": "Mouvement réduit", "how": "Comment jouer", "gameover": "Partie terminée", "paused": "En pause", "ready": "Prêt", "playing": "En jeu", "playagain": "Rejouer", "youwin": "Tu gagnes !", "youlose": "Tu perds", "level": "Niveau", "lives": "Vies", "time": "Temps", "health": "Santé", "round": "Manche", "report": "Signaler un bug", "language": "Langue", "newbest": "Nouveau record !", "fire": "Tirer", "bomb": "Bombe", "launch": "Lancer", "angle": "Angle", "power": "Puissance", "wind": "Vent", "rescued": "Sauvés", "gems": "Gemmes", "hull": "Coque", "balls": "Billes", "plank": "Planche", "step": "Marche", "sign": "Panneau", "punch": "Coup de poing", "kick": "Coup de pied", "block": "Bloquer", "jump": "Sauter", "left": "Gauche", "right": "Droite", "wave": "Vague", "wins": "Victoires", "enemy": "Ennemi", "you": "Toi", "tools": "Outils", "place": "Placer", "tag": "Remontez la route des étoiles et détruisez les pillards avant qu'ils ne passent.", "help": "Déplacez-vous avec les flèches ou W A S D, ou glissez. Maintenez Espace pour tirer. P met en pause. Ramassez les noyaux dorés pour élargir vos tirs ; un pillard qui passe endommage la coque.", "aria": "Jeu Starlane. Pilotez avec les flèches et maintenez Espace pour tirer."}, "pt": {"score": "Pontuação", "best": "Melhor", "start": "Iniciar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimento reduzido", "how": "Como jogar", "gameover": "Fim do jogo", "paused": "Em pausa", "ready": "Pronto", "playing": "A jogar", "playagain": "Jogar de novo", "youwin": "Você venceu!", "youlose": "Você perdeu", "level": "Nível", "lives": "Vidas", "time": "Tempo", "health": "Saúde", "round": "Rodada", "report": "Relatar erro", "language": "Idioma", "newbest": "Novo recorde!", "fire": "Atirar", "bomb": "Bomba", "launch": "Lançar", "angle": "Ângulo", "power": "Potência", "wind": "Vento", "rescued": "Resgatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tábua", "step": "Degrau", "sign": "Placa", "punch": "Soco", "kick": "Chute", "block": "Bloquear", "jump": "Pular", "left": "Esquerda", "right": "Direita", "wave": "Onda", "wins": "Vitórias", "enemy": "Inimigo", "you": "Você", "tools": "Ferramentas", "place": "Colocar", "tag": "Suba pela rota estelar e destrua os invasores antes que passem.", "help": "Mova-se com as setas ou W A S D, ou arraste. Segure Espaço para atirar. P pausa. Pegue núcleos dourados para ampliar os tiros; um invasor que passa danifica o casco.", "aria": "Jogo Starlane. Pilote com as setas e segure Espaço para atirar."}, "it": {"score": "Punteggio", "best": "Migliore", "start": "Avvia", "pause": "Pausa", "resume": "Riprendi", "restart": "Ricomincia", "reduced": "Movimento ridotto", "how": "Come giocare", "gameover": "Fine partita", "paused": "In pausa", "ready": "Pronto", "playing": "In gioco", "playagain": "Gioca ancora", "youwin": "Hai vinto!", "youlose": "Hai perso", "level": "Livello", "lives": "Vite", "time": "Tempo", "health": "Salute", "round": "Round", "report": "Segnala un bug", "language": "Lingua", "newbest": "Nuovo record!", "fire": "Spara", "bomb": "Bomba", "launch": "Lancia", "angle": "Angolo", "power": "Potenza", "wind": "Vento", "rescued": "Salvati", "gems": "Gemme", "hull": "Scafo", "balls": "Palle", "plank": "Asse", "step": "Gradino", "sign": "Cartello", "punch": "Pugno", "kick": "Calcio", "block": "Parare", "jump": "Saltare", "left": "Sinistra", "right": "Destra", "wave": "Ondata", "wins": "Vittorie", "enemy": "Nemico", "you": "Tu", "tools": "Strumenti", "place": "Posiziona", "tag": "Risali la rotta stellare e distruggi i predoni prima che passino.", "help": "Muoviti con le frecce o W A S D, oppure trascina. Tieni premuta la barra spaziatrice per sparare. P mette in pausa. Raccogli i nuclei dorati per allargare i colpi; un predone che passa danneggia lo scafo.", "aria": "Gioco Starlane. Guida con le frecce e tieni premuta la barra spaziatrice per sparare."}, "nl": {"score": "Score", "best": "Beste", "start": "Start", "pause": "Pauze", "resume": "Hervatten", "restart": "Opnieuw", "reduced": "Minder beweging", "how": "Speluitleg", "gameover": "Game over", "paused": "Gepauzeerd", "ready": "Klaar", "playing": "Bezig", "playagain": "Opnieuw spelen", "youwin": "Je wint!", "youlose": "Je verliest", "level": "Niveau", "lives": "Levens", "time": "Tijd", "health": "Gezondheid", "round": "Ronde", "report": "Bug melden", "language": "Taal", "newbest": "Nieuw record!", "fire": "Vuur", "bomb": "Bom", "launch": "Lanceren", "angle": "Hoek", "power": "Kracht", "wind": "Wind", "rescued": "Gered", "gems": "Edelstenen", "hull": "Romp", "balls": "Ballen", "plank": "Plank", "step": "Stap", "sign": "Bord", "punch": "Stomp", "kick": "Trap", "block": "Blokkeren", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Golf", "wins": "Overwinningen", "enemy": "Vijand", "you": "Jij", "tools": "Gereedschap", "place": "Plaatsen", "tag": "Vlieg de sterrenbaan op en vernietig de rovers voordat ze passeren.", "help": "Beweeg met pijltjestoetsen of W A S D, of sleep. Houd spatie ingedrukt om te vuren. P pauzeert. Pak gouden kernen voor bredere schoten; een rover die passeert kost romp.", "aria": "Starlane-spel. Stuur met pijltjestoetsen en houd spatie ingedrukt om te vuren."}, "pl": {"score": "Punkty", "best": "Najlepszy", "start": "Start", "pause": "Pauza", "resume": "Wznów", "restart": "Od nowa", "reduced": "Ograniczony ruch", "how": "Jak grać", "gameover": "Koniec gry", "paused": "Wstrzymano", "ready": "Gotowy", "playing": "Gra", "playagain": "Zagraj ponownie", "youwin": "Wygrywasz!", "youlose": "Przegrywasz", "level": "Poziom", "lives": "Życia", "time": "Czas", "health": "Zdrowie", "round": "Runda", "report": "Zgłoś błąd", "language": "Język", "newbest": "Nowy rekord!", "fire": "Strzał", "bomb": "Bomba", "launch": "Start", "angle": "Kąt", "power": "Moc", "wind": "Wiatr", "rescued": "Uratowani", "gems": "Klejnoty", "hull": "Kadłub", "balls": "Kulki", "plank": "Deska", "step": "Stopień", "sign": "Znak", "punch": "Cios", "kick": "Kopnięcie", "block": "Blok", "jump": "Skok", "left": "W lewo", "right": "W prawo", "wave": "Fala", "wins": "Wygrane", "enemy": "Wróg", "you": "Ty", "tools": "Narzędzia", "place": "Postaw", "tag": "Leć gwiezdnym szlakiem i niszcz napastników, zanim przelecą.", "help": "Poruszaj się strzałkami lub W A S D albo przeciągaj. Przytrzymaj spację, aby strzelać. P wstrzymuje. Zbieraj złote rdzenie, by poszerzyć strzały; napastnik, który przeleci, uszkadza kadłub.", "aria": "Gra Starlane. Steruj strzałkami i przytrzymaj spację, aby strzelać."}, "ru": {"score": "Счёт", "best": "Рекорд", "start": "Старт", "pause": "Пауза", "resume": "Продолжить", "restart": "Заново", "reduced": "Меньше движения", "how": "Как играть", "gameover": "Игра окончена", "paused": "Пауза", "ready": "Готово", "playing": "Идёт игра", "playagain": "Играть снова", "youwin": "Вы победили!", "youlose": "Вы проиграли", "level": "Уровень", "lives": "Жизни", "time": "Время", "health": "Здоровье", "round": "Раунд", "report": "Сообщить об ошибке", "language": "Язык", "newbest": "Новый рекорд!", "fire": "Огонь", "bomb": "Бомба", "launch": "Запуск", "angle": "Угол", "power": "Мощность", "wind": "Ветер", "rescued": "Спасено", "gems": "Самоцветы", "hull": "Корпус", "balls": "Шары", "plank": "Доска", "step": "Ступенька", "sign": "Знак", "punch": "Удар", "kick": "Пинок", "block": "Блок", "jump": "Прыжок", "left": "Влево", "right": "Вправо", "wave": "Волна", "wins": "Победы", "enemy": "Враг", "you": "Вы", "tools": "Инструменты", "place": "Поставить", "tag": "Летите по звёздному пути и уничтожайте налётчиков, пока они не прорвались.", "help": "Двигайтесь стрелками или W A S D, либо ведите пальцем. Удерживайте пробел для стрельбы. P — пауза. Собирайте золотые ядра, чтобы расширить залп; прорвавшийся налётчик повреждает корпус.", "aria": "Игра Starlane. Управляйте стрелками и удерживайте пробел для стрельбы."}, "zh": {"score": "分数", "best": "最佳", "start": "开始", "pause": "暂停", "resume": "继续", "restart": "重新开始", "reduced": "减少动态", "how": "玩法", "gameover": "游戏结束", "paused": "已暂停", "ready": "准备好了", "playing": "游戏中", "playagain": "再玩一次", "youwin": "你赢了！", "youlose": "你输了", "level": "关卡", "lives": "生命", "time": "时间", "health": "体力", "round": "回合", "report": "报告错误", "language": "语言", "newbest": "新纪录！", "fire": "开火", "bomb": "炸弹", "launch": "发射", "angle": "角度", "power": "力度", "wind": "风", "rescued": "已救出", "gems": "宝石", "hull": "船体", "balls": "球", "plank": "木板", "step": "台阶", "sign": "路牌", "punch": "出拳", "kick": "踢腿", "block": "格挡", "jump": "跳跃", "left": "左", "right": "右", "wave": "波次", "wins": "胜场", "enemy": "敌人", "you": "你", "tools": "工具", "place": "放置", "tag": "沿着星路向上飞行，在掠夺者穿过之前击毁它们。", "help": "用方向键或 W A S D 移动，也可以拖动。按住空格开火。P 暂停。拾取金色核心可扩大火力；掠夺者漏过会损伤船体。", "aria": "Starlane 游戏。用方向键驾驶，按住空格开火。"}, "ja": {"score": "スコア", "best": "ベスト", "start": "スタート", "pause": "一時停止", "resume": "再開", "restart": "リスタート", "reduced": "動きを減らす", "how": "遊び方", "gameover": "ゲームオーバー", "paused": "一時停止中", "ready": "準備完了", "playing": "プレイ中", "playagain": "もう一度", "youwin": "あなたの勝ち！", "youlose": "あなたの負け", "level": "レベル", "lives": "ライフ", "time": "タイム", "health": "体力", "round": "ラウンド", "report": "バグを報告", "language": "言語", "newbest": "新記録！", "fire": "発射", "bomb": "爆弾", "launch": "発射", "angle": "角度", "power": "パワー", "wind": "風", "rescued": "救出", "gems": "宝石", "hull": "船体", "balls": "ボール", "plank": "板", "step": "段", "sign": "標識", "punch": "パンチ", "kick": "キック", "block": "ガード", "jump": "ジャンプ", "left": "左", "right": "右", "wave": "ウェーブ", "wins": "勝利", "enemy": "敵", "you": "あなた", "tools": "ツール", "place": "置く", "tag": "星の航路を進み、襲撃者が通り過ぎる前に撃ち落とそう。", "help": "矢印キーか W A S D、またはドラッグで移動。スペース長押しで発射。Pで一時停止。金の核を取ると弾が広がり、襲撃者に抜かれると船体が傷つきます。", "aria": "Starlaneゲーム。矢印キーで操縦し、スペース長押しで発射。"}};
+</script>
+<script id="logic">
+(function(g){
+"use strict";
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function clamp(v,lo,hi){return v<lo?lo:(v>hi?hi:v);}
+function circlesHit(a,b){var dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;return dx*dx+dy*dy<r*r;}
+/* Enemy kinds: 0 drifter (straight), 1 weaver (sine), 2 diver (homes in x),
+   3 bulwark (slow, tough). Wave n unlocks kinds and raises pace. */
+function wavePlan(wave){return{
+  count:8+wave*4,
+  interval:Math.max(0.45,1.15-wave*0.09),
+  speed:62+wave*11,
+  kinds:wave>=3?[0,1,2,3]:(wave>=2?[0,1,2]:[0,1]),
+  fireChance:Math.min(0.5,0.12+wave*0.05)};}
+function enemyHp(kind){return kind===3?6:(kind===2?2:1);}
+function enemyScore(kind){return [50,80,120,300][kind]||50;}
+function stepEnemy(e,dt,playerX,time){
+  e.y+=e.vy*dt;
+  if(e.kind===1)e.x=e.baseX+Math.sin(time*2.2+e.phase)*70;
+  else if(e.kind===2)e.x+=clamp(playerX-e.x,-1,1)*95*dt;
+  else if(e.kind===0)e.x+=Math.sin(time*0.9+e.phase)*18*dt;
+  return e;
+}
+function shotSpread(level){ /* offsets for player volley */
+  if(level<=1)return[0];
+  if(level===2)return[-9,9];
+  if(level===3)return[-14,0,14];
+  return[-20,-7,7,20];
+}
+function stepBullet(b,dt){b.x+=b.vx*dt;b.y+=b.vy*dt;return b;}
+function inBounds(o,w,h,pad){return o.x>-pad&&o.x<w+pad&&o.y>-pad&&o.y<h+pad;}
+g.StarlaneLogic={mulberry32:mulberry32,clamp:clamp,circlesHit:circlesHit,wavePlan:wavePlan,
+enemyHp:enemyHp,enemyScore:enemyScore,stepEnemy:stepEnemy,shotSpread:shotSpread,
+stepBullet:stepBullet,inBounds:inBounds};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+(function(){
+"use strict";
+var L=window.StarlaneLogic;
+var rng,player,enemies,bullets,ebullets,cores,stars,particles,wave,toSpawn,spawnT,fireT,time,hull,invuln,shake,pointer,ended;
+function reset(sh){
+  rng=L.mulberry32(sh.seed);
+  player={x:sh.W/2,y:sh.H-70,r:17,weapon:1};
+  enemies=[];bullets=[];ebullets=[];cores=[];particles=[];
+  stars=[];for(var i=0;i<110;i++)stars.push({x:rng()*sh.W,y:rng()*sh.H,s:0.4+rng()*1.8,v:26+rng()*90});
+  wave=1;hull=100;time=0;fireT=0;invuln=0;shake=0;pointer=null;ended=false;
+  startWave(sh);
+}
+function startWave(sh){
+  var plan=L.wavePlan(wave);toSpawn=plan.count;spawnT=0.4;
+  sh.setStat3(hull);sh.banner(sh.t("wave")+" "+wave,"good");sh.announce(sh.t("wave")+" "+wave);
+}
+function spawn(sh){
+  var plan=L.wavePlan(wave);
+  var kind=plan.kinds[Math.floor(rng()*plan.kinds.length)];
+  var x=50+rng()*(sh.W-100);
+  enemies.push({x:x,baseX:x,y:-34,r:kind===3?30:19,kind:kind,hp:L.enemyHp(kind),
+    vy:plan.speed*(kind===3?0.55:(0.85+rng()*0.4)),phase:rng()*6.283,fireT:1+rng()*2.4,flash:0});
+}
+function burst(x,y,colour,n){
+  for(var i=0;i<n;i++){var a=rng()*6.283,v=40+rng()*190;
+    particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.45+rng()*0.4,colour:colour});}
+}
+function hurt(sh,amount){
+  if(invuln>0||ended)return;
+  hull-=amount;invuln=1.1;shake=sh.reduced()?0:9;player.weapon=Math.max(1,player.weapon-1);
+  sh.setStat3(Math.max(0,hull));
+  if(hull<=0){hull=0;ended=true;burst(player.x,player.y,"#ffd23f",42);sh.gameOver(false,sh.t("youlose"));}
+  else sh.announce(sh.t("hull")+" "+hull);
+}
+function step(dt,sh){
+  time+=dt;invuln=Math.max(0,invuln-dt);
+  var dx=((sh.keys.ArrowRight||sh.keys.KeyD)?1:0)-((sh.keys.ArrowLeft||sh.keys.KeyA)?1:0);
+  var dy=((sh.keys.ArrowDown||sh.keys.KeyS)?1:0)-((sh.keys.ArrowUp||sh.keys.KeyW)?1:0);
+  if(pointer){player.x+=(pointer.x-player.x)*Math.min(1,dt*14);player.y+=(pointer.y-46-player.y)*Math.min(1,dt*14);}
+  else{player.x+=dx*430*dt;player.y+=dy*380*dt;}
+  player.x=L.clamp(player.x,26,sh.W-26);player.y=L.clamp(player.y,sh.H*0.35,sh.H-34);
+  stars.forEach(function(s){s.y+=s.v*dt*(sh.reduced()?0.4:1);if(s.y>sh.H){s.y=-2;s.x=rng()*sh.W;}});
+  if(toSpawn>0){spawnT-=dt;if(spawnT<=0){spawn(sh);toSpawn--;spawnT=L.wavePlan(wave).interval*(0.7+rng()*0.6);}}
+  else if(enemies.length===0&&!ended){wave++;sh.addScore(250);hull=Math.min(100,hull+12);startWave(sh);}
+  fireT-=dt;
+  if((sh.keys.Space||sh.keys.KeyZ||pointer)&&fireT<=0){
+    fireT=0.16;
+    L.shotSpread(player.weapon).forEach(function(off){
+      bullets.push({x:player.x+off,y:player.y-20,r:4,vx:off*2.2,vy:-640});});
+  }
+  bullets=bullets.filter(function(b){L.stepBullet(b,dt);return L.inBounds(b,sh.W,sh.H,30);});
+  ebullets=ebullets.filter(function(b){L.stepBullet(b,dt);return L.inBounds(b,sh.W,sh.H,30);});
+  var plan=L.wavePlan(wave);
+  enemies=enemies.filter(function(e){
+    L.stepEnemy(e,dt,player.x,time);e.flash=Math.max(0,e.flash-dt);
+    if(e.y>sh.H+36){hurt(sh,5);sh.banner(sh.t("hull")+" "+Math.max(0,hull),"bad");return false;}
+    e.fireT-=dt;
+    if(e.fireT<=0&&e.y>0&&e.y<sh.H*0.75){
+      e.fireT=1.6+rng()*2.2;
+      if(rng()<plan.fireChance+0.35){
+        var a=Math.atan2(player.y-e.y,player.x-e.x),sp=185+wave*9;
+        ebullets.push({x:e.x,y:e.y+14,r:5,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp});
+      }
+    }
+    if(L.circlesHit(e,player)){burst(e.x,e.y,"#ff7a90",22);hurt(sh,20);return false;}
+    return true;
+  });
+  bullets=bullets.filter(function(b){
+    for(var i=0;i<enemies.length;i++){var e=enemies[i];
+      if(L.circlesHit(b,e)){
+        e.hp--;e.flash=0.09;
+        if(e.hp<=0){
+          sh.addScore(L.enemyScore(e.kind));
+          burst(e.x,e.y,["#7dd7ff","#c792ff","#ff7a90","#ffb35c"][e.kind],e.kind===3?34:18);
+          if(rng()<0.16||e.kind===3)cores.push({x:e.x,y:e.y,r:11,vy:95});
+          enemies.splice(i,1);
+        }
+        return false;
+      }}
+    return true;
+  });
+  ebullets=ebullets.filter(function(b){
+    if(L.circlesHit(b,player)){hurt(sh,12);return false;}return true;});
+  cores=cores.filter(function(c){
+    c.y+=c.vy*dt;
+    if(L.circlesHit(c,player)){player.weapon=Math.min(4,player.weapon+1);sh.addScore(40);
+      sh.announce(sh.t("power")+" "+player.weapon);return false;}
+    return c.y<sh.H+20;});
+  particles=particles.filter(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;return p.life>0;});
+}
+function ship(ctx,x,y,r,colour,flip){
+  ctx.save();ctx.translate(x,y);if(flip)ctx.scale(1,-1);
+  ctx.fillStyle=colour;ctx.beginPath();
+  ctx.moveTo(0,-r*1.25);ctx.lineTo(r*0.95,r*0.85);ctx.lineTo(r*0.35,r*0.55);
+  ctx.lineTo(-r*0.35,r*0.55);ctx.lineTo(-r*0.95,r*0.85);ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(8,13,26,.75)";ctx.beginPath();ctx.arc(0,-r*0.25,r*0.34,0,6.283);ctx.fill();
+  ctx.restore();
+}
+function draw(ctx,sh){
+  ctx.save();
+  ctx.fillStyle="#0a1122";ctx.fillRect(0,0,sh.W,sh.H);
+  if(shake>0&&!sh.reduced()){ctx.translate((rng()-0.5)*shake,(rng()-0.5)*shake);shake*=0.86;if(shake<0.4)shake=0;}
+  ctx.strokeStyle="rgba(125,215,255,.13)";ctx.lineWidth=2;
+  [0.16,0.5,0.84].forEach(function(f){ctx.beginPath();ctx.moveTo(sh.W*f,0);ctx.lineTo(sh.W*f,sh.H);ctx.stroke();});
+  stars.forEach(function(s){ctx.fillStyle="rgba(244,247,255,"+(0.35+s.s*0.3)+")";
+    ctx.fillRect(s.x,s.y,s.s,s.s*(sh.reduced()?1:3));});
+  cores.forEach(function(c){
+    ctx.fillStyle="#ffd23f";ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,6.283);ctx.fill();
+    ctx.fillStyle="#201a00";ctx.font="800 13px system-ui,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("+",c.x,c.y+1);});
+  enemies.forEach(function(e){
+    var colours=["#7dd7ff","#c792ff","#ff7a90","#ffb35c"];
+    ship(ctx,e.x,e.y,e.r,e.flash>0?"#ffffff":colours[e.kind],true);
+    if(e.kind===3){ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(e.x-26,e.y-44,52,7);
+      ctx.fillStyle="#51e6a8";ctx.fillRect(e.x-26,e.y-44,52*e.hp/6,7);}
+  });
+  ctx.fillStyle="#ffe873";bullets.forEach(function(b){ctx.fillRect(b.x-2.5,b.y-11,5,16);});
+  ctx.fillStyle="#ff5c7a";ebullets.forEach(function(b){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.283);ctx.fill();});
+  particles.forEach(function(p){ctx.globalAlpha=Math.max(0,p.life*1.8);ctx.fillStyle=p.colour;
+    ctx.fillRect(p.x-2.5,p.y-2.5,5,5);ctx.globalAlpha=1;});
+  if(!ended&&(invuln<=0||Math.floor(time*12)%2===0)){
+    if(!sh.reduced()){ctx.fillStyle="rgba(125,215,255,.75)";ctx.beginPath();
+      ctx.moveTo(player.x-7,player.y+16);ctx.lineTo(player.x+7,player.y+16);
+      ctx.lineTo(player.x,player.y+34+Math.sin(time*22)*6);ctx.closePath();ctx.fill();}
+    ship(ctx,player.x,player.y,player.r,"#ffd23f",false);
+  }
+  ctx.fillStyle="#c3cfe8";ctx.font="700 18px system-ui,sans-serif";ctx.textAlign="left";ctx.textBaseline="top";
+  ctx.fillText(sh.t("wave")+" "+wave+"   "+sh.t("power")+" "+player.weapon,16,12);
+  ctx.restore();
+}
+window.GameDef={debugState:function(){return{wave:wave,hull:hull,enemies:enemies.length,bullets:bullets.length,playerX:Math.round(player.x),weapon:player.weapon};},
+  slug:"starlane",name:"Starlane",reset:reset,step:step,draw:draw,
+  onKey:function(code,down){return code==="Space"||code==="KeyZ";},
+  onPointer:function(type,x,y){pointer=(type==="up")?null:{x:x,y:y};},
+  bindControls:function(sh){
+    var b=document.getElementById("fireBtn");
+    b.addEventListener("pointerdown",function(){sh.keys.Space=true;});
+    ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+      b.addEventListener(ev,function(){sh.keys.Space=false;});});
+  }};
+})();
+
+</script>
+<script>
+/* Shared shell (inlined into each single-file game by _src/build.py):
+   blue-globe language dock identical to i18n/loader.js, embedded en+10
+   strings, Start/Pause/Restart, score/best, banner, live region. */
+(function(){
+"use strict";
+var STRINGS=window.__STRINGS||{en:{}};
+var LANGS=["en","es","de","fr","pt","it","nl","pl","ru","zh","ja"];
+var FLAGS={en:"🇬🇧 English",es:"🇪🇸 Español",de:"🇩🇪 Deutsch",fr:"🇫🇷 Français",pt:"🇵🇹 Português",it:"🇮🇹 Italiano",nl:"🇳🇱 Nederlands",pl:"🇵🇱 Polski",ru:"🇷🇺 Русский",zh:"🇨🇳 中文",ja:"🇯🇵 日本語"};
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace("_","-").split("-")[0];return LANGS.indexOf(c)>=0?c:null;}
+var urlLang=null,seed=null,autostart=false;
+try{var q=new URLSearchParams(location.search);urlLang=norm(q.get("lang"));seed=q.get("seed");autostart=q.get("autostart")==="1";}catch(e){}
+var stored=null;try{stored=norm(localStorage.getItem("lenaos-lang"));}catch(e){}
+var desktop=null;try{(navigator.languages||[navigator.language]).forEach(function(l){if(!desktop)desktop=norm(l);});}catch(e){}
+var lang=urlLang||stored||desktop||"en";
+function t(key){var d=STRINGS[lang]||{};if(d[key]!=null)return d[key];return (STRINGS.en||{})[key]||key;}
+window.LenaosI18nEn=Object.keys(STRINGS.en||{}).map(function(k){return STRINGS.en[k];});
+
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),stat3El=document.getElementById("stat3");
+var banner=document.getElementById("banner"),live=document.getElementById("live");
+var startBtn=document.getElementById("startBtn"),pauseBtn=document.getElementById("pauseBtn"),restartBtn=document.getElementById("restartBtn");
+var reducedBox=document.getElementById("reduced");
+if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reducedBox.checked=true;
+var def=window.GameDef,slug=def.slug;
+var best=0;try{best=+localStorage.getItem(slug+"-best")||0;}catch(e){}
+var shell={
+  canvas:canvas,ctx:ctx,W:canvas.width,H:canvas.height,t:t,keys:{},
+  state:"ready",score:0,best:best,stat3:"–",frame:0,
+  seed:seed!=null?+seed:((Date.now()%2147483647)>>>0),
+  reduced:function(){return reducedBox.checked;},
+  addScore:function(n){shell.score+=n;if(shell.score>shell.best){shell.best=shell.score;try{localStorage.setItem(slug+"-best",String(shell.best));}catch(e){}}syncHud();},
+  setScore:function(n){shell.score=n;shell.addScore(0);},
+  setStat3:function(v){shell.stat3=String(v);syncHud();},
+  banner:function(msg,cls){banner.textContent=msg;banner.className=cls||"";},
+  announce:function(msg){live.textContent="";window.setTimeout(function(){live.textContent=msg;},30);},
+  gameOver:function(win,msg){
+    shell.state="over";
+    var text=msg||(win?t("youwin"):t("gameover"));
+    shell.banner(text+". "+t("score")+": "+shell.score+(shell.score>=shell.best&&shell.score>0?" — "+t("newbest"):""),win?"good":"bad");
+    shell.announce(banner.textContent);
+    startBtn.disabled=false;startBtn.textContent=t("playagain");pauseBtn.disabled=true;
+    syncHud();draw();
+  },
+  redraw:function(){draw();}
+};
+window.__shell=shell;
+function syncHud(){
+  if(scoreEl.textContent!==String(shell.score))scoreEl.textContent=shell.score;
+  if(bestEl.textContent!==String(shell.best))bestEl.textContent=shell.best;
+  if(stat3El.textContent!==shell.stat3)stat3El.textContent=shell.stat3;
+}
+function applyI18n(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.getAttribute("data-i18n"));});
+  document.querySelectorAll("[data-i18n-aria]").forEach(function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-aria")));});
+  if(shell.state==="ready")shell.banner(t("ready"));
+  else if(shell.state==="paused")shell.banner(t("paused"));
+  else if(shell.state==="playing")shell.banner(t("playing"),"good");
+  pauseBtn.textContent=shell.state==="paused"?t("resume"):t("pause");
+  if(shell.state==="over")startBtn.textContent=t("playagain");
+  syncDock();draw();
+}
+/* Blue-globe dock: same markup/CSS as i18n/loader.js */
+var dockBtn=null,dockRibbon=null;
+function syncDock(){
+  if(!dockRibbon)return;
+  dockRibbon.querySelectorAll(".lenaos-lang-chip").forEach(function(chip){
+    var on=chip.getAttribute("data-lang")===lang;
+    chip.classList.toggle("is-active",on);chip.setAttribute("aria-pressed",on?"true":"false");
+  });
+  if(dockBtn){dockBtn.setAttribute("aria-label",t("language"));dockBtn.title=t("language");}
+}
+function buildDock(){
+  var st=document.createElement("style");st.id="lenaosLangStyle";
+  st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px;box-sizing:border-box}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+  document.head.appendChild(st);
+  var sel=document.createElement("div");sel.id="lenaosLangDock";sel.className="lenaos-lang-dock";
+  var row=document.createElement("div");row.className="lenaos-lang-row";
+  var btn=document.createElement("button");btn.type="button";btn.className="lenaos-lang";
+  btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+  btn.setAttribute("aria-expanded","false");btn.setAttribute("aria-controls","lenaosLangRibbon");
+  row.appendChild(btn);
+  var ribbon=document.createElement("div");ribbon.id="lenaosLangRibbon";ribbon.className="lenaos-lang-ribbon";
+  ribbon.hidden=true;ribbon.setAttribute("role","group");
+  dockBtn=btn;dockRibbon=ribbon;
+  function close(){ribbon.hidden=true;btn.setAttribute("aria-expanded","false");}
+  LANGS.forEach(function(k){
+    var c=document.createElement("button");c.type="button";c.className="lenaos-lang-chip";
+    c.textContent=FLAGS[k];c.setAttribute("data-lang",k);c.setAttribute("aria-pressed","false");
+    c.onclick=function(){lang=k;try{localStorage.setItem("lenaos-lang",k);}catch(e){}applyI18n();close();};
+    ribbon.appendChild(c);
+  });
+  btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;btn.setAttribute("aria-expanded",open?"true":"false");if(open)syncDock();};
+  sel.addEventListener("keydown",function(ev){if(ev.key==="Escape"){close();btn.focus();}});
+  document.addEventListener("click",function(ev){if(!ribbon.hidden&&!sel.contains(ev.target))close();});
+  sel.appendChild(row);sel.appendChild(ribbon);
+  document.body.insertBefore(sel,document.body.firstChild);
+  document.body.style.paddingTop=((parseFloat(window.getComputedStyle(document.body).paddingTop)||0)+39)+"px";
+}
+function draw(){
+  shell.frame++;
+  def.draw(ctx,shell);
+  if(shell.state!=="playing"){
+    ctx.save();
+    ctx.fillStyle="rgba(8,13,26,0.55)";ctx.fillRect(0,0,shell.W,shell.H);
+    ctx.fillStyle="#f4f7ff";ctx.font="800 "+Math.round(shell.W*0.055)+"px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(shell.state==="over"?t("gameover"):(shell.state==="paused"?t("paused"):def.name),shell.W/2,shell.H/2-16);
+    ctx.font="600 "+Math.round(shell.W*0.026)+"px system-ui,sans-serif";ctx.fillStyle="#c3cfe8";
+    ctx.fillText(shell.state==="over"?t("playagain"):t("start"),shell.W/2,shell.H/2+30);
+    ctx.restore();
+  }
+}
+var last=0;
+function loop(now){
+  if(shell.state!=="playing")return;
+  var dt=Math.min(0.033,(now-last)/1000||0.016);last=now;
+  def.step(dt,shell);
+  if(shell.state==="playing"){draw();requestAnimationFrame(loop);}
+}
+function reset(){
+  shell.score=0;shell.state="ready";shell.keys={};
+  def.reset(shell);
+  startBtn.disabled=false;startBtn.textContent=t("start");
+  pauseBtn.disabled=true;pauseBtn.textContent=t("pause");
+  shell.banner(t("ready"));syncHud();draw();
+}
+function start(){
+  if(shell.state==="over")reset();
+  if(shell.state==="paused"){pauseToggle();return;}
+  if(shell.state!=="ready")return;
+  shell.state="playing";startBtn.disabled=true;pauseBtn.disabled=false;pauseBtn.textContent=t("pause");
+  shell.banner(t("playing"),"good");shell.announce(t("playing"));
+  canvas.focus();last=performance.now();requestAnimationFrame(loop);
+}
+function pauseToggle(){
+  if(shell.state==="playing"){shell.state="paused";pauseBtn.textContent=t("resume");shell.banner(t("paused"));shell.announce(t("paused"));draw();}
+  else if(shell.state==="paused"){shell.state="playing";pauseBtn.textContent=t("pause");shell.banner(t("playing"),"good");last=performance.now();requestAnimationFrame(loop);}
+}
+shell.start=start;shell.pauseToggle=pauseToggle;shell.reset=reset;
+startBtn.addEventListener("click",start);
+pauseBtn.addEventListener("click",pauseToggle);
+restartBtn.addEventListener("click",function(){reset();start();});
+reducedBox.addEventListener("change",draw);
+document.addEventListener("visibilitychange",function(){if(document.hidden&&shell.state==="playing")pauseToggle();});
+document.addEventListener("keydown",function(e){
+  var tag=(e.target&&e.target.tagName)||"";
+  if(tag==="INPUT"&&e.target.type!=="checkbox")return; /* sliders keep arrows */
+  if(e.code==="KeyP"&&(shell.state==="playing"||shell.state==="paused")){pauseToggle();return;}
+  if((e.code==="Enter"||e.code==="Space")&&shell.state!=="playing"&&document.activeElement===canvas){
+    e.preventDefault();start();return;
+  }
+  shell.keys[e.code]=true;
+  if(def.onKey&&def.onKey(e.code,true,shell,e))e.preventDefault();
+  else if(e.code.indexOf("Arrow")===0&&shell.state==="playing")e.preventDefault();
+  if(e.code==="Space"&&shell.state==="playing"&&document.activeElement===canvas)e.preventDefault();
+});
+document.addEventListener("keyup",function(e){
+  shell.keys[e.code]=false;
+  if(def.onKey)def.onKey(e.code,false,shell,e);
+});
+function canvasPos(e){
+  var r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width*shell.W,y:(e.clientY-r.top)/r.height*shell.H};
+}
+canvas.addEventListener("pointerdown",function(e){
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  if(shell.state==="ready")start();
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("down",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointermove",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("move",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointerup",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointercancel",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+if(def.bindControls)def.bindControls(shell);
+buildDock();
+reset();
+applyI18n();
+if(autostart)start();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register(slug+"-sw.js").catch(function(){});
+}
+})();
+
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Starlane" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Starlane%20v1.01&amp;body=App%3A%20Starlane%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] Starlane v'+v)+'&amp;body='+encodeURIComponent('App: Starlane\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

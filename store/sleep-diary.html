@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SleepDiary</title>
+<link rel="manifest" href="sleep-diary.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+button,select,input,textarea{font:inherit}
+button,select,.btn{min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],textarea{border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{width:100%}label{font-weight:600}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+.help{color:var(--muted);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.swatch{width:44px;height:44px;padding:0;border-radius:10px}
+.swatch[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>SleepDiary</h1>
+<p class="sub">Keep a sleep diary and play generated sleep sounds.</p>
+<section class="card" aria-label="SleepDiary">
+<form id="f" class="controls">
+<label for="bed">Went to bed</label><input id="bed" type="datetime-local" required>
+<label for="wake">Woke up</label><input id="wake" type="datetime-local" required>
+<label for="quality">Quality (1-5)</label><input id="quality" type="number" min="1" max="5" value="3" required>
+<label for="awakenings">Awakenings</label><input id="awakenings" type="number" min="0" max="50" value="0">
+<label for="note">Note</label><input id="note" type="text" maxlength="80">
+<button class="primary" type="submit">Add</button>
+</form>
+<p id="status" aria-live="polite"></p>
+<div class="stats"><span>Nights <b id="count">0</b></span><span>Average <b id="avg">—</b></span></div>
+<canvas id="chart" width="1000" height="360" role="img" aria-label="Sleep duration chart"></canvas>
+<div class="controls"><button id="csv" type="button">Export CSV</button>
+<button id="examples" type="button">Example nights</button></div>
+<div class="tablewrap"><table id="tbl"><thead><tr><th>Went to bed</th><th>Woke up</th><th>Duration</th><th>Quality (1-5)</th><th>Awakenings</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="help">Saved on this device only.</p>
+</section>
+<section class="card"><h2>Sleep sounds</h2>
+<div class="controls">
+<label for="sound">Sleep sounds</label><select id="sound">
+<option value="rain">Rain</option><option value="ocean">Ocean</option><option value="pink">Pink noise</option></select>
+<label for="timer">Timer (minutes)</label><input id="timer" type="number" min="0" max="480" value="30">
+<button id="play" type="button" class="primary">Play</button>
+<button id="stop" type="button">Stop</button>
+</div>
+<p class="help">Sounds are generated live with WebAudio; nothing is streamed or recorded.</p>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* SleepDiary pure logic: no DOM, testable in Node. Original code. */
+function durationMinutes(bed,wake){var a=Date.parse(bed),b=Date.parse(wake);
+ if(!isFinite(a)||!isFinite(b))return null;var m=Math.round((b-a)/60000);
+ return m>0&&m<=1440?m:null;}
+function fmtDur(m){if(m==null)return"—";return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m";}
+function sleepStats(rows){var ds=rows.map(function(r){return durationMinutes(r.bed,r.wake);}).filter(function(x){return x!=null;});
+ if(!ds.length)return null;var sum=ds.reduce(function(a,b){return a+b;},0);
+ return{nights:ds.length,avgMinutes:Math.round(sum/ds.length),min:Math.min.apply(null,ds),max:Math.max.apply(null,ds)};}
+function pinkSample(state){ /* Paul Kellet-style pink-noise filter state */
+ var white=Math.random()*2-1;
+ state.b0=0.99765*state.b0+white*0.0990460;state.b1=0.96300*state.b1+white*0.2965164;
+ state.b2=0.57000*state.b2+white*1.0526913;
+ return (state.b0+state.b1+state.b2+white*0.1848)*0.12;}
+function toCsv(rows){var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';};
+ return "bed,wake,minutes,quality,awakenings,note\n"+rows.map(function(r){
+  return[r.bed,r.wake,durationMinutes(r.bed,r.wake)||"",r.quality,r.awakenings,q(r.note||"")].join(",");}).join("\n")+"\n";}
+var L={durationMinutes:durationMinutes,fmtDur:fmtDur,sleepStats:sleepStats,pinkSample:pinkSample,toCsv:toCsv};
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var KEY="sleepdiary-v1",rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rows));}catch(e){}}
+function render(){var st=L.sleepStats(rows);$("count").textContent=rows.length;
+ $("avg").textContent=st?L.fmtDur(st.avgMinutes):"—";
+ var tb=$("tbl").querySelector("tbody");tb.innerHTML="";
+ rows.slice().reverse().forEach(function(r){var tr=document.createElement("tr");
+  [r.bed.replace("T"," "),r.wake.replace("T"," "),L.fmtDur(L.durationMinutes(r.bed,r.wake)),r.quality,r.awakenings,r.note||""]
+  .forEach(function(v){var td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+  var td=document.createElement("td"),b=document.createElement("button");b.type="button";b.textContent="Delete";
+  b.addEventListener("click",function(){rows=rows.filter(function(x){return x!==r;});save();render();});
+  td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);});
+ var cv=$("chart"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
+ g.clearRect(0,0,W,H);g.fillStyle="#fff";g.fillRect(0,0,W,H);
+ var ds=rows.slice(-14).map(function(r){return L.durationMinutes(r.bed,r.wake)||0;});
+ var bw=Math.min(56,(W-80)/Math.max(1,ds.length));
+ ds.forEach(function(m,i){var h=m/720*(H-80);g.fillStyle="#0b5cad";
+  g.fillRect(50+i*bw+4,H-40-h,bw-8,h);g.fillStyle="#1c2430";g.font="18px system-ui";
+  g.fillText((m/60).toFixed(1),50+i*bw+6,H-14);});}
+$("f").addEventListener("submit",function(e){e.preventDefault();
+ var r={bed:$("bed").value,wake:$("wake").value,quality:+$("quality").value,
+  awakenings:+$("awakenings").value||0,note:$("note").value.trim()};
+ if(L.durationMinutes(r.bed,r.wake)==null){$("status").textContent="Duration";return;}
+ rows.push(r);rows.sort(function(a,b){return a.bed<b.bed?-1:1;});save();render();
+ $("status").textContent=L.fmtDur(L.durationMinutes(r.bed,r.wake));});
+$("csv").addEventListener("click",function(){var a=document.createElement("a");a.download="sleep-diary.csv";
+ a.href=URL.createObjectURL(new Blob([L.toCsv(rows)],{type:"text/csv"}));a.click();});
+$("examples").addEventListener("click",function(){rows=[];
+ for(var i=6;i>=0;i--){var bed=new Date(Date.now()-(i+1)*864e5);bed.setHours(23,10-(i*7)%40,0,0);
+  var wake=new Date(bed.getTime()+(7*60+((i*23)%70))*60000);
+  rows.push({bed:bed.toISOString().slice(0,16),wake:wake.toISOString().slice(0,16),
+   quality:2+(i%4),awakenings:i%3,note:""});}
+ save();render();});
+/* generated sounds */
+var ac=null,nodes=null,timerId=null;
+function stopSound(){if(timerId)clearTimeout(timerId);timerId=null;
+ if(nodes){try{nodes.gain.gain.linearRampToValueAtTime(0,ac.currentTime+0.4);
+  var n=nodes;setTimeout(function(){try{n.src.stop();}catch(e){}},500);}catch(e){}nodes=null;}}
+$("stop").addEventListener("click",stopSound);
+$("play").addEventListener("click",function(){stopSound();
+ ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ var len=ac.sampleRate*4,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+ var kind=$("sound").value,st={b0:0,b1:0,b2:0};
+ for(var i=0;i<len;i++){d[i]=kind==="pink"?L.pinkSample(st):(Math.random()*2-1)*0.5;}
+ var src=ac.createBufferSource();src.buffer=buf;src.loop=true;
+ var filter=ac.createBiquadFilter();filter.type="lowpass";
+ filter.frequency.value=kind==="rain"?1400:kind==="ocean"?500:4000;
+ var gain=ac.createGain();gain.gain.value=0;gain.gain.linearRampToValueAtTime(0.35,ac.currentTime+1.5);
+ src.connect(filter);filter.connect(gain);gain.connect(ac.destination);src.start();
+ if(kind==="ocean"){var lfo=ac.createOscillator(),lg=ac.createGain();
+  lfo.frequency.value=0.08;lg.gain.value=0.16;lfo.connect(lg);lg.connect(gain.gain);lfo.start();}
+ nodes={src:src,gain:gain};
+ var mins=+$("timer").value;if(mins>0)timerId=setTimeout(stopSound,mins*60000);});
+render();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+ navigator.serviceWorker.register("sleep-diary-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="SleepDiary" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SleepDiary%20v1.01&amp;body=App%3A%20SleepDiary%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] SleepDiary v'+v)+'&amp;body='+encodeURIComponent('App: SleepDiary\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "Save", "Add", "Delete", "Export CSV", "Play", "Stop", "Saved on this device only.", "Note", "Average", "SleepDiary", "Keep a sleep diary and play generated sleep sounds.", "Went to bed", "Woke up", "Quality (1-5)", "Awakenings", "Duration", "Nights", "Example nights", "Sleep sounds", "Rain", "Ocean", "Pink noise", "Timer (minutes)", "Sounds are generated live with WebAudio; nothing is streamed or recorded.", "Style"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

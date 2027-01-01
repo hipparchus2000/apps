@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GpsRecorder</title>
+<link rel="manifest" href="gps-recorder.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:760px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{color:var(--ink);font-weight:400;min-width:0}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+canvas{width:100%;height:auto;background:#eef3fa;border:1px solid var(--line);border-radius:10px}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row input{flex:1 1 110px}
+.badge{display:inline-block;background:#fff3cd;color:#664d03;border:1px solid #664d03;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.85rem}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+</style>
+</head>
+<body>
+<main>
+<h1>GpsRecorder</h1>
+<p class="sub">Record a walk or ride from your device GPS, then export it as a GPX file. Your track stays on this device.</p>
+
+<section class="card" aria-label="Recorder">
+<div class="controls">
+<button id="startBtn" type="button" class="primary">Start recording</button>
+<button id="pauseBtn" type="button" disabled>Pause</button>
+<button id="stopBtn" type="button" disabled>Stop</button>
+<button id="demoBtn" type="button">Demo track</button>
+<button id="clearBtn" type="button">Clear</button>
+</div>
+<p><span id="sourceBadge" class="badge" hidden>Simulated demo track — not GPS</span></p>
+<div class="stats" aria-live="polite">
+<span>Distance <b id="dist">0.00 km</b></span>
+<span>Time <b id="elapsed">0:00</b></span>
+<span>Speed <b id="speed">—</b></span>
+<span>Points <b id="points">0</b></span>
+<span>Climb <b id="climb">0 m</b></span>
+</div>
+<canvas id="plot" width="680" height="380" role="img" aria-label="Track outline"></canvas>
+<p id="status" aria-live="polite"></p>
+<div class="controls">
+<button id="gpxBtn" type="button" disabled>Download GPX</button>
+<label for="gpxFile">Import GPX</label>
+<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml">
+</div>
+</section>
+
+<section class="card">
+<h2>Add a point by hand</h2>
+<p class="help">No GPS signal? Type coordinates yourself. Hand-added points are marked as manual in the GPX file.</p>
+<div class="row">
+<label for="latInput">Latitude</label>
+<input id="latInput" type="number" step="any" min="-90" max="90" placeholder="52.414">
+<label for="lonInput">Longitude</label>
+<input id="lonInput" type="number" step="any" min="-180" max="180" placeholder="-4.081">
+<button id="addPointBtn" type="button">Add point</button>
+</div>
+</section>
+
+<section class="card">
+<h2>Honest limits</h2>
+<ul class="help">
+<li>GPS needs your permission and a clear view of the sky. Indoors it may never get a fix — the app says so instead of inventing a position.</li>
+<li>The outline is a plain plot of latitude and longitude, not a map. No map tiles are downloaded.</li>
+<li>Keep the screen on while recording: browsers pause location updates in the background.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* GpsRecorder pure logic: no DOM, testable in Node. */
+var EARTH_R=6371000;
+function rad(d){return d*Math.PI/180;}
+function haversine(a,b){
+  var dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
+  var s=Math.sin(dLat/2)*Math.sin(dLat/2)+
+    Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*EARTH_R*Math.asin(Math.min(1,Math.sqrt(s)));
+}
+function validPoint(p){
+  return p&&isFinite(p.lat)&&isFinite(p.lon)&&
+    p.lat>=-90&&p.lat<=90&&p.lon>=-180&&p.lon<=180;
+}
+/* Reject jitter: a new point must be at least minMetres from the last,
+   unless it is the first point. */
+function shouldKeep(points,p,minMetres){
+  if(!validPoint(p))return false;
+  if(!points.length)return true;
+  return haversine(points[points.length-1],p)>=(minMetres||3);
+}
+function trackStats(points){
+  var dist=0,climb=0,maxSpeed=0;
+  for(var i=1;i<points.length;i++){
+    var d=haversine(points[i-1],points[i]);
+    dist+=d;
+    if(isFinite(points[i].alt)&&isFinite(points[i-1].alt)){
+      var up=points[i].alt-points[i-1].alt;
+      if(up>0)climb+=up;
+    }
+    var dt=(points[i].t-points[i-1].t)/1000;
+    if(dt>0)maxSpeed=Math.max(maxSpeed,d/dt);
+  }
+  var duration=points.length>1?(points[points.length-1].t-points[0].t)/1000:0;
+  return {distance:dist,climb:climb,duration:duration,
+    avgSpeed:duration>0?dist/duration:0,maxSpeed:maxSpeed,count:points.length};
+}
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function toGPX(points,name){
+  var out=['<?xml version="1.0" encoding="UTF-8"?>',
+    '<gpx version="1.1" creator="GpsRecorder" xmlns="http://www.topografix.com/GPX/1/1">',
+    "<trk><name>"+esc(name||"Track")+"</name><trkseg>"];
+  points.forEach(function(p){
+    out.push('<trkpt lat="'+p.lat.toFixed(6)+'" lon="'+p.lon.toFixed(6)+'">'+
+      (isFinite(p.alt)?"<ele>"+p.alt.toFixed(1)+"</ele>":"")+
+      "<time>"+new Date(p.t).toISOString()+"</time>"+
+      (p.source?"<desc>"+esc(p.source)+"</desc>":"")+"</trkpt>");
+  });
+  out.push("</trkseg></trk></gpx>");
+  return out.join("\n");
+}
+/* Small tolerant GPX reader: track points with lat/lon, optional ele/time. */
+function parseGPX(text){
+  var points=[],re=/<trkpt[^>]*lat="(-?[\d.]+)"[^>]*lon="(-?[\d.]+)"[^>]*>([\s\S]*?)<\/trkpt>/g,m;
+  while((m=re.exec(String(text)))!==null){
+    var inner=m[3]||"";
+    var ele=/<ele>(-?[\d.]+)<\/ele>/.exec(inner);
+    var time=/<time>([^<]+)<\/time>/.exec(inner);
+    var p={lat:parseFloat(m[1]),lon:parseFloat(m[2]),
+      t:time?Date.parse(time[1]):0,source:"imported"};
+    if(ele)p.alt=parseFloat(ele[1]);
+    if(validPoint(p))points.push(p);
+  }
+  /* Self-closing points have no inner block. */
+  if(!points.length){
+    var re2=/<trkpt[^>]*lat="(-?[\d.]+)"[^>]*lon="(-?[\d.]+)"[^>]*\/>/g;
+    while((m=re2.exec(String(text)))!==null){
+      var q={lat:parseFloat(m[1]),lon:parseFloat(m[2]),t:0,source:"imported"};
+      if(validPoint(q))points.push(q);
+    }
+  }
+  return points;
+}
+/* Simulated loop for trying the app without GPS. Clearly labelled
+   as simulated wherever it is used; never passed off as a real fix. */
+function demoTrack(startMs){
+  var pts=[],cLat=52.4140,cLon=-4.0810;
+  for(var i=0;i<=40;i++){
+    var a=i/40*Math.PI*2;
+    pts.push({lat:cLat+Math.sin(a)*0.0045,lon:cLon+Math.cos(a)*0.0075,
+      alt:12+Math.sin(a*2)*6,t:startMs+i*30000,source:"simulated demo"});
+  }
+  return pts;
+}
+function formatDuration(sec){
+  sec=Math.max(0,Math.round(sec));
+  var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  function pad(n){return (n<10?"0":"")+n;}
+  return h?h+":"+pad(m)+":"+pad(s):m+":"+pad(s);
+}
+globalThis.GpsRecorderLogic={haversine:haversine,validPoint:validPoint,
+  shouldKeep:shouldKeep,trackStats:trackStats,toGPX:toGPX,parseGPX:parseGPX,
+  demoTrack:demoTrack,formatDuration:formatDuration};
+</script>
+
+<script>
+"use strict";
+var L=window.GpsRecorderLogic;
+var $=function(id){return document.getElementById(id);};
+var points=[],watchId=null,recording=false,paused=false,startedAt=0,pausedTotal=0,pauseStart=0,timer=null;
+try{
+  var saved=JSON.parse(localStorage.getItem("gpsrecorder-v1")||"[]");
+  if(Array.isArray(saved))points=saved.filter(L.validPoint);
+}catch(e){}
+function save(){try{localStorage.setItem("gpsrecorder-v1",JSON.stringify(points));}catch(e){}}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function elapsedSec(){
+  if(!startedAt)return L.trackStats(points).duration;
+  var end=paused?pauseStart:Date.now();
+  return Math.max(0,(end-startedAt-pausedTotal)/1000);
+}
+function render(){
+  var st=L.trackStats(points);
+  $("dist").textContent=(st.distance/1000).toFixed(2)+" km";
+  $("elapsed").textContent=L.formatDuration(recording?elapsedSec():st.duration);
+  $("speed").textContent=points.length>1?(st.avgSpeed*3.6).toFixed(1)+" km/h":"—";
+  $("points").textContent=String(points.length);
+  $("climb").textContent=Math.round(st.climb)+" m";
+  $("gpxBtn").disabled=!points.length;
+  $("sourceBadge").hidden=!points.some(function(p){return p.source==="simulated demo";});
+  drawPlot();
+}
+function drawPlot(){
+  var cv=$("plot"),ctx=cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle="#eef3fa";ctx.fillRect(0,0,cv.width,cv.height);
+  if(points.length<2){
+    ctx.fillStyle="#44506a";ctx.font="16px system-ui";
+    ctx.fillText(points.length?"One point so far.":"No points yet.",16,30);
+    return;
+  }
+  var lats=points.map(function(p){return p.lat;}),lons=points.map(function(p){return p.lon;});
+  var minLat=Math.min.apply(null,lats),maxLat=Math.max.apply(null,lats);
+  var minLon=Math.min.apply(null,lons),maxLon=Math.max.apply(null,lons);
+  var pad=24,w=cv.width-2*pad,h=cv.height-2*pad;
+  var sx=w/Math.max(1e-9,maxLon-minLon),sy=h/Math.max(1e-9,maxLat-minLat);
+  var s=Math.min(sx,sy);
+  function xy(p){return[pad+(p.lon-minLon)*s,cv.height-pad-(p.lat-minLat)*s];}
+  ctx.strokeStyle="#0b5cad";ctx.lineWidth=3;ctx.beginPath();
+  points.forEach(function(p,i){var q=xy(p);if(i)ctx.lineTo(q[0],q[1]);else ctx.moveTo(q[0],q[1]);});
+  ctx.stroke();
+  var a=xy(points[0]),b=xy(points[points.length-1]);
+  ctx.fillStyle="#146c2e";ctx.beginPath();ctx.arc(a[0],a[1],6,0,7);ctx.fill();
+  ctx.fillStyle="#a4133c";ctx.beginPath();ctx.arc(b[0],b[1],6,0,7);ctx.fill();
+}
+function setButtons(){
+  $("startBtn").disabled=recording;
+  $("pauseBtn").disabled=!recording;
+  $("pauseBtn").textContent=paused?"Resume":"Pause";
+  $("stopBtn").disabled=!recording;
+}
+function onPosition(pos){
+  if(paused)return;
+  var p={lat:pos.coords.latitude,lon:pos.coords.longitude,
+    alt:pos.coords.altitude,t:pos.timestamp||Date.now(),source:"gps"};
+  if(L.shouldKeep(points,p,3)){
+    points.push(p);save();render();
+    setStatus("Recording. Accuracy about "+Math.round(pos.coords.accuracy||0)+" m.","good");
+  }
+}
+function onError(err){
+  var msg="GPS unavailable. You can add points by hand or load the demo track.";
+  if(err&&err.code===1)msg="Location permission denied. Allow location for this page, or add points by hand.";
+  else if(err&&err.code===3)msg="No GPS fix yet. Move outdoors with a clear view of the sky.";
+  setStatus(msg,"bad");
+}
+$("startBtn").addEventListener("click",function(){
+  if(!("geolocation" in navigator)){
+    setStatus("This browser has no geolocation. Add points by hand or load the demo track.","bad");
+    return;
+  }
+  recording=true;paused=false;startedAt=Date.now();pausedTotal=0;
+  setButtons();setStatus("Waiting for a GPS fix…");
+  watchId=navigator.geolocation.watchPosition(onPosition,onError,
+    {enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+  timer=setInterval(render,1000);
+});
+$("pauseBtn").addEventListener("click",function(){
+  if(!recording)return;
+  if(paused){pausedTotal+=Date.now()-pauseStart;paused=false;setStatus("Recording again.","good");}
+  else{paused=true;pauseStart=Date.now();setStatus("Paused. New points are ignored until you resume.");}
+  setButtons();render();
+});
+$("stopBtn").addEventListener("click",function(){
+  recording=false;paused=false;
+  if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);
+  watchId=null;if(timer)clearInterval(timer);
+  setButtons();save();render();
+  setStatus(points.length?"Stopped. Download the GPX to keep your track.":"Stopped. No points were recorded.",
+    points.length?"good":"bad");
+});
+$("demoBtn").addEventListener("click",function(){
+  points=L.demoTrack(Date.now()-40*30000);
+  save();render();
+  setStatus("Demo track loaded. It is simulated, not a real GPS recording.");
+});
+$("clearBtn").addEventListener("click",function(){
+  points=[];save();render();setStatus("Track cleared.");
+});
+$("addPointBtn").addEventListener("click",function(){
+  var p={lat:parseFloat($("latInput").value),lon:parseFloat($("lonInput").value),
+    t:Date.now(),source:"manual"};
+  if(!L.validPoint(p)){
+    setStatus("Latitude must be −90 to 90 and longitude −180 to 180.","bad");return;
+  }
+  points.push(p);save();render();
+  setStatus("Manual point added.","good");
+});
+$("gpxBtn").addEventListener("click",function(){
+  var blob=new Blob([L.toGPX(points,"GpsRecorder track")],{type:"application/gpx+xml"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="track-"+new Date().toISOString().slice(0,10)+".gpx";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  setStatus("GPX downloaded.","good");
+});
+$("gpxFile").addEventListener("change",function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  f.text().then(function(text){
+    var pts=L.parseGPX(text);
+    if(!pts.length){setStatus("No track points found in that file.","bad");return;}
+    points=pts;save();render();
+    setStatus("Imported "+pts.length+" points.","good");
+  }).catch(function(){setStatus("Could not read that file.","bad");});
+});
+setButtons();render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("gps-recorder-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="GpsRecorder" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20GpsRecorder%20v1.01&amp;body=App%3A%20GpsRecorder%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] GpsRecorder v'+v)+'&amp;body='+encodeURIComponent('App: GpsRecorder\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["GpsRecorder","Record a walk or ride from your device GPS, then export it as a GPX file. Your track stays on this device.","Recorder","Start recording","Pause","Stop","Demo track","Clear","Simulated demo track — not GPS","Distance","Time","Speed","Points","Climb","Track outline","Download GPX","Import GPX","Add a point by hand","No GPS signal? Type coordinates yourself. Hand-added points are marked as manual in the GPX file.","Latitude","Longitude","Add point","Honest limits","GPS needs your permission and a clear view of the sky. Indoors it may never get a fix — the app says so instead of inventing a position.","The outline is a plain plot of latitude and longitude, not a map. No map tiles are downloaded.","Keep the screen on while recording: browsers pause location updates in the background.","Resume","Waiting for a GPS fix…","Recording again.","Paused. New points are ignored until you resume.","Stopped. Download the GPX to keep your track.","Stopped. No points were recorded.","Demo track loaded. It is simulated, not a real GPS recording.","Track cleared.","Latitude must be −90 to 90 and longitude −180 to 180.","Manual point added.","GPX downloaded.","No track points found in that file.","Could not read that file.","GPS unavailable. You can add points by hand or load the demo track.","Location permission denied. Allow location for this page, or add points by hand.","No GPS fix yet. Move outdoors with a clear view of the sky.","This browser has no geolocation. Add points by hand or load the demo track.","No points yet.","One point so far.","Recording. Accuracy about {n} m.","Imported {n} points.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

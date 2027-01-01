@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>SegmentSerpent</title>
+<link rel="manifest" href="segment-serpent.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>SegmentSerpent<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Shoot the segmented serpent. Every hit splits it in two."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Segment serpent game. Move with left and right, shoot with space."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Lives"></span><span class="v" id="lives">3</span></div><div class="stat"><span class="k" data-i18n="Level"></span><span class="v" id="level">1</span></div><div class="stat"><span class="k" data-i18n="Segments"></span><span class="v" id="segs">0</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">◀</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">▶</button><button type="button" id="btnF" data-i18n-aria="Fire" aria-label="Fire">●</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Move with left and right or A and D. Shoot with space. Press P to pause."></p><p data-i18n="Destroy every segment before a serpent reaches the bottom. Shooting a middle segment splits the chain."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["SegmentSerpent", "Best", "Depth", "Destroy every segment before a serpent reaches the bottom. Shooting a middle segment splits the chain.", "Down", "Fire", "Game over", "Gold", "Health", "How to play", "Jump", "Language", "Left", "Level", "Lives", "Move with left and right or A and D. Shoot with space. Press P to pause.", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Score", "Segment serpent game. Move with left and right, shoot with space.", "Segments", "Serpent destroyed!", "Shoot the segmented serpent. Every hit splits it in two.", "Start", "Thrust", "Time", "Up", "Version 1.01", "Wave", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Shoot the segmented serpent. Every hit splits it in two.":["Dispara a la serpiente segmentada. Cada impacto la divide en dos.","Schieße auf die Segment-Schlange. Jeder Treffer teilt sie in zwei.","Tirez sur le serpent segmenté. Chaque impact le divise en deux.","Atire na serpente segmentada. Cada acerto divide-a em dois.","Spara al serpente segmentato. Ogni colpo lo divide in due.","Schiet de gesegmenteerde slang. Elke treffer splitst haar in tweeën.","Strzelaj do segmentowego węża. Każde trafienie dzieli go na dwa.","Стреляйте по сегментной змее. Каждое попадание делит её надвое.","射击分节的蛇。每一次命中都会把它一分为二。","セグメント蛇を撃ちましょう。当たるたびに二つに分かれます。"],"Segment serpent game. Move with left and right, shoot with space.":["Juego de la serpiente segmentada. Muévete con izquierda y derecha, dispara con espacio.","Segment-Schlangen-Spiel. Bewege dich mit Links und Rechts, schieße mit Leertaste.","Jeu du serpent segmenté. Déplacez-vous avec gauche et droite, tirez avec espace.","Jogo da serpente segmentada. Mova-se com esquerda e direita, atire com espaço.","Gioco del serpente segmentato. Muoviti con sinistra e destra, spara con spazio.","Segment-slangspel. Beweeg met links en rechts, schiet met spatie.","Gra segmentowego węża. Poruszaj się w lewo i prawo, strzelaj spacją.","Игра сегментной змеи. Двигайтесь влево и вправо, стреляйте пробелом.","分节蛇游戏。用左右移动，按空格射击。","セグメント蛇ゲーム。左右で移動、スペースで発射。"],"Move with left and right or A and D. Shoot with space. Press P to pause.":["Muévete con izquierda y derecha o A y D. Dispara con espacio. Pulsa P para pausar.","Bewege dich mit Links und Rechts oder A und D. Schieße mit Leertaste. P pausiert.","Déplacez-vous avec gauche et droite ou A et D. Tirez avec espace. P met en pause.","Mova-se com esquerda e direita ou A e D. Atire com espaço. P pausa.","Muoviti con sinistra e destra o A e D. Spara con spazio. P mette in pausa.","Beweeg met links en rechts of A en D. Schiet met spatie. P pauzeert.","Poruszaj się w lewo i prawo albo A i D. Strzelaj spacją. P pauzuje.","Двигайтесь влево и вправо или A и D. Стреляйте пробелом. P — пауза.","用左右或 A、D 移动，按空格射击，按 P 暂停。","左右かA・Dで移動、スペースで発射、Pで一時停止。"],"Destroy every segment before a serpent reaches the bottom. Shooting a middle segment splits the chain.":["Destruye cada segmento antes de que una serpiente llegue abajo. Disparar a un segmento central divide la cadena.","Zerstöre jedes Segment, bevor eine Schlange unten ankommt. Ein Treffer in der Mitte teilt die Kette.","Détruisez chaque segment avant qu'un serpent atteigne le bas. Tirer au milieu divise la chaîne.","Destrua cada segmento antes que uma serpente chegue ao fundo. Atirar no meio divide a cadeia.","Distruggi ogni segmento prima che un serpente raggiunga il fondo. Colpire il centro divide la catena.","Vernietig elk segment voordat een slang de bodem bereikt. Een middenschot splitst de keten.","Zniszcz każdy segment, zanim wąż dotrze na dół. Strzał w środek dzieli łańcuch.","Уничтожьте каждый сегмент, пока змея не достигла низа. Попадание в середину делит цепь.","在蛇到达底部之前摧毁每一个节。射击中间的节会使链条分裂。","蛇が底に着く前に全セグメントを壊しましょう。真ん中を撃つと鎖が分かれます。"],"Serpent destroyed!":["¡Serpiente destruida!","Schlange zerstört!","Serpent détruit !","Serpente destruída!","Serpente distrutto!","Slang vernietigd!","Wąż zniszczony!","Змея уничтожена!","蛇已被摧毁！","蛇を倒しました！"],"Segments":["Segmentos","Segmente","Segments","Segmentos","Segmenti","Segmenten","Segmenty","Сегменты","节数","セグメント"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+function clamp(v,lo,hi){return v<lo?lo:(v>hi?hi:v);}
+// A chain is an array of {x,y}; head is index 0. It slithers sideways and
+// steps down at each wall, like a marching column.
+function makeChain(n,y){var segs=[];for(var i=0;i<n;i++)segs.push({x:120+(n-1-i)*34,y:y});return segs;}
+function stepChain(chain,dir,dt,speed){
+  // Each segment marches independently (classic segmented-column motion):
+  // sideways until a wall, then one step down and reverse. Spacing is
+  // preserved, and split chains keep marching without bunching.
+  for(var i=0;i<chain.length;i++){var seg=chain[i];
+    if(!seg.dir)seg.dir=dir;
+    seg.x+=seg.dir*speed*dt;
+    if(seg.x>920){seg.x=920;seg.dir=-1;seg.y+=30;}
+    else if(seg.x<40){seg.x=40;seg.dir=1;seg.y+=30;}}
+  return chain.length?chain[0].dir:dir;
+}
+function splitAt(chain,index){
+  // Removing segment `index` leaves a head-side chain and a tail-side chain.
+  var headSide=chain.slice(0,index),tailSide=chain.slice(index+1);
+  var out=[];if(headSide.length)out.push(headSide);if(tailSide.length)out.push(tailSide);
+  return out;
+}
+function segmentHit(bullet,seg){var dx=bullet.x-seg.x,dy=bullet.y-seg.y;return dx*dx+dy*dy<20*20;}
+function chainSpeed(level,total){return 95+level*16+Math.max(0,14-total)*7;}
+g.SegmentSerpentLogic={clamp:clamp,makeChain:makeChain,stepChain:stepChain,
+ splitAt:splitAt,segmentHit:segmentHit,chainSpeed:chainSpeed};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.SegmentSerpentLogic,BEST_KEY='segment-serpent-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var chains,dirs,bullets,playerX,lives,level,cool,frame=0;
+function totalSegs(){return chains.reduce(function(a,c){return a+c.length;},0);}
+function newLevel(){chains=[L.makeChain(10+level*2,90)];dirs=[1];bullets=[];}
+function reset(){score=0;lives=3;level=1;playerX=480;cool=0;newLevel();state='ready';
+ startBtn.disabled=false;pauseBtn.disabled=true;setBanner(t('Ready'));updateHud();draw();}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;
+ $('level').textContent=level;$('segs').textContent=totalSegs();
+ $('best').textContent=Math.max(best,score);}
+function step(dt){frame++;cool-=dt;
+ playerX=L.clamp(playerX+((keys.right?1:0)-(keys.left?1:0))*520*dt,36,924);
+ if(keys.fire&&cool<=0){cool=0.2;bullets.push({x:playerX,y:540});}
+ bullets=bullets.filter(function(b){b.y-=640*dt;return b.y>-16;});
+ var speed=L.chainSpeed(level,totalSegs());
+ for(var c=0;c<chains.length;c++)dirs[c]=L.stepChain(chains[c],dirs[c],dt,speed);
+ bullets=bullets.filter(function(b){
+  for(var c=0;c<chains.length;c++)for(var i=0;i<chains[c].length;i++){
+   if(L.segmentHit(b,chains[c][i])){score+=50;
+    var parts=L.splitAt(chains[c],i);
+    chains.splice(c,1);var d=dirs.splice(c,1)[0];
+    parts.forEach(function(p){chains.push(p);dirs.push(d);});
+    return false;}}
+  return true;});
+ chains=chains.filter(function(c,i){if(c.length)return true;dirs.splice(i,1);return false;});
+ var reached=chains.some(function(c){return c.some(function(s){return s.y>512;});});
+ if(reached){lives--;announce(t('Lives')+' '+lives);
+  if(lives<=0){updateHud();gameOver(false);return;}newLevel();}
+ if(chains.length===0){level++;score+=300;newLevel();
+  setBanner(t('Serpent destroyed!')+' '+t('Level')+' '+level,'good');announce(banner.textContent);}
+ updateHud();}
+function draw(){ctx.fillStyle='#0e1e18';ctx.fillRect(0,0,960,600);
+ ctx.strokeStyle='rgba(81,230,168,0.14)';ctx.lineWidth=1;ctx.beginPath();
+ for(var gx=0;gx<=960;gx+=60){ctx.moveTo(gx,0);ctx.lineTo(gx,600);}
+ for(var gy=0;gy<=600;gy+=60){ctx.moveTo(0,gy);ctx.lineTo(960,gy);}ctx.stroke();
+ ctx.fillStyle='#ff3355';ctx.fillRect(0,530,960,4);
+ var colours=['#51e6a8','#8be04e','#ffd23f','#5ce1e6','#c792ff'];
+ chains.forEach(function(chain,ci){
+  for(var i=chain.length-1;i>=0;i--){var s=chain[i];
+   ctx.beginPath();ctx.arc(s.x,s.y,i===0?19:16,0,6.283);
+   ctx.fillStyle=i===0?'#ff7a90':colours[(i+ci)%colours.length];ctx.fill();
+   ctx.strokeStyle='rgba(0,0,0,0.45)';ctx.lineWidth=2;ctx.stroke();
+   if(i===0){ctx.fillStyle='#14213d';
+    ctx.beginPath();ctx.arc(s.x-6,s.y-4,3,0,6.283);ctx.arc(s.x+6,s.y-4,3,0,6.283);ctx.fill();
+    ctx.strokeStyle='#ff3355';ctx.lineWidth=2.5;ctx.beginPath();
+    ctx.moveTo(s.x,s.y+12);ctx.lineTo(s.x,s.y+24);ctx.stroke();}}});
+ bullets.forEach(function(b){ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(b.x,b.y,5,0,6.283);ctx.fill();});
+ ctx.save();ctx.translate(playerX,562);
+ ctx.fillStyle='#7dd7ff';ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(24,16);
+ ctx.lineTo(-24,16);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#14213d';ctx.beginPath();ctx.arc(0,2,7,0,6.283);ctx.fill();ctx.restore();
+ if(state!=='playing')overlay(state==='over'?t('Game over'):(state==='paused'?t('Paused'):'SegmentSerpent'),
+   state==='over'?t('Play again'):t('Start'));}
+hold('btnL','left');hold('btnR','right');hold('btnF','fire');
+canvas.addEventListener('pointerdown',function(e){if(state==='ready')startGame();
+ var r=canvas.getBoundingClientRect();playerX=L.clamp((e.clientX-r.left)/r.width*960,36,924);});
+canvas.addEventListener('pointermove',function(e){if(e.buttons>0){
+ var r=canvas.getBoundingClientRect();playerX=L.clamp((e.clientX-r.left)/r.width*960,36,924);}});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('segment-serpent-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="SegmentSerpent" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SegmentSerpent%20v1.01&amp;body=App%3A%20SegmentSerpent%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] SegmentSerpent v'+v)+'&amp;body='+encodeURIComponent('App: SegmentSerpent\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

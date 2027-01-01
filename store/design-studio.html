@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DesignStudio</title>
+<link rel="manifest" href="design-studio.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+button,select,input,textarea{font:inherit}
+button,select,.btn{min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],textarea{border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{width:100%}label{font-weight:600}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+.help{color:var(--muted);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.swatch{width:44px;height:44px;padding:0;border-radius:10px}
+.swatch[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>DesignStudio</h1>
+<p class="sub">Design a poster or card and download it as a picture.</p>
+<section class="card" aria-label="DesignStudio">
+<div class="controls">
+<label for="template">Template</label><select id="template">
+<option value="poster">Poster</option><option value="card">Card</option>
+<option value="invite">Invitation</option><option value="sale">Sale</option></select>
+<label for="title">Title</label><input id="title" type="text" maxlength="40" value="Summer Fair">
+<label for="subtitle">Subtitle</label><input id="subtitle" type="text" maxlength="60" value="Saturday at the village hall">
+<label for="footer">Footer</label><input id="footer" type="text" maxlength="60" value="All welcome · Free entry">
+</div>
+<div class="controls">
+<label for="bg">Background</label><input id="bg" type="color" value="#fdf6e3">
+<label for="accent">Accent</label><input id="accent" type="color" value="#b34700">
+<label for="ink">Colour</label><input id="ink" type="color" value="#1c2430">
+<label for="size">Text size</label><input id="size" type="range" min="60" max="160" value="100">
+<label for="shapes">Shapes</label><select id="shapes">
+<option value="circles">Circles</option><option value="stripes">Stripes</option><option value="none">None</option></select>
+<button id="palette" type="button">New palette</button>
+<button id="dl" type="button" class="primary">Download PNG</button>
+</div>
+<canvas id="cv" width="800" height="1100" role="img" aria-label="DesignStudio"></canvas>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* DesignStudio pure logic: no DOM, testable in Node. Original code. */
+var TEMPLATES={poster:{w:800,h:1100},card:{w:1100,h:750},invite:{w:800,h:1100},sale:{w:1000,h:1000}};
+var PALETTES=[["#fdf6e3","#b34700","#1c2430"],["#10243e","#f2c14e","#ffffff"],
+ ["#e7f6ec","#146c2e","#17301f"],["#fde8ef","#a4133c","#3d0a1e"],
+ ["#e8eef7","#0b5cad","#14243a"],["#201a17","#e07a3f","#f7ead9"]];
+function wrapText(measure,text,maxWidth){var words=String(text).split(/\s+/).filter(Boolean),lines=[],line="";
+ words.forEach(function(w){var trial=line?line+" "+w:w;
+  if(measure(trial)>maxWidth&&line){lines.push(line);line=w;}else line=trial;});
+ if(line)lines.push(line);return lines.length?lines:[""];}
+function luminance(hex){var n=parseInt(hex.slice(1),16);
+ return (0.2126*((n>>16)&255)+0.7152*((n>>8)&255)+0.0722*(n&255))/255;}
+var L={wrapText:wrapText,luminance:luminance,TEMPLATES:TEMPLATES,PALETTES:PALETTES};
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var cv=$("cv"),g=cv.getContext("2d");
+function draw(){var t=L.TEMPLATES[$("template").value];cv.width=t.w;cv.height=t.h;
+ var W=t.w,H=t.h,bg=$("bg").value,ac=$("accent").value,ink=$("ink").value,scale=+$("size").value/100;
+ g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.strokeStyle=ac;g.lineWidth=10;g.strokeRect(24,24,W-48,H-48);
+ var shapes=$("shapes").value;g.fillStyle=ac;
+ if(shapes==="circles"){g.globalAlpha=0.16;
+  [[W*0.85,H*0.14,120],[W*0.12,H*0.82,90],[W*0.9,H*0.88,60]].forEach(function(c){
+   g.beginPath();g.arc(c[0],c[1],c[2],0,7);g.fill();});g.globalAlpha=1;}
+ if(shapes==="stripes"){g.globalAlpha=0.2;
+  for(var i=0;i<6;i++)g.fillRect(0,H-70-i*26,W,12);g.globalAlpha=1;}
+ if($("template").value==="sale"){g.save();g.translate(W*0.82,H*0.16);g.rotate(0.3);
+  g.fillStyle=ac;g.beginPath();g.arc(0,0,95,0,7);g.fill();
+  g.fillStyle=L.luminance(ac)>0.6?"#1c2430":"#fff";g.font="800 44px system-ui";
+  g.textAlign="center";g.fillText("SALE",0,16);g.restore();}
+ g.textAlign="center";g.fillStyle=ink;
+ var titleSize=Math.round(84*scale);g.font="800 "+titleSize+"px system-ui";
+ var lines=L.wrapText(function(s){return g.measureText(s).width;},$("title").value,W-170);
+ var y=H*0.34;lines.forEach(function(line){g.fillText(line,W/2,y);y+=titleSize*1.12;});
+ g.fillStyle=ac;g.fillRect(W/2-70,y-30,140,8);
+ g.fillStyle=ink;g.font="500 "+Math.round(38*scale)+"px system-ui";
+ L.wrapText(function(s){return g.measureText(s).width;},$("subtitle").value,W-190)
+  .forEach(function(line){y+=52*scale;g.fillText(line,W/2,y);});
+ g.font="600 30px system-ui";g.fillStyle=ac;
+ g.fillText($("footer").value,W/2,H-64);}
+["template","title","subtitle","footer","bg","accent","ink","size","shapes"]
+ .forEach(function(id){$(id).addEventListener("input",draw);});
+var palIdx=0;
+$("palette").addEventListener("click",function(){palIdx=(palIdx+1)%L.PALETTES.length;
+ var p=L.PALETTES[palIdx];$("bg").value=p[0];$("accent").value=p[1];$("ink").value=p[2];draw();});
+$("dl").addEventListener("click",function(){var a=document.createElement("a");
+ a.download="design.png";a.href=cv.toDataURL("image/png");a.click();});
+draw();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+ navigator.serviceWorker.register("design-studio-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="DesignStudio" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20DesignStudio%20v1.01&amp;body=App%3A%20DesignStudio%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] DesignStudio v'+v)+'&amp;body='+encodeURIComponent('App: DesignStudio\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "Download PNG", "Title", "Colour", "Strip", "Background", "DesignStudio", "Design a poster or card and download it as a picture.", "Template", "Poster", "Card", "Invitation", "Sale", "Subtitle", "Footer", "Accent", "Text size", "Shapes", "Circles", "Stripes", "None", "New palette", "Style"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

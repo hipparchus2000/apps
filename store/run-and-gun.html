@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>RunAndGun</title>
+<link rel="manifest" href="run-and-gun.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>RunAndGun<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Run, jump and shoot through waves of rogue robots."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Run and gun game. Move with arrow keys, jump with up, shoot with space."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Lives"></span><span class="v" id="lives">3</span></div><div class="stat"><span class="k" data-i18n="Wave"></span><span class="v" id="wave">1</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">◀</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">▶</button><button type="button" id="btnJ" data-i18n-aria="Jump" aria-label="Jump">⬆</button><button type="button" id="btnF" data-i18n-aria="Fire" aria-label="Fire">●</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Move with the arrow keys or A and D. Jump with up or W. Shoot with space. Press P to pause."></p><p data-i18n="Clear each wave to advance. Ground robots walk at you, drones swoop. Touching a robot costs a life."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["RunAndGun", "Best", "Clear each wave to advance. Ground robots walk at you, drones swoop. Touching a robot costs a life.", "Depth", "Down", "Fire", "Game over", "Gold", "Health", "How to play", "Jump", "Language", "Left", "Level", "Lives", "Move with the arrow keys or A and D. Jump with up or W. Shoot with space. Press P to pause.", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Run and gun game. Move with arrow keys, jump with up, shoot with space.", "Run, jump and shoot through waves of rogue robots.", "Score", "Start", "Thrust", "Time", "Up", "Version 1.01", "Wave", "Wave cleared!", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Run, jump and shoot through waves of rogue robots.":["Corre, salta y dispara contra oleadas de robots rebeldes.","Laufe, springe und schieße dich durch Wellen abtrünniger Roboter.","Courez, sautez et tirez sur des vagues de robots rebelles.","Corra, salte e atire em ondas de robôs rebeldes.","Corri, salta e spara a ondate di robot ribelli.","Ren, spring en schiet door golven van losgeslagen robots.","Biegnij, skacz i strzelaj do fal zbuntowanych robotów.","Бегите, прыгайте и стреляйте по волнам взбунтовавшихся роботов.","奔跑、跳跃，射击一波波失控的机器人。","走って跳んで、暴走ロボットの群れを撃ちましょう。"],"Run and gun game. Move with arrow keys, jump with up, shoot with space.":["Juego de correr y disparar. Muévete con las flechas, salta con arriba y dispara con espacio.","Run-and-Gun-Spiel. Bewege dich mit den Pfeiltasten, springe mit Hoch, schieße mit Leertaste.","Jeu de course et de tir. Déplacez-vous avec les flèches, sautez avec haut, tirez avec espace.","Jogo de correr e atirar. Mova-se com as setas, pule com cima, atire com espaço.","Gioco corri e spara. Muoviti con le frecce, salta con su, spara con spazio.","Ren-en-schietspel. Beweeg met pijltjes, spring met omhoog, schiet met spatie.","Gra biegnij i strzelaj. Poruszaj się strzałkami, skacz w górę, strzelaj spacją.","Игра «беги и стреляй». Двигайтесь стрелками, прыгайте вверх, стреляйте пробелом.","跑射游戏。用方向键移动，按上跳跃，按空格射击。","ラン＆ガンゲーム。矢印キーで移動、上でジャンプ、スペースで発射。"],"Move with the arrow keys or A and D. Jump with up or W. Shoot with space. Press P to pause.":["Muévete con las flechas o A y D. Salta con arriba o W. Dispara con espacio. Pulsa P para pausar.","Bewege dich mit Pfeiltasten oder A und D. Springe mit Hoch oder W. Schieße mit Leertaste. P pausiert.","Déplacez-vous avec les flèches ou A et D. Sautez avec haut ou W. Tirez avec espace. P met en pause.","Mova-se com as setas ou A e D. Pule com cima ou W. Atire com espaço. P pausa.","Muoviti con le frecce o A e D. Salta con su o W. Spara con spazio. P mette in pausa.","Beweeg met pijltjes of A en D. Spring met omhoog of W. Schiet met spatie. P pauzeert.","Poruszaj się strzałkami albo A i D. Skacz w górę lub W. Strzelaj spacją. P pauzuje.","Двигайтесь стрелками или A и D. Прыгайте вверх или W. Стреляйте пробелом. P — пауза.","用方向键或 A、D 移动，按上或 W 跳跃，按空格射击，按 P 暂停。","矢印キーかA・Dで移動、上かWでジャンプ、スペースで発射、Pで一時停止。"],"Clear each wave to advance. Ground robots walk at you, drones swoop. Touching a robot costs a life.":["Supera cada oleada para avanzar. Los robots terrestres caminan hacia ti y los drones se lanzan. Tocar un robot cuesta una vida.","Räume jede Welle, um weiterzukommen. Bodenroboter laufen auf dich zu, Drohnen stürzen herab. Berührung kostet ein Leben.","Éliminez chaque vague pour avancer. Les robots au sol marchent vers vous, les drones piquent. Toucher un robot coûte une vie.","Limpe cada onda para avançar. Robôs terrestres andam até você, drones mergulham. Tocar num robô custa uma vida.","Elimina ogni ondata per avanzare. I robot di terra camminano verso di te, i droni piombano. Toccare un robot costa una vita.","Ruim elke golf op om verder te gaan. Grondrobots lopen op je af, drones duiken. Een robot aanraken kost een leven.","Wyczyść każdą falę, by iść dalej. Roboty naziemne idą ku tobie, drony nurkują. Dotknięcie robota kosztuje życie.","Зачищайте каждую волну. Наземные роботы идут на вас, дроны пикируют. Касание робота стоит жизни.","清除每一波才能前进。地面机器人向你走来，无人机俯冲。碰到机器人会失去一条生命。","各ウェーブを倒して進みましょう。地上ロボットは近づき、ドローンは急降下します。触れるとライフを失います。"],"Wave cleared!":["¡Oleada superada!","Welle geräumt!","Vague éliminée !","Onda limpa!","Ondata eliminata!","Golf opgeruimd!","Fala wyczyszczona!","Волна зачищена!","本波已清除！","ウェーブクリア！"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+function mulberry32(s){var a=s>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function clamp(v,lo,hi){return v<lo?lo:(v>hi?hi:v);}
+var GROUND=520,PLATFORMS=[{x:90,y:410,w:210},{x:390,y:330,w:210},{x:660,y:410,w:210},{x:250,y:215,w:180},{x:560,y:215,w:180}];
+function physics(p,dt,input){
+  var speed=330;
+  p.vx=((input.right?1:0)-(input.left?1:0))*speed;
+  if(p.vx)p.face=p.vx>0?1:-1;
+  if(input.jump&&p.onGround){p.vy=-760;p.onGround=false;}
+  p.vy+=1900*dt;p.x=clamp(p.x+p.vx*dt,24,936);p.y+=p.vy*dt;p.onGround=false;
+  var surfaces=PLATFORMS.concat([{x:0,y:GROUND,w:960}]);
+  for(var i=0;i<surfaces.length;i++){var s=surfaces[i];
+    if(p.vy>=0&&p.x>s.x-14&&p.x<s.x+s.w+14&&p.y>=s.y-2&&p.y<=s.y+34){p.y=s.y;p.vy=0;p.onGround=true;}}
+  if(p.y>GROUND){p.y=GROUND;p.vy=0;p.onGround=true;}
+  return p;
+}
+function waveCount(wave){return 4+wave*2;}
+function makeEnemy(rng,wave,i){
+  var drone=i%3===2;
+  return{drone:drone,x:rng()<0.5?-30:990,y:drone?110+rng()*190:GROUND,
+    hp:drone?1:1+Math.floor(wave/3),t:rng()*6.28,
+    speed:(drone?95:62)+wave*9+rng()*30,alive:true};
+}
+function bulletHits(b,e){return Math.abs(b.x-e.x)<30&&Math.abs(b.y-(e.y-26))<34;}
+function touchesPlayer(p,e){return Math.abs(p.x-e.x)<38&&Math.abs((p.y-26)-(e.y-26))<52;}
+g.RunAndGunLogic={mulberry32:mulberry32,clamp:clamp,physics:physics,waveCount:waveCount,
+ makeEnemy:makeEnemy,bulletHits:bulletHits,touchesPlayer:touchesPlayer,
+ GROUND:GROUND,PLATFORMS:PLATFORMS};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.RunAndGunLogic,BEST_KEY='run-and-gun-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var rng,player,enemies,bullets,lives,wave,spawned,spawnTimer,cool,invuln,frame=0;
+function reset(){rng=L.mulberry32((Date.now()%2147483647)>>>0);score=0;lives=3;wave=1;
+ player={x:480,y:L.GROUND,vx:0,vy:0,face:1,onGround:true};
+ enemies=[];bullets=[];spawned=0;spawnTimer=0;cool=0;invuln=0;state='ready';
+ startBtn.disabled=false;pauseBtn.disabled=true;setBanner(t('Ready'));updateHud();draw();}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;
+ $('wave').textContent=wave;$('best').textContent=Math.max(best,score);}
+function step(dt){frame++;cool-=dt;invuln-=dt;
+ L.physics(player,dt,{left:keys.left,right:keys.right,jump:keys.up||keys.jump});
+ if(keys.fire&&cool<=0){cool=0.22;bullets.push({x:player.x+player.face*26,y:player.y-38,vx:player.face*720});}
+ bullets=bullets.filter(function(b){b.x+=b.vx*dt;return b.x>-20&&b.x<980;});
+ if(spawned<L.waveCount(wave)){spawnTimer-=dt;
+  if(spawnTimer<=0){spawnTimer=Math.max(0.45,1.15-wave*0.07);
+   enemies.push(L.makeEnemy(rng,wave,spawned));spawned++;}}
+ enemies.forEach(function(e){if(!e.alive)return;e.t+=dt*3;
+  var dir=player.x>e.x?1:-1;e.x+=dir*e.speed*dt;
+  if(e.drone)e.y+=Math.sin(e.t)*55*dt+((player.y-150)-e.y)*0.25*dt;});
+ bullets=bullets.filter(function(b){for(var i=0;i<enemies.length;i++){var e=enemies[i];
+   if(e.alive&&L.bulletHits(b,e)){e.hp--;if(e.hp<=0){e.alive=false;score+=e.drone?150:100;}return false;}}return true;});
+ enemies=enemies.filter(function(e){return e.alive;});
+ if(invuln<=0)for(var i=0;i<enemies.length;i++){if(L.touchesPlayer(player,enemies[i])){
+   lives--;invuln=1.6;enemies.splice(i,1);announce(t('Lives')+' '+lives);
+   if(lives<=0){updateHud();gameOver(false);return;}break;}}
+ if(spawned>=L.waveCount(wave)&&enemies.length===0){wave++;spawned=0;score+=250;
+  setBanner(t('Wave cleared!')+' '+t('Wave')+' '+wave,'good');announce(banner.textContent);}
+ updateHud();}
+function draw(){ctx.fillStyle='#132747';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#1d3a66';for(var i=0;i<7;i++)ctx.fillRect(i*150-(reducedBox.checked?0:(frame*0.4)%150),180+((i*53)%120),86,340);
+ ctx.fillStyle='#2c4470';ctx.fillRect(0,L.GROUND,960,80);
+ ctx.fillStyle='#51e6a8';ctx.fillRect(0,L.GROUND,960,5);
+ L.PLATFORMS.forEach(function(p){ctx.fillStyle='#35507f';ctx.fillRect(p.x,p.y,p.w,14);
+  ctx.fillStyle='#7dd7ff';ctx.fillRect(p.x,p.y,p.w,4);});
+ bullets.forEach(function(b){ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(b.x,b.y,5,0,6.283);ctx.fill();});
+ enemies.forEach(function(e){ctx.save();ctx.translate(e.x,e.y);
+  if(e.drone){ctx.fillStyle='#ff7a90';ctx.beginPath();ctx.ellipse(0,-26,26,15,0,0,6.283);ctx.fill();
+   ctx.strokeStyle='#f4f7ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-32,-44);ctx.lineTo(32,-44);ctx.stroke();
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-26,6,0,6.283);ctx.fill();}
+  else{ctx.fillStyle='#c792ff';ctx.fillRect(-18,-52,36,38);ctx.fillRect(-14,-14,10,14);ctx.fillRect(5,-14,10,14);
+   ctx.fillStyle='#14213d';ctx.fillRect(-11,-44,7,7);ctx.fillRect(5,-44,7,7);
+   ctx.fillStyle='#ff3355';ctx.fillRect(-3,-32,6,5);}
+  ctx.restore();});
+ if(!(invuln>0&&frame%8<4)){ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.face,1);
+  var run=reducedBox.checked?0:Math.sin(frame*0.45)*7;
+  ctx.strokeStyle='#f4f7ff';ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(0,-28);ctx.lineTo(-8+run,0);ctx.moveTo(0,-28);ctx.lineTo(9-run,0);ctx.stroke();
+  ctx.fillStyle='#ffd23f';ctx.fillRect(-11,-56,22,30);
+  ctx.fillStyle='#f2c79b';ctx.beginPath();ctx.arc(2,-66,11,0,6.283);ctx.fill();
+  ctx.fillStyle='#51e6a8';ctx.fillRect(-9,-78,24,7);
+  ctx.strokeStyle='#14213d';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(8,-44);ctx.lineTo(30,-40);ctx.stroke();
+  ctx.restore();}
+ if(state!=='playing')overlay(state==='over'?t('Game over'):(state==='paused'?t('Paused'):'RunAndGun'),
+   state==='over'?t('Play again'):t('Start'));}
+hold('btnL','left');hold('btnR','right');hold('btnJ','up');hold('btnF','fire');
+canvas.addEventListener('pointerdown',function(){if(state==='ready')startGame();});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('run-and-gun-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RunAndGun" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RunAndGun%20v1.01&amp;body=App%3A%20RunAndGun%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RunAndGun v'+v)+'&amp;body='+encodeURIComponent('App: RunAndGun\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

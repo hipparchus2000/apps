@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JigsawMaker</title>
+<link rel="manifest" href="jigsaw-maker.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:900px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}input[type=file]{max-width:100%;width:min(300px,100%)}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+@media (max-width:640px){.layout{grid-template-columns:1fr}}
+#board{display:grid;gap:3px;background:#5b6b84;padding:3px;border-radius:8px}
+.slot{position:relative;padding:0;border:2px dashed #c3cede;border-radius:4px;background:#eef3fa;min-height:44px;overflow:hidden}
+.slot canvas,.piece canvas{display:block;width:100%;height:100%}
+.slot.correct{border:2px solid var(--good)}
+#tray{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.piece{padding:0;border:2px solid #5b6b84;border-radius:4px;overflow:hidden;background:#fff;touch-action:none}
+.piece.selected,.slot.selected{outline:3px solid var(--focus);outline-offset:1px}
+#preview{max-width:260px;width:100%;height:auto;border:2px solid var(--line);border-radius:8px;display:none;margin-top:10px}
+h2{margin:.2em 0 .4em}.check{display:inline-flex;gap:6px;align-items:center;min-height:44px}.check input{width:22px;height:22px;min-height:22px}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>JigsawMaker</h1>
+<p class="sub">Turn your own picture into a jigsaw puzzle, right here on this device.</p>
+<section class="card" aria-label="Puzzle">
+<div class="controls">
+<label for="fileIn">Your picture</label>
+<input id="fileIn" type="file" accept="image/*">
+<button id="sampleBtn" type="button">Use sample picture</button>
+<label for="sizeSel">Pieces</label>
+<select id="sizeSel">
+<option value="3">3 × 3 (9)</option>
+<option value="4" selected>4 × 4 (16)</option>
+<option value="5">5 × 5 (25)</option>
+<option value="6">6 × 6 (36)</option>
+</select>
+<button id="newBtn" type="button" class="primary">New puzzle</button>
+<label class="check"><input type="checkbox" id="previewChk"> Show preview</label>
+</div>
+<div class="stats" aria-live="polite">
+<span>Placed correctly <b id="placed">0 / 0</b></span>
+<span>Moves <b id="moves">0</b></span>
+<span>Time <b id="time">0:00</b></span>
+</div>
+<img id="preview" alt="Preview of the finished picture">
+<div class="layout">
+<div>
+<h2>Board</h2>
+<div id="board" role="group" aria-label="Puzzle board"></div>
+</div>
+<div>
+<h2>Pieces</h2>
+<div id="tray" role="group" aria-label="Loose pieces"></div>
+</div>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Choose a picture from this device, or use the built-in sample picture. Your picture is never uploaded or sent anywhere.</li>
+<li>Drag a piece onto the board, or tap a piece and then tap a square. Tap a placed piece to send it back to the tray.</li>
+<li>Keyboard: Tab to a piece and press Enter, then Tab to a square and press Enter again.</li>
+<li>A green edge means that piece is in its correct place.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* JigsawMaker pure logic: no DOM, testable in Node. */
+function rng(seed){
+  var a=seed>>>0||1;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+/* Shuffled tray order for an n x n puzzle; never the solved order. */
+function shuffledPieces(n,seed){
+  var total=n*n,pieces=[],i;
+  for(i=0;i<total;i++)pieces.push(i);
+  var rand=rng(seed);
+  for(i=total-1;i>0;i--){
+    var j=Math.floor(rand()*(i+1)),tmp=pieces[i];pieces[i]=pieces[j];pieces[j]=tmp;
+  }
+  if(pieces.every(function(p,idx){return p===idx;})){
+    var t=pieces[0];pieces[0]=pieces[1];pieces[1]=t;
+  }
+  return pieces;
+}
+function correctCount(slots){
+  return slots.reduce(function(s,p,i){return s+(p===i?1:0);},0);
+}
+function isSolved(slots){
+  return slots.length>0&&slots.every(function(p,i){return p===i;});
+}
+globalThis.JigsawLogic={rng:rng,shuffledPieces:shuffledPieces,correctCount:correctCount,isSolved:isSolved};
+</script>
+<script>
+"use strict";
+var L=window.JigsawLogic,$=function(id){return document.getElementById(id);};
+var SRC_W=800,SRC_H=600;
+var source=document.createElement("canvas");source.width=SRC_W;source.height=SRC_H;
+var n=4,slots=[],tray=[],selectedPiece=null,moves=0,startTs=0,timer=null,won=false;
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function drawSample(){
+  var c=source.getContext("2d");
+  var sky=c.createLinearGradient(0,0,0,SRC_H);
+  sky.addColorStop(0,"#7ec3ee");sky.addColorStop(0.65,"#dff2fd");sky.addColorStop(1,"#fdf6d8");
+  c.fillStyle=sky;c.fillRect(0,0,SRC_W,SRC_H);
+  c.fillStyle="#ffd166";c.beginPath();c.arc(650,110,55,0,7);c.fill();
+  c.fillStyle="#ffffff";
+  [[150,90],[210,80],[470,70]].forEach(function(p){
+    c.beginPath();c.arc(p[0],p[1],34,0,7);c.arc(p[0]+38,p[1]+6,26,0,7);c.arc(p[0]-38,p[1]+8,24,0,7);c.fill();
+  });
+  c.fillStyle="#8fc7a8";c.beginPath();c.arc(120,640,330,Math.PI,0);c.fill();
+  c.fillStyle="#5b8c5a";c.beginPath();c.arc(650,660,380,Math.PI,0);c.fill();
+  c.fillStyle="#f4f1ea";c.fillRect(320,340,170,140);
+  c.fillStyle="#a4133c";c.beginPath();c.moveTo(300,345);c.lineTo(405,255);c.lineTo(510,345);c.closePath();c.fill();
+  c.fillStyle="#6e4a22";c.fillRect(385,410,42,70);
+  c.fillStyle="#b8d4f0";c.fillRect(340,370,34,34);c.fillRect(438,370,34,34);
+  c.fillStyle="#3f6b3e";c.fillRect(150,400,14,80);c.fillRect(590,380,14,90);
+  c.fillStyle="#2e7d32";
+  c.beginPath();c.arc(157,370,52,0,7);c.fill();
+  c.beginPath();c.arc(597,345,58,0,7);c.fill();
+  c.fillStyle="#e88ca0";
+  for(var i=0;i<40;i++){c.beginPath();c.arc((i*97)%800,520+(i*53)%70,6,0,7);c.fill();}
+}
+function pieceCanvas(piece){
+  var pw=SRC_W/n,ph=SRC_H/n;
+  var cv=document.createElement("canvas");cv.width=pw;cv.height=ph;
+  cv.getContext("2d").drawImage(source,(piece%n)*pw,Math.floor(piece/n)*ph,pw,ph,0,0,pw,ph);
+  cv.setAttribute("aria-hidden","true");
+  return cv;
+}
+function newPuzzle(){
+  n=Number($("sizeSel").value);
+  slots=new Array(n*n).fill(null);
+  tray=L.shuffledPieces(n,Date.now()%1000000);
+  selectedPiece=null;moves=0;won=false;startTs=Date.now();
+  if(timer)clearInterval(timer);
+  timer=setInterval(updateTime,500);updateTime();
+  $("preview").src=source.toDataURL();
+  render();
+  setStatus("New puzzle ready. Drag a piece onto the board, or tap a piece and then a square.");
+}
+function updateTime(){
+  if(won)return;
+  var s=Math.floor((Date.now()-startTs)/1000);
+  $("time").textContent=Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+}
+function render(){
+  var board=$("board");
+  board.style.gridTemplateColumns="repeat("+n+",1fr)";
+  board.innerHTML="";
+  slots.forEach(function(piece,i){
+    var b=document.createElement("button");b.type="button";
+    b.className="slot"+(piece===i?" correct":"");
+    b.style.aspectRatio=(SRC_W/n)+"/"+(SRC_H/n);
+    b.dataset.slot=i;
+    b.setAttribute("aria-label","Square row "+(Math.floor(i/n)+1)+", column "+((i%n)+1)+
+      (piece===null?", empty":piece===i?", correct piece":", wrong piece"));
+    if(piece!==null)b.appendChild(pieceCanvas(piece));
+    b.addEventListener("click",function(){slotClicked(i);});
+    board.appendChild(b);
+  });
+  var trayEl=$("tray");trayEl.innerHTML="";
+  var pieceW=Math.max(52,Math.floor(360/n));
+  tray.forEach(function(piece){
+    var b=document.createElement("button");b.type="button";
+    b.className="piece"+(piece===selectedPiece?" selected":"");
+    b.style.width=pieceW+"px";b.style.aspectRatio=(SRC_W/n)+"/"+(SRC_H/n);
+    b.dataset.piece=piece;
+    b.setAttribute("aria-label","Piece "+(piece+1)+(piece===selectedPiece?", selected":""));
+    b.setAttribute("aria-pressed",piece===selectedPiece?"true":"false");
+    b.appendChild(pieceCanvas(piece));
+    b.addEventListener("click",function(){pieceClicked(piece);});
+    b.addEventListener("pointerdown",function(e){startDrag(e,piece,b);});
+    trayEl.appendChild(b);
+  });
+  if(!tray.length){
+    var p=document.createElement("p");p.textContent="Tray empty";trayEl.appendChild(p);
+  }
+  $("placed").textContent=L.correctCount(slots)+" / "+(n*n);
+  $("moves").textContent=String(moves);
+}
+function pieceClicked(piece){
+  if(suppressClick){suppressClick=false;return;}
+  selectedPiece=(selectedPiece===piece?null:piece);
+  render();
+  if(selectedPiece!==null)setStatus("Piece selected. Now tap a square on the board.");
+}
+function place(piece,slot){
+  var existing=slots[slot];
+  tray=tray.filter(function(p){return p!==piece;});
+  var from=slots.indexOf(piece);
+  if(from>=0)slots[from]=null;
+  if(existing!==null&&existing!==piece)tray.push(existing);
+  slots[slot]=piece;moves++;selectedPiece=null;
+  render();
+  if(L.isSolved(slots)){
+    won=true;updateTime();if(timer)clearInterval(timer);
+    setStatus("Puzzle complete. Well done!","good");
+  }else if(piece===slot)setStatus("That piece is in its correct place.","good");
+  else setStatus("Piece placed. A green edge means a piece is correct.");
+}
+function slotClicked(slot){
+  if(selectedPiece!==null){place(selectedPiece,slot);return;}
+  if(slots[slot]!==null){
+    tray.push(slots[slot]);slots[slot]=null;moves++;render();
+    setStatus("Piece sent back to the tray.");
+  }else setStatus("Select a piece first, then tap a square.");
+}
+var suppressClick=false;
+function startDrag(e,piece,el){
+  if(e.button!==undefined&&e.button>0)return;
+  var startX=e.clientX,startY=e.clientY,dragging=false,ghost=null;
+  function move(ev){
+    if(!dragging&&Math.hypot(ev.clientX-startX,ev.clientY-startY)>8){
+      dragging=true;
+      ghost=el.cloneNode(true);
+      ghost.style.cssText="position:fixed;z-index:9999;pointer-events:none;width:"+el.offsetWidth+
+        "px;height:"+el.offsetHeight+"px;opacity:.85;margin:0";
+      document.body.appendChild(ghost);
+    }
+    if(ghost){ghost.style.left=(ev.clientX-el.offsetWidth/2)+"px";ghost.style.top=(ev.clientY-el.offsetHeight/2)+"px";}
+  }
+  function up(ev){
+    document.removeEventListener("pointermove",move);
+    document.removeEventListener("pointerup",up);
+    if(ghost)ghost.remove();
+    if(dragging){
+      suppressClick=true;
+      var target=document.elementFromPoint(ev.clientX,ev.clientY);
+      var slotEl=target&&target.closest?target.closest("[data-slot]"):null;
+      if(slotEl)place(piece,Number(slotEl.dataset.slot));
+      else setStatus("Drop the piece on a square of the board.");
+    }
+  }
+  document.addEventListener("pointermove",move);
+  document.addEventListener("pointerup",up);
+}
+$("fileIn").addEventListener("change",function(){
+  var file=this.files&&this.files[0];if(!file)return;
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){
+    var c=source.getContext("2d");
+    var scale=Math.max(SRC_W/img.width,SRC_H/img.height);
+    var w=img.width*scale,h=img.height*scale;
+    c.fillStyle="#fff";c.fillRect(0,0,SRC_W,SRC_H);
+    c.drawImage(img,(SRC_W-w)/2,(SRC_H-h)/2,w,h);
+    URL.revokeObjectURL(url);
+    newPuzzle();
+    setStatus("Your picture is ready as a puzzle. It has not been uploaded anywhere.");
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);setStatus("That picture could not be read. Try another file.","bad");};
+  img.src=url;
+});
+$("sampleBtn").addEventListener("click",function(){drawSample();newPuzzle();});
+$("newBtn").addEventListener("click",newPuzzle);
+$("sizeSel").addEventListener("change",newPuzzle);
+$("previewChk").addEventListener("change",function(){
+  $("preview").style.display=this.checked?"block":"none";
+});
+drawSample();
+newPuzzle();
+setStatus("Sample picture loaded. Choose your own picture, or start placing pieces.");
+if("serviceWorker" in navigator){navigator.serviceWorker.register("jigsaw-maker-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="JigsawMaker" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20JigsawMaker%20v1.01&amp;body=App%3A%20JigsawMaker%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] JigsawMaker v'+v)+'&amp;body='+encodeURIComponent('App: JigsawMaker\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["JigsawMaker","Turn your own picture into a jigsaw puzzle, right here on this device.","Puzzle","Your picture","Use sample picture","Pieces","New puzzle","Show preview","Placed correctly","Moves","Time","Preview of the finished picture","Board","Loose pieces","How to play","Choose a picture from this device, or use the built-in sample picture. Your picture is never uploaded or sent anywhere.","Drag a piece onto the board, or tap a piece and then tap a square. Tap a placed piece to send it back to the tray.","Keyboard: Tab to a piece and press Enter, then Tab to a square and press Enter again.","A green edge means that piece is in its correct place.","New puzzle ready. Drag a piece onto the board, or tap a piece and then a square.","Piece selected. Now tap a square on the board.","Puzzle complete. Well done!","That piece is in its correct place.","Piece placed. A green edge means a piece is correct.","Piece sent back to the tray.","Select a piece first, then tap a square.","Drop the piece on a square of the board.","Your picture is ready as a puzzle. It has not been uploaded anywhere.","That picture could not be read. Try another file.","Tray empty","Sample picture loaded. Choose your own picture, or start placing pieces.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoomPlanner</title>
+<link rel="manifest" href="room-planner.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 12px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}input[type=number]{width:86px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 2px}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+#plan{width:100%;height:auto;display:block;background:#fdfbf6;border:3px solid #5b6b84;border-radius:6px;touch-action:none}
+.item{cursor:grab}.item rect{stroke:#33415c;stroke-width:.03}
+.item.selected rect{stroke:var(--focus);stroke-width:.06}
+.item.warn rect{stroke:var(--bad);stroke-dasharray:.12 .07}
+.item text{fill:#10233c;font-weight:700;pointer-events:none}
+.palette button{min-height:44px}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}input[type=number]{width:74px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>RoomPlanner</h1>
+<p class="sub">Draw a room to scale, drag the furniture in, and check that everything fits.</p>
+<section class="card" aria-label="Floor plan">
+<div class="controls">
+<label for="roomW">Room width (m)</label><input id="roomW" type="number" min="1" max="30" step="0.1" value="5">
+<label for="roomD">Room depth (m)</label><input id="roomD" type="number" min="1" max="30" step="0.1" value="4">
+<button id="clearBtn" type="button">Clear room</button>
+</div>
+<div class="controls palette" id="palette" role="group" aria-label="Add furniture"></div>
+<svg id="plan" role="group" aria-label="Room plan. Tab to a piece of furniture, then use the arrow keys to move it."></svg>
+<div class="controls" style="margin-top:12px">
+<span id="selName" aria-live="polite">Nothing selected</span>
+<label for="itemW">Width (m)</label><input id="itemW" type="number" min="0.1" max="10" step="0.05" disabled>
+<label for="itemD">Depth (m)</label><input id="itemD" type="number" min="0.1" max="10" step="0.05" disabled>
+<button id="rotateBtn" type="button" disabled>Rotate</button>
+<button id="deleteBtn" type="button" disabled>Delete</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Room area <b id="roomArea">—</b></span>
+<span>Furniture area <b id="usedArea">—</b></span>
+<span>Floor covered <b id="covered">—</b></span>
+<span>Pieces <b id="count">0</b></span>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>How it works</h2>
+<ul class="help">
+<li>Set the room size, then tap a furniture button to add a piece. Drag pieces to move them; sizes are in metres and the grid squares are half a metre.</li>
+<li>Keyboard: Tab to a piece, arrow keys move it (hold Shift for bigger steps), R rotates it and Delete removes it.</li>
+<li>A red dashed outline means a piece overlaps another piece or sticks out of the room. Rugs may sit under furniture.</li>
+<li>Your plan is saved on this device automatically.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* RoomPlanner pure logic: metres, no DOM, testable in Node. */
+var CATALOG=[
+ {type:"sofa",name:"Sofa",w:2.0,d:0.9,colour:"#b8d4f0"},
+ {type:"armchair",name:"Armchair",w:0.8,d:0.8,colour:"#cfe8c9"},
+ {type:"table",name:"Table",w:1.4,d:0.8,colour:"#f6d8a8"},
+ {type:"chair",name:"Chair",w:0.45,d:0.45,colour:"#f9e7b2"},
+ {type:"bed",name:"Bed",w:1.9,d:1.4,colour:"#e3c8f2"},
+ {type:"desk",name:"Desk",w:1.2,d:0.6,colour:"#f2c4b8"},
+ {type:"shelf",name:"Shelf",w:1.0,d:0.35,colour:"#d9c7a7"},
+ {type:"wardrobe",name:"Wardrobe",w:1.2,d:0.6,colour:"#c9b8a3"},
+ {type:"plant",name:"Plant",w:0.4,d:0.4,colour:"#a8dba8"},
+ {type:"rug",name:"Rug",w:2.0,d:1.4,colour:"#f4b8c1",under:true}
+];
+function catalogEntry(type){for(var i=0;i<CATALOG.length;i++)if(CATALOG[i].type===type)return CATALOG[i];return null;}
+function snap(v,step){step=step||0.05;return Math.round(v/step)*step;}
+function overlaps(a,b){
+  return a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.d&&b.y<a.y+a.d;
+}
+function insideRoom(item,roomW,roomD){
+  return item.x>=-0.001&&item.y>=-0.001&&item.x+item.w<=roomW+0.001&&item.y+item.d<=roomD+0.001;
+}
+/* Ids of pieces that overlap another (rugs excluded) or leave the room. */
+function warnings(items,roomW,roomD){
+  var bad={};
+  items.forEach(function(it){
+    if(!insideRoom(it,roomW,roomD))bad[it.id]=true;
+  });
+  for(var i=0;i<items.length;i++)for(var j=i+1;j<items.length;j++){
+    var a=items[i],b=items[j];
+    if(a.type==="rug"||b.type==="rug")continue;
+    if(overlaps(a,b)){bad[a.id]=true;bad[b.id]=true;}
+  }
+  return Object.keys(bad).map(Number);
+}
+function usedArea(items){
+  return items.filter(function(it){return it.type!=="rug";})
+    .reduce(function(s,it){return s+it.w*it.d;},0);
+}
+function rotate(item){var w=item.w;item.w=item.d;item.d=w;return item;}
+globalThis.RoomLogic={CATALOG:CATALOG,catalogEntry:catalogEntry,snap:snap,overlaps:overlaps,
+ insideRoom:insideRoom,warnings:warnings,usedArea:usedArea,rotate:rotate};
+</script>
+<script>
+"use strict";
+var L=window.RoomLogic,$=function(id){return document.getElementById(id);};
+var SVGNS="http://www.w3.org/2000/svg";
+var state={roomW:5,roomD:4,items:[],nextId:1};
+try{
+  var saved=JSON.parse(localStorage.getItem("roomplanner-v1")||"null");
+  if(saved&&saved.items)state=saved;
+}catch(e){}
+var selectedId=null;
+function save(){try{localStorage.setItem("roomplanner-v1",JSON.stringify(state));}catch(e){}}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function selected(){return state.items.filter(function(it){return it.id===selectedId;})[0]||null;}
+function fmt(n){return (Math.round(n*100)/100).toString();}
+L.CATALOG.forEach(function(c){
+  var b=document.createElement("button");b.type="button";
+  var plus=document.createElement("span");plus.setAttribute("aria-hidden","true");plus.textContent="+ ";
+  b.appendChild(plus);b.appendChild(document.createTextNode(c.name));
+  b.setAttribute("aria-label","Add "+c.name+" ("+fmt(c.w)+" by "+fmt(c.d)+" metres)");
+  b.addEventListener("click",function(){addItem(c.type);});
+  $("palette").appendChild(b);
+});
+function addItem(type){
+  var c=L.catalogEntry(type);
+  var it={id:state.nextId++,type:type,name:c.name,w:c.w,d:c.d,
+    x:L.snap(Math.max(0,(state.roomW-c.w)/2)),y:L.snap(Math.max(0,(state.roomD-c.d)/2))};
+  state.items.push(it);selectedId=it.id;save();render();
+  setStatus("Piece added. Drag it, or use the arrow keys.");
+  var el=document.querySelector('[data-id="'+it.id+'"]');if(el)el.focus();
+}
+function render(){
+  var svg=$("plan");
+  svg.setAttribute("viewBox","0 0 "+state.roomW+" "+state.roomD);
+  svg.innerHTML="";
+  var x,y,line;
+  for(x=0.5;x<state.roomW;x+=0.5){
+    line=document.createElementNS(SVGNS,"line");
+    line.setAttribute("x1",x);line.setAttribute("x2",x);
+    line.setAttribute("y1",0);line.setAttribute("y2",state.roomD);
+    line.setAttribute("stroke","#dde3ee");line.setAttribute("stroke-width","0.015");
+    svg.appendChild(line);
+  }
+  for(y=0.5;y<state.roomD;y+=0.5){
+    line=document.createElementNS(SVGNS,"line");
+    line.setAttribute("y1",y);line.setAttribute("y2",y);
+    line.setAttribute("x1",0);line.setAttribute("x2",state.roomW);
+    line.setAttribute("stroke","#dde3ee");line.setAttribute("stroke-width","0.015");
+    svg.appendChild(line);
+  }
+  var warn=L.warnings(state.items,state.roomW,state.roomD);
+  /* Rugs first so furniture draws over them. */
+  var ordered=state.items.slice().sort(function(a,b){
+    return (a.type==="rug"?0:1)-(b.type==="rug"?0:1);});
+  ordered.forEach(function(it){
+    var c=L.catalogEntry(it.type);
+    var g=document.createElementNS(SVGNS,"g");
+    g.setAttribute("class","item"+(it.id===selectedId?" selected":"")+(warn.indexOf(it.id)>=0?" warn":""));
+    g.setAttribute("tabindex","0");g.setAttribute("role","button");
+    g.dataset.id=it.id;
+    g.setAttribute("aria-label",it.name+", "+fmt(it.w)+" by "+fmt(it.d)+" metres"+
+      (warn.indexOf(it.id)>=0?", overlapping or outside the room":""));
+    var r=document.createElementNS(SVGNS,"rect");
+    r.setAttribute("x",it.x);r.setAttribute("y",it.y);
+    r.setAttribute("width",it.w);r.setAttribute("height",it.d);
+    r.setAttribute("rx","0.04");r.setAttribute("fill",c?c.colour:"#ddd");
+    g.appendChild(r);
+    var t=document.createElementNS(SVGNS,"text");
+    t.setAttribute("x",it.x+it.w/2);t.setAttribute("y",it.y+it.d/2-0.02);
+    t.setAttribute("text-anchor","middle");
+    var showDims=it.w>=0.8&&it.d>=0.55;
+    t.setAttribute("y",it.y+it.d/2+(showDims?-0.02:0.07));
+    t.setAttribute("font-size",Math.max(0.11,Math.min(0.22,it.w/6,it.d/2.2)));
+    t.textContent=it.name;g.appendChild(t);
+    if(showDims){
+      var dims=document.createElementNS(SVGNS,"text");
+      dims.setAttribute("x",it.x+it.w/2);dims.setAttribute("y",it.y+it.d/2+0.2);
+      dims.setAttribute("text-anchor","middle");dims.setAttribute("font-size","0.15");
+      dims.setAttribute("data-i18n-skip","");
+      dims.textContent=fmt(it.w)+" × "+fmt(it.d)+" m";g.appendChild(dims);
+    }
+    g.addEventListener("pointerdown",function(e){startDrag(e,it);});
+    g.addEventListener("focus",function(){if(selectedId!==it.id){selectedId=it.id;render();refocus(it.id);}});
+    g.addEventListener("keydown",function(e){itemKey(e,it);});
+    svg.appendChild(g);
+  });
+  var roomArea=state.roomW*state.roomD,used=L.usedArea(state.items);
+  $("roomArea").textContent=fmt(roomArea)+" m²";
+  $("usedArea").textContent=fmt(used)+" m²";
+  $("covered").textContent=(roomArea?Math.round(100*used/roomArea):0)+"%";
+  $("count").textContent=String(state.items.length);
+  var sel=selected();
+  $("selName").textContent=sel?sel.name:"Nothing selected";
+  $("itemW").disabled=$("itemD").disabled=$("rotateBtn").disabled=$("deleteBtn").disabled=!sel;
+  if(sel){$("itemW").value=fmt(sel.w);$("itemD").value=fmt(sel.d);}
+  if(warn.length)setStatus("Warning: a piece overlaps another piece or sticks out of the room.","bad");
+  else if(state.items.length)setStatus("Everything fits inside the room.","good");
+}
+function refocus(id){var el=document.querySelector('[data-id="'+id+'"]');if(el)el.focus();}
+function svgPoint(e){
+  var svg=$("plan"),rect=svg.getBoundingClientRect();
+  return {x:(e.clientX-rect.left)/rect.width*state.roomW,
+          y:(e.clientY-rect.top)/rect.height*state.roomD};
+}
+function startDrag(e,it){
+  e.preventDefault();selectedId=it.id;
+  var p=svgPoint(e),dx=p.x-it.x,dy=p.y-it.y;
+  function move(ev){
+    var q=svgPoint(ev);
+    it.x=L.snap(q.x-dx);it.y=L.snap(q.y-dy);
+    render();
+  }
+  function up(){
+    document.removeEventListener("pointermove",move);
+    document.removeEventListener("pointerup",up);
+    save();render();refocus(it.id);
+  }
+  document.addEventListener("pointermove",move);
+  document.addEventListener("pointerup",up);
+  render();
+}
+function itemKey(e,it){
+  var step=e.shiftKey?0.5:0.1,used=true;
+  if(e.key==="ArrowLeft")it.x=L.snap(it.x-step);
+  else if(e.key==="ArrowRight")it.x=L.snap(it.x+step);
+  else if(e.key==="ArrowUp")it.y=L.snap(it.y-step);
+  else if(e.key==="ArrowDown")it.y=L.snap(it.y+step);
+  else if(e.key==="r"||e.key==="R")L.rotate(it);
+  else if(e.key==="Delete"||e.key==="Backspace")deleteSelected();
+  else used=false;
+  if(used){e.preventDefault();save();render();if(selected())refocus(it.id);}
+}
+function deleteSelected(){
+  var sel=selected();if(!sel)return;
+  state.items=state.items.filter(function(it){return it.id!==sel.id;});
+  selectedId=null;save();render();
+  setStatus("Piece removed.");
+}
+$("deleteBtn").addEventListener("click",deleteSelected);
+$("rotateBtn").addEventListener("click",function(){
+  var sel=selected();if(!sel)return;L.rotate(sel);save();render();
+});
+$("itemW").addEventListener("change",function(){
+  var sel=selected();if(!sel)return;
+  sel.w=Math.max(0.1,Math.min(10,Number(this.value)||sel.w));save();render();
+});
+$("itemD").addEventListener("change",function(){
+  var sel=selected();if(!sel)return;
+  sel.d=Math.max(0.1,Math.min(10,Number(this.value)||sel.d));save();render();
+});
+function roomChanged(){
+  state.roomW=Math.max(1,Math.min(30,Number($("roomW").value)||5));
+  state.roomD=Math.max(1,Math.min(30,Number($("roomD").value)||4));
+  save();render();
+}
+$("roomW").addEventListener("change",roomChanged);
+$("roomD").addEventListener("change",roomChanged);
+$("clearBtn").addEventListener("click",function(){
+  state.items=[];selectedId=null;save();render();
+  setStatus("Room cleared.");
+});
+$("roomW").value=state.roomW;$("roomD").value=state.roomD;
+if(!state.items.length){
+  state.items=[
+   {id:state.nextId++,type:"rug",name:"Rug",w:2,d:1.4,x:1.5,y:1.6},
+   {id:state.nextId++,type:"sofa",name:"Sofa",w:2,d:0.9,x:1.5,y:2.9},
+   {id:state.nextId++,type:"table",name:"Table",w:1.4,d:0.8,x:1.8,y:1.7},
+   {id:state.nextId++,type:"shelf",name:"Shelf",w:1,d:0.35,x:0.1,y:0.1},
+   {id:state.nextId++,type:"plant",name:"Plant",w:0.4,d:0.4,x:4.4,y:0.2}
+  ];
+  save();
+}
+render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("room-planner-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RoomPlanner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RoomPlanner%20v1.01&amp;body=App%3A%20RoomPlanner%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RoomPlanner v'+v)+'&amp;body='+encodeURIComponent('App: RoomPlanner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["RoomPlanner","Draw a room to scale, drag the furniture in, and check that everything fits.","Floor plan","Room width (m)","Room depth (m)","Clear room","Add furniture","Room plan. Tab to a piece of furniture, then use the arrow keys to move it.","Nothing selected","Width (m)","Depth (m)","Rotate","Delete","Room area","Furniture area","Floor covered","Pieces","How it works","Set the room size, then tap a furniture button to add a piece. Drag pieces to move them; sizes are in metres and the grid squares are half a metre.","Keyboard: Tab to a piece, arrow keys move it (hold Shift for bigger steps), R rotates it and Delete removes it.","A red dashed outline means a piece overlaps another piece or sticks out of the room. Rugs may sit under furniture.","Your plan is saved on this device automatically.","Sofa","Armchair","Table","Chair","Bed","Desk","Shelf","Wardrobe","Plant","Rug","Everything fits inside the room.","Warning: a piece overlaps another piece or sticks out of the room.","Room cleared.","Piece added. Drag it, or use the arrow keys.","Piece removed.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

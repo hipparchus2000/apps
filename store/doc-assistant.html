@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocAssistant</title>
+<link rel="manifest" href="doc-assistant.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+button,select,input,textarea{font:inherit}
+button,select,.btn{min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],textarea{border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{width:100%}label{font-weight:600}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+.help{color:var(--muted);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.swatch{width:44px;height:44px;padding:0;border-radius:10px}
+.swatch[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>DocAssistant</h1>
+<p class="sub">Ask questions about a document. Extractive search with citations — not an LLM.</p>
+<section class="card" aria-label="DocAssistant">
+<p class="help">This app finds and quotes passages; it does not understand or invent answers.</p>
+<label for="doc">Document text</label>
+<textarea id="doc" rows="9" data-i18n-skip></textarea>
+<div class="controls">
+<label class="btn" for="file">Load text file</label><input id="file" type="file" accept=".txt,.md,text/plain" class="sr">
+<button id="sample" type="button">Sample document</button>
+</div>
+<form id="f" class="controls">
+<label for="q">Your question</label><input id="q" type="text" size="42" required>
+<button class="primary" type="submit">Ask</button>
+</form>
+<h2>Best matching passages</h2>
+<ol id="results" data-i18n-skip></ol>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card"><h2>Optional local model endpoint</h2>
+<p class="help">Off by default. If you set one, the question and top passages are sent only to that address on your network.</p>
+<div class="controls">
+<label for="endpoint">Optional local model endpoint</label>
+<input id="endpoint" type="url" size="38" placeholder="http://localhost:11434/api/generate">
+<label for="model">Model</label><input id="model" type="text" size="14" placeholder="llama3.2">
+<button id="askLocal" type="button">Ask local model</button>
+</div>
+<pre id="localOut" data-i18n-skip></pre>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* DocAssistant pure logic: no DOM, testable in Node. Original code. */
+var STOP={the:1,a:1,an:1,and:1,or:1,of:1,to:1,in:1,is:1,are:1,was:1,were:1,what:1,when:1,where:1,who:1,how:1,why:1,does:1,do:1,did:1,it:1,its:1,on:1,for:1,with:1,at:1,by:1,from:1,as:1,be:1,this:1,that:1};
+function tokenize(s){return String(s).toLowerCase().match(/[a-z0-9]+/g)||[];}
+function sentences(text){var parts=String(text).replace(/\s+/g," ").match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[];
+ return parts.map(function(s){return s.trim();}).filter(function(s){return s.length>2;});}
+function search(text,question,limit){
+ var docs=sentences(text),q=tokenize(question).filter(function(w){return !STOP[w];});
+ if(!docs.length||!q.length)return[];
+ var df={};docs.forEach(function(d){var seen={};tokenize(d).forEach(function(w){seen[w]=1;});
+  Object.keys(seen).forEach(function(w){df[w]=(df[w]||0)+1;});});
+ var scored=docs.map(function(d,i){var tf={};tokenize(d).forEach(function(w){tf[w]=(tf[w]||0)+1;});
+  var score=0;q.forEach(function(w){if(tf[w])score+=(1+Math.log(tf[w]))*Math.log(1+docs.length/(1+(df[w]||0)));});
+  return{index:i,text:d,score:score};}).filter(function(r){return r.score>0;});
+ scored.sort(function(a,b){return b.score-a.score||a.index-b.index;});
+ return scored.slice(0,limit||5);}
+function citation(r){return "[§"+(r.index+1)+"]";}
+var L={tokenize:tokenize,sentences:sentences,search:search,citation:citation,STOP:STOP};
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var SAMPLE="The harbour wall was rebuilt in 1897 after a winter storm damaged the old pier. "+
+"Fishing boats still land crab and lobster at the quay each morning. "+
+"The lifeboat station opened in 1861 and its crew has launched more than four hundred times. "+
+"Visitors can walk the cliff path to the lighthouse, which was automated in 1982. "+
+"The town library holds charts of the bay dating back to 1740.";
+function ask(){var hits=L.search($("doc").value,$("q").value,5);
+ var ol=$("results");ol.innerHTML="";
+ hits.forEach(function(h){var li=document.createElement("li");
+  li.textContent=h.text+" "+L.citation(h);ol.appendChild(li);});
+ $("status").textContent=hits.length?"":"No passage matched. Try words that appear in the document.";
+ return hits;}
+$("f").addEventListener("submit",function(e){e.preventDefault();ask();});
+$("sample").addEventListener("click",function(){$("doc").value=SAMPLE;
+ $("q").value="When was the lighthouse automated?";ask();});
+$("file").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;
+ f.text().then(function(t){$("doc").value=t;});});
+$("askLocal").addEventListener("click",function(){
+ var url=$("endpoint").value.trim(),out=$("localOut");
+ if(!url){out.textContent="Optional local model endpoint";return;}
+ var hits=ask(),prompt="Answer using only these passages, citing [§n]:\n"+
+  hits.map(function(h){return L.citation(h)+" "+h.text;}).join("\n")+"\nQuestion: "+$("q").value;
+ out.textContent="…";
+ fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({model:$("model").value.trim()||"llama3.2",prompt:prompt,stream:false})})
+ .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+ .then(function(j){out.textContent=j.response||JSON.stringify(j);})
+ .catch(function(err){out.textContent="Error: "+err.message;});});
+$("doc").value=SAMPLE;$("q").value="When was the lighthouse automated?";ask();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+ navigator.serviceWorker.register("doc-assistant-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="DocAssistant" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20DocAssistant%20v1.01&amp;body=App%3A%20DocAssistant%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] DocAssistant v'+v)+'&amp;body='+encodeURIComponent('App: DocAssistant\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "DocAssistant", "Ask questions about a document. Extractive search with citations — not an LLM.", "Document text", "Load text file", "Sample document", "Your question", "Ask", "Best matching passages", "No passage matched. Try words that appear in the document.", "Optional local model endpoint", "Off by default. If you set one, the question and top passages are sent only to that address on your network.", "Ask local model", "This app finds and quotes passages; it does not understand or invent answers.", "Model"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

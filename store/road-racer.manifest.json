@@ -1,0 +1,20 @@
+{
+  "name": "RoadRacer",
+  "short_name": "RoadRacer",
+  "description": "Original road racer: steer through traffic, checkpoints and nitro.",
+  "start_url": "./road-racer.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#a4133c",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%23a4133c'/%3E%3Cpath%20d='M70%20192%20L92%200%20h8%20L122%20192z'%20fill='white'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EndlessRunner</title>
+<link rel="manifest" href="endless-runner.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 16px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+#game{width:100%;height:auto;display:block;border:3px solid #5b6b84;border-radius:10px;background:#cfe8f7;touch-action:none}
+.touch{display:flex;gap:10px;margin-top:12px}.touch button{flex:1;min-height:64px;font-size:1.1rem;touch-action:none;user-select:none;-webkit-user-select:none}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>EndlessRunner</h1>
+<p class="sub">Run as far as you can: jump the crates, duck under the barriers, grab the coins.</p>
+<section class="card" aria-label="Game">
+<div class="controls">
+<button id="startBtn" type="button" class="primary">Start</button>
+<button id="pauseBtn" type="button">Pause</button>
+<button id="restartBtn" type="button">Restart</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Score <b id="score">0</b></span>
+<span>Distance <b id="distance">0 m</b></span>
+<span>Coins <b id="coins">0</b></span>
+<span>Best <b id="best">0</b></span>
+</div>
+<canvas id="game" width="800" height="360" role="img" aria-label="Running game. Use the Jump and Duck buttons, or the space bar and arrow keys."></canvas>
+<div class="touch">
+<button id="jumpBtn" type="button">Jump</button>
+<button id="duckBtn" type="button">Duck</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Keyboard: Space, W or Arrow Up to jump; S or Arrow Down to duck; P to pause.</li>
+<li>Touch: tap Jump or hold Duck. Tapping the picture also jumps.</li>
+<li>The runner speeds up the further you go. Hitting a crate or a barrier ends the run.</li>
+<li>Coins are worth 25 points each, and every metre adds a point.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* EndlessRunner pure logic: fixed-size world, seeded, testable in Node. */
+var W=800,H=360,GROUND=300,GRAVITY=2300,JUMP_V=-860;
+function rng(seed){
+  var a=seed>>>0||1;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function createGame(seed){
+  return {seed:seed||1,rand:rng(seed||1),t:0,distance:0,coins:0,score:0,
+    speed:270,over:false,started:false,
+    player:{x:90,y:GROUND-52,w:34,h:52,vy:0,ducking:false,onGround:true},
+    obstacles:[],coinList:[],nextSpawn:420};
+}
+function playerBox(p){
+  var h=p.ducking&&p.onGround?32:p.h;
+  return {x:p.x,y:p.y+(p.h-h),w:p.w,h:h};
+}
+function collides(a,b){
+  var pad=4; /* forgiving edges */
+  return a.x+pad<b.x+b.w&&b.x+pad<a.x+a.w&&a.y+pad<b.y+b.h&&b.y+pad<a.y+a.h;
+}
+function jump(g){
+  if(g.over||!g.started)return false;
+  if(g.player.onGround){g.player.vy=JUMP_V;g.player.onGround=false;return true;}
+  return false;
+}
+function spawn(g){
+  var r=g.rand();
+  if(r<0.62){
+    var tall=g.rand()<0.35;
+    g.obstacles.push({kind:"crate",x:W+30,y:GROUND-(tall?64:40),w:tall?34:42,h:tall?64:40});
+  }else{
+    g.obstacles.push({kind:"barrier",x:W+30,y:GROUND-64,w:56,h:26});
+  }
+  if(g.rand()<0.55){
+    var baseY=GROUND-70-Math.floor(g.rand()*3)*46;
+    for(var i=0;i<4;i++)g.coinList.push({x:W+120+i*44,y:baseY,r:13,taken:false});
+  }
+  g.nextSpawn=340+g.rand()*320;
+}
+/* input: {duck:boolean}. dt in seconds, clamped by caller. */
+function step(g,dt,input){
+  if(g.over||!g.started)return g;
+  g.t+=dt;
+  g.speed=Math.min(640,270+g.distance*0.55);
+  var dx=g.speed*dt;
+  g.distance+=dx/28; /* metres */
+  var p=g.player;
+  p.ducking=!!(input&&input.duck);
+  if(!p.onGround){
+    p.vy+=GRAVITY*dt*(p.ducking?1.9:1); /* duck in air = fast fall */
+    p.y+=p.vy*dt;
+    if(p.y>=GROUND-p.h){p.y=GROUND-p.h;p.vy=0;p.onGround=true;}
+  }
+  g.nextSpawn-=dx;
+  if(g.nextSpawn<=0)spawn(g);
+  g.obstacles.forEach(function(o){o.x-=dx;});
+  g.coinList.forEach(function(c){c.x-=dx;});
+  g.obstacles=g.obstacles.filter(function(o){return o.x+o.w>-20;});
+  g.coinList=g.coinList.filter(function(c){return !c.taken&&c.x>-30;});
+  var box=playerBox(p);
+  for(var i=0;i<g.coinList.length;i++){
+    var c=g.coinList[i];
+    if(collides(box,{x:c.x-c.r,y:c.y-c.r,w:c.r*2,h:c.r*2})){c.taken=true;g.coins++;}
+  }
+  g.coinList=g.coinList.filter(function(c){return !c.taken;});
+  for(var j=0;j<g.obstacles.length;j++){
+    if(collides(box,g.obstacles[j])){g.over=true;break;}
+  }
+  g.score=Math.floor(g.distance)+g.coins*25;
+  return g;
+}
+globalThis.RunnerLogic={W:W,H:H,GROUND:GROUND,rng:rng,createGame:createGame,
+ playerBox:playerBox,collides:collides,jump:jump,step:step};
+</script>
+<script>
+"use strict";
+var L=window.RunnerLogic,$=function(id){return document.getElementById(id);};
+var canvas=$("game"),ctx=canvas.getContext("2d");
+var game=L.createGame(Date.now()%100000),running=false,duckHeld=false,lastTs=0,raf=0;
+var best=0;try{best=Number(localStorage.getItem("endlessrunner-best")||0)||0;}catch(e){}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function updateStats(){
+  $("score").textContent=String(game.score);
+  $("distance").textContent=Math.floor(game.distance)+" m";
+  $("coins").textContent=String(game.coins);
+  $("best").textContent=String(Math.max(best,game.score));
+}
+function draw(){
+  var g=game,scroll=g.distance*28;
+  var sky=ctx.createLinearGradient(0,0,0,L.H);
+  sky.addColorStop(0,"#a8d8f0");sky.addColorStop(1,"#eaf6fd");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,L.W,L.H);
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(700,58,30,0,7);ctx.fill();
+  ctx.fillStyle="#8fc7a8";
+  for(var i=-1;i<6;i++){
+    var hx=i*190-(scroll*0.25%190);
+    ctx.beginPath();ctx.arc(hx+80,L.GROUND,95,Math.PI,0);ctx.fill();
+  }
+  ctx.fillStyle="#5b8c5a";ctx.fillRect(0,L.GROUND,L.W,L.H-L.GROUND);
+  ctx.fillStyle="#3f6b3e";
+  for(var d=-1;d<14;d++)ctx.fillRect(d*64-(scroll%64),L.GROUND+16,34,6);
+  g.coinList.forEach(function(c){
+    ctx.fillStyle="#f4b400";ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,7);ctx.fill();
+    ctx.strokeStyle="#9c7200";ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle="#fff3c4";ctx.beginPath();ctx.arc(c.x-4,c.y-4,4,0,7);ctx.fill();
+  });
+  g.obstacles.forEach(function(o){
+    if(o.kind==="crate"){
+      ctx.fillStyle="#b07a3f";ctx.fillRect(o.x,o.y,o.w,o.h);
+      ctx.strokeStyle="#6e4a22";ctx.lineWidth=4;ctx.strokeRect(o.x+2,o.y+2,o.w-4,o.h-4);
+      ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+o.w,o.y+o.h);
+      ctx.moveTo(o.x+o.w,o.y);ctx.lineTo(o.x,o.y+o.h);ctx.stroke();
+    }else{
+      ctx.fillStyle="#a4133c";ctx.fillRect(o.x,o.y,o.w,o.h);
+      ctx.fillStyle="#fff";
+      for(var s=0;s<4;s++)ctx.fillRect(o.x+6+s*14,o.y+4,7,o.h-8);
+      ctx.fillStyle="#5b6b84";ctx.fillRect(o.x+o.w/2-3,o.y-46,6,46);
+    }
+  });
+  var p=g.player,box=L.playerBox(p);
+  var legSwing=p.onGround&&!p.ducking?Math.sin(g.t*16)*11:5;
+  ctx.strokeStyle="#10233c";ctx.lineWidth=7;ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(box.x+15,box.y+box.h-16);ctx.lineTo(box.x+15+legSwing,box.y+box.h);
+  ctx.moveTo(box.x+15,box.y+box.h-16);ctx.lineTo(box.x+15-legSwing,box.y+box.h);
+  ctx.stroke();
+  ctx.fillStyle="#0b5cad";
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(box.x+4,box.y+12,24,box.h-24,8);else ctx.rect(box.x+4,box.y+12,24,box.h-24);
+  ctx.fill();
+  ctx.fillStyle="#f2c094";ctx.beginPath();ctx.arc(box.x+17,box.y+9,10,0,7);ctx.fill();
+  ctx.fillStyle="#a4133c";ctx.beginPath();ctx.arc(box.x+17,box.y+6,10,Math.PI,0);ctx.fill();
+  ctx.fillRect(box.x+17,box.y-4,15,5);
+  if(!g.started||g.over){
+    ctx.fillStyle="rgba(16,35,60,.55)";ctx.fillRect(0,0,L.W,L.H);
+    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="700 40px system-ui,sans-serif";
+    ctx.fillText(g.over?"Game over":"EndlessRunner",L.W/2,160);
+    ctx.font="600 22px system-ui,sans-serif";
+    ctx.fillText(g.over?"Press Start to run again":"Press Start, then jump and duck",L.W/2,200);
+    ctx.textAlign="left";
+  }
+}
+function frame(ts){
+  if(!running)return;
+  var dt=Math.min(0.033,(ts-lastTs)/1000||0.016);lastTs=ts;
+  L.step(game,dt,{duck:duckHeld});
+  draw();updateStats();
+  if(game.over){
+    running=false;
+    if(game.score>best){best=game.score;try{localStorage.setItem("endlessrunner-best",String(best));}catch(e){}}
+    updateStats();
+    setStatus("Game over. Score "+game.score+", distance "+Math.floor(game.distance)+" metres.","bad");
+    $("startBtn").textContent="Start";
+    return;
+  }
+  raf=requestAnimationFrame(frame);
+}
+function start(){
+  if(game.over||!game.started)game=L.createGame(Date.now()%100000);
+  game.started=true;running=true;lastTs=performance.now();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
+  $("startBtn").textContent="Running";
+  setStatus("Running. Jump the crates, duck under the barriers.");
+}
+$("startBtn").addEventListener("click",start);
+$("restartBtn").addEventListener("click",function(){
+  game=L.createGame(Date.now()%100000);draw();updateStats();start();
+});
+$("pauseBtn").addEventListener("click",function(){
+  if(running){running=false;cancelAnimationFrame(raf);this.textContent="Resume";setStatus("Paused.");}
+  else if(game.started&&!game.over){running=true;lastTs=performance.now();raf=requestAnimationFrame(frame);this.textContent="Pause";setStatus("Running. Jump the crates, duck under the barriers.");}
+});
+function doJump(){if(!game.started||game.over){start();}L.jump(game);}
+$("jumpBtn").addEventListener("pointerdown",function(e){e.preventDefault();doJump();});
+$("duckBtn").addEventListener("pointerdown",function(e){e.preventDefault();duckHeld=true;});
+["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+  $("duckBtn").addEventListener(ev,function(){duckHeld=false;});
+});
+canvas.addEventListener("pointerdown",function(e){e.preventDefault();doJump();});
+document.addEventListener("keydown",function(e){
+  if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target.tagName==="TEXTAREA"))return;
+  if(e.key===" "||e.key==="ArrowUp"||e.key==="w"||e.key==="W"){
+    if(e.target&&e.target.tagName==="BUTTON"&&e.key===" ")return;
+    e.preventDefault();if(!e.repeat)doJump();
+  }else if(e.key==="ArrowDown"||e.key==="s"||e.key==="S"){e.preventDefault();duckHeld=true;}
+  else if(e.key==="p"||e.key==="P")$("pauseBtn").click();
+});
+document.addEventListener("keyup",function(e){
+  if(e.key==="ArrowDown"||e.key==="s"||e.key==="S")duckHeld=false;
+});
+draw();updateStats();
+setStatus("Press Start, then jump and duck.");
+if("serviceWorker" in navigator){navigator.serviceWorker.register("endless-runner-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="EndlessRunner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20EndlessRunner%20v1.01&amp;body=App%3A%20EndlessRunner%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] EndlessRunner v'+v)+'&amp;body='+encodeURIComponent('App: EndlessRunner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["EndlessRunner","Run as far as you can: jump the crates, duck under the barriers, grab the coins.","Game","Start","Pause","Resume","Running","Restart","Score","Distance","Coins","Best","Jump","Duck","Running game. Use the Jump and Duck buttons, or the space bar and arrow keys.","How to play","Keyboard: Space, W or Arrow Up to jump; S or Arrow Down to duck; P to pause.","Touch: tap Jump or hold Duck. Tapping the picture also jumps.","The runner speeds up the further you go. Hitting a crate or a barrier ends the run.","Coins are worth 25 points each, and every metre adds a point.","Press Start, then jump and duck","Press Start to run again","Game over","Paused.","Game over. Score {n}, distance {n} metres.","Press Start, then jump and duck.","Running. Jump the crates, duck under the barriers.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

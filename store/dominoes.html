@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominoes</title>
+<link rel="manifest" href="dominoes.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:880px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+h2{margin:.5em 0 .35em;font-size:1.05rem}
+#chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:64px;background:#e7f0e4;border:2px solid #7ba17d;border-radius:10px;padding:10px}
+.tile{display:inline-flex;background:#fffdf4;border:2px solid #33415c;border-radius:8px;padding:3px;gap:0}
+.tile .half{width:30px;height:44px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}
+.tile .half+.half{border-left:2px solid #33415c}
+.pip{width:7px;height:7px;border-radius:50%;background:#1c2430}
+#hand{display:flex;flex-wrap:wrap;gap:8px}
+.hand-tile{padding:3px;border:2px solid #33415c;background:#fffdf4;border-radius:9px}
+.hand-tile.playable{border-color:var(--good);box-shadow:0 0 0 2px #bfe6c8}
+.hand-tile.selected{outline:3px solid var(--focus);outline-offset:1px}
+.hand-tile:disabled{opacity:.75}
+.ends{font-weight:700}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}.tile .half{width:24px;height:38px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Dominoes</h1>
+<p class="sub">Double-six dominoes against the computer. First to 100 points wins the match.</p>
+<section class="card" aria-label="Game">
+<div class="controls">
+<button id="newRoundBtn" type="button" class="primary">New round</button>
+<button id="newMatchBtn" type="button">New match</button>
+<button id="drawBtn" type="button">Draw from boneyard</button>
+<button id="passBtn" type="button">Pass</button>
+<button id="leftBtn" type="button">Play at left end</button>
+<button id="rightBtn" type="button">Play at right end</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Your score <b id="youScore">0</b></span>
+<span>Computer score <b id="aiScore">0</b></span>
+<span>Computer tiles <b id="aiCount">7</b></span>
+<span>Boneyard <b id="boneCount">14</b></span>
+<span class="ends">Open ends <b id="ends" data-i18n-skip>—</b></span>
+</div>
+<h2>Chain</h2>
+<div id="chain" role="group" aria-label="Domino chain"></div>
+<h2>Your hand</h2>
+<div id="hand" data-i18n-skip role="group" aria-label="Your dominoes"></div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>You and the computer each take seven dominoes. Tap a highlighted domino, then choose which end of the chain to play it on.</li>
+<li>A domino can be played when one of its numbers matches an open end of the chain.</li>
+<li>If nothing in your hand matches, draw from the boneyard until you can play, or pass when the boneyard is empty.</li>
+<li>The round ends when a player plays their last domino, or when neither side can move. The winner scores the pips left in the other hand.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* Dominoes pure logic: double-six set, no DOM, testable in Node. */
+function rng(seed){
+  var a=seed>>>0||1;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function makeDeck(){
+  var deck=[];
+  for(var a=0;a<=6;a++)for(var b=a;b<=6;b++)deck.push([a,b]);
+  return deck;
+}
+function shuffle(deck,seed){
+  var rand=rng(seed),out=deck.slice();
+  for(var i=out.length-1;i>0;i--){
+    var j=Math.floor(rand()*(i+1)),t=out[i];out[i]=out[j];out[j]=t;
+  }
+  return out;
+}
+function deal(seed){
+  var deck=shuffle(makeDeck(),seed);
+  return {you:deck.slice(0,7),ai:deck.slice(7,14),boneyard:deck.slice(14),chain:[]};
+}
+function ends(chain){
+  if(!chain.length)return null;
+  return [chain[0][0],chain[chain.length-1][1]];
+}
+function canPlay(tile,chain,side){
+  if(!chain.length)return true;
+  var e=ends(chain),need=(side==="left"?e[0]:e[1]);
+  return tile[0]===need||tile[1]===need;
+}
+function legalMoves(hand,chain){
+  var moves=[];
+  hand.forEach(function(tile,i){
+    if(!chain.length)moves.push({index:i,side:"right"});
+    else{
+      if(canPlay(tile,chain,"left"))moves.push({index:i,side:"left"});
+      if(canPlay(tile,chain,"right"))moves.push({index:i,side:"right"});
+    }
+  });
+  return moves;
+}
+/* Returns a new chain with tile added at side, correctly oriented. */
+function applyMove(chain,tile,side){
+  if(!chain.length)return [[tile[0],tile[1]]];
+  var e=ends(chain);
+  if(side==="left"){
+    var needL=e[0],otherL=(tile[0]===needL?tile[1]:tile[0]);
+    return [[otherL,needL]].concat(chain);
+  }
+  var needR=e[1],otherR=(tile[0]===needR?tile[1]:tile[0]);
+  return chain.concat([[needR,otherR]]);
+}
+function pipTotal(hand){return hand.reduce(function(s,t){return s+t[0]+t[1];},0);}
+/* Computer: shed the heaviest playable tile; among equals prefer a double
+   (hardest to place later), then the tile leaving ends it can also match. */
+function aiChoose(hand,chain){
+  var moves=legalMoves(hand,chain);
+  if(!moves.length)return null;
+  var best=null,bestScore=-1;
+  moves.forEach(function(m){
+    var tile=hand[m.index];
+    var score=(tile[0]+tile[1])*10+(tile[0]===tile[1]?3:0);
+    var next=applyMove(chain,tile,m.side),e=ends(next);
+    hand.forEach(function(other,i){
+      if(i!==m.index&&(other.indexOf(e[0])>=0||other.indexOf(e[1])>=0))score+=1;
+    });
+    if(score>bestScore){bestScore=score;best=m;}
+  });
+  return best;
+}
+/* Round result when someone is out or the game is blocked. */
+function roundResult(youHand,aiHand){
+  var youPips=pipTotal(youHand),aiPips=pipTotal(aiHand);
+  if(!youHand.length)return {winner:"you",points:aiPips};
+  if(!aiHand.length)return {winner:"ai",points:youPips};
+  if(youPips<aiPips)return {winner:"you",points:aiPips-youPips};
+  if(aiPips<youPips)return {winner:"ai",points:youPips-aiPips};
+  return {winner:"draw",points:0};
+}
+globalThis.DominoLogic={rng:rng,makeDeck:makeDeck,shuffle:shuffle,deal:deal,ends:ends,
+ canPlay:canPlay,legalMoves:legalMoves,applyMove:applyMove,pipTotal:pipTotal,
+ aiChoose:aiChoose,roundResult:roundResult};
+</script>
+<script>
+"use strict";
+var L=window.DominoLogic,$=function(id){return document.getElementById(id);};
+var PIPS={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+var game=null,scores={you:0,ai:0},selected=-1,yourTurn=true,roundOver=false,passes=0;
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function halfEl(n){
+  var h=document.createElement("span");h.className="half";h.setAttribute("aria-hidden","true");
+  for(var i=0;i<9;i++){
+    var s=document.createElement("span");
+    if(PIPS[n].indexOf(i)>=0)s.className="pip";
+    h.appendChild(s);
+  }
+  return h;
+}
+function tileEl(tile){
+  var t=document.createElement("span");t.className="tile";
+  t.appendChild(halfEl(tile[0]));t.appendChild(halfEl(tile[1]));
+  return t;
+}
+function newRound(){
+  game=L.deal(Date.now()%1000000);
+  selected=-1;yourTurn=true;roundOver=false;passes=0;
+  render();
+  setStatus("Your turn. Tap a domino to play it.");
+}
+function render(){
+  var chain=$("chain");chain.innerHTML="";
+  if(!game.chain.length){
+    var p=document.createElement("span");p.textContent="No dominoes played yet";
+    chain.appendChild(p);
+  }
+  game.chain.forEach(function(tile){chain.appendChild(tileEl(tile));});
+  var e=L.ends(game.chain);
+  $("ends").textContent=e?e[0]+" and "+e[1]:"—";
+  var hand=$("hand");hand.innerHTML="";
+  var playable={};
+  L.legalMoves(game.you,game.chain).forEach(function(m){playable[m.index]=true;});
+  game.you.forEach(function(tile,i){
+    var b=document.createElement("button");b.type="button";
+    b.className="hand-tile"+(playable[i]&&yourTurn&&!roundOver?" playable":"")+(i===selected?" selected":"");
+    b.setAttribute("aria-label","Domino "+tile[0]+" and "+tile[1]+(playable[i]?", can be played":", cannot be played now"));
+    b.setAttribute("aria-pressed",i===selected?"true":"false");
+    b.disabled=!yourTurn||roundOver;
+    b.appendChild(tileEl(tile));
+    b.addEventListener("click",function(){selectTile(i);});
+    hand.appendChild(b);
+  });
+  $("youScore").textContent=String(scores.you);
+  $("aiScore").textContent=String(scores.ai);
+  $("aiCount").textContent=String(game.ai.length);
+  $("boneCount").textContent=String(game.boneyard.length);
+  var hasMove=L.legalMoves(game.you,game.chain).length>0;
+  $("drawBtn").disabled=roundOver||!yourTurn||hasMove||!game.boneyard.length;
+  $("passBtn").disabled=roundOver||!yourTurn||hasMove||game.boneyard.length>0;
+  var sel=selected>=0?game.you[selected]:null;
+  $("leftBtn").disabled=roundOver||!yourTurn||!sel||!game.chain.length||!L.canPlay(sel,game.chain,"left");
+  $("rightBtn").disabled=roundOver||!yourTurn||!sel||!L.canPlay(sel,game.chain,"right");
+}
+function selectTile(i){
+  if(!L.canPlay(game.you[i],game.chain,"left")&&!L.canPlay(game.you[i],game.chain,"right")){
+    setStatus("That domino matches neither open end.","bad");return;
+  }
+  selected=i;render();
+  if(!game.chain.length){playSelected("right");return;}
+  var left=L.canPlay(game.you[i],game.chain,"left"),right=L.canPlay(game.you[i],game.chain,"right");
+  if(left&&right)setStatus("That domino fits both ends. Choose left or right.");
+  else playSelected(left?"left":"right");
+}
+function playSelected(side){
+  if(selected<0)return;
+  var tile=game.you.splice(selected,1)[0];
+  game.chain=L.applyMove(game.chain,tile,side);
+  selected=-1;passes=0;
+  if(!game.you.length){endRound();return;}
+  yourTurn=false;render();
+  setStatus("Computer is thinking…");
+  setTimeout(aiTurn,650);
+}
+function aiTurn(){
+  if(roundOver)return;
+  var move=L.aiChoose(game.ai,game.chain),drew=0;
+  while(!move&&game.boneyard.length){
+    game.ai.push(game.boneyard.pop());drew++;
+    move=L.aiChoose(game.ai,game.chain);
+  }
+  if(!move){
+    passes++;yourTurn=true;render();
+    if(passes>=2||(!L.legalMoves(game.you,game.chain).length&&!game.boneyard.length)){endRound();return;}
+    setStatus("Computer cannot move and passes. Your turn.");
+    return;
+  }
+  var tile=game.ai.splice(move.index,1)[0];
+  game.chain=L.applyMove(game.chain,tile,move.side);
+  passes=0;
+  if(!game.ai.length){endRound();return;}
+  yourTurn=true;render();
+  var hasMove=L.legalMoves(game.you,game.chain).length>0;
+  if(hasMove)setStatus(drew?"Computer drew, then played. Your turn.":"Computer played. Your turn.");
+  else if(game.boneyard.length)setStatus("No domino in your hand matches. Draw from the boneyard.","bad");
+  else setStatus("No domino in your hand matches and the boneyard is empty. Pass.","bad");
+}
+function endRound(){
+  roundOver=true;yourTurn=false;
+  var r=L.roundResult(game.you,game.ai);
+  if(r.winner!=="draw")scores[r.winner]+=r.points;
+  render();
+  var msg;
+  if(r.winner==="you")msg="You win the round and score "+r.points+" points.";
+  else if(r.winner==="ai")msg="Computer wins the round and scores "+r.points+" points.";
+  else msg="The round is a draw. Nobody scores.";
+  if(scores.you>=100||scores.ai>=100){
+    msg=(r.winner==="you"?"You win the round and score "+r.points+" points. You win the match!"
+      :"Computer wins the round and scores "+r.points+" points. Computer wins the match.");
+    setStatus(msg,scores.you>scores.ai?"good":"bad");
+  }else{
+    if(r.winner==="you")msg="You win the round and score "+r.points+" points. Start a new round when you are ready.";
+    else if(r.winner==="ai")msg="Computer wins the round and scores "+r.points+" points. Start a new round when you are ready.";
+    else msg="The round is a draw. Nobody scores. Start a new round when you are ready.";
+    setStatus(msg,r.winner==="you"?"good":"");
+  }
+}
+$("leftBtn").addEventListener("click",function(){playSelected("left");});
+$("rightBtn").addEventListener("click",function(){playSelected("right");});
+$("drawBtn").addEventListener("click",function(){
+  if(!game.boneyard.length)return;
+  game.you.push(game.boneyard.pop());passes=0;render();
+  if(L.legalMoves(game.you,game.chain).length)setStatus("You drew a domino you can play.");
+  else if(game.boneyard.length)setStatus("Still no match. Draw again.");
+  else setStatus("Boneyard empty and still no match. Pass.","bad");
+});
+$("passBtn").addEventListener("click",function(){
+  passes++;yourTurn=false;render();
+  setStatus("You pass. Computer is thinking…");
+  setTimeout(aiTurn,650);
+});
+$("newRoundBtn").addEventListener("click",newRound);
+$("newMatchBtn").addEventListener("click",function(){scores={you:0,ai:0};newRound();});
+newRound();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("dominoes-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Dominoes" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Dominoes%20v1.01&amp;body=App%3A%20Dominoes%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] Dominoes v'+v)+'&amp;body='+encodeURIComponent('App: Dominoes\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Dominoes","Double-six dominoes against the computer. First to 100 points wins the match.","Game","New round","New match","Draw from boneyard","Pass","Play at left end","Play at right end","Your score","Computer score","Computer tiles","Boneyard","Open ends","Chain","Your hand","How to play","You and the computer each take seven dominoes. Tap a highlighted domino, then choose which end of the chain to play it on.","A domino can be played when one of its numbers matches an open end of the chain.","If nothing in your hand matches, draw from the boneyard until you can play, or pass when the boneyard is empty.","The round ends when a player plays their last domino, or when neither side can move. The winner scores the pips left in the other hand.","Your turn. Tap a domino to play it.","That domino matches neither open end.","That domino fits both ends. Choose left or right.","Computer is thinking…","Computer cannot move and passes. Your turn.","Computer drew, then played. Your turn.","Computer played. Your turn.","No domino in your hand matches. Draw from the boneyard.","No domino in your hand matches and the boneyard is empty. Pass.","You drew a domino you can play.","Still no match. Draw again.","Boneyard empty and still no match. Pass.","You pass. Computer is thinking…","You win the round and score {n} points. Start a new round when you are ready.","Computer wins the round and scores {n} points. Start a new round when you are ready.","The round is a draw. Nobody scores. Start a new round when you are ready.","You win the round and score {n} points. You win the match!","Computer wins the round and scores {n} points. Computer wins the match.","No dominoes played yet","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

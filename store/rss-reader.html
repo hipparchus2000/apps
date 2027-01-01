@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RssReader</title>
+<link rel="manifest" href="rss-reader.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:900px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 12px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}input[type=url]{flex:1 1 260px;color:var(--ink);font-weight:400}
+input[type=search]{flex:1 1 200px;color:var(--ink);font-weight:400}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+@media (max-width:680px){.layout{grid-template-columns:1fr}}
+#items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto}
+#items button{width:100%;text-align:left;color:var(--ink);border-color:var(--line);font-weight:600}
+#items button.unread{border-left:6px solid var(--accent)}
+#items button[aria-current="true"]{background:#eaf2fb;border-color:var(--accent)}
+#items .meta{display:block;color:var(--muted);font-size:.85rem;font-weight:400}
+#reader h2{margin:.1em 0 .3em;font-size:1.3rem}
+#reader .meta{color:var(--muted)}
+#readerBody{white-space:pre-wrap;overflow-wrap:anywhere}
+.sample-tag{display:inline-block;background:#fff3d6;border:1px solid #b9770e;color:#6b4a00;border-radius:999px;padding:1px 9px;font-size:.85rem;font-weight:700}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>RssReader</h1>
+<p class="sub">Read RSS and Atom feeds in one quiet list, without an account.</p>
+<section class="card" aria-label="Feeds">
+<div class="controls">
+<label for="feedUrl">Feed address</label>
+<input id="feedUrl" type="url" data-i18n-skip placeholder="https://example.com/feed.xml" autocomplete="off">
+<button id="loadBtn" type="button" class="primary">Load feed</button>
+<button id="sampleBtn" type="button">Show sample feed</button>
+</div>
+<div class="controls">
+<label for="savedSel">Saved feeds</label>
+<select id="savedSel" data-i18n-skip></select>
+<button id="openSavedBtn" type="button">Open</button>
+<button id="removeSavedBtn" type="button">Remove</button>
+<button id="markAllBtn" type="button">Mark all read</button>
+</div>
+<div class="controls">
+<label for="searchIn">Search articles</label>
+<input id="searchIn" type="search" data-i18n-skip placeholder="Search titles and summaries">
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card" aria-label="Articles">
+<div class="layout">
+<div>
+<h2 id="feedTitle">No feed loaded</h2>
+<p id="sampleTag" class="sample-tag" hidden>Sample feed, built in. These articles are not live news.</p>
+<ul id="items"></ul>
+</div>
+<article id="reader" aria-label="Article">
+<h2 id="readerTitle">Nothing selected</h2>
+<p class="meta" id="readerMeta" data-i18n-skip></p>
+<p id="readerBody" data-i18n-skip>Load a feed, then choose an article from the list.</p>
+<p><a id="readerLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open the original article</a></p>
+</article>
+</div>
+</section>
+<section class="card">
+<h2>How it works</h2>
+<ul class="help">
+<li>Paste the address of an RSS or Atom feed and press Load feed. Saved feeds and read marks stay on this device.</li>
+<li>Some publishers block other websites from reading their feeds directly (this is called CORS). When that happens this page cannot fetch the feed, and it will say so rather than pretend.</li>
+<li>The sample feed is built into this page so you can see how reading works. It is not live news.</li>
+<li>Article text is shown as plain text; scripts and tracking from feeds are never run.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* RssReader pure logic: feed parsing with no DOM, testable in Node.
+   Deliberately a small tolerant parser for RSS 2.0 and Atom, not a full
+   XML parser; anything it cannot understand yields fewer fields, and the
+   UI only ever inserts the result as text. */
+function decodeEntities(s){
+  return String(s||"")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+    .replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(m,n){return String.fromCharCode(Number(n));})
+    .replace(/&#x([0-9a-fA-F]+);/g,function(m,n){return String.fromCharCode(parseInt(n,16));})
+    .replace(/&amp;/g,"&");
+}
+function stripTags(s){
+  /* Protect CDATA text (it is literal text, even if it contains <...>),
+     strip real tags from the rest, then restore and decode entities. */
+  var saved=[];
+  var protectedText=String(s||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,function(m,inner){
+    saved.push(inner);return "\uE000"+(saved.length-1)+"\uE001";
+  });
+  var stripped=decodeEntities(protectedText).replace(/<[^>]*>/g," ");
+  var restored=stripped.replace(/\uE000(\d+)\uE001/g,function(m,n){return saved[Number(n)];});
+  return restored.replace(/\s+/g," ").trim();
+}
+function tagText(block,tag){
+  var m=new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","i").exec(block);
+  return m?stripTags(m[1]):"";
+}
+function atomLink(block){
+  var links=block.match(/<link\b[^>]*>/gi)||[];
+  var fallback="";
+  for(var i=0;i<links.length;i++){
+    var href=/href\s*=\s*"([^"]*)"/i.exec(links[i])||/href\s*=\s*'([^']*)'/i.exec(links[i]);
+    if(!href)continue;
+    if(/rel\s*=\s*"(alternate)?"/i.test(links[i])||!/rel\s*=/i.test(links[i]))
+      return decodeEntities(href[1]);
+    if(!fallback)fallback=decodeEntities(href[1]);
+  }
+  return fallback;
+}
+function parseFeed(xml){
+  var text=String(xml||"");
+  var isAtom=/<feed[\s>]/i.test(text);
+  var head=isAtom?text.split(/<entry[\s>]/i)[0]:text.split(/<item[\s>]/i)[0];
+  var title=tagText(head,"title");
+  var blocks=text.match(isAtom?/<entry[\s>][\s\S]*?<\/entry>/gi:/<item[\s>][\s\S]*?<\/item>/gi)||[];
+  var items=blocks.map(function(block){
+    var link=isAtom?atomLink(block):tagText(block,"link");
+    var id=tagText(block,"guid")||tagText(block,"id")||link||tagText(block,"title");
+    return {
+      title:tagText(block,"title")||"(untitled)",
+      link:link,
+      date:tagText(block,"pubDate")||tagText(block,"published")||tagText(block,"updated")||tagText(block,"dc:date"),
+      summary:tagText(block,"description")||tagText(block,"summary")||tagText(block,"content"),
+      id:id
+    };
+  });
+  return {title:title,items:items,isAtom:isAtom};
+}
+function isFeedUrl(url){
+  try{
+    var u=new URL(url);
+    return u.protocol==="http:"||u.protocol==="https:";
+  }catch(e){return false;}
+}
+function filterItems(items,query){
+  var q=String(query||"").trim().toLowerCase();
+  if(!q)return items.slice();
+  return items.filter(function(it){
+    return (it.title+" "+it.summary).toLowerCase().indexOf(q)>=0;
+  });
+}
+var SAMPLE_FEED=[
+'<?xml version="1.0" encoding="UTF-8"?>',
+'<rss version="2.0"><channel>',
+'<title>Sample feed: harbour notes</title>',
+'<item><title>Sample: the pier at first light</title><link></link>',
+'<pubDate>Mon, 01 Jan 2027 07:00:00 GMT</pubDate>',
+'<description>This is a built-in sample article, written only to show how the reader looks. In a real feed, this summary would come from the publisher, and the link would open the full article on their site.</description>',
+'<guid>sample-1</guid></item>',
+'<item><title>Sample: mending nets and other slow work</title><link></link>',
+'<pubDate>Sun, 31 Dec 2026 16:30:00 GMT</pubDate>',
+'<description>Another sample article. Articles you have opened lose their blue edge in the list, and Mark all read clears the lot. Nothing here is live news.</description>',
+'<guid>sample-2</guid></item>',
+'<item><title>Sample: what a feed address looks like</title><link></link>',
+'<pubDate>Sat, 30 Dec 2026 09:15:00 GMT</pubDate>',
+'<description>Real feed addresses often end in .xml, /feed or /rss. Paste one above and press Load feed. If the publisher blocks cross-site reading, the reader will tell you plainly.</description>',
+'<guid>sample-3</guid></item>',
+'</channel></rss>'].join("\n");
+globalThis.RssLogic={decodeEntities:decodeEntities,stripTags:stripTags,parseFeed:parseFeed,
+ isFeedUrl:isFeedUrl,filterItems:filterItems,SAMPLE_FEED:SAMPLE_FEED};
+</script>
+<script>
+"use strict";
+var L=window.RssLogic,$=function(id){return document.getElementById(id);};
+var feed={title:"",items:[]},selectedId=null,isSample=false;
+var saved=[],readIds={};
+try{saved=JSON.parse(localStorage.getItem("rssreader-feeds")||"[]");}catch(e){saved=[];}
+try{readIds=JSON.parse(localStorage.getItem("rssreader-read")||"{}");}catch(e){readIds={};}
+function persist(){
+  try{
+    localStorage.setItem("rssreader-feeds",JSON.stringify(saved));
+    localStorage.setItem("rssreader-read",JSON.stringify(readIds));
+  }catch(e){}
+}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function renderSaved(){
+  var sel=$("savedSel");sel.innerHTML="";
+  if(!saved.length){
+    var o=document.createElement("option");o.value="";o.textContent="No saved feeds yet";
+    sel.appendChild(o);return;
+  }
+  saved.forEach(function(url){
+    var o=document.createElement("option");o.value=url;o.textContent=url;
+    sel.appendChild(o);
+  });
+}
+function renderItems(){
+  var list=$("items");list.innerHTML="";
+  var items=L.filterItems(feed.items,$("searchIn").value);
+  $("feedTitle").textContent=feed.title||"No feed loaded";
+  $("sampleTag").hidden=!isSample;
+  if(!items.length){
+    var li=document.createElement("li");
+    li.textContent=feed.items.length?"No articles match your search.":"No articles yet.";
+    list.appendChild(li);return;
+  }
+  items.forEach(function(it){
+    var li=document.createElement("li");
+    var b=document.createElement("button");b.type="button";
+    b.setAttribute("data-i18n-skip","");
+    b.className=readIds[it.id]?"":"unread";
+    if(it.id===selectedId)b.setAttribute("aria-current","true");
+    var t=document.createElement("span");t.textContent=it.title;b.appendChild(t);
+    if(it.date){
+      var m=document.createElement("span");m.className="meta";m.textContent=it.date;b.appendChild(m);
+    }
+    b.addEventListener("click",function(){openItem(it);});
+    li.appendChild(b);list.appendChild(li);
+  });
+}
+function openItem(it){
+  selectedId=it.id;readIds[it.id]=true;persist();
+  $("readerTitle").textContent=it.title;
+  $("readerMeta").textContent=it.date||"";
+  $("readerBody").textContent=it.summary||"This feed gave no summary for the article. Open the original to read it.";
+  var link=$("readerLink");
+  if(it.link&&L.isFeedUrl(it.link)){link.href=it.link;link.hidden=false;}
+  else link.hidden=true;
+  renderItems();
+}
+function showFeed(parsed,sample,sourceLabel){
+  feed=parsed;isSample=!!sample;selectedId=null;
+  renderItems();
+  if(parsed.items.length)openItem(parsed.items[0]);
+  if(sample)setStatus("Showing the built-in sample feed. These articles are not live news.");
+  else setStatus("Loaded "+parsed.items.length+" articles from "+(parsed.title||sourceLabel)+".","good");
+}
+function loadFeed(url){
+  if(!L.isFeedUrl(url)){
+    setStatus("That does not look like a feed address. It should start with https:// or http://.","bad");
+    return;
+  }
+  setStatus("Loading feed…");
+  $("loadBtn").disabled=true;
+  var controller=("AbortController" in window)?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort();},15000):null;
+  fetch(url,{signal:controller?controller.signal:undefined,headers:{"Accept":"application/rss+xml, application/atom+xml, application/xml, text/xml"}})
+    .then(function(res){
+      if(!res.ok)throw new Error("http "+res.status);
+      return res.text();
+    })
+    .then(function(text){
+      var parsed=L.parseFeed(text);
+      if(!parsed.items.length)
+        throw new Error("no items");
+      if(saved.indexOf(url)<0){saved.push(url);persist();renderSaved();}
+      $("savedSel").value=url;
+      showFeed(parsed,false,url);
+    })
+    .catch(function(err){
+      if(err&&err.message==="no items")
+        setStatus("That address loaded, but no RSS or Atom articles were found in it. Check it is a feed address, not a web page.","bad");
+      else
+        setStatus("This feed could not be loaded from here. Many publishers block other websites from reading their feeds (CORS), and some addresses need a login. The sample feed still works, and the feed itself may be fine in a dedicated reader app.","bad");
+    })
+    .then(function(){
+      if(timer)clearTimeout(timer);
+      $("loadBtn").disabled=false;
+    });
+}
+$("loadBtn").addEventListener("click",function(){loadFeed($("feedUrl").value.trim());});
+$("feedUrl").addEventListener("keydown",function(e){
+  if(e.key==="Enter")loadFeed(this.value.trim());
+});
+$("sampleBtn").addEventListener("click",function(){
+  showFeed(L.parseFeed(L.SAMPLE_FEED),true,"sample");
+});
+$("openSavedBtn").addEventListener("click",function(){
+  var url=$("savedSel").value;
+  if(url){$("feedUrl").value=url;loadFeed(url);}
+});
+$("removeSavedBtn").addEventListener("click",function(){
+  var url=$("savedSel").value;
+  saved=saved.filter(function(u){return u!==url;});
+  persist();renderSaved();
+  setStatus("Saved feed removed.");
+});
+$("markAllBtn").addEventListener("click",function(){
+  feed.items.forEach(function(it){readIds[it.id]=true;});
+  persist();renderItems();
+  setStatus("All articles marked as read.");
+});
+$("searchIn").addEventListener("input",renderItems);
+renderSaved();
+showFeed(L.parseFeed(L.SAMPLE_FEED),true,"sample");
+if("serviceWorker" in navigator){navigator.serviceWorker.register("rss-reader-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RssReader" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RssReader%20v1.01&amp;body=App%3A%20RssReader%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RssReader v'+v)+'&amp;body='+encodeURIComponent('App: RssReader\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["RssReader","Read RSS and Atom feeds in one quiet list, without an account.","Feeds","Feed address","Load feed","Show sample feed","Saved feeds","Open","Remove","Mark all read","Search articles","Articles","Sample feed, built in. These articles are not live news.","How it works","Paste the address of an RSS or Atom feed and press Load feed. Saved feeds and read marks stay on this device.","Some publishers block other websites from reading their feeds directly (this is called CORS). When that happens this page cannot fetch the feed, and it will say so rather than pretend.","The sample feed is built into this page so you can see how reading works. It is not live news.","Article text is shown as plain text; scripts and tracking from feeds are never run.","That does not look like a feed address. It should start with https:// or http://.","Loading feed…","That address loaded, but no RSS or Atom articles were found in it. Check it is a feed address, not a web page.","This feed could not be loaded from here. Many publishers block other websites from reading their feeds (CORS), and some addresses need a login. The sample feed still works, and the feed itself may be fine in a dedicated reader app.","Showing the built-in sample feed. These articles are not live news.","Saved feed removed.","All articles marked as read.","No feed loaded","Nothing selected","Load a feed, then choose an article from the list.","Open the original article","Article","No articles match your search.","No articles yet.","No saved feeds yet","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

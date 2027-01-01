@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CookingRush</title>
+<meta name="description" content="Original cooking-rush game: build orders before patience runs out.">
+<link rel="manifest" href="cooking-rush.manifest.json">
+<meta name="theme-color" content="#c2510a">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#c2510a;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>CookingRush</h1>
+<p class="sub">Build each order before patience runs out.</p>
+
+<section class="card" aria-label="CookingRush">
+<div class="controls"><button id="startBtn" class="primary" type="button">Start</button>
+<button id="pauseBtn" type="button">Pause</button><button id="restartBtn" type="button">Restart</button></div>
+<div class="stats" aria-live="polite"><span>Time <b id="time">90</b>s</span>
+<span>Coins <b id="coins">0</b></span><span>Score <b id="score">0</b></span>
+<span>Served <b id="served">0</b></span><span>Best <b id="best">0</b></span></div>
+<h2>Orders</h2><div class="grid" id="orders"></div>
+<h2>Ingredients</h2><div class="controls" id="ings"></div>
+<h2>Tray</h2><p id="tray" data-i18n-skip style="min-height:1.6em;font-size:1.3rem"></p>
+<div class="controls"><button id="serveBtn" class="primary" type="button">Serve</button>
+<button id="clearBtn" type="button">Clear tray</button></div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var INGREDIENTS=[{id:"bun",label:"🍞 Bun"},{id:"patty",label:"🥩 Patty"},
+{id:"cheese",label:"🧀 Cheese"},{id:"lettuce",label:"🥬 Lettuce"},
+{id:"tomato",label:"🍅 Tomato"},{id:"egg",label:"🍳 Egg"},
+{id:"chips",label:"🍟 Chips"},{id:"salad",label:"🥗 Salad"}];
+var RECIPES=[{name:"Classic Burger",items:["bun","patty","lettuce"],price:12},
+{name:"Cheeseburger",items:["bun","patty","cheese"],price:14},
+{name:"Garden Burger",items:["bun","lettuce","tomato","salad"],price:13},
+{name:"Brunch Plate",items:["egg","chips","tomato"],price:11},
+{name:"Full Stack",items:["bun","patty","cheese","egg","lettuce"],price:20},
+{name:"Chips and Salad",items:["chips","salad"],price:8}];
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeOrder(seed,n){var r=rng(seed*100003+n*9176)();
+var rec=RECIPES[Math.floor(r*RECIPES.length)];
+return{id:n,recipe:rec.name,items:rec.items.slice(),price:rec.price,patience:45};}
+function newGame(seed){return{seed:seed||1,time:90,coins:0,score:0,served:0,
+tray:[],orders:[makeOrder(seed||1,0),makeOrder(seed||1,1),makeOrder(seed||1,2)],
+nextId:3,over:false};}
+function sameItems(a,b){if(a.length!==b.length)return false;
+var x=a.slice().sort(),y=b.slice().sort();
+return x.every(function(v,i){return v===y[i];});}
+function clone(s){return JSON.parse(JSON.stringify(s));}
+function addToTray(s,id){var n=clone(s);if(n.over)return n;
+if(n.tray.length<8)n.tray.push(id);return n;}
+function serve(s){var n=clone(s);if(n.over)return{state:n,ok:false};
+for(var i=0;i<n.orders.length;i++){if(sameItems(n.tray,n.orders[i].items)){
+var tip=Math.round(n.orders[i].patience/9);
+n.coins+=n.orders[i].price+tip;n.score+=n.orders[i].price*10+tip*5;n.served++;
+var done=n.orders[i].recipe;n.orders.splice(i,1);
+n.orders.push(makeOrder(n.seed,n.nextId++));n.tray=[];
+return{state:n,ok:true,recipe:done,tip:tip};}}
+n.time=Math.max(0,n.time-5);n.tray=[];if(n.time<=0)n.over=true;
+return{state:n,ok:false};}
+function tick(s,dt){var n=clone(s);if(n.over)return n;n.time-=dt;
+n.orders.forEach(function(o){o.patience-=dt;});
+var before=n.orders.length;
+n.orders=n.orders.filter(function(o){return o.patience>0;});
+while(n.orders.length<3)n.orders.push(makeOrder(n.seed,n.nextId++));
+if(before>n.orders.length)n.score=Math.max(0,n.score-30*(before-n.orders.length));
+if(n.time<=0){n.time=0;n.over=true;}return n;}
+globalThis.CookingRushLogic={INGREDIENTS:INGREDIENTS,RECIPES:RECIPES,makeOrder:makeOrder,
+newGame:newGame,sameItems:sameItems,addToTray:addToTray,serve:serve,tick:tick};
+
+</script>
+<script>
+"use strict";
+
+var L=window.CookingRushLogic,$=function(id){return document.getElementById(id);};
+var s=L.newGame(5),running=false,best=0,timer=null;
+try{best=Number(localStorage.getItem("cookingrush-best")||0);}catch(e){}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function label(id){var f=L.INGREDIENTS.filter(function(x){return x.id===id;})[0];return f?f.label:id;}
+function render(){$("time").textContent=Math.ceil(s.time);$("coins").textContent=s.coins;
+$("score").textContent=s.score;$("served").textContent=s.served;$("best").textContent=best;
+var og=$("orders");og.innerHTML="";
+s.orders.forEach(function(o){var d=document.createElement("div");d.className="tile";
+var h=document.createElement("div");h.setAttribute("data-i18n-skip","");
+h.innerHTML="<b></b><br><span></span>";
+h.querySelector("b").textContent=o.recipe+" · "+o.price+"🪙";
+h.querySelector("span").textContent=o.items.map(label).join("  ");
+d.appendChild(h);
+var p=document.createElement("p");p.className="help";p.textContent="Patience "+Math.ceil(o.patience)+"s";
+d.appendChild(p);
+var bar=document.createElement("div");bar.className="bar";
+bar.innerHTML="<i style='width:"+Math.max(0,o.patience/45*100)+"%'></i>";d.appendChild(bar);
+og.appendChild(d);});
+$("tray").textContent=s.tray.length?s.tray.map(label).join("  "):"—";
+if(s.over)status("Game over — "+s.served+" · "+s.coins+"🪙 · "+s.score,"good");}
+L.INGREDIENTS.forEach(function(ing,i){var b=document.createElement("button");
+b.type="button";b.textContent=(i+1)+" "+ing.label;b.setAttribute("data-i18n-skip","");
+b.setAttribute("aria-label",ing.label);
+b.onclick=function(){s=L.addToTray(s,ing.id);render();};$("ings").appendChild(b);});
+$("serveBtn").onclick=function(){if(!running&&!s.over)start();
+var r=L.serve(s);s=r.state;render();
+status(r.ok?("✓ "+r.recipe+" +"+r.tip+"🪙"):"✗ −5s",r.ok?"good":"bad");};
+$("clearBtn").onclick=function(){s.tray=[];render();};
+function stop(){running=false;if(timer)clearInterval(timer);timer=null;}
+function start(){if(s.over)s=L.newGame(Math.floor(Math.random()*9999)+1);
+stop();running=true;$("pauseBtn").textContent="Pause";status("▶");
+timer=setInterval(function(){s=L.tick(s,0.25);render();
+if(s.over){stop();if(s.score>best){best=s.score;
+try{localStorage.setItem("cookingrush-best",String(best));}catch(e){}}render();}},250);}
+$("startBtn").onclick=start;
+$("restartBtn").onclick=function(){s=L.newGame(Math.floor(Math.random()*9999)+1);render();start();};
+$("pauseBtn").onclick=function(){if(running){stop();$("pauseBtn").textContent="Resume";status("Pause");}
+else start();};
+document.addEventListener("keydown",function(e){var i=Number(e.key)-1;
+if(i>=0&&i<L.INGREDIENTS.length){s=L.addToTray(s,L.INGREDIENTS[i].id);render();}
+else if(e.key==="Enter"&&document.activeElement.tagName!=="BUTTON")$("serveBtn").click();});
+render();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("cooking-rush-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CookingRush" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CookingRush%20v1.01&amp;body=App%3A%20CookingRush%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CookingRush v'+v)+'&amp;body='+encodeURIComponent('App: CookingRush\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["CookingRush", "Build each order before patience runs out.", "How to play", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.", "Start", "Pause", "Resume", "Restart", "Time", "Coins", "Score", "Best", "Orders", "Patience", "Ingredients", "Tray", "Serve", "Clear tray", "Served", "Game over", "Report bug"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Build each order before patience runs out.": "Prepara cada pedido antes de que se acabe la paciencia.", "How to play": "Cómo jugar", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Toca ingredientes en cualquier orden para llenar la bandeja y luego Servir. Una bandeja que coincide gana monedas; una incorrecta cuesta tiempo. Teclas 1 a 8 añaden ingredientes.", "Start": "Empezar", "Pause": "Pausa", "Resume": "Continuar", "Restart": "Reiniciar", "Time": "Tiempo", "Coins": "Monedas", "Score": "Puntuación", "Best": "Mejor", "Orders": "Pedidos", "Patience": "Paciencia", "Ingredients": "Ingredientes", "Tray": "Bandeja", "Serve": "Servir", "Clear tray": "Vaciar bandeja", "Served": "Servidos", "Game over": "Fin del juego", "Report bug": "Informar de un error"}, "phrases": {}}, "de": {"strings": {"Build each order before patience runs out.": "Baue jede Bestellung, bevor die Geduld endet.", "How to play": "Spielanleitung", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Tippe Zutaten in beliebiger Reihenfolge aufs Tablett, dann Servieren. Passende Tabletts geben Münzen; falsche kosten Zeit. Tasten 1 bis 8 fügen Zutaten hinzu.", "Start": "Start", "Pause": "Pause", "Resume": "Weiter", "Restart": "Neu starten", "Time": "Zeit", "Coins": "Münzen", "Score": "Punkte", "Best": "Bestleistung", "Orders": "Bestellungen", "Patience": "Geduld", "Ingredients": "Zutaten", "Tray": "Tablett", "Serve": "Servieren", "Clear tray": "Tablett leeren", "Served": "Serviert", "Game over": "Spiel vorbei", "Report bug": "Fehler melden"}, "phrases": {}}, "fr": {"strings": {"Build each order before patience runs out.": "Préparez chaque commande avant la fin de la patience.", "How to play": "Comment jouer", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Touchez les ingrédients dans n'importe quel ordre, puis Servir. Un plateau correct gagne des pièces ; un faux coûte du temps. Touches 1 à 8.", "Start": "Démarrer", "Pause": "Pause", "Resume": "Reprendre", "Restart": "Recommencer", "Time": "Temps", "Coins": "Pièces", "Score": "Score", "Best": "Meilleur", "Orders": "Commandes", "Patience": "Patience", "Ingredients": "Ingrédients", "Tray": "Plateau", "Serve": "Servir", "Clear tray": "Vider le plateau", "Served": "Servies", "Game over": "Partie terminée", "Report bug": "Signaler un bug"}, "phrases": {}}, "pt": {"strings": {"Build each order before patience runs out.": "Prepare cada pedido antes de a paciência acabar.", "How to play": "Como jogar", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Toque ingredientes em qualquer ordem para encher o tabuleiro e depois Servir. Um tabuleiro certo ganha moedas; um errado custa tempo. Teclas 1 a 8.", "Start": "Começar", "Pause": "Pausa", "Resume": "Continuar", "Restart": "Reiniciar", "Time": "Tempo", "Coins": "Moedas", "Score": "Pontuação", "Best": "Melhor", "Orders": "Pedidos", "Patience": "Paciência", "Ingredients": "Ingredientes", "Tray": "Tabuleiro", "Serve": "Servir", "Clear tray": "Limpar tabuleiro", "Served": "Servidos", "Game over": "Fim do jogo", "Report bug": "Reportar erro"}, "phrases": {}}, "it": {"strings": {"Build each order before patience runs out.": "Prepara ogni ordine prima che finisca la pazienza.", "How to play": "Come giocare", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Tocca gli ingredienti in qualsiasi ordine, poi Servi. Un vassoio giusto guadagna monete; uno sbagliato costa tempo. Tasti da 1 a 8.", "Start": "Inizia", "Pause": "Pausa", "Resume": "Riprendi", "Restart": "Ricomincia", "Time": "Tempo", "Coins": "Monete", "Score": "Punteggio", "Best": "Migliore", "Orders": "Ordini", "Patience": "Pazienza", "Ingredients": "Ingredienti", "Tray": "Vassoio", "Serve": "Servi", "Clear tray": "Svuota vassoio", "Served": "Serviti", "Game over": "Fine partita", "Report bug": "Segnala un errore"}, "phrases": {}}, "nl": {"strings": {"Build each order before patience runs out.": "Maak elke bestelling voor het geduld op is.", "How to play": "Hoe te spelen", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Tik ingrediënten in elke volgorde op het dienblad, dan Serveren. Een juist dienblad geeft munten; een fout kost tijd. Toetsen 1 tot 8.", "Start": "Start", "Pause": "Pauze", "Resume": "Hervatten", "Restart": "Opnieuw", "Time": "Tijd", "Coins": "Munten", "Score": "Score", "Best": "Beste", "Orders": "Bestellingen", "Patience": "Geduld", "Ingredients": "Ingrediënten", "Tray": "Dienblad", "Serve": "Serveren", "Clear tray": "Dienblad legen", "Served": "Geserveerd", "Game over": "Spel voorbij", "Report bug": "Bug melden"}, "phrases": {}}, "pl": {"strings": {"Build each order before patience runs out.": "Zrób każde zamówienie, zanim skończy się cierpliwość.", "How to play": "Jak grać", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Dotykaj składników w dowolnej kolejności, potem Podaj. Trafiona taca daje monety; błędna kosztuje czas. Klawisze 1 do 8.", "Start": "Start", "Pause": "Pauza", "Resume": "Wznów", "Restart": "Od nowa", "Time": "Czas", "Coins": "Monety", "Score": "Wynik", "Best": "Najlepszy", "Orders": "Zamówienia", "Patience": "Cierpliwość", "Ingredients": "Składniki", "Tray": "Taca", "Serve": "Podaj", "Clear tray": "Wyczyść tacę", "Served": "Podane", "Game over": "Koniec gry", "Report bug": "Zgłoś błąd"}, "phrases": {}}, "ru": {"strings": {"Build each order before patience runs out.": "Соберите каждый заказ, пока терпение не кончилось.", "How to play": "Как играть", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "Нажимайте ингредиенты в любом порядке, затем Подать. Верный поднос даёт монеты; неверный отнимает время. Клавиши 1–8.", "Start": "Старт", "Pause": "Пауза", "Resume": "Продолжить", "Restart": "Заново", "Time": "Время", "Coins": "Монеты", "Score": "Счёт", "Best": "Рекорд", "Orders": "Заказы", "Patience": "Терпение", "Ingredients": "Ингредиенты", "Tray": "Поднос", "Serve": "Подать", "Clear tray": "Очистить поднос", "Served": "Подано", "Game over": "Игра окончена", "Report bug": "Сообщить об ошибке"}, "phrases": {}}, "zh": {"strings": {"Build each order before patience runs out.": "在耐心耗尽前完成每个订单。", "How to play": "玩法", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "按任意顺序点配料填满托盘，然后上菜。匹配得金币，错误扣时间。数字键1到8添加配料。", "Start": "开始", "Pause": "暂停", "Resume": "继续", "Restart": "重新开始", "Time": "时间", "Coins": "金币", "Score": "分数", "Best": "最佳", "Orders": "订单", "Patience": "耐心", "Ingredients": "配料", "Tray": "托盘", "Serve": "上菜", "Clear tray": "清空托盘", "Served": "已上菜", "Game over": "游戏结束", "Report bug": "报告问题"}, "phrases": {}}, "ja": {"strings": {"Build each order before patience runs out.": "我慢が切れる前に注文を作ろう。", "How to play": "遊び方", "Tap ingredients in any order to fill the tray, then Serve. A tray matching an order earns coins; a wrong tray costs time. Keys 1 to 8 add ingredients.": "材料を好きな順にタップしてトレイを満たし、提供しよう。正解でコイン、不正解は時間減。キー1〜8。", "Start": "スタート", "Pause": "一時停止", "Resume": "再開", "Restart": "やり直す", "Time": "時間", "Coins": "コイン", "Score": "スコア", "Best": "ベスト", "Orders": "注文", "Patience": "我慢", "Ingredients": "材料", "Tray": "トレイ", "Serve": "提供", "Clear tray": "トレイを空に", "Served": "提供済み", "Game over": "ゲームオーバー", "Report bug": "バグを報告"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

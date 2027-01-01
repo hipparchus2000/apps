@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>LadderClimb</title>
+<link rel="manifest" href="ladder-climb.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>LadderClimb<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Climb the ladders, grab the gems, dodge the patrol bots."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Ladder climb game. Move with arrow keys and climb ladders with up and down."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Lives"></span><span class="v" id="lives">3</span></div><div class="stat"><span class="k" data-i18n="Level"></span><span class="v" id="level">1</span></div><div class="stat"><span class="k" data-i18n="Gems"></span><span class="v" id="gems">0</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">◀</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">▶</button><button type="button" id="btnU" data-i18n-aria="Up" aria-label="Up">⬆</button><button type="button" id="btnD" data-i18n-aria="Down" aria-label="Down">⬇</button><button type="button" id="btnJ" data-i18n-aria="Jump" aria-label="Jump">●</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Run with left and right. Climb ladders with up and down. Jump with space. Press P to pause."></p><p data-i18n="Collect every gem, then reach the glowing door at the top. Patrol bots cost a life."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["LadderClimb", "Best", "Climb the ladders, grab the gems, dodge the patrol bots.", "Collect every gem, then reach the glowing door at the top. Patrol bots cost a life.", "Depth", "Door open!", "Down", "Fire", "Game over", "Gems", "Gold", "Health", "How to play", "Jump", "Ladder climb game. Move with arrow keys and climb ladders with up and down.", "Language", "Left", "Level", "Lives", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Run with left and right. Climb ladders with up and down. Jump with space. Press P to pause.", "Score", "Start", "Thrust", "Time", "Up", "Version 1.01", "Wave", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Climb the ladders, grab the gems, dodge the patrol bots.":["Sube las escaleras, recoge las gemas y esquiva los robots patrulla.","Klettere die Leitern hinauf, sammle die Edelsteine, weiche den Patrouillenbots aus.","Montez les échelles, prenez les gemmes, évitez les robots de patrouille.","Suba as escadas, pegue as gemas, desvie dos robôs de patrulha.","Sali le scale, prendi le gemme, evita i robot di pattuglia.","Klim de ladders op, pak de edelstenen, ontwijk de patrouillerobots.","Wspinaj się po drabinach, zbieraj klejnoty, unikaj robotów patrolowych.","Лезьте по лестницам, собирайте самоцветы, уклоняйтесь от патрульных роботов.","爬梯子，收集宝石，躲开巡逻机器人。","はしごを登り、宝石を集め、巡回ロボットを避けましょう。"],"Ladder climb game. Move with arrow keys and climb ladders with up and down.":["Juego de escaleras. Muévete con las flechas y sube escaleras con arriba y abajo.","Leiter-Kletterspiel. Bewege dich mit Pfeiltasten, klettere mit Hoch und Runter.","Jeu d'échelles. Déplacez-vous avec les flèches et montez avec haut et bas.","Jogo de escadas. Mova-se com as setas e suba com cima e baixo.","Gioco di scale. Muoviti con le frecce e sali con su e giù.","Ladderspel. Beweeg met pijltjes en klim met omhoog en omlaag.","Gra w drabiny. Poruszaj się strzałkami, wspinaj w górę i w dół.","Игра лестниц. Двигайтесь стрелками, лезьте вверх и вниз.","爬梯游戏。用方向键移动，用上下爬梯。","はしご登りゲーム。矢印キーで移動、上下ではしごを登ります。"],"Run with left and right. Climb ladders with up and down. Jump with space. Press P to pause.":["Corre con izquierda y derecha. Sube escaleras con arriba y abajo. Salta con espacio. P pausa.","Laufe mit Links und Rechts. Klettere Leitern mit Hoch und Runter. Springe mit Leertaste. P pausiert.","Courez avec gauche et droite. Montez les échelles avec haut et bas. Sautez avec espace. P met en pause.","Corra com esquerda e direita. Suba escadas com cima e baixo. Pule com espaço. P pausa.","Corri con sinistra e destra. Sali le scale con su e giù. Salta con spazio. P mette in pausa.","Ren met links en rechts. Klim ladders met omhoog en omlaag. Spring met spatie. P pauzeert.","Biegnij w lewo i prawo. Wspinaj się po drabinach w górę i w dół. Skacz spacją. P pauzuje.","Бегите влево и вправо. Лезьте по лестницам вверх и вниз. Прыгайте пробелом. P — пауза.","用左右奔跑，用上下爬梯，按空格跳跃，按 P 暂停。","左右で走り、上下ではしごを登り、スペースで跳び、Pで一時停止。"],"Collect every gem, then reach the glowing door at the top. Patrol bots cost a life.":["Recoge todas las gemas y llega a la puerta brillante de arriba. Los robots patrulla cuestan una vida.","Sammle jeden Edelstein und erreiche die leuchtende Tür oben. Patrouillenbots kosten ein Leben.","Ramassez chaque gemme, puis atteignez la porte lumineuse en haut. Les robots coûtent une vie.","Colete todas as gemas e chegue à porta brilhante no topo. Robôs de patrulha custam uma vida.","Raccogli ogni gemma, poi raggiungi la porta luminosa in alto. I robot costano una vita.","Verzamel elke edelsteen en bereik de gloeiende deur bovenaan. Patrouillerobots kosten een leven.","Zbierz każdy klejnot i dotrzyj do świecących drzwi na górze. Roboty patrolowe kosztują życie.","Соберите все самоцветы и доберитесь до светящейся двери наверху. Патрульные роботы стоят жизни.","收集所有宝石，然后到达顶部的发光门。巡逻机器人会让你失去一条生命。","宝石を全部集めて、上の光る扉へ行きましょう。巡回ロボットに触れるとライフを失います。"],"Gems":["Gemas","Edelsteine","Gemmes","Gemas","Gemme","Edelstenen","Klejnoty","Самоцветы","宝石","宝石"],"Door open!":["¡Puerta abierta!","Tür offen!","Porte ouverte !","Porta aberta!","Porta aperta!","Deur open!","Drzwi otwarte!","Дверь открыта!","门开了！","扉が開きました！"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+function clamp(v,lo,hi){return v<lo?lo:(v>hi?hi:v);}
+// Floors are platforms; ladders connect consecutive floors at fixed x.
+var FLOORS=[{y:540,x:40,w:880},{y:440,x:40,w:760},{y:340,x:160,w:760},
+ {y:240,x:40,w:760},{y:140,x:160,w:760}];
+var LADDERS=[{x:730,from:0,to:1},{x:150,from:1,to:2},{x:730,from:2,to:3},{x:250,from:3,to:4}];
+function onLadder(p){for(var i=0;i<LADDERS.length;i++){var l=LADDERS[i];
+  var top=FLOORS[l.to].y,bottom=FLOORS[l.from].y;
+  if(Math.abs(p.x-l.x)<26&&p.y<=bottom+2&&p.y>=top-2)return l;}return null;}
+function standingFloor(p){for(var i=0;i<FLOORS.length;i++){var f=FLOORS[i];
+  if(Math.abs(p.y-f.y)<3&&p.x>f.x-10&&p.x<f.x+f.w+10)return i;}return -1;}
+function stepPlayer(p,dt,input){
+  var ladder=onLadder(p);
+  if(ladder&&(input.up||input.down)){
+    p.climbing=true;p.x=ladder.x;p.vy=0;
+    p.y=clamp(p.y+((input.down?1:0)-(input.up?1:0))*190*dt,
+      FLOORS[ladder.to].y,FLOORS[ladder.from].y);
+    if(p.y===FLOORS[ladder.to].y||p.y===FLOORS[ladder.from].y)p.climbing=false;
+    return p;}
+  if(p.climbing&&ladder&&!input.left&&!input.right)return p;
+  p.climbing=false;
+  p.vx=((input.right?1:0)-(input.left?1:0))*300;
+  if(p.vx)p.face=p.vx>0?1:-1;
+  var floor=standingFloor(p);
+  if(input.jump&&floor>=0){p.vy=-620;}
+  p.vy+=1700*dt;p.x=clamp(p.x+p.vx*dt,30,930);
+  var oldY=p.y;p.y+=p.vy*dt;
+  if(p.vy>=0)for(var i=0;i<FLOORS.length;i++){var f=FLOORS[i];
+    if(oldY<=f.y+2&&p.y>=f.y&&p.x>f.x-8&&p.x<f.x+f.w+8){p.y=f.y;p.vy=0;break;}}
+  if(p.y>540){p.y=540;p.vy=0;}
+  return p;
+}
+function patrol(bot,dt){var f=FLOORS[bot.floor];
+ bot.x+=bot.dir*bot.speed*dt;
+ if(bot.x<f.x+30){bot.x=f.x+30;bot.dir=1;}
+ if(bot.x>f.x+f.w-30){bot.x=f.x+f.w-30;bot.dir=-1;}
+ bot.y=f.y;return bot;}
+function near(a,b,dx,dy){return Math.abs(a.x-b.x)<dx&&Math.abs(a.y-b.y)<dy;}
+g.LadderClimbLogic={clamp:clamp,FLOORS:FLOORS,LADDERS:LADDERS,onLadder:onLadder,
+ standingFloor:standingFloor,stepPlayer:stepPlayer,patrol:patrol,near:near};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.LadderClimbLogic,BEST_KEY='ladder-climb-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var player,bots,gems,lives,level,invuln,frame=0;
+var DOOR={x:850,y:140};
+function newLevel(){player={x:90,y:540,vx:0,vy:0,face:1,climbing:false};
+ gems=[];var spots=[[420,540],[620,440],[300,440],[520,340],[860,340],[420,240],[650,240],[420,140]];
+ spots.forEach(function(s){gems.push({x:s[0],y:s[1],got:false});});
+ bots=[];for(var i=0;i<Math.min(2+level,5);i++)
+  bots.push({floor:1+(i%4),x:300+i*110,y:0,dir:i%2?1:-1,speed:70+level*18+i*12});
+ bots.forEach(function(b){b.y=L.FLOORS[b.floor].y;});invuln=0;}
+function reset(){score=0;lives=3;level=1;newLevel();state='ready';
+ startBtn.disabled=false;pauseBtn.disabled=true;setBanner(t('Ready'));updateHud();draw();}
+function gemsLeft(){return gems.filter(function(g){return !g.got;}).length;}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;
+ $('level').textContent=level;$('gems').textContent=(gems.length-gemsLeft())+' / '+gems.length;
+ $('best').textContent=Math.max(best,score);}
+function step(dt){frame++;invuln-=dt;
+ L.stepPlayer(player,dt,{left:keys.left,right:keys.right,up:keys.up,down:keys.down,jump:keys.fire});
+ bots.forEach(function(b){L.patrol(b,dt);});
+ gems.forEach(function(g){if(!g.got&&L.near(player,g,30,44)){g.got=true;score+=100;
+   if(gemsLeft()===0){setBanner(t('Door open!'),'good');announce(banner.textContent);}}});
+ if(invuln<=0)for(var i=0;i<bots.length;i++){if(L.near(player,bots[i],34,44)){
+   lives--;announce(t('Lives')+' '+lives);
+   if(lives<=0){updateHud();gameOver(false);return;}
+   player.x=90;player.y=540;player.vy=0;invuln=1.8;break;}}
+ if(gemsLeft()===0&&L.near(player,DOOR,40,50)){level++;score+=400;newLevel();
+  setBanner(t('Level')+' '+level,'good');announce(banner.textContent);}
+ updateHud();}
+function draw(){ctx.fillStyle='#141d33';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#1b2947';for(var i=0;i<6;i++)ctx.fillRect(60+i*155,60,90,480);
+ L.LADDERS.forEach(function(l){var top=L.FLOORS[l.to].y,bottom=L.FLOORS[l.from].y;
+  ctx.strokeStyle='#ffb35c';ctx.lineWidth=5;ctx.beginPath();
+  ctx.moveTo(l.x-14,top);ctx.lineTo(l.x-14,bottom);
+  ctx.moveTo(l.x+14,top);ctx.lineTo(l.x+14,bottom);ctx.stroke();
+  ctx.lineWidth=4;for(var y=top+16;y<bottom;y+=24){ctx.beginPath();
+   ctx.moveTo(l.x-14,y);ctx.lineTo(l.x+14,y);ctx.stroke();}});
+ L.FLOORS.forEach(function(f){ctx.fillStyle='#35507f';ctx.fillRect(f.x,f.y,f.w,16);
+  ctx.fillStyle='#7dd7ff';ctx.fillRect(f.x,f.y,f.w,4);});
+ var open=gemsLeft()===0;
+ ctx.fillStyle=open?'#51e6a8':'#4a5a78';ctx.fillRect(DOOR.x-24,DOOR.y-74,48,74);
+ ctx.strokeStyle=open?'#ffd23f':'#2c4470';ctx.lineWidth=4;ctx.strokeRect(DOOR.x-24,DOOR.y-74,48,74);
+ ctx.fillStyle='#14213d';ctx.beginPath();ctx.arc(DOOR.x+13,DOOR.y-36,4,0,6.283);ctx.fill();
+ gems.forEach(function(g){if(g.got)return;var bob=reducedBox.checked?0:Math.sin(frame*0.09+g.x)*4;
+  ctx.save();ctx.translate(g.x,g.y-26+bob);ctx.rotate(0.785);
+  ctx.fillStyle='#5ce1e6';ctx.fillRect(-11,-11,22,22);
+  ctx.fillStyle='#d9fbff';ctx.fillRect(-11,-11,10,10);ctx.restore();});
+ bots.forEach(function(b){ctx.save();ctx.translate(b.x,b.y);
+  ctx.fillStyle='#ff7a90';ctx.fillRect(-17,-40,34,30);
+  ctx.fillStyle='#14213d';ctx.fillRect(b.dir>0?3:-12,-33,9,8);
+  ctx.fillStyle='#c3cfe8';ctx.beginPath();ctx.arc(-9,-5,7,0,6.283);ctx.arc(9,-5,7,0,6.283);ctx.fill();
+  ctx.strokeStyle='#ff3355';ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(0,-40);ctx.lineTo(0,-54);ctx.stroke();
+  ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(0,-57,4,0,6.283);ctx.fill();ctx.restore();});
+ if(!(invuln>0&&frame%8<4)){ctx.save();ctx.translate(player.x,player.y);ctx.scale(player.face,1);
+  var run=reducedBox.checked?0:Math.sin(frame*0.5)*6;
+  ctx.strokeStyle='#f4f7ff';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();
+  if(player.climbing){ctx.moveTo(0,-26);ctx.lineTo(-9,-4);ctx.moveTo(0,-26);ctx.lineTo(9,-14);}
+  else{ctx.moveTo(0,-26);ctx.lineTo(-8+run,0);ctx.moveTo(0,-26);ctx.lineTo(9-run,0);}
+  ctx.stroke();ctx.fillStyle='#51e6a8';ctx.fillRect(-11,-54,22,29);
+  ctx.fillStyle='#f2c79b';ctx.beginPath();ctx.arc(2,-64,11,0,6.283);ctx.fill();
+  ctx.fillStyle='#ffd23f';ctx.fillRect(-9,-76,24,7);ctx.restore();}
+ if(state!=='playing')overlay(state==='over'?t('Game over'):(state==='paused'?t('Paused'):'LadderClimb'),
+   state==='over'?t('Play again'):t('Start'));}
+hold('btnL','left');hold('btnR','right');hold('btnU','up');hold('btnD','down');hold('btnJ','fire');
+canvas.addEventListener('pointerdown',function(){if(state==='ready')startGame();});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('ladder-climb-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="LadderClimb" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20LadderClimb%20v1.01&amp;body=App%3A%20LadderClimb%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] LadderClimb v'+v)+'&amp;body='+encodeURIComponent('App: LadderClimb\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrailFinder</title>
+<link rel="manifest" href="trail-finder.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+button,select,input,textarea{font:inherit}
+button,select,.btn{min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],textarea{border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{width:100%}label{font-weight:600}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+.help{color:var(--muted);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.swatch{width:44px;height:44px;padding:0;border-radius:10px}
+.swatch[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>TrailFinder</h1>
+<p class="sub">Map, record and import walking routes as GPX.</p>
+<section class="card" aria-label="TrailFinder">
+<div class="controls">
+<button id="zin" type="button">Zoom in</button>
+<button id="zout" type="button">Zoom out</button>
+<button id="locate" type="button">My location</button>
+<button id="record" type="button" class="primary">Start recording</button>
+<label class="btn" for="imp">Import GPX</label><input id="imp" type="file" accept=".gpx,application/gpx+xml" class="sr">
+<button id="export" type="button">Export GPX</button>
+<button id="clear" type="button">Clear</button>
+<button id="example" type="button">Example route</button>
+</div>
+<div class="stats"><span>Distance <b id="dist">0.00 km</b></span><span>Points <b id="pts">0</b></span></div>
+<canvas id="map" width="1000" height="640" tabindex="0" role="application" aria-label="TrailFinder"></canvas>
+<p class="help">© OpenStreetMap contributors</p>
+<p id="status" aria-live="polite"></p>
+<p class="help">Map tiles come from OpenStreetMap and need an internet connection; they are not stored for offline use. Recording and GPX files work offline.</p>
+<p class="help">Location is only used while recording, and only with your permission.</p>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* TrailFinder pure logic: no DOM, testable in Node. Original code. */
+function haversine(a,b){var R=6371000,d=function(x){return x*Math.PI/180;};
+ var h=Math.sin(d(b.lat-a.lat)/2)*Math.sin(d(b.lat-a.lat)/2)+
+ Math.cos(d(a.lat))*Math.cos(d(b.lat))*Math.sin(d(b.lon-a.lon)/2)*Math.sin(d(b.lon-a.lon)/2);
+ return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
+function routeDistance(pts){var s=0;for(var i=1;i<pts.length;i++)s+=haversine(pts[i-1],pts[i]);return s;}
+function parseGpx(text){var pts=[],re=/<trkpt[^>]*lat="([\d.-]+)"[^>]*lon="([\d.-]+)"/g,m;
+ var re2=/<trkpt[^>]*lon="([\d.-]+)"[^>]*lat="([\d.-]+)"/g,found=false;
+ while((m=re.exec(text))){pts.push({lat:+m[1],lon:+m[2]});found=true;}
+ if(!found)while((m=re2.exec(text)))pts.push({lat:+m[2],lon:+m[1]});
+ return pts.filter(function(p){return isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;});}
+function toGpx(pts,name){var esc=function(s){return String(s).replace(/[<>&"]/g,"");};
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="TrailFinder" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>'+esc(name||"Trail")+'</name><trkseg>\n'+
+ pts.map(function(p){return '<trkpt lat="'+p.lat.toFixed(6)+'" lon="'+p.lon.toFixed(6)+'"></trkpt>';}).join("\n")+
+ '\n</trkseg></trk>\n</gpx>\n';}
+function lonLatToTile(lon,lat,z){var n=Math.pow(2,z),r=lat*Math.PI/180;
+ return{x:(lon+180)/360*n,y:(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};}
+var L={haversine:haversine,routeDistance:routeDistance,parseGpx:parseGpx,toGpx:toGpx,lonLatToTile:lonLatToTile};
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var centre={lat:52.414,lon:-4.081},zoom=13,route=[],watchId=null,tileCache={};
+var cv=$("map"),g=cv.getContext("2d");
+function project(p){var c=L.lonLatToTile(centre.lon,centre.lat,zoom),
+ t=L.lonLatToTile(p.lon,p.lat,zoom);
+ return[cv.width/2+(t.x-c.x)*256,cv.height/2+(t.y-c.y)*256];}
+function draw(){g.fillStyle="#e8eef2";g.fillRect(0,0,cv.width,cv.height);
+ var c=L.lonLatToTile(centre.lon,centre.lat,zoom),n=Math.pow(2,zoom);
+ var x0=Math.floor(c.x-cv.width/512),x1=Math.floor(c.x+cv.width/512);
+ var y0=Math.floor(c.y-cv.height/512),y1=Math.floor(c.y+cv.height/512);
+ for(var tx=x0;tx<=x1;tx++)for(var ty=y0;ty<=y1;ty++){
+  if(ty<0||ty>=n)continue;var wx=((tx%n)+n)%n,key=zoom+"/"+wx+"/"+ty;
+  var dx=cv.width/2+(tx-c.x)*256,dy=cv.height/2+(ty-c.y)*256;
+  if(tileCache[key]&&tileCache[key].complete&&tileCache[key].naturalWidth)
+   g.drawImage(tileCache[key],dx,dy,256,256);
+  else if(!tileCache[key]){var im=new Image();im.crossOrigin="anonymous";
+   im.onload=draw;tileCache[key]=im;
+   im.src="https://tile.openstreetmap.org/"+key+".png";}}
+ if(route.length){g.strokeStyle="#a4133c";g.lineWidth=4;g.beginPath();
+  route.forEach(function(p,i){var q=project(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);});
+  g.stroke();var s=project(route[0]);g.fillStyle="#146c2e";
+  g.beginPath();g.arc(s[0],s[1],7,0,7);g.fill();}
+ $("dist").textContent=(L.routeDistance(route)/1000).toFixed(2)+" km";
+ $("pts").textContent=route.length;}
+$("zin").addEventListener("click",function(){zoom=Math.min(18,zoom+1);draw();});
+$("zout").addEventListener("click",function(){zoom=Math.max(3,zoom-1);draw();});
+var drag=null;
+cv.addEventListener("pointerdown",function(e){drag={x:e.clientX,y:e.clientY,c:centre};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener("pointermove",function(e){if(!drag)return;
+ var scale=360/Math.pow(2,zoom)/256,rect=cv.getBoundingClientRect(),k=1000/rect.width;
+ centre={lat:drag.c.lat+(e.clientY-drag.y)*k*scale*Math.cos(drag.c.lat*Math.PI/180),
+         lon:drag.c.lon-(e.clientX-drag.x)*k*scale};draw();});
+cv.addEventListener("pointerup",function(){drag=null;});
+cv.addEventListener("wheel",function(e){e.preventDefault();
+ zoom=Math.max(3,Math.min(18,zoom+(e.deltaY<0?1:-1)));draw();},{passive:false});
+cv.addEventListener("keydown",function(e){var s=0.01*Math.pow(2,13-zoom);
+ if(e.key==="ArrowLeft")centre.lon-=s;else if(e.key==="ArrowRight")centre.lon+=s;
+ else if(e.key==="ArrowUp")centre.lat+=s;else if(e.key==="ArrowDown")centre.lat-=s;
+ else if(e.key==="+"||e.key==="=")zoom=Math.min(18,zoom+1);
+ else if(e.key==="-")zoom=Math.max(3,zoom-1);else return;
+ e.preventDefault();draw();});
+$("locate").addEventListener("click",function(){
+ if(!navigator.geolocation){$("status").textContent="My location";return;}
+ navigator.geolocation.getCurrentPosition(function(pos){
+  centre={lat:pos.coords.latitude,lon:pos.coords.longitude};zoom=Math.max(zoom,15);draw();},
+  function(err){$("status").textContent=err.message;});});
+$("record").addEventListener("click",function(){
+ if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;
+  $("record").textContent="Start recording";return;}
+ if(!navigator.geolocation){$("status").textContent="My location";return;}
+ watchId=navigator.geolocation.watchPosition(function(pos){
+  var p={lat:pos.coords.latitude,lon:pos.coords.longitude};
+  if(!route.length||L.haversine(route[route.length-1],p)>3)route.push(p);
+  centre=p;draw();},function(err){$("status").textContent=err.message;},
+  {enableHighAccuracy:true,maximumAge:5000});
+ $("record").textContent="Stop recording";});
+$("imp").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;
+ f.text().then(function(t){route=L.parseGpx(t);
+  if(route.length){centre=route[0];zoom=14;}
+  $("status").textContent=route.length;draw();});});
+$("export").addEventListener("click",function(){var a=document.createElement("a");
+ a.download="trail.gpx";a.href=URL.createObjectURL(new Blob([L.toGpx(route,"Trail")],
+ {type:"application/gpx+xml"}));a.click();});
+$("clear").addEventListener("click",function(){route=[];draw();});
+$("example").addEventListener("click",function(){route=[];
+ for(var i=0;i<=20;i++){var t=i/20;
+  route.push({lat:52.414+Math.sin(t*5.2)*0.008+t*0.012,lon:-4.081+t*0.03});}
+ centre=route[10];zoom=14;draw();});
+draw();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+ navigator.serviceWorker.register("trail-finder-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="TrailFinder" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20TrailFinder%20v1.01&amp;body=App%3A%20TrailFinder%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] TrailFinder v'+v)+'&amp;body='+encodeURIComponent('App: TrailFinder\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "Clear", "Stop", "TrailFinder", "Map, record and import walking routes as GPX.", "Zoom in", "Zoom out", "My location", "Start recording", "Stop recording", "Import GPX", "Export GPX", "Distance", "Points", "Map tiles come from OpenStreetMap and need an internet connection; they are not stored for offline use. Recording and GPX files work offline.", "Example route", "Location is only used while recording, and only with your permission.", "Style", "© OpenStreetMap contributors"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

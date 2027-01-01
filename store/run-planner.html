@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunPlanner</title>
+<link rel="manifest" href="run-planner.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:760px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{color:var(--ink);font-weight:400;min-width:0}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.grid label{display:block;margin-bottom:4px}
+.grid input,.grid select{width:100%}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+th{background:#eef3fa}
+.week{margin:0 0 16px}.week h3{margin:.2em 0}
+.cutback{color:var(--muted);font-weight:600}
+@media (max-width:520px){body{padding-left:8px;padding-right:8px}table{font-size:.86rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>RunPlanner</h1>
+<p class="sub">Build a week-by-week running plan towards your race distance, with easy weeks and a taper built in.</p>
+
+<section class="card" aria-label="Plan settings">
+<div class="grid">
+<div>
+<label for="goalSel">Goal</label>
+<select id="goalSel">
+<option value="5">5 km</option>
+<option value="10" selected>10 km</option>
+<option value="21.1">Half marathon</option>
+<option value="42.2">Marathon</option>
+</select>
+</div>
+<div>
+<label for="weeksInput">Weeks</label>
+<input id="weeksInput" type="number" min="4" max="24" value="10">
+</div>
+<div>
+<label for="daysSel">Run days a week</label>
+<select id="daysSel">
+<option value="3">3</option>
+<option value="4" selected>4</option>
+<option value="5">5</option>
+</select>
+</div>
+<div>
+<label for="longestInput">Longest run now (km)</label>
+<input id="longestInput" type="number" min="1" max="60" step="0.5" value="6">
+</div>
+<div>
+<label for="paceInput">Easy pace (min/km)</label>
+<input id="paceInput" type="number" min="3" max="12" step="0.25" value="6">
+</div>
+<div>
+<label for="startInput">Start Monday</label>
+<input id="startInput" type="date">
+</div>
+</div>
+<div class="controls" style="margin-top:12px">
+<button id="buildBtn" type="button" class="primary">Build my plan</button>
+<button id="icsBtn" type="button" disabled>Download calendar (.ics)</button>
+<button id="copyBtn" type="button" disabled>Copy plan as text</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+
+<section class="card" id="planCard" hidden>
+<h2>Your plan</h2>
+<p id="planSummary" aria-live="polite"></p>
+<div id="planOut"></div>
+</section>
+
+<section class="card">
+<h2>How the plan works</h2>
+<ul class="help">
+<li>The long run grows by about ten percent a week, with an easier cutback week every fourth week.</li>
+<li>The last two weeks taper: less distance, so you reach race day fresh. Race day is the Sunday of the final week.</li>
+<li>One session a week is faster work — tempo or intervals. The rest is easy running at a pace where you can chat.</li>
+<li>This is a general training outline, not medical advice. If something hurts, rest and get proper advice.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* RunPlanner pure logic: no DOM, testable in Node. */
+function round1(x){return Math.round(x*10)/10;}
+/* Peak long run for each goal: close to, not beyond, race distance
+   except the marathon, where 32 km is the usual training ceiling. */
+function peakLongRun(goalKm){
+  if(goalKm<=5)return 6;
+  if(goalKm<=10)return 12;
+  if(goalKm<=21.1)return 19;
+  return 32;
+}
+/*
+  opts: {goalKm, weeks, daysPerWeek, longestKm, paceMinPerKm, startMs}
+  Returns {weeks:[{week, cutback, taper, sessions:[{dayOffset,type,km,minutes}], totalKm}], raceDayOffset}
+  Day offsets: 0=Mon .. 6=Sun. Long run Sunday (6) except race week.
+*/
+function generatePlan(opts){
+  var weeks=Math.max(4,Math.min(24,Math.round(opts.weeks)||10));
+  var days=Math.max(3,Math.min(5,Math.round(opts.daysPerWeek)||4));
+  var goal=opts.goalKm||10;
+  var pace=isFinite(opts.paceMinPerKm)&&opts.paceMinPerKm>0?opts.paceMinPerKm:6;
+  var peak=peakLongRun(goal);
+  var startLong=Math.max(2,Math.min(opts.longestKm||4,peak));
+  var buildWeeks=weeks-2; /* final two weeks taper */
+  var longs=[];
+  var cur=startLong;
+  for(var w=0;w<buildWeeks;w++){
+    var cutback=(w+1)%4===0;
+    if(w===0){longs.push(cur);continue;}
+    if(cutback){longs.push(round1(cur*0.75));continue;}
+    /* Grow towards the peak; if the plan is short, grow faster but
+       never more than 15% in a week. */
+    var remaining=buildWeeks-w;
+    var needed=remaining>0?Math.pow(peak/cur,1/remaining):1.1;
+    var growth=Math.max(1.05,Math.min(1.15,needed));
+    cur=Math.min(peak,round1(cur*growth));
+    longs.push(cur);
+  }
+  var peakReached=Math.max.apply(null,longs);
+  longs.push(round1(peakReached*0.6));  /* taper week 1 */
+  longs.push(goal);                      /* race week: the race itself */
+  var patterns={3:[1,3,6],4:[0,2,4,6],5:[0,1,3,4,6]};
+  var pattern=patterns[days];
+  var outWeeks=longs.map(function(longKm,w){
+    var raceWeek=w===weeks-1;
+    var taper=w>=weeks-2;
+    var sessions=pattern.map(function(dayOffset,i){
+      var isLong=dayOffset===6;
+      var type,km;
+      if(isLong){
+        type=raceWeek?"Race":"Long run";km=longKm;
+      }else if(i===pattern.length-2&&!taper){
+        type=w%2?"Intervals":"Tempo";
+        km=round1(Math.max(3,longKm*0.45));
+      }else{
+        type="Easy run";
+        km=round1(Math.max(2.5,longKm*(days>=5?0.32:0.4)));
+      }
+      var mins=Math.round(km*pace*(type==="Tempo"||type==="Intervals"?0.88:1));
+      return {dayOffset:dayOffset,type:type,km:km,minutes:mins};
+    });
+    return {week:w+1,cutback:(w+1)%4===0&&w<buildWeeks,taper:taper,
+      sessions:sessions,
+      totalKm:round1(sessions.reduce(function(s,x){return s+x.km;},0))};
+  });
+  return {goalKm:goal,weeks:outWeeks,peakLongKm:peakReached,
+    raceDayOffset:(weeks-1)*7+6,
+    totalKm:round1(outWeeks.reduce(function(s,w){return s+w.totalKm;},0))};
+}
+function planToText(plan,startMs){
+  var lines=["RunPlanner plan: "+plan.goalKm+" km goal, "+plan.weeks.length+" weeks"];
+  plan.weeks.forEach(function(w){
+    lines.push("Week "+w.week+" — "+w.totalKm+" km"+(w.cutback?" (cutback)":"")+(w.taper?" (taper)":""));
+    w.sessions.forEach(function(s){
+      var d=new Date(startMs+((w.week-1)*7+s.dayOffset)*86400000);
+      lines.push("  "+d.toISOString().slice(0,10)+" "+s.type+" "+s.km+" km, about "+s.minutes+" min");
+    });
+  });
+  return lines.join("\n");
+}
+function planToICS(plan,startMs){
+  function stamp(ms){
+    return new Date(ms).toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+  }
+  var out=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//RunPlanner//EN"];
+  plan.weeks.forEach(function(w){
+    w.sessions.forEach(function(s){
+      var start=startMs+((w.week-1)*7+s.dayOffset)*86400000+7*3600000;
+      out.push("BEGIN:VEVENT",
+        "UID:runplanner-"+w.week+"-"+s.dayOffset+"@lenaos",
+        "DTSTAMP:"+stamp(Date.now()),
+        "DTSTART:"+stamp(start),
+        "DTEND:"+stamp(start+s.minutes*60000),
+        "SUMMARY:"+s.type+" "+s.km+" km",
+        "END:VEVENT");
+    });
+  });
+  out.push("END:VCALENDAR");
+  return out.join("\r\n");
+}
+globalThis.RunPlannerLogic={peakLongRun:peakLongRun,generatePlan:generatePlan,
+  planToText:planToText,planToICS:planToICS};
+</script>
+
+<script>
+"use strict";
+var L=window.RunPlannerLogic;
+var $=function(id){return document.getElementById(id);};
+var DAY_NAMES=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+var plan=null,startMs=0;
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function nextMonday(){
+  var d=new Date();d.setHours(0,0,0,0);
+  var add=(8-d.getDay())%7||7;
+  d.setDate(d.getDate()+add);
+  return d;
+}
+$("startInput").value=nextMonday().toISOString().slice(0,10);
+try{
+  var saved=JSON.parse(localStorage.getItem("runplanner-v1")||"null");
+  if(saved){
+    $("goalSel").value=String(saved.goalKm);
+    $("weeksInput").value=saved.weeks;
+    $("daysSel").value=String(saved.daysPerWeek);
+    $("longestInput").value=saved.longestKm;
+    $("paceInput").value=saved.paceMinPerKm;
+  }
+}catch(e){}
+function build(){
+  var opts={
+    goalKm:parseFloat($("goalSel").value),
+    weeks:parseInt($("weeksInput").value,10),
+    daysPerWeek:parseInt($("daysSel").value,10),
+    longestKm:parseFloat($("longestInput").value),
+    paceMinPerKm:parseFloat($("paceInput").value)
+  };
+  if(!isFinite(opts.weeks)||opts.weeks<4||opts.weeks>24){
+    setStatus("Weeks must be between 4 and 24.","bad");return;
+  }
+  if(!isFinite(opts.longestKm)||opts.longestKm<1){
+    setStatus("Tell us your longest recent run, at least 1 km.","bad");return;
+  }
+  var startVal=$("startInput").value;
+  var start=startVal?new Date(startVal+"T00:00:00"):nextMonday();
+  /* Snap to the Monday of that week so day offsets line up. */
+  var dow=(start.getDay()+6)%7;
+  start.setDate(start.getDate()-dow);
+  startMs=start.getTime();
+  plan=L.generatePlan(opts);
+  try{localStorage.setItem("runplanner-v1",JSON.stringify(opts));}catch(e){}
+  render();
+  var race=new Date(startMs+plan.raceDayOffset*86400000);
+  setStatus("Plan built. Race day: "+race.toDateString()+".","good");
+}
+function render(){
+  $("planCard").hidden=!plan;
+  $("icsBtn").disabled=!plan;$("copyBtn").disabled=!plan;
+  if(!plan)return;
+  $("planSummary").textContent=plan.weeks.length+" weeks, "+plan.totalKm+
+    " km in total, longest training run "+plan.peakLongKm+" km.";
+  var out=$("planOut");out.innerHTML="";
+  plan.weeks.forEach(function(w){
+    var div=document.createElement("div");div.className="week";
+    var h=document.createElement("h3");
+    h.textContent="Week "+w.week+" — "+w.totalKm+" km"+
+      (w.cutback?" · cutback":"")+(w.taper?" · taper":"");
+    div.appendChild(h);
+    var table=document.createElement("table");
+    var head=document.createElement("tr");
+    ["Day","Session","Distance","About"].forEach(function(t){
+      var th=document.createElement("th");th.scope="col";th.textContent=t;head.appendChild(th);
+    });
+    table.appendChild(head);
+    w.sessions.forEach(function(s){
+      var tr=document.createElement("tr");
+      var d=new Date(startMs+((w.week-1)*7+s.dayOffset)*86400000);
+      [DAY_NAMES[s.dayOffset]+" "+d.getDate()+"/"+(d.getMonth()+1),
+       s.type,s.km+" km",s.minutes+" min"].forEach(function(t){
+        var td=document.createElement("td");td.textContent=t;tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    div.appendChild(table);out.appendChild(div);
+  });
+}
+$("buildBtn").addEventListener("click",build);
+$("icsBtn").addEventListener("click",function(){
+  if(!plan)return;
+  var blob=new Blob([L.planToICS(plan,startMs)],{type:"text/calendar"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="run-plan.ics";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  setStatus("Calendar file downloaded.","good");
+});
+$("copyBtn").addEventListener("click",function(){
+  if(!plan)return;
+  var text=L.planToText(plan,startMs);
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      setStatus("Plan copied.","good");
+    },function(){setStatus("Copy was blocked by the browser.","bad");});
+  }else setStatus("Copy is not available in this browser.","bad");
+});
+build();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("run-planner-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RunPlanner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RunPlanner%20v1.01&amp;body=App%3A%20RunPlanner%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RunPlanner v'+v)+'&amp;body='+encodeURIComponent('App: RunPlanner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["RunPlanner","Build a week-by-week running plan towards your race distance, with easy weeks and a taper built in.","Plan settings","Goal","5 km","10 km","Half marathon","Marathon","Weeks","Run days a week","Longest run now (km)","Easy pace (min/km)","Start Monday","Build my plan","Download calendar (.ics)","Copy plan as text","Your plan","How the plan works","The long run grows by about ten percent a week, with an easier cutback week every fourth week.","The last two weeks taper: less distance, so you reach race day fresh. Race day is the Sunday of the final week.","One session a week is faster work — tempo or intervals. The rest is easy running at a pace where you can chat.","This is a general training outline, not medical advice. If something hurts, rest and get proper advice.","Weeks must be between 4 and 24.","Tell us your longest recent run, at least 1 km.","Calendar file downloaded.","Plan copied.","Copy was blocked by the browser.","Copy is not available in this browser.","Day","Session","Distance","About","Long run","Easy run","Tempo","Intervals","Race","Plan built. Race day:","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BpLog</title>
+<link rel="manifest" href="bp-log.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:860px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+button,select,input,textarea{font:inherit}
+button,select,.btn{min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input[type=text],input[type=number],input[type=url],input[type=datetime-local],textarea{border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{width:100%}label{font-weight:600}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+.help{color:var(--muted);font-size:.95rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+.swatch{width:44px;height:44px;padding:0;border-radius:10px}
+.swatch[aria-pressed="true"]{outline:3px solid var(--focus);outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>BpLog</h1>
+<p class="sub">Log blood pressure readings and see the trend. Not medical advice.</p>
+<section class="card" aria-label="BpLog">
+<form id="f" class="controls">
+<label for="when">Date and time</label><input id="when" type="datetime-local" required>
+<label for="sys">Systolic</label><input id="sys" type="number" min="50" max="280" required inputmode="numeric">
+<label for="dia">Diastolic</label><input id="dia" type="number" min="30" max="200" required inputmode="numeric">
+<label for="pulse">Pulse</label><input id="pulse" type="number" min="25" max="240" inputmode="numeric">
+<label for="note">Note</label><input id="note" type="text" maxlength="80">
+<button class="primary" type="submit">Add</button>
+</form>
+<p id="status" aria-live="polite"></p>
+<div class="stats"><span>Readings <b id="count">0</b></span><span>Average <b id="avg">—</b></span></div>
+<canvas id="chart" width="1000" height="420" role="img" aria-label="Blood pressure chart"></canvas>
+<div class="controls">
+<button id="csv" type="button">Export CSV</button>
+<button id="json" type="button">Export JSON</button>
+<label class="btn" for="imp">Import JSON</label><input id="imp" type="file" accept=".json,application/json" class="sr">
+<button id="examples" type="button">Example readings</button>
+</div>
+<div class="tablewrap"><table id="tbl"><thead><tr><th>Date and time</th><th>Systolic</th><th>Diastolic</th><th>Pulse</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="help">Saved on this device only.</p>
+<p class="help">Bands shown are general information only. Talk to your clinician about your own readings.</p>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* BpLog pure logic: no DOM, testable in Node. Original code. */
+function validReading(r){return r&&isFinite(r.sys)&&isFinite(r.dia)&&r.sys>=50&&r.sys<=280&&r.dia>=30&&r.dia<=200&&r.sys>r.dia&&(!r.pulse||(r.pulse>=25&&r.pulse<=240))&&!!r.when;}
+function averages(rows){if(!rows.length)return null;var s=0,d=0,p=0,pn=0;
+ rows.forEach(function(r){s+=r.sys;d+=r.dia;if(r.pulse){p+=r.pulse;pn++;}});
+ return{sys:Math.round(s/rows.length),dia:Math.round(d/rows.length),pulse:pn?Math.round(p/pn):null};}
+function band(sys,dia){if(sys>=180||dia>=120)return"very high";if(sys>=140||dia>=90)return"high";
+ if(sys>=130||dia>=85)return"raised";if(sys>=90&&dia>=60)return"usual range";return"low";}
+function toCsv(rows){var q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';};
+ return "when,systolic,diastolic,pulse,note\n"+rows.map(function(r){return[r.when,r.sys,r.dia,r.pulse||"",q(r.note||"")].join(",");}).join("\n")+"\n";}
+function sortRows(rows){return rows.slice().sort(function(a,b){return a.when<b.when?-1:a.when>b.when?1:0;});}
+var L={validReading:validReading,averages:averages,band:band,toCsv:toCsv,sortRows:sortRows};
+</script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var KEY="bplog-v1",rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rows));}catch(e){}}
+function nowLocal(){var d=new Date(),p=function(n){return String(n).padStart(2,"0");};
+ return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());}
+$("when").value=nowLocal();
+function download(name,text,type){var a=document.createElement("a");a.download=name;
+ a.href=URL.createObjectURL(new Blob([text],{type:type}));a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);}
+function chart(){var cv=$("chart"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
+ g.clearRect(0,0,W,H);g.fillStyle="#fff";g.fillRect(0,0,W,H);
+ var lo=40,hi=200,X=function(i){return 70+(rows.length<2?W/2-70:i*(W-110)/(rows.length-1));},
+ Y=function(v){return H-40-(v-lo)/(hi-lo)*(H-80);};
+ [80,120,140].forEach(function(v){g.strokeStyle="#d5dbe8";g.beginPath();g.moveTo(70,Y(v));g.lineTo(W-40,Y(v));g.stroke();
+  g.fillStyle="#44506a";g.font="20px system-ui";g.fillText(v,18,Y(v)+7);});
+ [["sys","#a4133c"],["dia","#0b5cad"]].forEach(function(s){g.strokeStyle=s[1];g.lineWidth=3;g.beginPath();
+  rows.forEach(function(r,i){i?g.lineTo(X(i),Y(r[s[0]])):g.moveTo(X(i),Y(r[s[0]]));});g.stroke();
+  g.fillStyle=s[1];rows.forEach(function(r,i){g.beginPath();g.arc(X(i),Y(r[s[0]]),5,0,7);g.fill();});});}
+function render(){rows=L.sortRows(rows);$("count").textContent=rows.length;
+ var a=L.averages(rows);$("avg").textContent=a?a.sys+"/"+a.dia+(a.pulse?" · "+a.pulse:""):"—";
+ var tb=$("tbl").querySelector("tbody");tb.innerHTML="";
+ rows.slice().reverse().forEach(function(r){var tr=document.createElement("tr");
+  [r.when.replace("T"," "),r.sys,r.dia,r.pulse||"—",r.note||""].forEach(function(v){
+   var td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+  var td=document.createElement("td"),b=document.createElement("button");b.type="button";b.textContent="Delete";
+  b.setAttribute("aria-label","Delete "+r.when);b.addEventListener("click",function(){
+   rows=rows.filter(function(x){return x!==r;});save();render();});
+  td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);});
+ chart();}
+$("f").addEventListener("submit",function(e){e.preventDefault();
+ var r={when:$("when").value,sys:+$("sys").value,dia:+$("dia").value,
+  pulse:$("pulse").value?+$("pulse").value:null,note:$("note").value.trim()};
+ if(!L.validReading(r)){$("status").textContent="Enter a systolic above the diastolic, both in a plausible range.";return;}
+ rows.push(r);save();render();
+ $("status").textContent=r.sys+"/"+r.dia+" · "+L.band(r.sys,r.dia);});
+$("csv").addEventListener("click",function(){download("bplog.csv",L.toCsv(rows),"text/csv");});
+$("json").addEventListener("click",function(){download("bplog.json",JSON.stringify(rows,null,2),"application/json");});
+$("imp").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;
+ f.text().then(function(t){var data=JSON.parse(t);if(!Array.isArray(data))throw 0;
+  rows=data.filter(L.validReading);save();render();$("status").textContent=rows.length;})
+ .catch(function(){$("status").textContent="Import JSON";});});
+$("examples").addEventListener("click",function(){var base=Date.now();
+ rows=[0,1,2,3,4,5,6].map(function(i){var d=new Date(base-i*864e5);
+  return{when:d.toISOString().slice(0,16),sys:128-i*2+((i*7)%5),dia:82-i+((i*3)%4),pulse:66+i,note:""};});
+ save();render();});
+render();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+ navigator.serviceWorker.register("bp-log-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="BpLog" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20BpLog%20v1.01&amp;body=App%3A%20BpLog%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] BpLog v'+v)+'&amp;body='+encodeURIComponent('App: BpLog\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "Save", "Add", "Delete", "Export CSV", "Saved on this device only.", "BpLog", "Log blood pressure readings and see the trend. Not medical advice.", "Date and time", "Systolic", "Diastolic", "Pulse", "Note", "Average", "Readings", "Example readings", "Export JSON", "Import JSON", "Enter a systolic above the diastolic, both in a plausible range.", "Bands shown are general information only. Talk to your clinician about your own readings.", "Style"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

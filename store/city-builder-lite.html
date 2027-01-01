@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>CityBuilderLite</title>
+<link rel="manifest" href="city-builder-lite.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;max-width:760px}
+#grid button{aspect-ratio:1;min-height:44px;min-width:0;padding:0;border-radius:8px;
+ font-size:clamp(18px,4vw,30px);background:#1d4d33;border:2px solid #2c5f46}
+#grid button.road{background:#2a2f3a;border-color:#454e63}
+#grid button:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>CityBuilderLite<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Build a little town: roads, homes, shops, parks and power."></p>
+<div class="layout"><section class="stage">
+<div class="tools" id="tools" role="group" data-i18n-aria="Choose a tool, then tap a square to build."></div>
+<div id="grid" role="group" data-i18n-aria="Choose a tool, then tap a square to build."></div>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Money"></span><span class="v" id="money">650</span></div><div class="stat"><span class="k" data-i18n="People"></span><span class="v" id="people">0</span></div><div class="stat"><span class="k" data-i18n="Happiness"></span><span class="v" id="happy">50</span></div><div class="stat"><span class="k" data-i18n="Month"></span><span class="v" id="month">1</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls">
+<button id="monthBtn" class="primary" type="button" data-i18n="Next month"></button>
+<button id="restartBtn" type="button" data-i18n="Restart"></button>
+</div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Choose a tool, then tap a square to build."></p>
+<p data-i18n="Homes need a road and power. Shops earn money near homes. Parks make neighbours happy."></p>
+<p data-i18n="Reach 100 people with happiness of 60 or more. Press Next month to collect taxes and pay upkeep."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["CityBuilderLite", "Best", "Build a little town: roads, homes, shops, parks and power.", "Built!", "Bulldoze", "Choose a tool, then tap a square to build.", "Depth", "Down", "Empty", "Fire", "Game over", "Goal reached: a happy little town!", "Gold", "Happiness", "Health", "Homes need a road and power. Shops earn money near homes. Parks make neighbours happy.", "House", "How to play", "Jump", "Language", "Left", "Level", "Lives", "Money", "Month", "New best score!", "Next month", "Not enough money.", "Park", "Pause", "Paused", "People", "Play again", "Playing", "Power", "Reach 100 people with happiness of 60 or more. Press Next month to collect taxes and pay upkeep.", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Road", "Score", "Shop", "Start", "Taxes and upkeep settled.", "That square is occupied.", "Thrust", "Time", "Up", "Version 1.01", "Wave", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Build a little town: roads, homes, shops, parks and power.":["Construye una pequeña ciudad: carreteras, casas, tiendas, parques y energía.","Baue eine kleine Stadt: Straßen, Häuser, Geschäfte, Parks und Strom.","Construisez une petite ville : routes, maisons, boutiques, parcs et électricité.","Construa uma cidadezinha: estradas, casas, lojas, parques e energia.","Costruisci una piccola città: strade, case, negozi, parchi ed energia.","Bouw een stadje: wegen, huizen, winkels, parken en stroom.","Zbuduj małe miasto: drogi, domy, sklepy, parki i energię.","Постройте маленький город: дороги, дома, магазины, парки и энергию.","建造一座小镇：道路、住宅、商店、公园和电力。","小さな町を作りましょう。道路、家、店、公園、電力。"],"Choose a tool, then tap a square to build.":["Elige una herramienta y toca una casilla para construir.","Wähle ein Werkzeug und tippe auf ein Feld zum Bauen.","Choisissez un outil, puis touchez une case pour construire.","Escolha uma ferramenta e toque num quadrado para construir.","Scegli uno strumento, poi tocca una casella per costruire.","Kies een gereedschap en tik op een vak om te bouwen.","Wybierz narzędzie i stuknij pole, by budować.","Выберите инструмент и нажмите клетку, чтобы строить.","选择工具，然后点击方格建造。","道具を選んでマスをタップして建てましょう。"],"Homes need a road and power. Shops earn money near homes. Parks make neighbours happy.":["Las casas necesitan carretera y energía. Las tiendas ganan dinero cerca de casas. Los parques alegran a los vecinos.","Häuser brauchen Straße und Strom. Geschäfte verdienen Geld nahe Häusern. Parks machen Nachbarn glücklich.","Les maisons ont besoin d'une route et d'électricité. Les boutiques gagnent près des maisons. Les parcs rendent les voisins heureux.","Casas precisam de estrada e energia. Lojas ganham dinheiro perto de casas. Parques deixam vizinhos felizes.","Le case hanno bisogno di strada ed energia. I negozi guadagnano vicino alle case. I parchi rendono felici i vicini.","Huizen hebben een weg en stroom nodig. Winkels verdienen geld bij huizen. Parken maken buren blij.","Domy potrzebują drogi i energii. Sklepy zarabiają przy domach. Parki uszczęśliwiają sąsiadów.","Домам нужны дорога и энергия. Магазины зарабатывают рядом с домами. Парки радуют соседей.","住宅需要道路和电力。商店在住宅附近赚钱。公园让邻居开心。","家には道路と電力が必要です。店は家の近くで稼ぎ、公園は近所を幸せにします。"],"Reach 100 people with happiness of 60 or more. Press Next month to collect taxes and pay upkeep.":["Llega a 100 personas con felicidad de 60 o más. Pulsa Mes siguiente para cobrar impuestos y pagar mantenimiento.","Erreiche 100 Menschen mit Glück von 60 oder mehr. Nächster Monat sammelt Steuern und zahlt Unterhalt.","Atteignez 100 habitants avec un bonheur de 60 ou plus. Mois suivant collecte les impôts et paie l'entretien.","Chegue a 100 pessoas com felicidade de 60 ou mais. Próximo mês cobra impostos e paga manutenção.","Raggiungi 100 persone con felicità di 60 o più. Mese successivo riscuote le tasse e paga la manutenzione.","Bereik 100 mensen met geluk van 60 of meer. Volgende maand int belasting en betaalt onderhoud.","Osiągnij 100 osób przy szczęściu 60 lub więcej. Następny miesiąc zbiera podatki i płaci utrzymanie.","Достигните 100 жителей при счастье 60 и выше. Следующий месяц собирает налоги и платит за содержание.","达到100人口且幸福度60以上。点击下个月收取税款并支付维护费。","人口100人、幸福度60以上を目指しましょう。翌月で税金を受け取り維持費を払います。"],"Money":["Dinero","Geld","Argent","Dinheiro","Denaro","Geld","Pieniądze","Деньги","金钱","お金"],"People":["Personas","Menschen","Habitants","Pessoas","Persone","Mensen","Ludzie","Жители","人口","人口"],"Happiness":["Felicidad","Glück","Bonheur","Felicidade","Felicità","Geluk","Szczęście","Счастье","幸福度","幸福度"],"Month":["Mes","Monat","Mois","Mês","Mese","Maand","Miesiąc","Месяц","月份","月"],"Next month":["Mes siguiente","Nächster Monat","Mois suivant","Próximo mês","Mese successivo","Volgende maand","Następny miesiąc","Следующий месяц","下个月","翌月"],"Road":["Carretera","Straße","Route","Estrada","Strada","Weg","Droga","Дорога","道路","道路"],"House":["Casa","Haus","Maison","Casa","Casa","Huis","Dom","Дом","住宅","家"],"Shop":["Tienda","Geschäft","Boutique","Loja","Negozio","Winkel","Sklep","Магазин","商店","店"],"Park":["Parque","Park","Parc","Parque","Parco","Park","Park","Парк","公园","公園"],"Power":["Energía","Kraftwerk","Centrale","Energia","Centrale","Centrale","Elektrownia","Электростанция","电厂","発電所"],"Bulldoze":["Demoler","Abreißen","Démolir","Demolir","Demolisci","Slopen","Wyburz","Снести","拆除","取り壊す"],"Empty":["Vacío","Leer","Vide","Vazio","Vuoto","Leeg","Puste","Пусто","空地","空き地"],"Not enough money.":["No hay suficiente dinero.","Nicht genug Geld.","Pas assez d'argent.","Dinheiro insuficiente.","Denaro insufficiente.","Niet genoeg geld.","Za mało pieniędzy.","Не хватает денег.","资金不足。","お金が足りません。"],"That square is occupied.":["Esa casilla está ocupada.","Dieses Feld ist besetzt.","Cette case est occupée.","Esse quadrado está ocupado.","Quella casella è occupata.","Dat vak is bezet.","To pole jest zajęte.","Эта клетка занята.","该方格已被占用。","そのマスは使用中です。"],"Built!":["¡Construido!","Gebaut!","Construit !","Construído!","Costruito!","Gebouwd!","Zbudowano!","Построено!","已建造！","建てました！"],"Taxes and upkeep settled.":["Impuestos y mantenimiento liquidados.","Steuern und Unterhalt abgerechnet.","Impôts et entretien réglés.","Impostos e manutenção liquidados.","Tasse e manutenzione pagate.","Belasting en onderhoud verrekend.","Podatki i utrzymanie rozliczone.","Налоги и содержание оплачены.","税款和维护费已结算。","税金と維持費を精算しました。"],"Goal reached: a happy little town!":["Meta alcanzada: ¡una pequeña ciudad feliz!","Ziel erreicht: eine glückliche kleine Stadt!","Objectif atteint : une petite ville heureuse !","Meta alcançada: uma cidadezinha feliz!","Obiettivo raggiunto: una piccola città felice!","Doel bereikt: een gelukkig stadje!","Cel osiągnięty: szczęśliwe miasteczko!","Цель достигнута: счастливый маленький город!","目标达成：一座幸福的小镇！","目標達成。幸せな小さな町です！"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+var W=10,H=8;
+var TOOLS={road:{cost:10,upkeep:0,icon:'🛣️',name:'Road'},
+ house:{cost:50,upkeep:2,icon:'🏠',name:'House'},
+ shop:{cost:80,upkeep:4,icon:'🏪',name:'Shop'},
+ park:{cost:30,upkeep:2,icon:'🌳',name:'Park'},
+ power:{cost:150,upkeep:6,icon:'⚡',name:'Power'},
+ bulldoze:{cost:5,upkeep:0,icon:'🚜',name:'Bulldoze'}};
+function createState(){var grid=[];for(var i=0;i<W*H;i++)grid.push(null);
+ return{grid:grid,money:650,month:1,won:false};}
+function neighbours(state,idx){var x=idx%W,y=Math.floor(idx/W),out=[];
+ [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var nx=x+d[0],ny=y+d[1];
+  if(nx>=0&&nx<W&&ny>=0&&ny<H)out.push(state.grid[ny*W+nx]);});return out;}
+function count(state,kind){return state.grid.filter(function(c){return c===kind;}).length;}
+function stats(state){
+ var houses=[],i;
+ for(i=0;i<state.grid.length;i++)if(state.grid[i]==='house')houses.push(i);
+ var powered=count(state,'power')*12; // each plant powers 12 buildings
+ var buildings=count(state,'house')+count(state,'shop');
+ var powerRatio=buildings===0?1:Math.min(1,powered/buildings);
+ var people=0,happySum=0;
+ houses.forEach(function(idx){var n=neighbours(state,idx);
+  var road=n.indexOf('road')>=0,park=n.indexOf('park')>=0,shop=n.indexOf('shop')>=0;
+  if(road&&powerRatio>0)people+=Math.round(10*powerRatio);
+  happySum+=50+(park?25:0)+(shop?10:0)-(road?0:25)-(powerRatio<1?20:0);});
+ var happiness=houses.length?Math.max(0,Math.min(100,Math.round(happySum/houses.length))):50;
+ var shopIncome=0;
+ for(i=0;i<state.grid.length;i++)if(state.grid[i]==='shop'){
+  var near=neighbours(state,i).filter(function(c){return c==='house';}).length;
+  shopIncome+=near*14+(neighbours(state,i).indexOf('road')>=0?8:0);}
+ var upkeep=state.grid.reduce(function(a,c){return a+(c?TOOLS[c].upkeep:0);},0);
+ var taxes=Math.round(people*1.2);
+ return{people:people,happiness:happiness,taxes:taxes,shopIncome:shopIncome,
+  upkeep:upkeep,net:taxes+shopIncome-upkeep,powerRatio:powerRatio};}
+function build(state,idx,tool){
+ if(idx<0||idx>=W*H||!TOOLS[tool])return 'invalid';
+ if(tool==='bulldoze'){if(!state.grid[idx])return 'empty';
+  if(state.money<TOOLS.bulldoze.cost)return 'money';
+  state.money-=TOOLS.bulldoze.cost;state.grid[idx]=null;return 'ok';}
+ if(state.grid[idx])return 'occupied';
+ if(state.money<TOOLS[tool].cost)return 'money';
+ state.money-=TOOLS[tool].cost;state.grid[idx]=tool;return 'ok';}
+function nextMonth(state){var s=stats(state);state.money+=s.net;state.month++;
+ if(s.people>=100&&s.happiness>=60)state.won=true;return s;}
+g.CityBuilderLiteLogic={W:W,H:H,TOOLS:TOOLS,createState:createState,
+ neighbours:neighbours,count:count,stats:stats,build:build,nextMonth:nextMonth};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.CityBuilderLiteLogic,$=function(id){return document.getElementById(id);};
+var state,tool='road',best=0;
+try{best=+localStorage.getItem('city-builder-lite-best')||0;}catch(e){}
+var toolBtns={};
+Object.keys(L.TOOLS).forEach(function(k){var b=document.createElement('button');
+ b.type='button';b.setAttribute('aria-pressed',k===tool?'true':'false');
+ b.addEventListener('click',function(){tool=k;syncTools();});
+ toolBtns[k]=b;$('tools').appendChild(b);});
+function syncTools(){Object.keys(toolBtns).forEach(function(k){
+ toolBtns[k].textContent=L.TOOLS[k].icon+' '+t(L.TOOLS[k].name)+' · '+L.TOOLS[k].cost;
+ toolBtns[k].setAttribute('aria-pressed',k===tool?'true':'false');});}
+var cells=[];
+for(var i=0;i<L.W*L.H;i++)(function(idx){var b=document.createElement('button');
+ b.type='button';b.addEventListener('click',function(){buildAt(idx);});
+ cells.push(b);$('grid').appendChild(b);})(i);
+function bannerMsg(m,cls){$('banner').textContent=m;$('banner').className=cls||'';
+ $('live').textContent=m;}
+function render(){var s=L.stats(state);
+ cells.forEach(function(b,idx){var c=state.grid[idx];
+  b.textContent=c?L.TOOLS[c].icon:'·';b.className=c==='road'?'road':'';
+  var x=(idx%L.W)+1,y=Math.floor(idx/L.W)+1;
+  b.setAttribute('aria-label',x+', '+y+': '+(c?t(L.TOOLS[c].name):t('Empty')));});
+ $('money').textContent=state.money;$('people').textContent=s.people;
+ $('happy').textContent=s.happiness;$('month').textContent=state.month;
+ if(s.people>best){best=s.people;
+  try{localStorage.setItem('city-builder-lite-best',String(best));}catch(e){}}
+ $('best').textContent=best;syncTools();
+ if(state.won)bannerMsg(t('Goal reached: a happy little town!'),'good');}
+function buildAt(idx){var res=L.build(state,idx,tool);
+ if(res==='ok')bannerMsg(t('Built!'),'good');
+ else if(res==='money')bannerMsg(t('Not enough money.'),'bad');
+ else if(res==='occupied')bannerMsg(t('That square is occupied.'),'bad');
+ render();}
+function reset(){state=L.createState();bannerMsg(t('Ready'));render();}
+$('monthBtn').addEventListener('click',function(){L.nextMonth(state);
+ bannerMsg(t('Taxes and upkeep settled.'));render();});
+$('restartBtn').addEventListener('click',reset);
+window.addEventListener('lenaos-languagechange',render);
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('city-builder-lite-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CityBuilderLite" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CityBuilderLite%20v1.01&amp;body=App%3A%20CityBuilderLite%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CityBuilderLite v'+v)+'&amp;body='+encodeURIComponent('App: CityBuilderLite\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

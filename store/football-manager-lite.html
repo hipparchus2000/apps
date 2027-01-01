@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FootballManagerLite</title>
+<meta name="description" content="Fictional football management: tactics, training, matches and a league table.">
+<link rel="manifest" href="football-manager-lite.manifest.json">
+<meta name="theme-color" content="#14532d">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#14532d;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>FootballManagerLite</h1>
+<p class="sub">Manage a fictional club through a short league season.</p>
+
+<section class="card" aria-label="FootballManagerLite">
+<div class="controls"><button id="newBtn" type="button">New game</button></div>
+<div class="stats" aria-live="polite"><span>Season <b id="round">1</b> / 7</span>
+<span>Funds <b id="funds">0</b></span><span>Morale <b id="morale">0</b></span>
+<span>Position <b id="pos">—</b></span><span>Points <b id="pts">0</b></span></div>
+<h2>Tactics</h2>
+<div class="grid">
+<div class="tile"><label for="atk">Attack <b id="atkV"></b></label>
+<input id="atk" type="range" min="1" max="10" value="6"></div>
+<div class="tile"><label for="def">Defence <b id="defV"></b></label>
+<input id="def" type="range" min="1" max="10" value="5"></div>
+<div class="tile"><label for="train">Training <b id="trainV"></b></label>
+<input id="train" type="range" min="0" max="3" value="1"></div>
+</div>
+<div class="controls"><span>Next match: <b id="next" data-i18n-skip></b></span>
+<button id="playBtn" class="primary" type="button">Play match</button></div>
+<p id="status" aria-live="polite"></p>
+<ul id="events" class="help" data-i18n-skip></ul>
+<h2>League</h2>
+<table><thead><tr><th>#</th><th>Table</th><th>Points</th><th>GD</th></tr></thead>
+<tbody id="table"></tbody></table>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var TEAMS=[{name:"Aberporth Athletic",rating:62,you:true},{name:"Brine Bay Rovers",rating:66},
+{name:"Cinder Town",rating:58},{name:"Dunmore United",rating:70},
+{name:"East Vale",rating:60},{name:"Fellside FC",rating:64},
+{name:"Gullrock City",rating:57},{name:"Harbour Lights",rating:68}];
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function fixtures(){var idx=[0,1,2,3,4,5,6,7],rounds=[];
+for(var r=0;r<7;r++){var pairs=[];
+for(var i=0;i<4;i++)pairs.push([idx[i],idx[7-i]]);
+rounds.push(pairs);idx.splice(1,0,idx.pop());}return rounds;}
+function newSeason(seed){return{seed:seed||1,round:0,funds:500,morale:55,
+table:TEAMS.map(function(t,i){return{team:i,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}),
+events:[],over:false};}
+function expectedGoals(rating,oppRating,attack,defence,home){
+var base=1.25+(rating-oppRating)*0.045+(attack-5)*0.14-(defence-5)*0.05+(home?0.25:0);
+return Math.max(0.15,Math.min(3.6,base));}
+function poisson(r,lambda){var L=Math.exp(-lambda),k=0,p=1;
+do{k++;p*=r();}while(p>L&&k<9);return k-1;}
+function clone(s){return JSON.parse(JSON.stringify(s));}
+function sortedTable(s){return s.table.slice().sort(function(a,b){
+return b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf;});}
+function applyResult(s,home,away,hg,ag){var H=s.table[home],A=s.table[away];
+H.p++;A.p++;H.gf+=hg;H.ga+=ag;A.gf+=ag;A.ga+=hg;
+if(hg>ag){H.w++;A.l++;H.pts+=3;}else if(hg<ag){A.w++;H.l++;A.pts+=3;}
+else{H.d++;A.d++;H.pts++;A.pts++;}}
+function playRound(s,tactics){var n=clone(s);if(n.over)return{state:n,events:[]};
+var cost=tactics.training*40;
+if(cost>n.funds)tactics={attack:tactics.attack,defence:tactics.defence,training:0};
+else n.funds-=cost;
+n.morale=Math.max(5,Math.min(98,n.morale+tactics.training*4-2));
+var r=rng(n.seed*100003+n.round*9176+55);var events=[];
+fixtures()[n.round].forEach(function(pair){var home=pair[0],away=pair[1];var hg,ag;
+if(home===0||away===0){var youHome=home===0;
+var yourXg=expectedGoals(TEAMS[0].rating+(n.morale-55)*0.12,
+TEAMS[youHome?away:home].rating,tactics.attack,tactics.defence,youHome)+tactics.training*0.12;
+var oppXg=expectedGoals(TEAMS[youHome?away:home].rating,TEAMS[0].rating,
+5,11-tactics.defence,!youHome);
+var yg=poisson(r,yourXg),og=poisson(r,oppXg);
+hg=youHome?yg:og;ag=youHome?og:yg;
+events.push(TEAMS[home].name+" "+hg+"–"+ag+" "+TEAMS[away].name);
+if(yg>og){n.morale=Math.min(98,n.morale+6);n.funds+=90;}
+else if(yg===og)n.funds+=35;else n.morale=Math.max(5,n.morale-6);
+}else{hg=poisson(r,expectedGoals(TEAMS[home].rating,TEAMS[away].rating,5,5,true));
+ag=poisson(r,expectedGoals(TEAMS[away].rating,TEAMS[home].rating,5,5,false));
+events.push(TEAMS[home].name+" "+hg+"–"+ag+" "+TEAMS[away].name);}
+applyResult(n,home,away,hg,ag);});
+n.events=events;n.round++;
+if(n.round>=7)n.over=true;
+return{state:n,events:events};}
+globalThis.FootballManagerLiteLogic={TEAMS:TEAMS,fixtures:fixtures,newSeason:newSeason,
+expectedGoals:expectedGoals,poisson:poisson,sortedTable:sortedTable,playRound:playRound};
+
+</script>
+<script>
+"use strict";
+
+var L=window.FootballManagerLiteLogic,$=function(id){return document.getElementById(id);};
+var s;try{s=JSON.parse(localStorage.getItem("footballmanagerlite-v1")||"null");}catch(e){}
+if(!s||!s.table)s=L.newSeason(11);
+function save(){try{localStorage.setItem("footballmanagerlite-v1",JSON.stringify(s));}catch(e){}}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function syncLabels(){$("atkV").textContent=$("atk").value;
+$("defV").textContent=$("def").value;$("trainV").textContent=$("train").value;}
+["atk","def","train"].forEach(function(id){$(id).addEventListener("input",syncLabels);});
+function render(){syncLabels();
+$("round").textContent=Math.min(7,s.round+1);$("funds").textContent="£"+s.funds+"k";
+$("morale").textContent=s.morale;
+var sorted=L.sortedTable(s);
+var pos=sorted.findIndex(function(r){return r.team===0;})+1;
+$("pos").textContent=pos;$("pts").textContent=s.table[0].pts;
+var tb=$("table");tb.innerHTML="";
+sorted.forEach(function(r,i){var tr=document.createElement("tr");
+if(r.team===0)tr.style.fontWeight="800";
+tr.innerHTML="<td>"+(i+1)+"</td><td data-i18n-skip></td><td>"+r.pts+"</td><td>"+(r.gf-r.ga)+"</td>";
+tr.children[1].textContent=L.TEAMS[r.team].name+(r.team===0?" ★":"");
+tb.appendChild(tr);});
+var ev=$("events");ev.innerHTML="";
+(s.events||[]).forEach(function(m){var li=document.createElement("li");li.textContent=m;ev.appendChild(li);});
+if(s.over){$("next").textContent="—";$("playBtn").disabled=true;
+status(pos===1?"🏆 Champions!":"Season over — position "+pos,pos<=3?"good":"");}
+else{$("playBtn").disabled=false;
+var pair=L.fixtures()[s.round].filter(function(p){return p[0]===0||p[1]===0;})[0];
+$("next").textContent=L.TEAMS[pair[0]].name+" v "+L.TEAMS[pair[1]].name;}}
+$("playBtn").onclick=function(){
+var r=L.playRound(s,{attack:Number($("atk").value),defence:Number($("def").value),
+training:Number($("train").value)});
+s=r.state;save();render();
+if(!s.over)status(r.events.filter(function(e){return e.indexOf("Aberporth")>=0;})[0]||"✓");};
+$("newBtn").onclick=function(){s=L.newSeason(Math.floor(Math.random()*9999)+1);
+save();render();status("Season 1");};
+render();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("football-manager-lite-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="FootballManagerLite" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20FootballManagerLite%20v1.01&amp;body=App%3A%20FootballManagerLite%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] FootballManagerLite v'+v)+'&amp;body='+encodeURIComponent('App: FootballManagerLite\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["FootballManagerLite", "Manage a fictional club through a short league season.", "How to play", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.", "Season", "Funds", "Morale", "Position", "Points", "Tactics", "Attack", "Defence", "Training", "Play match", "Next match", "League", "Table", "New game", "Report bug"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Manage a fictional club through a short league season.": "Dirige un club ficticio en una temporada corta de liga.", "How to play": "Cómo jugar", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Ajusta ataque, defensa y entrenamiento y juega el siguiente partido. Entrenar cuesta fondos y sube la moral; los resultados mueven la clasificación. Todos los equipos y jugadores son ficticios.", "Season": "Temporada", "Funds": "Fondos", "Morale": "Moral", "Position": "Posición", "Points": "Puntos", "Tactics": "Táctica", "Attack": "Ataque", "Defence": "Defensa", "Training": "Entrenamiento", "Play match": "Jugar partido", "Next match": "Siguiente partido", "League": "Liga", "Table": "Clasificación", "New game": "Partida nueva", "Report bug": "Informar de un error"}, "phrases": {}}, "de": {"strings": {"Manage a fictional club through a short league season.": "Führe einen fiktiven Verein durch eine kurze Ligasaison.", "How to play": "Spielanleitung", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Stelle Angriff, Abwehr und Training ein, dann spiele. Training kostet Geld und hebt die Moral; Ergebnisse bewegen die Tabelle. Alle Teams sind fiktiv.", "Season": "Saison", "Funds": "Guthaben", "Morale": "Moral", "Position": "Platz", "Points": "Punkte", "Tactics": "Taktik", "Attack": "Angriff", "Defence": "Abwehr", "Training": "Training", "Play match": "Spiel spielen", "Next match": "Nächstes Spiel", "League": "Liga", "Table": "Tabelle", "New game": "Neues Spiel", "Report bug": "Fehler melden"}, "phrases": {}}, "fr": {"strings": {"Manage a fictional club through a short league season.": "Dirigez un club fictif pendant une courte saison de ligue.", "How to play": "Comment jouer", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Réglez attaque, défense et entraînement, puis jouez. L'entraînement coûte des fonds et monte le moral ; les résultats bougent le classement. Équipes fictives.", "Season": "Saison", "Funds": "Fonds", "Morale": "Moral", "Position": "Position", "Points": "Points", "Tactics": "Tactique", "Attack": "Attaque", "Defence": "Défense", "Training": "Entraînement", "Play match": "Jouer le match", "Next match": "Prochain match", "League": "Ligue", "Table": "Classement", "New game": "Nouvelle partie", "Report bug": "Signaler un bug"}, "phrases": {}}, "pt": {"strings": {"Manage a fictional club through a short league season.": "Gerencie um clube fictício numa época curta de liga.", "How to play": "Como jogar", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Defina ataque, defesa e treino e jogue. Treinar custa fundos e sobe o moral; resultados mexem na classificação. Equipas fictícias.", "Season": "Época", "Funds": "Fundos", "Morale": "Moral", "Position": "Posição", "Points": "Pontos", "Tactics": "Tática", "Attack": "Ataque", "Defence": "Defesa", "Training": "Treino", "Play match": "Jogar partida", "Next match": "Próxima partida", "League": "Liga", "Table": "Classificação", "New game": "Novo jogo", "Report bug": "Reportar erro"}, "phrases": {}}, "it": {"strings": {"Manage a fictional club through a short league season.": "Gestisci un club fittizio in una breve stagione di lega.", "How to play": "Come giocare", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Imposta attacco, difesa e allenamento, poi gioca. L'allenamento costa fondi e alza il morale; i risultati muovono la classifica. Squadre fittizie.", "Season": "Stagione", "Funds": "Fondi", "Morale": "Morale", "Position": "Posizione", "Points": "Punti", "Tactics": "Tattica", "Attack": "Attacco", "Defence": "Difesa", "Training": "Allenamento", "Play match": "Gioca partita", "Next match": "Prossima partita", "League": "Lega", "Table": "Classifica", "New game": "Nuova partita", "Report bug": "Segnala un errore"}, "phrases": {}}, "nl": {"strings": {"Manage a fictional club through a short league season.": "Leid een fictieve club door een kort competitieseizoen.", "How to play": "Hoe te spelen", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Stel aanval, verdediging en training in, speel dan. Training kost budget en verhoogt moreel; uitslagen bewegen de stand. Teams zijn fictief.", "Season": "Seizoen", "Funds": "Budget", "Morale": "Moreel", "Position": "Positie", "Points": "Punten", "Tactics": "Tactiek", "Attack": "Aanval", "Defence": "Verdediging", "Training": "Training", "Play match": "Wedstrijd spelen", "Next match": "Volgende wedstrijd", "League": "Competitie", "Table": "Stand", "New game": "Nieuw spel", "Report bug": "Bug melden"}, "phrases": {}}, "pl": {"strings": {"Manage a fictional club through a short league season.": "Prowadź fikcyjny klub przez krótki sezon ligowy.", "How to play": "Jak grać", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Ustaw atak, obronę i trening, potem graj. Trening kosztuje środki i podnosi morale; wyniki zmieniają tabelę. Drużyny są fikcyjne.", "Season": "Sezon", "Funds": "Środki", "Morale": "Morale", "Position": "Pozycja", "Points": "Punkty", "Tactics": "Taktyka", "Attack": "Atak", "Defence": "Obrona", "Training": "Trening", "Play match": "Rozegraj mecz", "Next match": "Następny mecz", "League": "Liga", "Table": "Tabela", "New game": "Nowa gra", "Report bug": "Zgłoś błąd"}, "phrases": {}}, "ru": {"strings": {"Manage a fictional club through a short league season.": "Управляйте вымышленным клубом в коротком сезоне лиги.", "How to play": "Как играть", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "Настройте атаку, защиту и тренировку, затем играйте. Тренировка стоит средств и поднимает мораль; результаты двигают таблицу. Команды вымышлены.", "Season": "Сезон", "Funds": "Средства", "Morale": "Мораль", "Position": "Позиция", "Points": "Очки", "Tactics": "Тактика", "Attack": "Атака", "Defence": "Защита", "Training": "Тренировка", "Play match": "Сыграть матч", "Next match": "Следующий матч", "League": "Лига", "Table": "Таблица", "New game": "Новая игра", "Report bug": "Сообщить об ошибке"}, "phrases": {}}, "zh": {"strings": {"Manage a fictional club through a short league season.": "管理一家虚构俱乐部度过短暂联赛赛季。", "How to play": "玩法", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "设置进攻、防守和训练，然后比赛。训练花资金并提升士气；结果改变积分榜。球队均为虚构。", "Season": "赛季", "Funds": "资金", "Morale": "士气", "Position": "排名", "Points": "积分", "Tactics": "战术", "Attack": "进攻", "Defence": "防守", "Training": "训练", "Play match": "进行比赛", "Next match": "下一场比赛", "League": "联赛", "Table": "积分榜", "New game": "新游戏", "Report bug": "报告问题"}, "phrases": {}}, "ja": {"strings": {"Manage a fictional club through a short league season.": "架空クラブを短いリーグシーズンで率いよう。", "How to play": "遊び方", "Set attack, defence and training, then play the next match. Training costs funds and lifts morale; results move the table. All teams and players are fictional.": "攻撃・守備・トレーニングを設定して試合へ。トレーニングは資金を使い士気を上げる。チームは架空。", "Season": "シーズン", "Funds": "資金", "Morale": "士気", "Position": "順位", "Points": "勝ち点", "Tactics": "戦術", "Attack": "攻撃", "Defence": "守備", "Training": "トレーニング", "Play match": "試合をする", "Next match": "次の試合", "League": "リーグ", "Table": "順位表", "New game": "新しいゲーム", "Report bug": "バグを報告"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadRacer</title>
+<meta name="description" content="Original road racer: steer through traffic, checkpoints and nitro.">
+<link rel="manifest" href="road-racer.manifest.json">
+<meta name="theme-color" content="#a4133c">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#a4133c;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>RoadRacer</h1>
+<p class="sub">Steer through traffic, collect checkpoints, beat your best distance.</p>
+
+<section class="card" aria-label="RoadRacer">
+<div class="controls"><button id="startBtn" class="primary" type="button">Start</button>
+<button id="pauseBtn" type="button">Pause</button><button id="restartBtn" type="button">Restart</button></div>
+<div class="stats" aria-live="polite"><span>Speed <b id="speed">0</b> km/h</span>
+<span>Distance <b id="dist">0</b> m</span><span>Score <b id="score">0</b></span>
+<span>Best <b id="best">0</b> m</span><span>Checkpoint <b id="check">0</b></span>
+<span>Nitro <b id="nitro">100</b>%</span></div>
+<canvas id="cv" width="420" height="520" tabindex="0" role="img" aria-label="RoadRacer road"></canvas>
+<div class="controls" style="justify-content:center">
+<button data-k="left" type="button">◀ Left</button><button data-k="brake" type="button">Brake</button>
+<button data-k="gas" type="button">Accelerate</button><button data-k="nitro" type="button">Nitro</button>
+<button data-k="right" type="button">Right ▶</button></div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+function newRun(seed){return{seed:seed||1,t:0,x:0.5,speed:0,dist:0,score:0,nitro:100,
+cars:[],spawn:0,checks:0,nextCheck:500,over:false,curve:0};}
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* input {left,right,gas,brake,nitro}; dt seconds. Pure step, mutates copy. */
+function step(s,input,dt){if(s.over)return s;var n=JSON.parse(JSON.stringify(s));
+n.t+=dt;var accel=input.gas?55:(input.brake?-90:-18);
+if(input.nitro&&n.nitro>0){accel+=70;n.nitro=Math.max(0,n.nitro-dt*35);}
+else n.nitro=Math.min(100,n.nitro+dt*6);
+n.speed=Math.max(0,Math.min(210,n.speed+accel*dt));
+var steer=(input.right?1:0)-(input.left?1:0);
+n.curve=Math.sin(n.dist/420)*0.35;
+n.x+=(steer*0.85-n.curve*0.12*(n.speed/120))*dt;
+if(n.x<0.06||n.x>0.94){n.x=Math.max(0.06,Math.min(0.94,n.x));n.speed*=0.985;}
+var metres=n.speed/3.6*dt;n.dist+=metres;n.score+=metres*(1+n.speed/150);
+if(n.dist>=n.nextCheck){n.checks++;n.score+=250;n.nextCheck+=500;n.nitro=Math.min(100,n.nitro+25);}
+n.spawn-=metres;
+if(n.spawn<=0&&n.speed>5){var r=rng(n.seed*100000+Math.floor(n.dist));
+n.cars.push({x:0.18+r()*0.64,y:-0.12,speed:45+r()*45,hue:Math.floor(r()*360)});
+n.spawn=90+r()*130;}
+n.cars.forEach(function(c){c.y+=(n.speed-c.speed)/3.6*dt/55;});
+for(var i=0;i<n.cars.length;i++){var c=n.cars[i];
+if(c.y>0.78&&c.y<0.98&&Math.abs(c.x-n.x)<0.11){n.over=true;n.speed=0;}}
+n.cars=n.cars.filter(function(c){return c.y<1.25;});
+return n;}
+globalThis.RoadRacerLogic={newRun:newRun,step:step};
+
+</script>
+<script>
+"use strict";
+
+var L=window.RoadRacerLogic,$=function(id){return document.getElementById(id);};
+var cv=$("cv"),ctx=cv.getContext("2d");
+var s=L.newRun(3),running=false,keys={},best=0;
+try{best=Number(localStorage.getItem("roadracer-best")||0);}catch(e){}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function draw(){var W=cv.width,H=cv.height;
+ctx.fillStyle="#3d7a3d";ctx.fillRect(0,0,W,H);
+var horizon=70;
+for(var y=H;y>horizon;y-=8){var p=(y-horizon)/(H-horizon);
+var roadW=60+p*p*330;var cx=W/2+Math.sin((s.dist+(H-y)*1.5)/520)*42*(1-p);
+ctx.fillStyle=(Math.floor((s.dist+y)/40)%2)?"#4a4a52":"#43434b";
+ctx.fillRect(cx-roadW/2,y,roadW,8);
+ctx.fillStyle="#e33";ctx.fillRect(cx-roadW/2-6,y,6,8);ctx.fillRect(cx+roadW/2,y,6,8);
+if(Math.floor((s.dist+y)/60)%2===0){ctx.fillStyle="#fff";
+[-0.17,0.17].forEach(function(o){ctx.fillRect(cx+o*roadW-2,y,4,8);});}}
+function car(x,y,w,h,col){ctx.fillStyle=col;ctx.beginPath();
+ctx.roundRect(x-w/2,y-h/2,w,h,8);ctx.fill();
+ctx.fillStyle="#bfe3ff";ctx.fillRect(x-w/3,y-h/4,w*2/3,h/3);
+ctx.fillStyle="#111";[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(o){
+ctx.fillRect(x+o[0]*w/2-4,y+o[1]*h/3-7,8,14);});}
+s.cars.slice().sort(function(a,b){return a.y-b.y;}).forEach(function(c){
+var p=Math.max(0,c.y);var roadW=60+p*p*330;var cx=W/2+Math.sin(s.dist/420)*20;
+car(cx+(c.x-0.5)*roadW,horizon+p*(H-horizon),18+p*46,30+p*70,"hsl("+c.hue+",70%,45%)");});
+car(W/2+(s.x-0.5)*330,H-62,58,92,"#ffd166");
+ctx.fillStyle="#fff";ctx.font="bold 15px system-ui";ctx.textAlign="left";
+ctx.fillText(Math.round(s.speed)+" km/h",12,24);
+$("speed").textContent=Math.round(s.speed);$("dist").textContent=Math.floor(s.dist);
+$("score").textContent=Math.floor(s.score);$("best").textContent=best;
+$("check").textContent=s.checks;$("nitro").textContent=Math.round(s.nitro);}
+var last=0;
+function frame(ts){if(!running)return;var dt=Math.min(0.05,(ts-last)/1000||0.016);last=ts;
+s=L.step(s,{left:keys.left,right:keys.right,gas:keys.gas,brake:keys.brake,nitro:keys.nitro},dt);
+draw();
+if(s.over){running=false;if(s.dist>best){best=Math.floor(s.dist);
+try{localStorage.setItem("roadracer-best",String(best));}catch(e){}}
+status("Game over — "+Math.floor(s.dist)+" m · Score "+Math.floor(s.score),"bad");draw();return;}
+requestAnimationFrame(frame);}
+function start(){if(s.over)s=L.newRun(Math.floor(Math.random()*9999)+1);
+running=true;last=performance.now();$("pauseBtn").textContent="Pause";
+status("▶");cv.focus();requestAnimationFrame(frame);}
+$("startBtn").onclick=start;
+$("restartBtn").onclick=function(){s=L.newRun(Math.floor(Math.random()*9999)+1);draw();start();};
+$("pauseBtn").onclick=function(){if(running){running=false;$("pauseBtn").textContent="Resume";status("Pause");}
+else start();};
+var keymap={ArrowLeft:"left",a:"left",A:"left",ArrowRight:"right",d:"right",D:"right",
+ArrowUp:"gas",w:"gas",W:"gas",ArrowDown:"brake",s:"brake",S:"brake"," ":"nitro"};
+document.addEventListener("keydown",function(e){var k=keymap[e.key];
+if(k){keys[k]=true;if(running)e.preventDefault();}});
+document.addEventListener("keyup",function(e){var k=keymap[e.key];if(k)keys[k]=false;});
+document.querySelectorAll("[data-k]").forEach(function(b){var k=b.getAttribute("data-k");
+["pointerdown","touchstart"].forEach(function(ev){b.addEventListener(ev,function(e){e.preventDefault();keys[k]=true;if(!running)start();});});
+["pointerup","pointerleave","touchend"].forEach(function(ev){b.addEventListener(ev,function(){keys[k]=false;});});});
+draw();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("road-racer-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RoadRacer" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RoadRacer%20v1.01&amp;body=App%3A%20RoadRacer%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RoadRacer v'+v)+'&amp;body='+encodeURIComponent('App: RoadRacer\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["RoadRacer", "Steer through traffic, collect checkpoints, beat your best distance.", "How to play", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.", "Start", "Pause", "Resume", "Restart", "Speed", "Distance", "Score", "Best", "Checkpoint", "Left", "Right", "Accelerate", "Brake", "Nitro", "Game over", "Report bug", "Score {n}"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Esquiva el tráfico, pasa controles y supera tu mejor distancia.", "How to play": "Cómo jugar", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Las flechas o A y D dirigen. Arriba acelera, abajo frena, espacio usa nitro. En pantallas táctiles usa los botones. Chocar termina la carrera.", "Start": "Empezar", "Pause": "Pausa", "Resume": "Continuar", "Restart": "Reiniciar", "Speed": "Velocidad", "Distance": "Distancia", "Score": "Puntuación", "Best": "Mejor", "Checkpoint": "Control", "Left": "Izquierda", "Right": "Derecha", "Accelerate": "Acelerar", "Brake": "Frenar", "Nitro": "Nitro", "Game over": "Fin del juego", "Report bug": "Informar de un error", "Score {n}": "Puntuación {n}"}, "phrases": {}}, "de": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Steuere durch den Verkehr, sammle Checkpoints, schlage deine Bestdistanz.", "How to play": "Spielanleitung", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Pfeiltasten oder A und D lenken. Hoch beschleunigt, runter bremst, Leertaste Nitro. Auf Touchscreens die Knöpfe nutzen. Ein Crash beendet die Fahrt.", "Start": "Start", "Pause": "Pause", "Resume": "Weiter", "Restart": "Neu starten", "Speed": "Geschwindigkeit", "Distance": "Entfernung", "Score": "Punkte", "Best": "Bestleistung", "Checkpoint": "Checkpoint", "Left": "Links", "Right": "Rechts", "Accelerate": "Beschleunigen", "Brake": "Bremsen", "Nitro": "Nitro", "Game over": "Spiel vorbei", "Report bug": "Fehler melden", "Score {n}": "Punkte {n}"}, "phrases": {}}, "fr": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Slalomez dans le trafic, passez les points de contrôle, battez votre record.", "How to play": "Comment jouer", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Les flèches ou A et D dirigent. Haut accélère, bas freine, espace nitro. Sur écran tactile, utilisez les boutons. Un choc termine la course.", "Start": "Démarrer", "Pause": "Pause", "Resume": "Reprendre", "Restart": "Recommencer", "Speed": "Vitesse", "Distance": "Distance", "Score": "Score", "Best": "Meilleur", "Checkpoint": "Point de contrôle", "Left": "Gauche", "Right": "Droite", "Accelerate": "Accélérer", "Brake": "Freiner", "Nitro": "Nitro", "Game over": "Partie terminée", "Report bug": "Signaler un bug", "Score {n}": "Score {n}"}, "phrases": {}}, "pt": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Desvie-se do trânsito, passe checkpoints e supere a sua melhor distância.", "How to play": "Como jogar", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Setas ou A e D dirigem. Cima acelera, baixo trava, espaço usa nitro. Em ecrãs táteis use os botões. Bater termina a corrida.", "Start": "Começar", "Pause": "Pausa", "Resume": "Continuar", "Restart": "Reiniciar", "Speed": "Velocidade", "Distance": "Distância", "Score": "Pontuação", "Best": "Melhor", "Checkpoint": "Checkpoint", "Left": "Esquerda", "Right": "Direita", "Accelerate": "Acelerar", "Brake": "Travar", "Nitro": "Nitro", "Game over": "Fim do jogo", "Report bug": "Reportar erro", "Score {n}": "Pontuação {n}"}, "phrases": {}}, "it": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Guida nel traffico, passa i checkpoint, supera la tua distanza migliore.", "How to play": "Come giocare", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Frecce o A e D sterzano. Su accelera, giù frena, spazio nitro. Su touch usa i pulsanti. Un urto finisce la corsa.", "Start": "Inizia", "Pause": "Pausa", "Resume": "Riprendi", "Restart": "Ricomincia", "Speed": "Velocità", "Distance": "Distanza", "Score": "Punteggio", "Best": "Migliore", "Checkpoint": "Checkpoint", "Left": "Sinistra", "Right": "Destra", "Accelerate": "Accelera", "Brake": "Frena", "Nitro": "Nitro", "Game over": "Fine partita", "Report bug": "Segnala un errore", "Score {n}": "Punteggio {n}"}, "phrases": {}}, "nl": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Stuur door het verkeer, haal checkpoints, versla je beste afstand.", "How to play": "Hoe te spelen", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Pijltjes of A en D sturen. Omhoog gas, omlaag rem, spatie nitro. Op touchscreens de knoppen. Botsen beëindigt de rit.", "Start": "Start", "Pause": "Pauze", "Resume": "Hervatten", "Restart": "Opnieuw", "Speed": "Snelheid", "Distance": "Afstand", "Score": "Score", "Best": "Beste", "Checkpoint": "Checkpoint", "Left": "Links", "Right": "Rechts", "Accelerate": "Gas geven", "Brake": "Remmen", "Nitro": "Nitro", "Game over": "Spel voorbij", "Report bug": "Bug melden", "Score {n}": "Score {n}"}, "phrases": {}}, "pl": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Omijaj ruch, zaliczaj punkty kontrolne, pobij swój rekord dystansu.", "How to play": "Jak grać", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Strzałki lub A i D skręcają. Góra przyspiesza, dół hamuje, spacja nitro. Na ekranie dotykowym użyj przycisków. Kolizja kończy jazdę.", "Start": "Start", "Pause": "Pauza", "Resume": "Wznów", "Restart": "Od nowa", "Speed": "Prędkość", "Distance": "Dystans", "Score": "Wynik", "Best": "Najlepszy", "Checkpoint": "Punkt kontrolny", "Left": "W lewo", "Right": "W prawo", "Accelerate": "Przyspiesz", "Brake": "Hamuj", "Nitro": "Nitro", "Game over": "Koniec gry", "Report bug": "Zgłoś błąd", "Score {n}": "Wynik {n}"}, "phrases": {}}, "ru": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "Лавируйте в потоке, проходите чекпоинты, побейте свой рекорд.", "How to play": "Как играть", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "Стрелки или A и D рулят. Вверх — газ, вниз — тормоз, пробел — нитро. На сенсоре — кнопки. Столкновение завершает заезд.", "Start": "Старт", "Pause": "Пауза", "Resume": "Продолжить", "Restart": "Заново", "Speed": "Скорость", "Distance": "Дистанция", "Score": "Счёт", "Best": "Рекорд", "Checkpoint": "Чекпоинт", "Left": "Влево", "Right": "Вправо", "Accelerate": "Газ", "Brake": "Тормоз", "Nitro": "Нитро", "Game over": "Игра окончена", "Report bug": "Сообщить об ошибке", "Score {n}": "Счёт {n}"}, "phrases": {}}, "zh": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "在车流中穿行，通过检查点，刷新最远距离。", "How to play": "玩法", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "方向键或A、D转向。上加速，下刹车，空格氮气。触屏用按钮。撞车结束。", "Start": "开始", "Pause": "暂停", "Resume": "继续", "Restart": "重新开始", "Speed": "速度", "Distance": "距离", "Score": "分数", "Best": "最佳", "Checkpoint": "检查点", "Left": "左", "Right": "右", "Accelerate": "加速", "Brake": "刹车", "Nitro": "氮气", "Game over": "游戏结束", "Report bug": "报告问题", "Score {n}": "分数 {n}"}, "phrases": {}}, "ja": {"strings": {"Steer through traffic, collect checkpoints, beat your best distance.": "交通をかわし、チェックポイントを通り、自己ベスト距離を超えよう。", "How to play": "遊び方", "Arrow keys or A and D steer. Up accelerates, Down brakes, Space uses nitro. On touch screens use the buttons. Hitting traffic ends the run.": "矢印キーかA・Dで操縦。上で加速、下でブレーキ、スペースでニトロ。タッチはボタン。衝突で終了。", "Start": "スタート", "Pause": "一時停止", "Resume": "再開", "Restart": "やり直す", "Speed": "速度", "Distance": "距離", "Score": "スコア", "Best": "ベスト", "Checkpoint": "チェックポイント", "Left": "左", "Right": "右", "Accelerate": "加速", "Brake": "ブレーキ", "Nitro": "ニトロ", "Game over": "ゲームオーバー", "Report bug": "バグを報告", "Score {n}": "スコア {n}"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodScanner</title>
+<meta name="description" content="Barcode lookup via Open Food Facts with plain nutrition flags; honest offline mode.">
+<link rel="manifest" href="food-scanner.manifest.json">
+<meta name="theme-color" content="#2e7d32">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#2e7d32;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+.flag{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;color:#fff}.flag.high{background:#b3261e}.flag.medium{background:#b26a00}.flag.low{background:#2e7d32}.flag.unknown{background:#666}</style>
+</head>
+<body>
+<main>
+<h1>FoodScanner</h1>
+<p class="sub">Look up a barcode and see plain flags for sugar, salt, fat and processing.</p>
+
+<section class="card" aria-label="FoodScanner">
+<div class="controls"><label for="code">Barcode</label>
+<input id="code" inputmode="numeric" autocomplete="off" placeholder="3017620422003" style="min-width:210px">
+<button id="lookupBtn" class="primary" type="button">Look up</button>
+<button id="scanBtn" type="button">Scan with camera</button></div>
+<video id="cam" playsinline muted style="max-width:100%;display:none;border-radius:12px"></video>
+<p id="status" aria-live="polite"></p>
+<div id="result" aria-live="polite"></div>
+<h2>Manual entry</h2>
+<p class="help">Per 100 g</p>
+<div class="grid">
+<div class="tile"><label for="mEnergy">Energy (kcal)</label><input id="mEnergy" type="number" min="0" style="width:100%"></div>
+<div class="tile"><label for="mSugar">Sugar (g)</label><input id="mSugar" type="number" min="0" step="0.1" style="width:100%"></div>
+<div class="tile"><label for="mSalt">Salt (g)</label><input id="mSalt" type="number" min="0" step="0.01" style="width:100%"></div>
+<div class="tile"><label for="mFat">Fat (g)</label><input id="mFat" type="number" min="0" step="0.1" style="width:100%"></div>
+<div class="tile"><label for="mProtein">Protein (g)</label><input id="mProtein" type="number" min="0" step="0.1" style="width:100%"></div>
+</div>
+<div class="controls"><button id="manualBtn" type="button">Check flags</button></div>
+<div id="manualResult" aria-live="polite"></div>
+</section>
+<section class="card"><h2>How to use</h2><p class="help">Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+function cleanCode(s){return String(s||"").replace(/[^0-9]/g,"");}
+/* EAN-8 / UPC-A(12) / EAN-13 checksum. */
+function validBarcode(s){var c=cleanCode(s);
+if([8,12,13].indexOf(c.length)<0)return false;
+var sum=0;for(var i=0;i<c.length-1;i++){var d=Number(c[i]);
+var fromRight=c.length-1-i;sum+=d*(fromRight%2?3:1);}
+return (10-(sum%10))%10===Number(c[c.length-1]);}
+/* UK-style traffic lights per 100g (food). */
+var LIMITS={sugar:{low:5,high:22.5},salt:{low:0.3,high:1.5},
+fat:{low:3,high:17.5},saturatedFat:{low:1.5,high:5}};
+function flagFor(kind,value){if(value===null||value===undefined||isNaN(value))return"unknown";
+var L=LIMITS[kind];if(!L)return"unknown";
+if(value>L.high)return"high";if(value>L.low)return"medium";return"low";}
+function num(v){var n=Number(v);return isFinite(n)?n:null;}
+function flagsFromNutriments(n){n=n||{};
+return{sugar:flagFor("sugar",num(n.sugars_100g)),salt:flagFor("salt",num(n.salt_100g)),
+fat:flagFor("fat",num(n.fat_100g)),saturatedFat:flagFor("saturatedFat",num(n["saturated-fat_100g"]))};}
+function summariseProduct(p){p=p||{};var n=p.nutriments||{};
+return{name:p.product_name||p.generic_name||"",brand:p.brands||"",
+nutriscore:(p.nutriscore_grade||"").toUpperCase()||null,
+nova:p.nova_group||null,
+allergens:(p.allergens_tags||[]).map(function(t){return String(t).replace(/^en:/,"");}),
+additives:(p.additives_tags||[]).map(function(t){return String(t).replace(/^en:/,"").toUpperCase();}),
+energyKcal:num(n["energy-kcal_100g"]),sugar:num(n.sugars_100g),salt:num(n.salt_100g),
+fat:num(n.fat_100g),protein:num(n.proteins_100g),flags:flagsFromNutriments(n)};}
+function manualFlags(m){return flagsFromNutriments({sugars_100g:m.sugar,salt_100g:m.salt,fat_100g:m.fat});}
+globalThis.FoodScannerLogic={cleanCode:cleanCode,validBarcode:validBarcode,flagFor:flagFor,
+flagsFromNutriments:flagsFromNutriments,summariseProduct:summariseProduct,manualFlags:manualFlags,LIMITS:LIMITS};
+
+</script>
+<script>
+"use strict";
+
+var L=window.FoodScannerLogic,$=function(id){return document.getElementById(id);};
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function flagHtml(label,value,unit,flag){var names={high:"High",medium:"Medium",low:"Low",unknown:"Unknown"};
+return "<tr><td>"+label+"</td><td>"+(value===null||value===undefined?"—":value+" "+unit)+
+"</td><td><span class='flag "+flag+"'>"+names[flag]+"</span></td></tr>";}
+function renderSummary(sum,source){var h="<div class='tile' data-i18n-skip><h2>"+
+(sum.name?escapeHtml(sum.name):"—")+"</h2>";
+if(sum.brand)h+="<p class='help'>"+escapeHtml(sum.brand)+"</p>";
+h+="<p>"+source+(sum.nutriscore?" · Nutri-Score <b>"+sum.nutriscore+"</b>":"")+
+(sum.nova?" · NOVA <b>"+sum.nova+"</b>/4":"")+"</p><table>"+
+flagHtml("Sugar",sum.sugar,"g",sum.flags.sugar)+flagHtml("Salt",sum.salt,"g",sum.flags.salt)+
+flagHtml("Fat",sum.fat,"g",sum.flags.fat)+
+"<tr><td>Protein</td><td>"+(sum.protein===null?"—":sum.protein+" g")+"</td><td></td></tr>"+
+"<tr><td>Energy</td><td>"+(sum.energyKcal===null?"—":sum.energyKcal+" kcal")+"</td><td></td></tr></table>";
+if(sum.allergens.length)h+="<p><b>Allergens:</b> "+escapeHtml(sum.allergens.join(", "))+"</p>";
+if(sum.additives.length)h+="<p><b>Additives:</b> "+escapeHtml(sum.additives.join(", "))+"</p>";
+h+="</div>";$("result").innerHTML=h;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){
+return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function cacheGet(code){try{var c=JSON.parse(localStorage.getItem("foodscanner-cache")||"{}");
+return c[code]||null;}catch(e){return null;}}
+function cachePut(code,sum){try{var c=JSON.parse(localStorage.getItem("foodscanner-cache")||"{}");
+c[code]=sum;localStorage.setItem("foodscanner-cache",JSON.stringify(c));}catch(e){}}
+$("lookupBtn").onclick=function(){var code=L.cleanCode($("code").value);
+if(!code){status("Barcode ?","bad");return;}
+if(!L.validBarcode(code))status("⚠ checksum","bad");
+if(!navigator.onLine){var cached=cacheGet(code);
+if(cached){renderSummary(cached,"Offline — cached");status("Offline — cached","bad");}
+else status("Offline — no cached result for "+code+". Manual entry below still works.","bad");
+return;}
+status("Open Food Facts…");
+fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+
+".json?fields=product_name,generic_name,brands,nutriscore_grade,nova_group,allergens_tags,additives_tags,nutriments")
+.then(function(r){return r.json();})
+.then(function(j){if(!j||j.status!==1||!j.product){
+var cached=cacheGet(code);
+if(cached){renderSummary(cached,"Cached");status("Not found online — showing cached result.","bad");}
+else status("Not found in Open Food Facts: "+code,"bad");return;}
+var sum=L.summariseProduct(j.product);cachePut(code,sum);
+renderSummary(sum,"Open Food Facts · Per 100 g");status("✓ "+code,"good");})
+.catch(function(){var cached=cacheGet(code);
+if(cached){renderSummary(cached,"Offline — cached");status("Network failed — showing cached result.","bad");}
+else status("Network failed and nothing cached for "+code+". Manual entry below still works.","bad");});};
+$("scanBtn").onclick=function(){
+if(!("BarcodeDetector" in window)||!navigator.mediaDevices){
+status("Camera barcode scanning is not available in this browser. Type the barcode instead.","bad");return;}
+navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}).then(function(stream){
+var v=$("cam");v.style.display="block";v.srcObject=stream;v.play();
+var det=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});
+var timer=setInterval(function(){det.detect(v).then(function(codes){
+if(codes&&codes.length){clearInterval(timer);
+stream.getTracks().forEach(function(t){t.stop();});v.style.display="none";
+$("code").value=codes[0].rawValue;$("lookupBtn").click();}}).catch(function(){});},400);
+setTimeout(function(){clearInterval(timer);stream.getTracks().forEach(function(t){t.stop();});
+v.style.display="none";},30000);
+}).catch(function(){status("Camera permission was not granted. Type the barcode instead.","bad");});};
+$("manualBtn").onclick=function(){
+var m={sugar:parseFloat($("mSugar").value),salt:parseFloat($("mSalt").value),
+fat:parseFloat($("mFat").value)};
+var f=L.manualFlags(m);
+$("manualResult").innerHTML="<table>"+
+flagHtml("Sugar",isNaN(m.sugar)?null:m.sugar,"g",f.sugar)+
+flagHtml("Salt",isNaN(m.salt)?null:m.salt,"g",f.salt)+
+flagHtml("Fat",isNaN(m.fat)?null:m.fat,"g",f.fat)+"</table>";
+status("Per 100 g ✓","good");};
+if(!navigator.onLine)status("Offline — cached results and manual entry still work.","bad");
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("food-scanner-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="FoodScanner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20FoodScanner%20v1.01&amp;body=App%3A%20FoodScanner%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] FoodScanner v'+v)+'&amp;body='+encodeURIComponent('App: FoodScanner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["FoodScanner", "Look up a barcode and see plain flags for sugar, salt, fat and processing.", "How to use", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.", "Barcode", "Look up", "Scan with camera", "Manual entry", "Per 100 g", "Energy", "Sugar", "Salt", "Fat", "Protein", "Allergens", "Additives", "High", "Medium", "Low", "Unknown", "Check flags", "Report bug"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Busca un código de barras y ve avisos claros de azúcar, sal, grasa y procesamiento.", "How to use": "Cómo usar", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "La búsqueda en línea usa Open Food Facts solo al pulsar Buscar. Sin conexión funcionan la caché y la entrada manual; no se inventa ningún resultado.", "Barcode": "Código de barras", "Look up": "Buscar", "Scan with camera": "Escanear con la cámara", "Manual entry": "Entrada manual", "Per 100 g": "Por 100 g", "Energy": "Energía", "Sugar": "Azúcar", "Salt": "Sal", "Fat": "Grasa", "Protein": "Proteína", "Allergens": "Alérgenos", "Additives": "Aditivos", "High": "Alto", "Medium": "Medio", "Low": "Bajo", "Unknown": "Desconocido", "Check flags": "Comprobar avisos", "Report bug": "Informar de un error"}, "phrases": {}}, "de": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Schlage einen Strichcode nach und sieh Hinweise zu Zucker, Salz, Fett und Verarbeitung.", "How to use": "Anleitung", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "Online-Abfrage nutzt Open Food Facts nur beim Nachschlagen. Offline gehen Cache und manuelle Eingabe; nichts wird erfunden.", "Barcode": "Strichcode", "Look up": "Nachschlagen", "Scan with camera": "Mit Kamera scannen", "Manual entry": "Manuelle Eingabe", "Per 100 g": "Pro 100 g", "Energy": "Energie", "Sugar": "Zucker", "Salt": "Salz", "Fat": "Fett", "Protein": "Eiweiß", "Allergens": "Allergene", "Additives": "Zusatzstoffe", "High": "Hoch", "Medium": "Mittel", "Low": "Niedrig", "Unknown": "Unbekannt", "Check flags": "Hinweise prüfen", "Report bug": "Fehler melden"}, "phrases": {}}, "fr": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Recherchez un code-barres et voyez des alertes sucre, sel, gras et transformation.", "How to use": "Mode d'emploi", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "La recherche en ligne utilise Open Food Facts seulement sur Rechercher. Hors ligne, cache et saisie manuelle fonctionnent ; rien n'est inventé.", "Barcode": "Code-barres", "Look up": "Rechercher", "Scan with camera": "Scanner avec la caméra", "Manual entry": "Saisie manuelle", "Per 100 g": "Pour 100 g", "Energy": "Énergie", "Sugar": "Sucre", "Salt": "Sel", "Fat": "Matières grasses", "Protein": "Protéines", "Allergens": "Allergènes", "Additives": "Additifs", "High": "Élevé", "Medium": "Moyen", "Low": "Faible", "Unknown": "Inconnu", "Check flags": "Vérifier les alertes", "Report bug": "Signaler un bug"}, "phrases": {}}, "pt": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Pesquise um código de barras e veja avisos de açúcar, sal, gordura e processamento.", "How to use": "Como usar", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "A pesquisa online usa Open Food Facts só ao pesquisar. Offline, cache e entrada manual funcionam; nada é inventado.", "Barcode": "Código de barras", "Look up": "Pesquisar", "Scan with camera": "Digitalizar com a câmara", "Manual entry": "Entrada manual", "Per 100 g": "Por 100 g", "Energy": "Energia", "Sugar": "Açúcar", "Salt": "Sal", "Fat": "Gordura", "Protein": "Proteína", "Allergens": "Alergénios", "Additives": "Aditivos", "High": "Alto", "Medium": "Médio", "Low": "Baixo", "Unknown": "Desconhecido", "Check flags": "Verificar avisos", "Report bug": "Reportar erro"}, "phrases": {}}, "it": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Cerca un codice a barre e vedi avvisi su zucchero, sale, grassi e lavorazione.", "How to use": "Come usare", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "La ricerca online usa Open Food Facts solo quando cerchi. Offline funzionano cache e inserimento manuale; nulla è inventato.", "Barcode": "Codice a barre", "Look up": "Cerca", "Scan with camera": "Scansiona con la fotocamera", "Manual entry": "Inserimento manuale", "Per 100 g": "Per 100 g", "Energy": "Energia", "Sugar": "Zucchero", "Salt": "Sale", "Fat": "Grassi", "Protein": "Proteine", "Allergens": "Allergeni", "Additives": "Additivi", "High": "Alto", "Medium": "Medio", "Low": "Basso", "Unknown": "Sconosciuto", "Check flags": "Controlla avvisi", "Report bug": "Segnala un errore"}, "phrases": {}}, "nl": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Zoek een streepjescode op en zie meldingen over suiker, zout, vet en bewerking.", "How to use": "Hoe te gebruiken", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "Online opzoeken gebruikt Open Food Facts alleen als je zoekt. Offline werken cache en handinvoer; niets wordt verzonnen.", "Barcode": "Streepjescode", "Look up": "Opzoeken", "Scan with camera": "Scannen met camera", "Manual entry": "Handmatige invoer", "Per 100 g": "Per 100 g", "Energy": "Energie", "Sugar": "Suiker", "Salt": "Zout", "Fat": "Vet", "Protein": "Eiwit", "Allergens": "Allergenen", "Additives": "Toevoegingen", "High": "Hoog", "Medium": "Gemiddeld", "Low": "Laag", "Unknown": "Onbekend", "Check flags": "Controleer meldingen", "Report bug": "Bug melden"}, "phrases": {}}, "pl": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Sprawdź kod kreskowy i zobacz oznaczenia cukru, soli, tłuszczu i przetworzenia.", "How to use": "Jak używać", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "Wyszukiwanie online używa Open Food Facts tylko po kliknięciu. Offline działa pamięć i ręczne wprowadzanie; nic nie jest wymyślane.", "Barcode": "Kod kreskowy", "Look up": "Sprawdź", "Scan with camera": "Skanuj aparatem", "Manual entry": "Ręczne wprowadzanie", "Per 100 g": "Na 100 g", "Energy": "Energia", "Sugar": "Cukier", "Salt": "Sól", "Fat": "Tłuszcz", "Protein": "Białko", "Allergens": "Alergeny", "Additives": "Dodatki", "High": "Wysoki", "Medium": "Średni", "Low": "Niski", "Unknown": "Nieznany", "Check flags": "Sprawdź oznaczenia", "Report bug": "Zgłoś błąd"}, "phrases": {}}, "ru": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "Найдите штрихкод и увидьте флаги сахара, соли, жира и переработки.", "How to use": "Как пользоваться", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "Онлайн-поиск использует Open Food Facts только по кнопке. Офлайн работают кэш и ручной ввод; ничего не выдумывается.", "Barcode": "Штрихкод", "Look up": "Найти", "Scan with camera": "Сканировать камерой", "Manual entry": "Ручной ввод", "Per 100 g": "На 100 г", "Energy": "Энергия", "Sugar": "Сахар", "Salt": "Соль", "Fat": "Жир", "Protein": "Белок", "Allergens": "Аллергены", "Additives": "Добавки", "High": "Высокий", "Medium": "Средний", "Low": "Низкий", "Unknown": "Неизвестно", "Check flags": "Проверить флаги", "Report bug": "Сообщить об ошибке"}, "phrases": {}}, "zh": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "查询条形码，查看糖、盐、脂肪和加工标记。", "How to use": "使用方法", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "在线查询仅在点击时使用Open Food Facts。离线时缓存和手动输入可用；不编造结果。", "Barcode": "条形码", "Look up": "查询", "Scan with camera": "用相机扫描", "Manual entry": "手动输入", "Per 100 g": "每100克", "Energy": "能量", "Sugar": "糖", "Salt": "盐", "Fat": "脂肪", "Protein": "蛋白质", "Allergens": "过敏原", "Additives": "添加剂", "High": "高", "Medium": "中", "Low": "低", "Unknown": "未知", "Check flags": "检查标记", "Report bug": "报告问题"}, "phrases": {}}, "ja": {"strings": {"Look up a barcode and see plain flags for sugar, salt, fat and processing.": "バーコードを調べ、砂糖・塩・脂肪・加工のフラグを見よう。", "How to use": "使い方", "Online lookup uses Open Food Facts only when you press Look up. Offline, cached results and manual entry still work; no result is invented.": "オンライン検索は検索を押した時だけOpen Food Factsを使う。オフラインではキャッシュと手入力が使え、結果は作らない。", "Barcode": "バーコード", "Look up": "検索", "Scan with camera": "カメラでスキャン", "Manual entry": "手入力", "Per 100 g": "100gあたり", "Energy": "エネルギー", "Sugar": "砂糖", "Salt": "塩", "Fat": "脂肪", "Protein": "タンパク質", "Allergens": "アレルゲン", "Additives": "添加物", "High": "高", "Medium": "中", "Low": "低", "Unknown": "不明", "Check flags": "フラグを確認", "Report bug": "バグを報告"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArenaBomb</title>
+<meta name="description" content="Arena bombing against bots: blast crates, grab power-ups, be last standing.">
+<meta name="theme-color" content="#212f3d">
+<link rel="manifest" href="arena-bomb.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:44px 14px 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem);letter-spacing:.01em}
+h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:62ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.stage.narrow{flex:0 1 520px;margin:0 auto}
+.side{flex:0 1 260px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:104px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+label.slider{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);font-weight:600}
+label.slider input{width:130px;accent-color:var(--accent)}
+label.slider output{min-width:3ch;font-variant-numeric:tabular-nums}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}
+#banner.bad{color:var(--bad)} #banner.good{color:var(--good)}
+.help{color:var(--muted)} .help p{margin:6px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:44px 8px 20px}.stat{min-width:88px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+button:disabled{opacity:.45;cursor:default}
+
+canvas{aspect-ratio:960/600}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ArenaBomb<span class="dot">.</span></h1>
+</header>
+<p class="tagline" data-i18n="tag"></p>
+<div class="layout">
+<section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="aria"></canvas>
+<div class="stats">
+<div class="stat"><span class="k" data-i18n="score"></span><span class="v" id="score">0</span></div>
+<div class="stat"><span class="k" data-i18n="round"></span><span class="v" id="stat3">–</span></div>
+<div class="stat"><span class="k" data-i18n="best"></span><span class="v" id="best">0</span></div>
+</div>
+<p id="banner" role="status"></p>
+<div class="controls">
+<button id="startBtn" class="primary" type="button" data-i18n="start"></button>
+<button id="pauseBtn" type="button" data-i18n="pause" disabled></button>
+<button id="restartBtn" type="button" data-i18n="restart"></button>
+<button id="bombBtn" type="button" data-i18n="bomb"></button>
+<label class="check"><input type="checkbox" id="reduced"><span data-i18n="reduced"></span></label>
+</div>
+</section>
+<aside class="side">
+<section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="how"></h2>
+<p data-i18n="help"></p>
+</section>
+</aside>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>
+window.__STRINGS={"en": {"score": "Score", "best": "Best", "start": "Start", "pause": "Pause", "resume": "Resume", "restart": "Restart", "reduced": "Reduced motion", "how": "How to play", "gameover": "Game over", "paused": "Paused", "ready": "Ready", "playing": "Playing", "playagain": "Play again", "youwin": "You win!", "youlose": "You lose", "level": "Level", "lives": "Lives", "time": "Time", "health": "Health", "round": "Round", "report": "Report bug", "language": "Language", "newbest": "New best score!", "fire": "Fire", "bomb": "Bomb", "launch": "Launch", "angle": "Angle", "power": "Power", "wind": "Wind", "rescued": "Rescued", "gems": "Gems", "hull": "Hull", "balls": "Balls", "plank": "Plank", "step": "Step", "sign": "Sign", "punch": "Punch", "kick": "Kick", "block": "Block", "jump": "Jump", "left": "Left", "right": "Right", "wave": "Wave", "wins": "Wins", "enemy": "Enemy", "you": "You", "tools": "Tools", "place": "Place", "tag": "Blast the crates, grab the power-ups and be the last one standing.", "help": "Move with arrow keys or W A S D, Space drops a bomb. Blasts run in a cross and stop at stone. Bots hunt and flee their own fuses. Win two rounds to take the match. P pauses.", "aria": "ArenaBomb game. Arrow keys move, Space drops a bomb."}, "es": {"score": "Puntuación", "best": "Mejor", "start": "Empezar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimiento reducido", "how": "Cómo jugar", "gameover": "Fin del juego", "paused": "En pausa", "ready": "Listo", "playing": "Jugando", "playagain": "Jugar otra vez", "youwin": "¡Has ganado!", "youlose": "Has perdido", "level": "Nivel", "lives": "Vidas", "time": "Tiempo", "health": "Salud", "round": "Ronda", "report": "Informar de un error", "language": "Idioma", "newbest": "¡Nuevo récord!", "fire": "Disparar", "bomb": "Bomba", "launch": "Lanzar", "angle": "Ángulo", "power": "Potencia", "wind": "Viento", "rescued": "Rescatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tabla", "step": "Escalón", "sign": "Señal", "punch": "Puñetazo", "kick": "Patada", "block": "Bloquear", "jump": "Saltar", "left": "Izquierda", "right": "Derecha", "wave": "Oleada", "wins": "Victorias", "enemy": "Enemigo", "you": "Tú", "tools": "Herramientas", "place": "Colocar", "tag": "Destruye las cajas, recoge las mejoras y sé el último en pie.", "help": "Muévete con las flechas o W A S D, Espacio deja una bomba. Las explosiones van en cruz y se detienen en la piedra. Los robots cazan y huyen de sus mechas. Gana dos rondas para ganar el partido. P pausa.", "aria": "Juego ArenaBomb. Las flechas mueven, Espacio deja una bomba."}, "de": {"score": "Punkte", "best": "Bestwert", "start": "Start", "pause": "Pause", "resume": "Weiter", "restart": "Neustart", "reduced": "Reduzierte Bewegung", "how": "Spielanleitung", "gameover": "Spiel vorbei", "paused": "Pausiert", "ready": "Bereit", "playing": "Spielt", "playagain": "Nochmal spielen", "youwin": "Du gewinnst!", "youlose": "Du verlierst", "level": "Level", "lives": "Leben", "time": "Zeit", "health": "Gesundheit", "round": "Runde", "report": "Fehler melden", "language": "Sprache", "newbest": "Neuer Bestwert!", "fire": "Feuern", "bomb": "Bombe", "launch": "Abschuss", "angle": "Winkel", "power": "Kraft", "wind": "Wind", "rescued": "Gerettet", "gems": "Edelsteine", "hull": "Rumpf", "balls": "Kugeln", "plank": "Brett", "step": "Stufe", "sign": "Schild", "punch": "Schlag", "kick": "Tritt", "block": "Blocken", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Welle", "wins": "Siege", "enemy": "Feind", "you": "Du", "tools": "Werkzeuge", "place": "Setzen", "tag": "Sprenge die Kisten, sammle die Extras und bleibe als Letzter übrig.", "help": "Bewege dich mit Pfeiltasten oder W A S D, Leertaste legt eine Bombe. Explosionen laufen kreuzförmig und stoppen an Stein. Bots jagen und fliehen vor ihren Zündern. Gewinne zwei Runden für das Match. P pausiert.", "aria": "ArenaBomb-Spiel. Pfeiltasten bewegen, Leertaste legt eine Bombe."}, "fr": {"score": "Score", "best": "Meilleur", "start": "Commencer", "pause": "Pause", "resume": "Reprendre", "restart": "Recommencer", "reduced": "Mouvement réduit", "how": "Comment jouer", "gameover": "Partie terminée", "paused": "En pause", "ready": "Prêt", "playing": "En jeu", "playagain": "Rejouer", "youwin": "Tu gagnes !", "youlose": "Tu perds", "level": "Niveau", "lives": "Vies", "time": "Temps", "health": "Santé", "round": "Manche", "report": "Signaler un bug", "language": "Langue", "newbest": "Nouveau record !", "fire": "Tirer", "bomb": "Bombe", "launch": "Lancer", "angle": "Angle", "power": "Puissance", "wind": "Vent", "rescued": "Sauvés", "gems": "Gemmes", "hull": "Coque", "balls": "Billes", "plank": "Planche", "step": "Marche", "sign": "Panneau", "punch": "Coup de poing", "kick": "Coup de pied", "block": "Bloquer", "jump": "Sauter", "left": "Gauche", "right": "Droite", "wave": "Vague", "wins": "Victoires", "enemy": "Ennemi", "you": "Toi", "tools": "Outils", "place": "Placer", "tag": "Faites sauter les caisses, ramassez les bonus et soyez le dernier debout.", "help": "Déplacez-vous avec les flèches ou W A S D, Espace pose une bombe. Les explosions partent en croix et s'arrêtent à la pierre. Les robots chassent et fuient leurs mèches. Gagnez deux manches pour le match. P met en pause.", "aria": "Jeu ArenaBomb. Les flèches déplacent, Espace pose une bombe."}, "pt": {"score": "Pontuação", "best": "Melhor", "start": "Iniciar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimento reduzido", "how": "Como jogar", "gameover": "Fim do jogo", "paused": "Em pausa", "ready": "Pronto", "playing": "A jogar", "playagain": "Jogar de novo", "youwin": "Você venceu!", "youlose": "Você perdeu", "level": "Nível", "lives": "Vidas", "time": "Tempo", "health": "Saúde", "round": "Rodada", "report": "Relatar erro", "language": "Idioma", "newbest": "Novo recorde!", "fire": "Atirar", "bomb": "Bomba", "launch": "Lançar", "angle": "Ângulo", "power": "Potência", "wind": "Vento", "rescued": "Resgatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tábua", "step": "Degrau", "sign": "Placa", "punch": "Soco", "kick": "Chute", "block": "Bloquear", "jump": "Pular", "left": "Esquerda", "right": "Direita", "wave": "Onda", "wins": "Vitórias", "enemy": "Inimigo", "you": "Você", "tools": "Ferramentas", "place": "Colocar", "tag": "Exploda as caixas, pegue os bónus e seja o último de pé.", "help": "Mova-se com as setas ou W A S D, Espaço coloca uma bomba. As explosões vão em cruz e param na pedra. Os robôs caçam e fogem dos seus rastilhos. Ganhe duas rodadas para vencer a partida. P pausa.", "aria": "Jogo ArenaBomb. As setas movem, Espaço coloca uma bomba."}, "it": {"score": "Punteggio", "best": "Migliore", "start": "Avvia", "pause": "Pausa", "resume": "Riprendi", "restart": "Ricomincia", "reduced": "Movimento ridotto", "how": "Come giocare", "gameover": "Fine partita", "paused": "In pausa", "ready": "Pronto", "playing": "In gioco", "playagain": "Gioca ancora", "youwin": "Hai vinto!", "youlose": "Hai perso", "level": "Livello", "lives": "Vite", "time": "Tempo", "health": "Salute", "round": "Round", "report": "Segnala un bug", "language": "Lingua", "newbest": "Nuovo record!", "fire": "Spara", "bomb": "Bomba", "launch": "Lancia", "angle": "Angolo", "power": "Potenza", "wind": "Vento", "rescued": "Salvati", "gems": "Gemme", "hull": "Scafo", "balls": "Palle", "plank": "Asse", "step": "Gradino", "sign": "Cartello", "punch": "Pugno", "kick": "Calcio", "block": "Parare", "jump": "Saltare", "left": "Sinistra", "right": "Destra", "wave": "Ondata", "wins": "Vittorie", "enemy": "Nemico", "you": "Tu", "tools": "Strumenti", "place": "Posiziona", "tag": "Fai saltare le casse, prendi i potenziamenti e resta l'ultimo in piedi.", "help": "Muoviti con le frecce o W A S D, la barra spaziatrice lascia una bomba. Le esplosioni vanno a croce e si fermano alla pietra. I robot cacciano e fuggono dalle loro micce. Vinci due round per la partita. P mette in pausa.", "aria": "Gioco ArenaBomb. Le frecce muovono, la barra spaziatrice lascia una bomba."}, "nl": {"score": "Score", "best": "Beste", "start": "Start", "pause": "Pauze", "resume": "Hervatten", "restart": "Opnieuw", "reduced": "Minder beweging", "how": "Speluitleg", "gameover": "Game over", "paused": "Gepauzeerd", "ready": "Klaar", "playing": "Bezig", "playagain": "Opnieuw spelen", "youwin": "Je wint!", "youlose": "Je verliest", "level": "Niveau", "lives": "Levens", "time": "Tijd", "health": "Gezondheid", "round": "Ronde", "report": "Bug melden", "language": "Taal", "newbest": "Nieuw record!", "fire": "Vuur", "bomb": "Bom", "launch": "Lanceren", "angle": "Hoek", "power": "Kracht", "wind": "Wind", "rescued": "Gered", "gems": "Edelstenen", "hull": "Romp", "balls": "Ballen", "plank": "Plank", "step": "Stap", "sign": "Bord", "punch": "Stomp", "kick": "Trap", "block": "Blokkeren", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Golf", "wins": "Overwinningen", "enemy": "Vijand", "you": "Jij", "tools": "Gereedschap", "place": "Plaatsen", "tag": "Blaas de kratten op, pak de extra's en blijf als laatste over.", "help": "Beweeg met pijltjestoetsen of W A S D, spatie legt een bom. Explosies lopen in een kruis en stoppen bij steen. Bots jagen en vluchten voor hun lonten. Win twee rondes voor de wedstrijd. P pauzeert.", "aria": "ArenaBomb-spel. Pijltjestoetsen bewegen, spatie legt een bom."}, "pl": {"score": "Punkty", "best": "Najlepszy", "start": "Start", "pause": "Pauza", "resume": "Wznów", "restart": "Od nowa", "reduced": "Ograniczony ruch", "how": "Jak grać", "gameover": "Koniec gry", "paused": "Wstrzymano", "ready": "Gotowy", "playing": "Gra", "playagain": "Zagraj ponownie", "youwin": "Wygrywasz!", "youlose": "Przegrywasz", "level": "Poziom", "lives": "Życia", "time": "Czas", "health": "Zdrowie", "round": "Runda", "report": "Zgłoś błąd", "language": "Język", "newbest": "Nowy rekord!", "fire": "Strzał", "bomb": "Bomba", "launch": "Start", "angle": "Kąt", "power": "Moc", "wind": "Wiatr", "rescued": "Uratowani", "gems": "Klejnoty", "hull": "Kadłub", "balls": "Kulki", "plank": "Deska", "step": "Stopień", "sign": "Znak", "punch": "Cios", "kick": "Kopnięcie", "block": "Blok", "jump": "Skok", "left": "W lewo", "right": "W prawo", "wave": "Fala", "wins": "Wygrane", "enemy": "Wróg", "you": "Ty", "tools": "Narzędzia", "place": "Postaw", "tag": "Wysadzaj skrzynie, zbieraj wzmocnienia i bądź ostatnim na nogach.", "help": "Poruszaj się strzałkami lub W A S D, spacja stawia bombę. Wybuchy idą w krzyż i zatrzymują się na kamieniu. Boty polują i uciekają przed własnymi lontami. Wygraj dwie rundy, aby wygrać mecz. P wstrzymuje.", "aria": "Gra ArenaBomb. Strzałki poruszają, spacja stawia bombę."}, "ru": {"score": "Счёт", "best": "Рекорд", "start": "Старт", "pause": "Пауза", "resume": "Продолжить", "restart": "Заново", "reduced": "Меньше движения", "how": "Как играть", "gameover": "Игра окончена", "paused": "Пауза", "ready": "Готово", "playing": "Идёт игра", "playagain": "Играть снова", "youwin": "Вы победили!", "youlose": "Вы проиграли", "level": "Уровень", "lives": "Жизни", "time": "Время", "health": "Здоровье", "round": "Раунд", "report": "Сообщить об ошибке", "language": "Язык", "newbest": "Новый рекорд!", "fire": "Огонь", "bomb": "Бомба", "launch": "Запуск", "angle": "Угол", "power": "Мощность", "wind": "Ветер", "rescued": "Спасено", "gems": "Самоцветы", "hull": "Корпус", "balls": "Шары", "plank": "Доска", "step": "Ступенька", "sign": "Знак", "punch": "Удар", "kick": "Пинок", "block": "Блок", "jump": "Прыжок", "left": "Влево", "right": "Вправо", "wave": "Волна", "wins": "Победы", "enemy": "Враг", "you": "Вы", "tools": "Инструменты", "place": "Поставить", "tag": "Взрывайте ящики, собирайте усиления и останьтесь последним.", "help": "Двигайтесь стрелками или W A S D, пробел ставит бомбу. Взрывы идут крестом и останавливаются у камня. Боты охотятся и убегают от своих фитилей. Выиграйте два раунда, чтобы выиграть матч. P — пауза.", "aria": "Игра ArenaBomb. Стрелки двигают, пробел ставит бомбу."}, "zh": {"score": "分数", "best": "最佳", "start": "开始", "pause": "暂停", "resume": "继续", "restart": "重新开始", "reduced": "减少动态", "how": "玩法", "gameover": "游戏结束", "paused": "已暂停", "ready": "准备好了", "playing": "游戏中", "playagain": "再玩一次", "youwin": "你赢了！", "youlose": "你输了", "level": "关卡", "lives": "生命", "time": "时间", "health": "体力", "round": "回合", "report": "报告错误", "language": "语言", "newbest": "新纪录！", "fire": "开火", "bomb": "炸弹", "launch": "发射", "angle": "角度", "power": "力度", "wind": "风", "rescued": "已救出", "gems": "宝石", "hull": "船体", "balls": "球", "plank": "木板", "step": "台阶", "sign": "路牌", "punch": "出拳", "kick": "踢腿", "block": "格挡", "jump": "跳跃", "left": "左", "right": "右", "wave": "波次", "wins": "胜场", "enemy": "敌人", "you": "你", "tools": "工具", "place": "放置", "tag": "炸开箱子，拾取强化道具，成为最后站着的人。", "help": "用方向键或 W A S D 移动，空格放炸弹。爆炸呈十字扩散，遇石头停止。机器人会追猎也会躲避自己的引线。赢两回合赢得比赛。P 暂停。", "aria": "ArenaBomb 游戏。方向键移动，空格放炸弹。"}, "ja": {"score": "スコア", "best": "ベスト", "start": "スタート", "pause": "一時停止", "resume": "再開", "restart": "リスタート", "reduced": "動きを減らす", "how": "遊び方", "gameover": "ゲームオーバー", "paused": "一時停止中", "ready": "準備完了", "playing": "プレイ中", "playagain": "もう一度", "youwin": "あなたの勝ち！", "youlose": "あなたの負け", "level": "レベル", "lives": "ライフ", "time": "タイム", "health": "体力", "round": "ラウンド", "report": "バグを報告", "language": "言語", "newbest": "新記録！", "fire": "発射", "bomb": "爆弾", "launch": "発射", "angle": "角度", "power": "パワー", "wind": "風", "rescued": "救出", "gems": "宝石", "hull": "船体", "balls": "ボール", "plank": "板", "step": "段", "sign": "標識", "punch": "パンチ", "kick": "キック", "block": "ガード", "jump": "ジャンプ", "left": "左", "right": "右", "wave": "ウェーブ", "wins": "勝利", "enemy": "敵", "you": "あなた", "tools": "ツール", "place": "置く", "tag": "木箱を爆破し、パワーアップを取って最後の一人になろう。", "help": "矢印キーか W A S D で移動、スペースで爆弾設置。爆風は十字に広がり石で止まります。ボットは追い、自分の導火線から逃げます。2ラウンド先取で勝利。Pで一時停止。", "aria": "ArenaBombゲーム。矢印キーで移動、スペースで爆弾設置。"}};
+</script>
+<script id="logic">
+(function(g){
+"use strict";
+var COLS=15,ROWS=9;
+var EMPTY=0,STONE=1,CRATE=2;
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function spawns(){return[{x:1,y:1},{x:COLS-2,y:1},{x:1,y:ROWS-2},{x:COLS-2,y:ROWS-2}];}
+function makeGrid(rng){
+  var grid=[],x,y;
+  for(y=0;y<ROWS;y++){grid.push([]);for(x=0;x<COLS;x++){
+    if(x===0||y===0||x===COLS-1||y===ROWS-1||(x%2===0&&y%2===0))grid[y].push(STONE);
+    else grid[y].push(rng()<0.62?CRATE:EMPTY);
+  }}
+  spawns().forEach(function(s){
+    [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+      var cx=s.x+d[0],cy=s.y+d[1];
+      if(cx>0&&cy>0&&cx<COLS-1&&cy<ROWS-1&&grid[cy][cx]===CRATE)grid[cy][cx]=EMPTY;
+    });});
+  return grid;
+}
+function blastCells(grid,x,y,range){
+  var cells=[{x:x,y:y}],dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  dirs.forEach(function(d){
+    for(var i=1;i<=range;i++){
+      var cx=x+d[0]*i,cy=y+d[1]*i;
+      if(cx<0||cy<0||cx>=COLS||cy>=ROWS)break;
+      if(grid[cy][cx]===STONE)break;
+      cells.push({x:cx,y:cy});
+      if(grid[cy][cx]===CRATE)break;
+    }});
+  return cells;
+}
+function dangerSet(grid,bombs){
+  var set={};
+  bombs.forEach(function(b){
+    blastCells(grid,b.x,b.y,b.range).forEach(function(c){set[c.x+","+c.y]=1;});});
+  return set;
+}
+/* BFS shortest path (list of cells after start) or null.
+   passable(x,y) decides; avoidDanger makes danger cells impassable
+   except the start cell. */
+function bfsPath(grid,start,isGoal,passable,danger){
+  var key=function(x,y){return x+","+y;};
+  var prev={},seen={},queue=[start];
+  seen[key(start.x,start.y)]=1;
+  while(queue.length){
+    var cur=queue.shift();
+    if(isGoal(cur.x,cur.y)&&!(cur.x===start.x&&cur.y===start.y)){
+      var path=[],node=cur;
+      while(!(node.x===start.x&&node.y===start.y)){
+        path.unshift(node);node=prev[key(node.x,node.y)];
+      }
+      return path;
+    }
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(var i=0;i<4;i++){
+      var nx=cur.x+dirs[i][0],ny=cur.y+dirs[i][1],k=key(nx,ny);
+      if(nx<0||ny<0||nx>=COLS||ny>=ROWS||seen[k])continue;
+      if(!passable(nx,ny))continue;
+      if(danger&&danger[k])continue;
+      seen[k]=1;prev[k]=cur;queue.push({x:nx,y:ny});
+    }
+  }
+  return null;
+}
+g.ArenaLogic={COLS:COLS,ROWS:ROWS,EMPTY:EMPTY,STONE:STONE,CRATE:CRATE,
+mulberry32:mulberry32,spawns:spawns,makeGrid:makeGrid,blastCells:blastCells,
+dangerSet:dangerSet,bfsPath:bfsPath};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+(function(){
+"use strict";
+var L=window.ArenaLogic,T=64;
+var COLOURS=["#ffd23f","#ff7a90","#51e6a8","#c792ff"];
+var NAMES=["You","Pip","Moss","Juno"];
+var rng,grid,fighters,bombs,flames,powerups,round,wins,timeLeft,ended,transition,botT;
+function newRound(sh){
+  grid=L.makeGrid(rng);
+  fighters=L.spawns().map(function(s,i){
+    return{x:s.x*T+32,y:s.y*T+32,r:19,colour:COLOURS[i],name:NAMES[i],
+      isPlayer:i===0,alive:true,speed:172,range:2,maxBombs:1,dir:{x:0,y:1},
+      path:null,think:Math.random()*0.3,walk:0,bombCd:2};});
+  bombs=[];flames=[];powerups=[];timeLeft=120;transition=0;botT=0;
+  sh.setStat3(round+" · "+wins);
+  sh.banner(sh.t("round")+" "+round,"good");sh.announce(sh.t("round")+" "+round);
+}
+function reset(sh){rng=L.mulberry32(sh.seed);round=1;wins=0;ended=false;newRound(sh);}
+function cellOf(f){return{x:Math.floor(f.x/T),y:Math.floor(f.y/T)};}
+function solidCell(cx,cy,self){
+  if(cx<0||cy<0||cx>=L.COLS||cy>=L.ROWS)return true;
+  if(grid[cy][cx]!==L.EMPTY)return true;
+  return bombs.some(function(b){
+    if(b.x!==cx||b.y!==cy)return false;
+    return !(b.owner===self&&b.pass&&cellOf(self).x===cx&&cellOf(self).y===cy);
+  });
+}
+function tryMove(f,dx,dy,dt){
+  var nx=f.x+dx*f.speed*dt,ny=f.y+dy*f.speed*dt;
+  function blocked(px,py){
+    var pts=[[px-f.r+4,py-f.r+4],[px+f.r-4,py-f.r+4],[px-f.r+4,py+f.r-4],[px+f.r-4,py+f.r-4]];
+    return pts.some(function(p){return solidCell(Math.floor(p[0]/T),Math.floor(p[1]/T),f);});
+  }
+  if(dx&&!blocked(nx,f.y))f.x=nx;
+  else if(dx){ /* corner assist: slide toward lane centre */
+    var cy=(Math.floor(f.y/T)+0.5)*T;
+    if(Math.abs(cy-f.y)>3&&!blocked(f.x,f.y+Math.sign(cy-f.y)*f.speed*dt))
+      f.y+=Math.sign(cy-f.y)*Math.min(Math.abs(cy-f.y),f.speed*dt);
+  }
+  if(dy&&!blocked(f.x,ny))f.y=ny;
+  else if(dy){
+    var cx=(Math.floor(f.x/T)+0.5)*T;
+    if(Math.abs(cx-f.x)>3&&!blocked(f.x+Math.sign(cx-f.x)*f.speed*dt,f.y))
+      f.x+=Math.sign(cx-f.x)*Math.min(Math.abs(cx-f.x),f.speed*dt);
+  }
+  if(dx||dy){f.dir={x:dx,y:dy};f.walk+=dt*11;}
+}
+function placeBomb(f){
+  var c=cellOf(f);
+  if(bombs.some(function(b){return b.x===c.x&&b.y===c.y;}))return false;
+  if(bombs.filter(function(b){return b.owner===f;}).length>=f.maxBombs)return false;
+  bombs.push({x:c.x,y:c.y,fuse:2.4,range:f.range,owner:f,pass:true});
+  return true;
+}
+function passableFor(self){
+  return function(x,y){return grid[y][x]===L.EMPTY&&
+    !bombs.some(function(b){return b.x===x&&b.y===y;});};
+}
+function botThink(bot,sh){
+  var start=cellOf(bot),danger=L.dangerSet(grid,bombs);
+  flames.forEach(function(f){danger[f.x+","+f.y]=1;});
+  var pass=passableFor(bot);
+  bot.path=null;
+  if(danger[start.x+","+start.y]){
+    bot.path=L.bfsPath(grid,start,function(x,y){return !danger[x+","+y];},pass,null);
+    return;
+  }
+  /* bomb a neighbouring crate or foe if an escape exists */
+  var nearCrate=[[1,0],[-1,0],[0,1],[0,-1]].some(function(d){
+    var cx=start.x+d[0],cy=start.y+d[1];
+    return cx>=0&&cy>=0&&cx<L.COLS&&cy<L.ROWS&&grid[cy][cx]===L.CRATE;});
+  var nearFoe=fighters.some(function(f){return f!==bot&&f.alive&&
+    Math.abs(cellOf(f).x-start.x)+Math.abs(cellOf(f).y-start.y)<=2;});
+  if((nearCrate||nearFoe)&&!(bot.bombCd>0)&&bombs.filter(function(b){return b.owner===bot;}).length<bot.maxBombs){
+    var hypothetical=bombs.concat([{x:start.x,y:start.y,range:bot.range}]);
+    var d2=L.dangerSet(grid,hypothetical);
+    var escape=L.bfsPath(grid,start,function(x,y){return !d2[x+","+y];},
+      passableFor(bot),null);
+    if(escape&&escape.length<=4){placeBomb(bot);bot.bombCd=1.4;
+      bot.path=L.bfsPath(grid,start,function(x,y){return !d2[x+","+y];},pass,null);
+      return;}
+  }
+  /* seek power-up, else a cell next to a crate, else nearest foe */
+  var goals=[];
+  powerups.forEach(function(p){goals.push(p);});
+  if(!goals.length){
+    bot.path=L.bfsPath(grid,start,function(x,y){
+      return [[1,0],[-1,0],[0,1],[0,-1]].some(function(d){
+        var cx=x+d[0],cy=y+d[1];
+        return cx>=0&&cy>=0&&cx<L.COLS&&cy<L.ROWS&&grid[cy][cx]===L.CRATE;});
+    },pass,danger);
+  }else{
+    bot.path=L.bfsPath(grid,start,function(x,y){
+      return goals.some(function(p){return p.x===x&&p.y===y;});},pass,danger);
+  }
+  if(!bot.path){
+    var foes=fighters.filter(function(f){return f!==bot&&f.alive;});
+    if(foes.length)bot.path=L.bfsPath(grid,start,function(x,y){
+      return foes.some(function(f){var c=cellOf(f);
+        return Math.abs(c.x-x)+Math.abs(c.y-y)<=1;});},pass,danger);
+  }
+}
+function explode(b,sh){
+  var cells=L.blastCells(grid,b.x,b.y,b.range);
+  cells.forEach(function(c){
+    flames.push({x:c.x,y:c.y,t:0.5,owner:b.owner});
+    if(grid[c.y][c.x]===L.CRATE){
+      grid[c.y][c.x]=L.EMPTY;
+      if(b.owner.isPlayer)sh.addScore(20);
+      if(rng()<0.34)powerups.push({x:c.x,y:c.y,
+        kind:["range","bomb","speed"][Math.floor(rng()*3)]});
+    }
+  });
+  bombs.forEach(function(other){
+    if(other!==b&&cells.some(function(c){return c.x===other.x&&c.y===other.y;}))
+      other.fuse=Math.min(other.fuse,0.08);});
+}
+function checkRoundEnd(sh){
+  var alive=fighters.filter(function(f){return f.alive;});
+  if(alive.length>1&&timeLeft>0)return;
+  var playerAlive=fighters[0].alive;
+  if(alive.length===1&&playerAlive){wins++;sh.addScore(500);}
+  sh.setStat3(round+" · "+wins);
+  if(wins>=2||!playerAlive&&round>=3||round>=5){
+    ended=true;
+    sh.gameOver(wins>=2,wins>=2?sh.t("youwin"):sh.t("youlose"));
+  }else{
+    transition=1.6;round++;
+    sh.banner(playerAlive&&alive.length===1?sh.t("youwin"):sh.t("round")+" "+round,
+      playerAlive?"good":"bad");
+  }
+}
+function step(dt,sh){
+  if(transition>0){transition-=dt;if(transition<=0&&!ended)newRound(sh);return;}
+  if(ended)return;
+  timeLeft-=dt;
+  var player=fighters[0];
+  if(player.alive){
+    var dx=((sh.keys.ArrowRight||sh.keys.KeyD)?1:0)-((sh.keys.ArrowLeft||sh.keys.KeyA)?1:0);
+    var dy=((sh.keys.ArrowDown||sh.keys.KeyS)?1:0)-((sh.keys.ArrowUp||sh.keys.KeyW)?1:0);
+    if(dx&&dy)dy=0;
+    if(sh.tapTarget){
+      var tc=cellOf(player);
+      if(tc.x!==sh.tapTarget.x||tc.y!==sh.tapTarget.y){
+        var path=L.bfsPath(grid,tc,function(x,y){return x===sh.tapTarget.x&&y===sh.tapTarget.y;},
+          passableFor(player),null);
+        if(path&&path.length){
+          var n=path[0];
+          dx=Math.sign((n.x+0.5)*T-player.x);dy=Math.sign((n.y+0.5)*T-player.y);
+          if(Math.abs((n.x+0.5)*T-player.x)<6)dx=0;
+          if(Math.abs((n.y+0.5)*T-player.y)<6)dy=0;
+          if(dx&&dy)dy=0;
+        }
+      }else sh.tapTarget=null;
+    }
+    tryMove(player,dx,dy,dt);
+  }
+  fighters.slice(1).forEach(function(bot){
+    if(!bot.alive)return;
+    bot.think-=dt;bot.bombCd=Math.max(0,(bot.bombCd||0)-dt);
+    if(bot.think<=0){bot.think=0.22;botThink(bot,sh);}
+    if(bot.path&&bot.path.length){
+      var n=bot.path[0],tx=(n.x+0.5)*T,ty=(n.y+0.5)*T;
+      var dx=Math.sign(tx-bot.x),dy=Math.sign(ty-bot.y);
+      if(Math.abs(tx-bot.x)<5)dx=0;
+      if(Math.abs(ty-bot.y)<5)dy=0;
+      if(dx&&dy)dy=0;
+      if(!dx&&!dy)bot.path.shift();
+      else tryMove(bot,dx,dy,dt);
+    }
+  });
+  bombs=bombs.filter(function(b){
+    b.fuse-=dt;
+    var oc=cellOf(b.owner);
+    if(oc.x!==b.x||oc.y!==b.y)b.pass=false;
+    if(b.fuse<=0){explode(b,sh);return false;}
+    return true;
+  });
+  flames=flames.filter(function(f){f.t-=dt;return f.t>0;});
+  fighters.forEach(function(f){
+    if(!f.alive)return;
+    var c=cellOf(f);
+    var flame=flames.filter(function(fl){return fl.x===c.x&&fl.y===c.y;})[0];
+    if(flame){
+      f.alive=false;
+      if(flame.owner&&flame.owner.isPlayer&&!f.isPlayer)sh.addScore(300);
+      sh.announce(f.isPlayer?sh.t("youlose"):f.name+" ✕");
+    }
+    powerups=powerups.filter(function(p){
+      if(p.x===c.x&&p.y===c.y){
+        if(p.kind==="range")f.range=Math.min(6,f.range+1);
+        else if(p.kind==="bomb")f.maxBombs=Math.min(4,f.maxBombs+1);
+        else f.speed=Math.min(250,f.speed+22);
+        if(f.isPlayer){sh.addScore(50);sh.announce(sh.t("power")+" +");}
+        return false;
+      }
+      return true;
+    });
+  });
+  checkRoundEnd(sh);
+}
+function draw(ctx,sh){
+  for(var y=0;y<L.ROWS;y++)for(var x=0;x<L.COLS;x++){
+    ctx.fillStyle=(x+y)%2?"#22331f":"#2a4026";ctx.fillRect(x*T,y*T,T,T);
+    var c=grid[y][x];
+    if(c===L.STONE){ctx.fillStyle="#4a5568";ctx.fillRect(x*T+3,y*T+3,T-6,T-6);
+      ctx.fillStyle="#66758c";ctx.fillRect(x*T+3,y*T+3,T-6,12);}
+    else if(c===L.CRATE){ctx.fillStyle="#a9743c";ctx.fillRect(x*T+5,y*T+5,T-10,T-10);
+      ctx.strokeStyle="#6e4a22";ctx.lineWidth=4;ctx.strokeRect(x*T+7,y*T+7,T-14,T-14);
+      ctx.beginPath();ctx.moveTo(x*T+7,y*T+7);ctx.lineTo(x*T+T-7,y*T+T-7);
+      ctx.moveTo(x*T+T-7,y*T+7);ctx.lineTo(x*T+7,y*T+T-7);ctx.stroke();}
+  }
+  powerups.forEach(function(p){
+    ctx.fillStyle="#f4f7ff";ctx.beginPath();ctx.arc(p.x*T+32,p.y*T+32,17,0,6.283);ctx.fill();
+    ctx.fillStyle="#201a00";ctx.font="800 19px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(p.kind==="range"?"↔":(p.kind==="bomb"?"✚":"»"),p.x*T+32,p.y*T+33);});
+  bombs.forEach(function(b){
+    var pulse=1+Math.sin(sh.frame*0.55)*0.07*(b.fuse<0.6?2:1);
+    ctx.fillStyle="#191c24";ctx.beginPath();ctx.arc(b.x*T+32,b.y*T+35,19*pulse,0,6.283);ctx.fill();
+    ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(b.x*T+32,b.y*T+17);
+    ctx.quadraticCurveTo(b.x*T+42,b.y*T+6,b.x*T+48,b.y*T+14);ctx.stroke();
+    ctx.fillStyle="#ff8c42";ctx.beginPath();ctx.arc(b.x*T+48,b.y*T+14,4,0,6.283);ctx.fill();});
+  flames.forEach(function(f){
+    ctx.fillStyle="rgba(255,140,66,"+Math.min(1,f.t*2.4)+")";
+    ctx.fillRect(f.x*T+3,f.y*T+3,T-6,T-6);
+    ctx.fillStyle="rgba(255,230,140,"+Math.min(1,f.t*2.4)+")";
+    ctx.fillRect(f.x*T+16,f.y*T+16,T-32,T-32);});
+  fighters.forEach(function(f){
+    if(!f.alive)return;
+    var bob=Math.sin(f.walk)*2.4;
+    ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();
+    ctx.ellipse(f.x,f.y+19,17,6,0,0,6.283);ctx.fill();
+    ctx.fillStyle=f.colour;ctx.beginPath();ctx.arc(f.x,f.y+bob*0.4,19,0,6.283);ctx.fill();
+    ctx.fillStyle="#f2c9a0";ctx.beginPath();ctx.arc(f.x,f.y-6+bob*0.4,11,0,6.283);ctx.fill();
+    ctx.fillStyle=f.colour;ctx.beginPath();ctx.arc(f.x,f.y-11+bob*0.4,11,Math.PI,0);ctx.fill();
+    ctx.fillStyle="#14213d";
+    ctx.fillRect(f.x+f.dir.x*5-6,f.y-8+bob*0.4,3.4,3.4);
+    ctx.fillRect(f.x+f.dir.x*5+3,f.y-8+bob*0.4,3.4,3.4);
+    if(f.isPlayer){ctx.strokeStyle="#fff";ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(f.x,f.y+bob*0.4,23,0,6.283);ctx.stroke();}
+  });
+  ctx.fillStyle="rgba(8,13,26,.72)";ctx.fillRect(0,0,sh.W,34);
+  ctx.fillStyle="#f4f7ff";ctx.font="700 17px system-ui,sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
+  ctx.fillText(sh.t("round")+" "+round+"   "+sh.t("wins")+" "+wins+"/2   "+
+    sh.t("time")+" "+Math.max(0,Math.ceil(timeLeft))+"   "+
+    fighters.filter(function(f){return f.alive;}).length+" / 4",14,18);
+}
+window.GameDef={debugState:function(){return{round:round,alive:fighters.filter(function(f){return f.alive;}).length,bombs:bombs.length,flames:flames.length};},
+  slug:"arena-bomb",name:"ArenaBomb",reset:reset,step:step,draw:draw,
+  onKey:function(code,down,sh){
+    if(code==="Space"&&down&&sh.state==="playing"&&fighters[0].alive)placeBomb(fighters[0]);
+    return code.indexOf("Arrow")===0||code==="Space";
+  },
+  onPointer:function(type,x,y,sh){
+    if(type==="down")sh.tapTarget={x:Math.floor(x/T),y:Math.floor(y/T)};
+  },
+  bindControls:function(sh){
+    document.getElementById("bombBtn").addEventListener("click",function(){
+      if(sh.state==="playing"&&fighters[0].alive)placeBomb(fighters[0]);});
+  }};
+})();
+
+</script>
+<script>
+/* Shared shell (inlined into each single-file game by _src/build.py):
+   blue-globe language dock identical to i18n/loader.js, embedded en+10
+   strings, Start/Pause/Restart, score/best, banner, live region. */
+(function(){
+"use strict";
+var STRINGS=window.__STRINGS||{en:{}};
+var LANGS=["en","es","de","fr","pt","it","nl","pl","ru","zh","ja"];
+var FLAGS={en:"🇬🇧 English",es:"🇪🇸 Español",de:"🇩🇪 Deutsch",fr:"🇫🇷 Français",pt:"🇵🇹 Português",it:"🇮🇹 Italiano",nl:"🇳🇱 Nederlands",pl:"🇵🇱 Polski",ru:"🇷🇺 Русский",zh:"🇨🇳 中文",ja:"🇯🇵 日本語"};
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace("_","-").split("-")[0];return LANGS.indexOf(c)>=0?c:null;}
+var urlLang=null,seed=null,autostart=false;
+try{var q=new URLSearchParams(location.search);urlLang=norm(q.get("lang"));seed=q.get("seed");autostart=q.get("autostart")==="1";}catch(e){}
+var stored=null;try{stored=norm(localStorage.getItem("lenaos-lang"));}catch(e){}
+var desktop=null;try{(navigator.languages||[navigator.language]).forEach(function(l){if(!desktop)desktop=norm(l);});}catch(e){}
+var lang=urlLang||stored||desktop||"en";
+function t(key){var d=STRINGS[lang]||{};if(d[key]!=null)return d[key];return (STRINGS.en||{})[key]||key;}
+window.LenaosI18nEn=Object.keys(STRINGS.en||{}).map(function(k){return STRINGS.en[k];});
+
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),stat3El=document.getElementById("stat3");
+var banner=document.getElementById("banner"),live=document.getElementById("live");
+var startBtn=document.getElementById("startBtn"),pauseBtn=document.getElementById("pauseBtn"),restartBtn=document.getElementById("restartBtn");
+var reducedBox=document.getElementById("reduced");
+if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reducedBox.checked=true;
+var def=window.GameDef,slug=def.slug;
+var best=0;try{best=+localStorage.getItem(slug+"-best")||0;}catch(e){}
+var shell={
+  canvas:canvas,ctx:ctx,W:canvas.width,H:canvas.height,t:t,keys:{},
+  state:"ready",score:0,best:best,stat3:"–",frame:0,
+  seed:seed!=null?+seed:((Date.now()%2147483647)>>>0),
+  reduced:function(){return reducedBox.checked;},
+  addScore:function(n){shell.score+=n;if(shell.score>shell.best){shell.best=shell.score;try{localStorage.setItem(slug+"-best",String(shell.best));}catch(e){}}syncHud();},
+  setScore:function(n){shell.score=n;shell.addScore(0);},
+  setStat3:function(v){shell.stat3=String(v);syncHud();},
+  banner:function(msg,cls){banner.textContent=msg;banner.className=cls||"";},
+  announce:function(msg){live.textContent="";window.setTimeout(function(){live.textContent=msg;},30);},
+  gameOver:function(win,msg){
+    shell.state="over";
+    var text=msg||(win?t("youwin"):t("gameover"));
+    shell.banner(text+". "+t("score")+": "+shell.score+(shell.score>=shell.best&&shell.score>0?" — "+t("newbest"):""),win?"good":"bad");
+    shell.announce(banner.textContent);
+    startBtn.disabled=false;startBtn.textContent=t("playagain");pauseBtn.disabled=true;
+    syncHud();draw();
+  },
+  redraw:function(){draw();}
+};
+window.__shell=shell;
+function syncHud(){
+  if(scoreEl.textContent!==String(shell.score))scoreEl.textContent=shell.score;
+  if(bestEl.textContent!==String(shell.best))bestEl.textContent=shell.best;
+  if(stat3El.textContent!==shell.stat3)stat3El.textContent=shell.stat3;
+}
+function applyI18n(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.getAttribute("data-i18n"));});
+  document.querySelectorAll("[data-i18n-aria]").forEach(function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-aria")));});
+  if(shell.state==="ready")shell.banner(t("ready"));
+  else if(shell.state==="paused")shell.banner(t("paused"));
+  else if(shell.state==="playing")shell.banner(t("playing"),"good");
+  pauseBtn.textContent=shell.state==="paused"?t("resume"):t("pause");
+  if(shell.state==="over")startBtn.textContent=t("playagain");
+  syncDock();draw();
+}
+/* Blue-globe dock: same markup/CSS as i18n/loader.js */
+var dockBtn=null,dockRibbon=null;
+function syncDock(){
+  if(!dockRibbon)return;
+  dockRibbon.querySelectorAll(".lenaos-lang-chip").forEach(function(chip){
+    var on=chip.getAttribute("data-lang")===lang;
+    chip.classList.toggle("is-active",on);chip.setAttribute("aria-pressed",on?"true":"false");
+  });
+  if(dockBtn){dockBtn.setAttribute("aria-label",t("language"));dockBtn.title=t("language");}
+}
+function buildDock(){
+  var st=document.createElement("style");st.id="lenaosLangStyle";
+  st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px;box-sizing:border-box}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+  document.head.appendChild(st);
+  var sel=document.createElement("div");sel.id="lenaosLangDock";sel.className="lenaos-lang-dock";
+  var row=document.createElement("div");row.className="lenaos-lang-row";
+  var btn=document.createElement("button");btn.type="button";btn.className="lenaos-lang";
+  btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+  btn.setAttribute("aria-expanded","false");btn.setAttribute("aria-controls","lenaosLangRibbon");
+  row.appendChild(btn);
+  var ribbon=document.createElement("div");ribbon.id="lenaosLangRibbon";ribbon.className="lenaos-lang-ribbon";
+  ribbon.hidden=true;ribbon.setAttribute("role","group");
+  dockBtn=btn;dockRibbon=ribbon;
+  function close(){ribbon.hidden=true;btn.setAttribute("aria-expanded","false");}
+  LANGS.forEach(function(k){
+    var c=document.createElement("button");c.type="button";c.className="lenaos-lang-chip";
+    c.textContent=FLAGS[k];c.setAttribute("data-lang",k);c.setAttribute("aria-pressed","false");
+    c.onclick=function(){lang=k;try{localStorage.setItem("lenaos-lang",k);}catch(e){}applyI18n();close();};
+    ribbon.appendChild(c);
+  });
+  btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;btn.setAttribute("aria-expanded",open?"true":"false");if(open)syncDock();};
+  sel.addEventListener("keydown",function(ev){if(ev.key==="Escape"){close();btn.focus();}});
+  document.addEventListener("click",function(ev){if(!ribbon.hidden&&!sel.contains(ev.target))close();});
+  sel.appendChild(row);sel.appendChild(ribbon);
+  document.body.insertBefore(sel,document.body.firstChild);
+  document.body.style.paddingTop=((parseFloat(window.getComputedStyle(document.body).paddingTop)||0)+39)+"px";
+}
+function draw(){
+  shell.frame++;
+  def.draw(ctx,shell);
+  if(shell.state!=="playing"){
+    ctx.save();
+    ctx.fillStyle="rgba(8,13,26,0.55)";ctx.fillRect(0,0,shell.W,shell.H);
+    ctx.fillStyle="#f4f7ff";ctx.font="800 "+Math.round(shell.W*0.055)+"px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(shell.state==="over"?t("gameover"):(shell.state==="paused"?t("paused"):def.name),shell.W/2,shell.H/2-16);
+    ctx.font="600 "+Math.round(shell.W*0.026)+"px system-ui,sans-serif";ctx.fillStyle="#c3cfe8";
+    ctx.fillText(shell.state==="over"?t("playagain"):t("start"),shell.W/2,shell.H/2+30);
+    ctx.restore();
+  }
+}
+var last=0;
+function loop(now){
+  if(shell.state!=="playing")return;
+  var dt=Math.min(0.033,(now-last)/1000||0.016);last=now;
+  def.step(dt,shell);
+  if(shell.state==="playing"){draw();requestAnimationFrame(loop);}
+}
+function reset(){
+  shell.score=0;shell.state="ready";shell.keys={};
+  def.reset(shell);
+  startBtn.disabled=false;startBtn.textContent=t("start");
+  pauseBtn.disabled=true;pauseBtn.textContent=t("pause");
+  shell.banner(t("ready"));syncHud();draw();
+}
+function start(){
+  if(shell.state==="over")reset();
+  if(shell.state==="paused"){pauseToggle();return;}
+  if(shell.state!=="ready")return;
+  shell.state="playing";startBtn.disabled=true;pauseBtn.disabled=false;pauseBtn.textContent=t("pause");
+  shell.banner(t("playing"),"good");shell.announce(t("playing"));
+  canvas.focus();last=performance.now();requestAnimationFrame(loop);
+}
+function pauseToggle(){
+  if(shell.state==="playing"){shell.state="paused";pauseBtn.textContent=t("resume");shell.banner(t("paused"));shell.announce(t("paused"));draw();}
+  else if(shell.state==="paused"){shell.state="playing";pauseBtn.textContent=t("pause");shell.banner(t("playing"),"good");last=performance.now();requestAnimationFrame(loop);}
+}
+shell.start=start;shell.pauseToggle=pauseToggle;shell.reset=reset;
+startBtn.addEventListener("click",start);
+pauseBtn.addEventListener("click",pauseToggle);
+restartBtn.addEventListener("click",function(){reset();start();});
+reducedBox.addEventListener("change",draw);
+document.addEventListener("visibilitychange",function(){if(document.hidden&&shell.state==="playing")pauseToggle();});
+document.addEventListener("keydown",function(e){
+  var tag=(e.target&&e.target.tagName)||"";
+  if(tag==="INPUT"&&e.target.type!=="checkbox")return; /* sliders keep arrows */
+  if(e.code==="KeyP"&&(shell.state==="playing"||shell.state==="paused")){pauseToggle();return;}
+  if((e.code==="Enter"||e.code==="Space")&&shell.state!=="playing"&&document.activeElement===canvas){
+    e.preventDefault();start();return;
+  }
+  shell.keys[e.code]=true;
+  if(def.onKey&&def.onKey(e.code,true,shell,e))e.preventDefault();
+  else if(e.code.indexOf("Arrow")===0&&shell.state==="playing")e.preventDefault();
+  if(e.code==="Space"&&shell.state==="playing"&&document.activeElement===canvas)e.preventDefault();
+});
+document.addEventListener("keyup",function(e){
+  shell.keys[e.code]=false;
+  if(def.onKey)def.onKey(e.code,false,shell,e);
+});
+function canvasPos(e){
+  var r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width*shell.W,y:(e.clientY-r.top)/r.height*shell.H};
+}
+canvas.addEventListener("pointerdown",function(e){
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  if(shell.state==="ready")start();
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("down",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointermove",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("move",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointerup",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointercancel",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+if(def.bindControls)def.bindControls(shell);
+buildDock();
+reset();
+applyI18n();
+if(autostart)start();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register(slug+"-sw.js").catch(function(){});
+}
+})();
+
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="ArenaBomb" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20ArenaBomb%20v1.01&amp;body=App%3A%20ArenaBomb%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] ArenaBomb v'+v)+'&amp;body='+encodeURIComponent('App: ArenaBomb\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

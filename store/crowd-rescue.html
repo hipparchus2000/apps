@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrowdRescue</title>
+<meta name="description" content="Crowd-rescue puzzle: bridge the gaps and guide everyone home.">
+<meta name="theme-color" content="#212f3d">
+<link rel="manifest" href="crowd-rescue.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:44px 14px 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem);letter-spacing:.01em}
+h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:62ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.stage.narrow{flex:0 1 520px;margin:0 auto}
+.side{flex:0 1 260px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:104px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+label.slider{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);font-weight:600}
+label.slider input{width:130px;accent-color:var(--accent)}
+label.slider output{min-width:3ch;font-variant-numeric:tabular-nums}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}
+#banner.bad{color:var(--bad)} #banner.good{color:var(--good)}
+.help{color:var(--muted)} .help p{margin:6px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:44px 8px 20px}.stat{min-width:88px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+button:disabled{opacity:.45;cursor:default}
+
+canvas{aspect-ratio:960/600}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>CrowdRescue<span class="dot">.</span></h1>
+</header>
+<p class="tagline" data-i18n="tag"></p>
+<div class="layout">
+<section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="aria"></canvas>
+<div class="stats">
+<div class="stat"><span class="k" data-i18n="score"></span><span class="v" id="score">0</span></div>
+<div class="stat"><span class="k" data-i18n="rescued"></span><span class="v" id="stat3">–</span></div>
+<div class="stat"><span class="k" data-i18n="best"></span><span class="v" id="best">0</span></div>
+</div>
+<p id="banner" role="status"></p>
+<div class="controls">
+<button id="startBtn" class="primary" type="button" data-i18n="start"></button>
+<button id="pauseBtn" type="button" data-i18n="pause" disabled></button>
+<button id="restartBtn" type="button" data-i18n="restart"></button>
+<button id="toolPlank" type="button" aria-pressed="true" data-i18n="plank"></button><button id="toolStep" type="button" aria-pressed="false" data-i18n="step"></button><button id="toolSign" type="button" aria-pressed="false" data-i18n="sign"></button>
+<label class="check"><input type="checkbox" id="reduced"><span data-i18n="reduced"></span></label>
+</div>
+</section>
+<aside class="side">
+<section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="how"></h2>
+<p data-i18n="help"></p>
+</section>
+</aside>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>
+window.__STRINGS={"en": {"score": "Score", "best": "Best", "start": "Start", "pause": "Pause", "resume": "Resume", "restart": "Restart", "reduced": "Reduced motion", "how": "How to play", "gameover": "Game over", "paused": "Paused", "ready": "Ready", "playing": "Playing", "playagain": "Play again", "youwin": "You win!", "youlose": "You lose", "level": "Level", "lives": "Lives", "time": "Time", "health": "Health", "round": "Round", "report": "Report bug", "language": "Language", "newbest": "New best score!", "fire": "Fire", "bomb": "Bomb", "launch": "Launch", "angle": "Angle", "power": "Power", "wind": "Wind", "rescued": "Rescued", "gems": "Gems", "hull": "Hull", "balls": "Balls", "plank": "Plank", "step": "Step", "sign": "Sign", "punch": "Punch", "kick": "Kick", "block": "Block", "jump": "Jump", "left": "Left", "right": "Right", "wave": "Wave", "wins": "Wins", "enemy": "Enemy", "you": "You", "tools": "Tools", "place": "Place", "tag": "Bridge the gaps and guide the little crowd safely home.", "help": "Pick a tool, then click a square to place it; click again to take it back. Keyboard: arrows move the cursor, 1 2 3 pick a tool, Enter places, Backspace removes. Rescue the quota before time runs out. P pauses.", "aria": "CrowdRescue puzzle. Arrow keys move the cursor, Enter places a tool."}, "es": {"score": "Puntuación", "best": "Mejor", "start": "Empezar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimiento reducido", "how": "Cómo jugar", "gameover": "Fin del juego", "paused": "En pausa", "ready": "Listo", "playing": "Jugando", "playagain": "Jugar otra vez", "youwin": "¡Has ganado!", "youlose": "Has perdido", "level": "Nivel", "lives": "Vidas", "time": "Tiempo", "health": "Salud", "round": "Ronda", "report": "Informar de un error", "language": "Idioma", "newbest": "¡Nuevo récord!", "fire": "Disparar", "bomb": "Bomba", "launch": "Lanzar", "angle": "Ángulo", "power": "Potencia", "wind": "Viento", "rescued": "Rescatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tabla", "step": "Escalón", "sign": "Señal", "punch": "Puñetazo", "kick": "Patada", "block": "Bloquear", "jump": "Saltar", "left": "Izquierda", "right": "Derecha", "wave": "Oleada", "wins": "Victorias", "enemy": "Enemigo", "you": "Tú", "tools": "Herramientas", "place": "Colocar", "tag": "Tiende puentes sobre los huecos y guía a la pequeña multitud a casa.", "help": "Elige una herramienta y haz clic en una casilla para colocarla; clic otra vez para retirarla. Teclado: flechas mueven el cursor, 1 2 3 eligen herramienta, Enter coloca, Retroceso retira. Rescata la cuota antes de que acabe el tiempo. P pausa.", "aria": "Puzle CrowdRescue. Las flechas mueven el cursor, Enter coloca una herramienta."}, "de": {"score": "Punkte", "best": "Bestwert", "start": "Start", "pause": "Pause", "resume": "Weiter", "restart": "Neustart", "reduced": "Reduzierte Bewegung", "how": "Spielanleitung", "gameover": "Spiel vorbei", "paused": "Pausiert", "ready": "Bereit", "playing": "Spielt", "playagain": "Nochmal spielen", "youwin": "Du gewinnst!", "youlose": "Du verlierst", "level": "Level", "lives": "Leben", "time": "Zeit", "health": "Gesundheit", "round": "Runde", "report": "Fehler melden", "language": "Sprache", "newbest": "Neuer Bestwert!", "fire": "Feuern", "bomb": "Bombe", "launch": "Abschuss", "angle": "Winkel", "power": "Kraft", "wind": "Wind", "rescued": "Gerettet", "gems": "Edelsteine", "hull": "Rumpf", "balls": "Kugeln", "plank": "Brett", "step": "Stufe", "sign": "Schild", "punch": "Schlag", "kick": "Tritt", "block": "Blocken", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Welle", "wins": "Siege", "enemy": "Feind", "you": "Du", "tools": "Werkzeuge", "place": "Setzen", "tag": "Überbrücke die Lücken und führe die kleine Menge sicher nach Hause.", "help": "Wähle ein Werkzeug und klicke auf ein Feld, um es zu setzen; erneut klicken nimmt es zurück. Tastatur: Pfeile bewegen den Cursor, 1 2 3 wählen das Werkzeug, Eingabe setzt, Rücktaste entfernt. Rette die Quote, bevor die Zeit um ist. P pausiert.", "aria": "CrowdRescue-Rätsel. Pfeiltasten bewegen den Cursor, Eingabe setzt ein Werkzeug."}, "fr": {"score": "Score", "best": "Meilleur", "start": "Commencer", "pause": "Pause", "resume": "Reprendre", "restart": "Recommencer", "reduced": "Mouvement réduit", "how": "Comment jouer", "gameover": "Partie terminée", "paused": "En pause", "ready": "Prêt", "playing": "En jeu", "playagain": "Rejouer", "youwin": "Tu gagnes !", "youlose": "Tu perds", "level": "Niveau", "lives": "Vies", "time": "Temps", "health": "Santé", "round": "Manche", "report": "Signaler un bug", "language": "Langue", "newbest": "Nouveau record !", "fire": "Tirer", "bomb": "Bombe", "launch": "Lancer", "angle": "Angle", "power": "Puissance", "wind": "Vent", "rescued": "Sauvés", "gems": "Gemmes", "hull": "Coque", "balls": "Billes", "plank": "Planche", "step": "Marche", "sign": "Panneau", "punch": "Coup de poing", "kick": "Coup de pied", "block": "Bloquer", "jump": "Sauter", "left": "Gauche", "right": "Droite", "wave": "Vague", "wins": "Victoires", "enemy": "Ennemi", "you": "Toi", "tools": "Outils", "place": "Placer", "tag": "Comblez les trous et guidez la petite foule jusqu'à la maison.", "help": "Choisissez un outil puis cliquez une case pour le placer ; cliquez à nouveau pour le retirer. Clavier : les flèches déplacent le curseur, 1 2 3 choisissent l'outil, Entrée place, Retour arrière retire. Sauvez le quota avant la fin du temps. P met en pause.", "aria": "Puzzle CrowdRescue. Les flèches déplacent le curseur, Entrée place un outil."}, "pt": {"score": "Pontuação", "best": "Melhor", "start": "Iniciar", "pause": "Pausa", "resume": "Continuar", "restart": "Reiniciar", "reduced": "Movimento reduzido", "how": "Como jogar", "gameover": "Fim do jogo", "paused": "Em pausa", "ready": "Pronto", "playing": "A jogar", "playagain": "Jogar de novo", "youwin": "Você venceu!", "youlose": "Você perdeu", "level": "Nível", "lives": "Vidas", "time": "Tempo", "health": "Saúde", "round": "Rodada", "report": "Relatar erro", "language": "Idioma", "newbest": "Novo recorde!", "fire": "Atirar", "bomb": "Bomba", "launch": "Lançar", "angle": "Ângulo", "power": "Potência", "wind": "Vento", "rescued": "Resgatados", "gems": "Gemas", "hull": "Casco", "balls": "Bolas", "plank": "Tábua", "step": "Degrau", "sign": "Placa", "punch": "Soco", "kick": "Chute", "block": "Bloquear", "jump": "Pular", "left": "Esquerda", "right": "Direita", "wave": "Onda", "wins": "Vitórias", "enemy": "Inimigo", "you": "Você", "tools": "Ferramentas", "place": "Colocar", "tag": "Faça pontes sobre os buracos e guie a pequena multidão para casa.", "help": "Escolha uma ferramenta e clique numa casa para colocá-la; clique de novo para retirar. Teclado: setas movem o cursor, 1 2 3 escolhem a ferramenta, Enter coloca, Backspace retira. Resgate a quota antes que o tempo acabe. P pausa.", "aria": "Quebra-cabeça CrowdRescue. As setas movem o cursor, Enter coloca uma ferramenta."}, "it": {"score": "Punteggio", "best": "Migliore", "start": "Avvia", "pause": "Pausa", "resume": "Riprendi", "restart": "Ricomincia", "reduced": "Movimento ridotto", "how": "Come giocare", "gameover": "Fine partita", "paused": "In pausa", "ready": "Pronto", "playing": "In gioco", "playagain": "Gioca ancora", "youwin": "Hai vinto!", "youlose": "Hai perso", "level": "Livello", "lives": "Vite", "time": "Tempo", "health": "Salute", "round": "Round", "report": "Segnala un bug", "language": "Lingua", "newbest": "Nuovo record!", "fire": "Spara", "bomb": "Bomba", "launch": "Lancia", "angle": "Angolo", "power": "Potenza", "wind": "Vento", "rescued": "Salvati", "gems": "Gemme", "hull": "Scafo", "balls": "Palle", "plank": "Asse", "step": "Gradino", "sign": "Cartello", "punch": "Pugno", "kick": "Calcio", "block": "Parare", "jump": "Saltare", "left": "Sinistra", "right": "Destra", "wave": "Ondata", "wins": "Vittorie", "enemy": "Nemico", "you": "Tu", "tools": "Strumenti", "place": "Posiziona", "tag": "Colma i vuoti e guida la piccola folla a casa in sicurezza.", "help": "Scegli uno strumento e clicca una casella per posizionarlo; clicca di nuovo per riprenderlo. Tastiera: le frecce muovono il cursore, 1 2 3 scelgono lo strumento, Invio posiziona, Backspace rimuove. Salva la quota prima che scada il tempo. P mette in pausa.", "aria": "Puzzle CrowdRescue. Le frecce muovono il cursore, Invio posiziona uno strumento."}, "nl": {"score": "Score", "best": "Beste", "start": "Start", "pause": "Pauze", "resume": "Hervatten", "restart": "Opnieuw", "reduced": "Minder beweging", "how": "Speluitleg", "gameover": "Game over", "paused": "Gepauzeerd", "ready": "Klaar", "playing": "Bezig", "playagain": "Opnieuw spelen", "youwin": "Je wint!", "youlose": "Je verliest", "level": "Niveau", "lives": "Levens", "time": "Tijd", "health": "Gezondheid", "round": "Ronde", "report": "Bug melden", "language": "Taal", "newbest": "Nieuw record!", "fire": "Vuur", "bomb": "Bom", "launch": "Lanceren", "angle": "Hoek", "power": "Kracht", "wind": "Wind", "rescued": "Gered", "gems": "Edelstenen", "hull": "Romp", "balls": "Ballen", "plank": "Plank", "step": "Stap", "sign": "Bord", "punch": "Stomp", "kick": "Trap", "block": "Blokkeren", "jump": "Springen", "left": "Links", "right": "Rechts", "wave": "Golf", "wins": "Overwinningen", "enemy": "Vijand", "you": "Jij", "tools": "Gereedschap", "place": "Plaatsen", "tag": "Overbrug de gaten en leid de kleine menigte veilig naar huis.", "help": "Kies gereedschap en klik op een vak om het te plaatsen; klik opnieuw om het terug te nemen. Toetsenbord: pijltjes bewegen de cursor, 1 2 3 kiezen gereedschap, Enter plaatst, Backspace verwijdert. Red het quotum voordat de tijd om is. P pauzeert.", "aria": "CrowdRescue-puzzel. Pijltjestoetsen bewegen de cursor, Enter plaatst gereedschap."}, "pl": {"score": "Punkty", "best": "Najlepszy", "start": "Start", "pause": "Pauza", "resume": "Wznów", "restart": "Od nowa", "reduced": "Ograniczony ruch", "how": "Jak grać", "gameover": "Koniec gry", "paused": "Wstrzymano", "ready": "Gotowy", "playing": "Gra", "playagain": "Zagraj ponownie", "youwin": "Wygrywasz!", "youlose": "Przegrywasz", "level": "Poziom", "lives": "Życia", "time": "Czas", "health": "Zdrowie", "round": "Runda", "report": "Zgłoś błąd", "language": "Język", "newbest": "Nowy rekord!", "fire": "Strzał", "bomb": "Bomba", "launch": "Start", "angle": "Kąt", "power": "Moc", "wind": "Wiatr", "rescued": "Uratowani", "gems": "Klejnoty", "hull": "Kadłub", "balls": "Kulki", "plank": "Deska", "step": "Stopień", "sign": "Znak", "punch": "Cios", "kick": "Kopnięcie", "block": "Blok", "jump": "Skok", "left": "W lewo", "right": "W prawo", "wave": "Fala", "wins": "Wygrane", "enemy": "Wróg", "you": "Ty", "tools": "Narzędzia", "place": "Postaw", "tag": "Zbuduj mosty nad przepaściami i poprowadź mały tłum bezpiecznie do domu.", "help": "Wybierz narzędzie i kliknij pole, aby je postawić; kliknij ponownie, aby je zabrać. Klawiatura: strzałki przesuwają kursor, 1 2 3 wybierają narzędzie, Enter stawia, Backspace usuwa. Uratuj wymaganą liczbę, zanim skończy się czas. P wstrzymuje.", "aria": "Łamigłówka CrowdRescue. Strzałki przesuwają kursor, Enter stawia narzędzie."}, "ru": {"score": "Счёт", "best": "Рекорд", "start": "Старт", "pause": "Пауза", "resume": "Продолжить", "restart": "Заново", "reduced": "Меньше движения", "how": "Как играть", "gameover": "Игра окончена", "paused": "Пауза", "ready": "Готово", "playing": "Идёт игра", "playagain": "Играть снова", "youwin": "Вы победили!", "youlose": "Вы проиграли", "level": "Уровень", "lives": "Жизни", "time": "Время", "health": "Здоровье", "round": "Раунд", "report": "Сообщить об ошибке", "language": "Язык", "newbest": "Новый рекорд!", "fire": "Огонь", "bomb": "Бомба", "launch": "Запуск", "angle": "Угол", "power": "Мощность", "wind": "Ветер", "rescued": "Спасено", "gems": "Самоцветы", "hull": "Корпус", "balls": "Шары", "plank": "Доска", "step": "Ступенька", "sign": "Знак", "punch": "Удар", "kick": "Пинок", "block": "Блок", "jump": "Прыжок", "left": "Влево", "right": "Вправо", "wave": "Волна", "wins": "Победы", "enemy": "Враг", "you": "Вы", "tools": "Инструменты", "place": "Поставить", "tag": "Перекройте провалы и доведите маленькую толпу домой.", "help": "Выберите инструмент и щёлкните клетку, чтобы поставить его; повторный щелчок убирает. Клавиатура: стрелки двигают курсор, 1 2 3 выбирают инструмент, Enter ставит, Backspace убирает. Спасите нужное число до конца времени. P — пауза.", "aria": "Головоломка CrowdRescue. Стрелки двигают курсор, Enter ставит инструмент."}, "zh": {"score": "分数", "best": "最佳", "start": "开始", "pause": "暂停", "resume": "继续", "restart": "重新开始", "reduced": "减少动态", "how": "玩法", "gameover": "游戏结束", "paused": "已暂停", "ready": "准备好了", "playing": "游戏中", "playagain": "再玩一次", "youwin": "你赢了！", "youlose": "你输了", "level": "关卡", "lives": "生命", "time": "时间", "health": "体力", "round": "回合", "report": "报告错误", "language": "语言", "newbest": "新纪录！", "fire": "开火", "bomb": "炸弹", "launch": "发射", "angle": "角度", "power": "力度", "wind": "风", "rescued": "已救出", "gems": "宝石", "hull": "船体", "balls": "球", "plank": "木板", "step": "台阶", "sign": "路牌", "punch": "出拳", "kick": "踢腿", "block": "格挡", "jump": "跳跃", "left": "左", "right": "右", "wave": "波次", "wins": "胜场", "enemy": "敌人", "you": "你", "tools": "工具", "place": "放置", "tag": "架桥跨过缺口，把小人群安全带回家。", "help": "选择工具后点击方格放置，再点一次收回。键盘：方向键移动光标，1 2 3 选择工具，回车放置，退格移除。在时间耗尽前救够人数。P 暂停。", "aria": "CrowdRescue 益智游戏。方向键移动光标，回车放置工具。"}, "ja": {"score": "スコア", "best": "ベスト", "start": "スタート", "pause": "一時停止", "resume": "再開", "restart": "リスタート", "reduced": "動きを減らす", "how": "遊び方", "gameover": "ゲームオーバー", "paused": "一時停止中", "ready": "準備完了", "playing": "プレイ中", "playagain": "もう一度", "youwin": "あなたの勝ち！", "youlose": "あなたの負け", "level": "レベル", "lives": "ライフ", "time": "タイム", "health": "体力", "round": "ラウンド", "report": "バグを報告", "language": "言語", "newbest": "新記録！", "fire": "発射", "bomb": "爆弾", "launch": "発射", "angle": "角度", "power": "パワー", "wind": "風", "rescued": "救出", "gems": "宝石", "hull": "船体", "balls": "ボール", "plank": "板", "step": "段", "sign": "標識", "punch": "パンチ", "kick": "キック", "block": "ガード", "jump": "ジャンプ", "left": "左", "right": "右", "wave": "ウェーブ", "wins": "勝利", "enemy": "敵", "you": "あなた", "tools": "ツール", "place": "置く", "tag": "隙間に橋を架け、小さな群衆を安全に家へ導こう。", "help": "道具を選んでマスをクリックで設置、もう一度で回収。キーボード：矢印でカーソル、1 2 3で道具、Enterで設置、Backspaceで撤去。時間内にノルマを救出しよう。Pで一時停止。", "aria": "CrowdRescueパズル。矢印キーでカーソル、Enterで道具を設置。"}};
+</script>
+<script id="logic">
+(function(g){
+"use strict";
+var TILE=40,COLS=24,ROWS=15;
+/* Original levels. # ground, ^ spikes, ~ water, S spawn door, E exit door. */
+var LEVELS=[
+{quota:6,total:10,time:95,tools:{plank:5,step:3,sign:1},map:[
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+".S...................E..",
+"#########....###########",
+"#########....###########",
+"#########....###########",
+"#########.^^.###########"]},
+{quota:8,total:13,time:120,tools:{plank:7,step:5,sign:2},map:[
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+"........................",
+".....................E..",
+"....................####",
+".S.................#####",
+"#######...#######..#####",
+"#######...#######..#####",
+"#######...#######~~#####",
+"#######...#######~~#####"]},
+{quota:9,total:15,time:150,tools:{plank:8,step:7,sign:3},map:[
+"........................",
+"........................",
+"........................",
+"........................",
+".S......................",
+"########....#########...",
+"########....#########...",
+"........................",
+".....########....#####..",
+".....########....#####..",
+"........................",
+"..################...E..",
+"..######################",
+"..######################",
+"..^^...........^^......."]}
+];
+function parseLevel(level){
+  var spawn=null,exit=null,solid={},hazard={};
+  level.map.forEach(function(row,y){
+    for(var x=0;x<row.length;x++){
+      var c=row[x];
+      if(c==="#")solid[x+","+y]=1;
+      else if(c==="^"||c==="~")hazard[x+","+y]=c;
+      else if(c==="S")spawn={x:x,y:y};
+      else if(c==="E")exit={x:x,y:y};
+    }});
+  return{spawn:spawn,exit:exit,solid:solid,hazard:hazard,
+         quota:level.quota,total:level.total,time:level.time,
+         tools:{plank:level.tools.plank,step:level.tools.step,sign:level.tools.sign}};
+}
+function cellKey(x,y){return x+","+y;}
+function isSolid(parsed,placed,tx,ty){
+  if(tx<0||tx>=COLS)return true;
+  if(ty>=ROWS)return false;
+  if(parsed.solid[cellKey(tx,ty)])return true;
+  var p=placed[cellKey(tx,ty)];
+  return p==="plank"||p==="step";
+}
+function canPlace(parsed,placed,tx,ty){
+  if(tx<0||tx>=COLS||ty<0||ty>=ROWS)return false;
+  var k=cellKey(tx,ty);
+  if(parsed.solid[k]||parsed.hazard[k])return false;
+  if(parsed.spawn.x===tx&&parsed.spawn.y===ty)return false;
+  if(parsed.exit.x===tx&&parsed.exit.y===ty)return false;
+  return !placed[k];
+}
+function quotaMet(rescued,quota){return rescued>=quota;}
+function stillPossible(rescued,alive,unspawned,quota){
+  return rescued+alive+unspawned>=quota;
+}
+g.CrowdLogic={TILE:TILE,COLS:COLS,ROWS:ROWS,LEVELS:LEVELS,parseLevel:parseLevel,
+cellKey:cellKey,isSolid:isSolid,canPlace:canPlace,quotaMet:quotaMet,stillPossible:stillPossible};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+(function(){
+"use strict";
+var L=window.CrowdLogic,T=L.TILE;
+var COLOURS=["#ffd23f","#51e6a8","#7dd7ff","#ff7a90","#c792ff","#ffb35c"];
+var levelIdx,parsed,placed,tools,tool,walkers,spawned,rescued,lost,spawnT,timeLeft,cursor,ended,transition,rng;
+function loadLevel(sh,idx){
+  levelIdx=idx;parsed=L.parseLevel(L.LEVELS[idx]);
+  placed={};tools={plank:parsed.tools.plank,step:parsed.tools.step,sign:parsed.tools.sign};
+  walkers=[];spawned=0;rescued=0;lost=0;spawnT=0.6;timeLeft=parsed.time;ended=false;transition=0;
+  cursor={x:9,y:10};
+  sh.setStat3(rescued+" / "+parsed.quota);
+  sh.banner(sh.t("level")+" "+(idx+1)+" — "+sh.t("rescued")+" "+parsed.quota,"good");
+  sh.announce(sh.t("level")+" "+(idx+1));
+}
+function reset(sh){rng=Math.random;tool="plank";syncToolButtons();loadLevel(sh,0);}
+function syncToolButtons(){
+  [["toolPlank","plank"],["toolStep","step"],["toolSign","sign"]].forEach(function(pair){
+    var b=document.getElementById(pair[0]);
+    if(b)b.setAttribute("aria-pressed",tool===pair[1]?"true":"false");});
+}
+function solidAt(px,py){return L.isSolid(parsed,placed,Math.floor(px/T),Math.floor(py/T));}
+function spawnWalker(){
+  spawned++;
+  walkers.push({x:parsed.spawn.x*T+9,y:parsed.spawn.y*T+4,w:22,h:36,vx:56,vy:0,
+    dir:1,colour:COLOURS[spawned%COLOURS.length],signCd:0,walk:Math.random()*6});
+}
+function placeOrRemove(tx,ty,sh){
+  var k=L.cellKey(tx,ty);
+  if(placed[k]){tools[placed[k]]++;delete placed[k];return;}
+  if(tools[tool]<=0){sh.announce(sh.t(tool)+" 0");return;}
+  if(!L.canPlace(parsed,placed,tx,ty))return;
+  placed[k]=tool;tools[tool]--;
+}
+function stepWalker(w,dt){
+  w.signCd-=dt;w.walk+=dt*9;
+  /* sign turns walkers */
+  var cx=Math.floor((w.x+w.w/2)/T),cy=Math.floor((w.y+w.h-6)/T);
+  if(placed[L.cellKey(cx,cy)]==="sign"&&w.signCd<=0){w.dir*=-1;w.signCd=1.2;}
+  w.vy=Math.min(620,w.vy+980*dt);
+  /* vertical */
+  w.y+=w.vy*dt;
+  var feet=w.y+w.h;
+  if(w.vy>=0&&(solidAt(w.x+3,feet)||solidAt(w.x+w.w-3,feet))){
+    w.y=Math.floor(feet/T)*T-w.h;w.vy=0;
+  }else if(w.vy<0&&(solidAt(w.x+3,w.y)||solidAt(w.x+w.w-3,w.y))){
+    w.y=(Math.floor(w.y/T)+1)*T;w.vy=0;
+  }
+  /* horizontal with one-tile step-up */
+  var nx=w.x+w.dir*56*dt;
+  var edge=w.dir>0?nx+w.w:nx;
+  if(solidAt(edge,w.y+8)||solidAt(edge,w.y+w.h-8)){
+    if(!solidAt(edge,w.y-6)&&!solidAt(w.x+w.w/2,w.y-T+8)&&w.vy===0){
+      w.y-=T;w.x=nx; /* climb one tile (step/plank stair) */
+    }else{
+      w.x=w.dir>0?Math.floor(edge/T)*T-w.w-1:(Math.floor(edge/T)+1)*T+1;
+      if(w.vy===0)w.dir*=-1; /* wall: turn around */
+    }
+  }else w.x=nx;
+}
+function step(dt,sh){
+  if(transition>0){transition-=dt;if(transition<=0&&!ended)loadLevel(sh,levelIdx+1);return;}
+  if(ended)return;
+  timeLeft-=dt;
+  if(spawned<parsed.total){spawnT-=dt;if(spawnT<=0){spawnWalker();spawnT=2.4;}}
+  var exitRect={x:parsed.exit.x*T,y:parsed.exit.y*T,w:T,h:T};
+  walkers=walkers.filter(function(w){
+    stepWalker(w,dt);
+    var cx=w.x+w.w/2,cy=w.y+w.h-4;
+    var hz=parsed.hazard[L.cellKey(Math.floor(cx/T),Math.floor(cy/T))];
+    if(hz||w.y>sh.H+30){lost++;sh.announce(sh.t("rescued")+" "+rescued+" / "+parsed.quota);return false;}
+    if(cx>exitRect.x&&cx<exitRect.x+exitRect.w&&w.y+w.h>exitRect.y&&w.y<exitRect.y+exitRect.h+6){
+      rescued++;sh.addScore(100);sh.setStat3(rescued+" / "+parsed.quota);return false;}
+    return true;
+  });
+  if(L.quotaMet(rescued,parsed.quota)){
+    sh.addScore(Math.round(timeLeft)*5);
+    if(levelIdx>=L.LEVELS.length-1){ended=true;sh.gameOver(true,sh.t("youwin"));}
+    else{transition=1.4;sh.banner(sh.t("level")+" "+(levelIdx+1)+" ✓","good");sh.announce(sh.t("youwin"));}
+    return;
+  }
+  if(timeLeft<=0||!L.stillPossible(rescued,walkers.length,parsed.total-spawned,parsed.quota)){
+    ended=true;sh.gameOver(false,sh.t("youlose"));
+  }
+}
+function draw(ctx,sh){
+  ctx.fillStyle="#16283f";ctx.fillRect(0,0,sh.W,sh.H);
+  ctx.fillStyle="rgba(125,215,255,.10)";
+  for(var i=0;i<5;i++)ctx.fillRect(0,60+i*105,sh.W,26);
+  var x,y,k;
+  for(y=0;y<L.ROWS;y++)for(x=0;x<L.COLS;x++){
+    k=L.cellKey(x,y);
+    if(parsed.solid[k]){
+      ctx.fillStyle="#3d5a3a";ctx.fillRect(x*T,y*T,T,T);
+      ctx.fillStyle="#55794e";ctx.fillRect(x*T,y*T,T,9);
+      ctx.strokeStyle="rgba(0,0,0,.25)";ctx.strokeRect(x*T+0.5,y*T+0.5,T-1,T-1);
+    }else if(parsed.hazard[k]==="^"){
+      ctx.fillStyle="#5a2d20";ctx.fillRect(x*T,y*T,T,T);
+      ctx.fillStyle="#e8e8f0";ctx.beginPath();
+      for(var s=0;s<4;s++){ctx.moveTo(x*T+s*10,y*T+T);ctx.lineTo(x*T+s*10+5,y*T+12);ctx.lineTo(x*T+s*10+10,y*T+T);}
+      ctx.fill();
+    }else if(parsed.hazard[k]==="~"){
+      ctx.fillStyle="#1a5a8a";ctx.fillRect(x*T,y*T+8,T,T-8);
+      ctx.strokeStyle="#7dd7ff";ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(x*T,y*T+14);ctx.quadraticCurveTo(x*T+10,y*T+8,x*T+20,y*T+14);
+      ctx.quadraticCurveTo(x*T+30,y*T+20,x*T+40,y*T+14);ctx.stroke();
+    }
+  }
+  Object.keys(placed).forEach(function(key){
+    var p=key.split(","),px=+p[0]*T,py=+p[1]*T,kind=placed[key];
+    if(kind==="plank"){ctx.fillStyle="#c98d4b";ctx.fillRect(px,py+4,T,13);
+      ctx.strokeStyle="#8a5a24";ctx.lineWidth=2;ctx.strokeRect(px+1,py+5,T-2,11);}
+    else if(kind==="step"){ctx.fillStyle="#9aa7b8";ctx.fillRect(px+2,py+16,T-4,T-16);
+      ctx.fillStyle="#c3cfe8";ctx.fillRect(px+2,py+16,T-4,8);}
+    else{ctx.fillStyle="#6b4a2a";ctx.fillRect(px+17,py+14,6,T-14);
+      ctx.fillStyle="#ffd23f";ctx.fillRect(px+4,py+2,T-8,17);
+      ctx.fillStyle="#201a00";ctx.font="800 14px system-ui,sans-serif";ctx.textAlign="center";
+      ctx.fillText("↩",px+20,py+16);}
+  });
+  /* doors */
+  function door(cell,colour,label){
+    ctx.fillStyle=colour;ctx.fillRect(cell.x*T+4,cell.y*T-6,T-8,T+6);
+    ctx.fillStyle="#0d1526";ctx.fillRect(cell.x*T+10,cell.y*T+2,T-20,T-2);
+    ctx.fillStyle="#f4f7ff";ctx.font="800 15px system-ui,sans-serif";ctx.textAlign="center";
+    ctx.fillText(label,cell.x*T+20,cell.y*T-12);
+  }
+  door(parsed.spawn,"#35507f","▼");door(parsed.exit,"#51e6a8","⌂");
+  walkers.forEach(function(w){
+    var leg=Math.sin(w.walk)*5;
+    ctx.strokeStyle=w.colour;ctx.lineWidth=5;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(w.x+11,w.y+24);ctx.lineTo(w.x+11+leg,w.y+36);
+    ctx.moveTo(w.x+11,w.y+24);ctx.lineTo(w.x+11-leg,w.y+36);ctx.stroke();
+    ctx.fillStyle=w.colour;ctx.fillRect(w.x+4,w.y+12,14,14);
+    ctx.fillStyle="#f2c9a0";ctx.beginPath();ctx.arc(w.x+11,w.y+7,7,0,6.283);ctx.fill();
+    ctx.fillStyle="#14213d";ctx.fillRect(w.x+11+w.dir*3-1.5,w.y+5,3,3);
+  });
+  /* cursor */
+  ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;
+  ctx.strokeRect(cursor.x*T+2,cursor.y*T+2,T-4,T-4);
+  /* HUD */
+  ctx.fillStyle="rgba(8,13,26,.72)";ctx.fillRect(0,0,sh.W,36);
+  ctx.fillStyle="#f4f7ff";ctx.font="700 18px system-ui,sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
+  ctx.fillText(sh.t("level")+" "+(levelIdx+1)+"   "+sh.t("rescued")+" "+rescued+"/"+parsed.quota+
+    "   "+sh.t("time")+" "+Math.max(0,Math.ceil(timeLeft))+
+    "   "+sh.t("plank")+" "+tools.plank+"  "+sh.t("step")+" "+tools.step+"  "+sh.t("sign")+" "+tools.sign,14,19);
+}
+window.GameDef={debugState:function(){return{level:levelIdx,rescued:rescued,lost:lost,spawned:spawned,walkers:walkers.map(function(w){return[Math.round(w.x),Math.round(w.y),w.dir];}),placed:Object.keys(placed).length};},
+  slug:"crowd-rescue",name:"CrowdRescue",reset:reset,step:step,draw:draw,
+  onKey:function(code,down,sh){
+    if(!down)return false;
+    if(code==="ArrowLeft"){cursor.x=Math.max(0,cursor.x-1);return true;}
+    if(code==="ArrowRight"){cursor.x=Math.min(L.COLS-1,cursor.x+1);return true;}
+    if(code==="ArrowUp"){cursor.y=Math.max(0,cursor.y-1);return true;}
+    if(code==="ArrowDown"){cursor.y=Math.min(L.ROWS-1,cursor.y+1);return true;}
+    if(code==="Digit1"){tool="plank";syncToolButtons();return true;}
+    if(code==="Digit2"){tool="step";syncToolButtons();return true;}
+    if(code==="Digit3"){tool="sign";syncToolButtons();return true;}
+    if(code==="Enter"&&sh.state==="playing"){placeOrRemove(cursor.x,cursor.y,sh);return true;}
+    if(code==="Backspace"){var k=L.cellKey(cursor.x,cursor.y);
+      if(placed[k]){tools[placed[k]]++;delete placed[k];}return true;}
+    return false;
+  },
+  onPointer:function(type,x,y,sh){
+    var tx=Math.floor(x/T),ty=Math.floor(y/T);
+    cursor.x=Math.max(0,Math.min(L.COLS-1,tx));cursor.y=Math.max(0,Math.min(L.ROWS-1,ty));
+    if(type==="down"&&sh.state==="playing"&&y>36)placeOrRemove(cursor.x,cursor.y,sh);
+  },
+  bindControls:function(){
+    [["toolPlank","plank"],["toolStep","step"],["toolSign","sign"]].forEach(function(pair){
+      document.getElementById(pair[0]).addEventListener("click",function(){tool=pair[1];syncToolButtons();});});
+  }};
+})();
+
+</script>
+<script>
+/* Shared shell (inlined into each single-file game by _src/build.py):
+   blue-globe language dock identical to i18n/loader.js, embedded en+10
+   strings, Start/Pause/Restart, score/best, banner, live region. */
+(function(){
+"use strict";
+var STRINGS=window.__STRINGS||{en:{}};
+var LANGS=["en","es","de","fr","pt","it","nl","pl","ru","zh","ja"];
+var FLAGS={en:"🇬🇧 English",es:"🇪🇸 Español",de:"🇩🇪 Deutsch",fr:"🇫🇷 Français",pt:"🇵🇹 Português",it:"🇮🇹 Italiano",nl:"🇳🇱 Nederlands",pl:"🇵🇱 Polski",ru:"🇷🇺 Русский",zh:"🇨🇳 中文",ja:"🇯🇵 日本語"};
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace("_","-").split("-")[0];return LANGS.indexOf(c)>=0?c:null;}
+var urlLang=null,seed=null,autostart=false;
+try{var q=new URLSearchParams(location.search);urlLang=norm(q.get("lang"));seed=q.get("seed");autostart=q.get("autostart")==="1";}catch(e){}
+var stored=null;try{stored=norm(localStorage.getItem("lenaos-lang"));}catch(e){}
+var desktop=null;try{(navigator.languages||[navigator.language]).forEach(function(l){if(!desktop)desktop=norm(l);});}catch(e){}
+var lang=urlLang||stored||desktop||"en";
+function t(key){var d=STRINGS[lang]||{};if(d[key]!=null)return d[key];return (STRINGS.en||{})[key]||key;}
+window.LenaosI18nEn=Object.keys(STRINGS.en||{}).map(function(k){return STRINGS.en[k];});
+
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best"),stat3El=document.getElementById("stat3");
+var banner=document.getElementById("banner"),live=document.getElementById("live");
+var startBtn=document.getElementById("startBtn"),pauseBtn=document.getElementById("pauseBtn"),restartBtn=document.getElementById("restartBtn");
+var reducedBox=document.getElementById("reduced");
+if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reducedBox.checked=true;
+var def=window.GameDef,slug=def.slug;
+var best=0;try{best=+localStorage.getItem(slug+"-best")||0;}catch(e){}
+var shell={
+  canvas:canvas,ctx:ctx,W:canvas.width,H:canvas.height,t:t,keys:{},
+  state:"ready",score:0,best:best,stat3:"–",frame:0,
+  seed:seed!=null?+seed:((Date.now()%2147483647)>>>0),
+  reduced:function(){return reducedBox.checked;},
+  addScore:function(n){shell.score+=n;if(shell.score>shell.best){shell.best=shell.score;try{localStorage.setItem(slug+"-best",String(shell.best));}catch(e){}}syncHud();},
+  setScore:function(n){shell.score=n;shell.addScore(0);},
+  setStat3:function(v){shell.stat3=String(v);syncHud();},
+  banner:function(msg,cls){banner.textContent=msg;banner.className=cls||"";},
+  announce:function(msg){live.textContent="";window.setTimeout(function(){live.textContent=msg;},30);},
+  gameOver:function(win,msg){
+    shell.state="over";
+    var text=msg||(win?t("youwin"):t("gameover"));
+    shell.banner(text+". "+t("score")+": "+shell.score+(shell.score>=shell.best&&shell.score>0?" — "+t("newbest"):""),win?"good":"bad");
+    shell.announce(banner.textContent);
+    startBtn.disabled=false;startBtn.textContent=t("playagain");pauseBtn.disabled=true;
+    syncHud();draw();
+  },
+  redraw:function(){draw();}
+};
+window.__shell=shell;
+function syncHud(){
+  if(scoreEl.textContent!==String(shell.score))scoreEl.textContent=shell.score;
+  if(bestEl.textContent!==String(shell.best))bestEl.textContent=shell.best;
+  if(stat3El.textContent!==shell.stat3)stat3El.textContent=shell.stat3;
+}
+function applyI18n(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(el.getAttribute("data-i18n"));});
+  document.querySelectorAll("[data-i18n-aria]").forEach(function(el){el.setAttribute("aria-label",t(el.getAttribute("data-i18n-aria")));});
+  if(shell.state==="ready")shell.banner(t("ready"));
+  else if(shell.state==="paused")shell.banner(t("paused"));
+  else if(shell.state==="playing")shell.banner(t("playing"),"good");
+  pauseBtn.textContent=shell.state==="paused"?t("resume"):t("pause");
+  if(shell.state==="over")startBtn.textContent=t("playagain");
+  syncDock();draw();
+}
+/* Blue-globe dock: same markup/CSS as i18n/loader.js */
+var dockBtn=null,dockRibbon=null;
+function syncDock(){
+  if(!dockRibbon)return;
+  dockRibbon.querySelectorAll(".lenaos-lang-chip").forEach(function(chip){
+    var on=chip.getAttribute("data-lang")===lang;
+    chip.classList.toggle("is-active",on);chip.setAttribute("aria-pressed",on?"true":"false");
+  });
+  if(dockBtn){dockBtn.setAttribute("aria-label",t("language"));dockBtn.title=t("language");}
+}
+function buildDock(){
+  var st=document.createElement("style");st.id="lenaosLangStyle";
+  st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;width:100%;box-sizing:border-box;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px;box-sizing:border-box}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid #c2c8d0;border-radius:8px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px;box-sizing:border-box}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{flex:0 0 auto;padding:7px 12px;font-size:14px;line-height:1.2;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+  document.head.appendChild(st);
+  var sel=document.createElement("div");sel.id="lenaosLangDock";sel.className="lenaos-lang-dock";
+  var row=document.createElement("div");row.className="lenaos-lang-row";
+  var btn=document.createElement("button");btn.type="button";btn.className="lenaos-lang";
+  btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+  btn.setAttribute("aria-expanded","false");btn.setAttribute("aria-controls","lenaosLangRibbon");
+  row.appendChild(btn);
+  var ribbon=document.createElement("div");ribbon.id="lenaosLangRibbon";ribbon.className="lenaos-lang-ribbon";
+  ribbon.hidden=true;ribbon.setAttribute("role","group");
+  dockBtn=btn;dockRibbon=ribbon;
+  function close(){ribbon.hidden=true;btn.setAttribute("aria-expanded","false");}
+  LANGS.forEach(function(k){
+    var c=document.createElement("button");c.type="button";c.className="lenaos-lang-chip";
+    c.textContent=FLAGS[k];c.setAttribute("data-lang",k);c.setAttribute("aria-pressed","false");
+    c.onclick=function(){lang=k;try{localStorage.setItem("lenaos-lang",k);}catch(e){}applyI18n();close();};
+    ribbon.appendChild(c);
+  });
+  btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;btn.setAttribute("aria-expanded",open?"true":"false");if(open)syncDock();};
+  sel.addEventListener("keydown",function(ev){if(ev.key==="Escape"){close();btn.focus();}});
+  document.addEventListener("click",function(ev){if(!ribbon.hidden&&!sel.contains(ev.target))close();});
+  sel.appendChild(row);sel.appendChild(ribbon);
+  document.body.insertBefore(sel,document.body.firstChild);
+  document.body.style.paddingTop=((parseFloat(window.getComputedStyle(document.body).paddingTop)||0)+39)+"px";
+}
+function draw(){
+  shell.frame++;
+  def.draw(ctx,shell);
+  if(shell.state!=="playing"){
+    ctx.save();
+    ctx.fillStyle="rgba(8,13,26,0.55)";ctx.fillRect(0,0,shell.W,shell.H);
+    ctx.fillStyle="#f4f7ff";ctx.font="800 "+Math.round(shell.W*0.055)+"px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(shell.state==="over"?t("gameover"):(shell.state==="paused"?t("paused"):def.name),shell.W/2,shell.H/2-16);
+    ctx.font="600 "+Math.round(shell.W*0.026)+"px system-ui,sans-serif";ctx.fillStyle="#c3cfe8";
+    ctx.fillText(shell.state==="over"?t("playagain"):t("start"),shell.W/2,shell.H/2+30);
+    ctx.restore();
+  }
+}
+var last=0;
+function loop(now){
+  if(shell.state!=="playing")return;
+  var dt=Math.min(0.033,(now-last)/1000||0.016);last=now;
+  def.step(dt,shell);
+  if(shell.state==="playing"){draw();requestAnimationFrame(loop);}
+}
+function reset(){
+  shell.score=0;shell.state="ready";shell.keys={};
+  def.reset(shell);
+  startBtn.disabled=false;startBtn.textContent=t("start");
+  pauseBtn.disabled=true;pauseBtn.textContent=t("pause");
+  shell.banner(t("ready"));syncHud();draw();
+}
+function start(){
+  if(shell.state==="over")reset();
+  if(shell.state==="paused"){pauseToggle();return;}
+  if(shell.state!=="ready")return;
+  shell.state="playing";startBtn.disabled=true;pauseBtn.disabled=false;pauseBtn.textContent=t("pause");
+  shell.banner(t("playing"),"good");shell.announce(t("playing"));
+  canvas.focus();last=performance.now();requestAnimationFrame(loop);
+}
+function pauseToggle(){
+  if(shell.state==="playing"){shell.state="paused";pauseBtn.textContent=t("resume");shell.banner(t("paused"));shell.announce(t("paused"));draw();}
+  else if(shell.state==="paused"){shell.state="playing";pauseBtn.textContent=t("pause");shell.banner(t("playing"),"good");last=performance.now();requestAnimationFrame(loop);}
+}
+shell.start=start;shell.pauseToggle=pauseToggle;shell.reset=reset;
+startBtn.addEventListener("click",start);
+pauseBtn.addEventListener("click",pauseToggle);
+restartBtn.addEventListener("click",function(){reset();start();});
+reducedBox.addEventListener("change",draw);
+document.addEventListener("visibilitychange",function(){if(document.hidden&&shell.state==="playing")pauseToggle();});
+document.addEventListener("keydown",function(e){
+  var tag=(e.target&&e.target.tagName)||"";
+  if(tag==="INPUT"&&e.target.type!=="checkbox")return; /* sliders keep arrows */
+  if(e.code==="KeyP"&&(shell.state==="playing"||shell.state==="paused")){pauseToggle();return;}
+  if((e.code==="Enter"||e.code==="Space")&&shell.state!=="playing"&&document.activeElement===canvas){
+    e.preventDefault();start();return;
+  }
+  shell.keys[e.code]=true;
+  if(def.onKey&&def.onKey(e.code,true,shell,e))e.preventDefault();
+  else if(e.code.indexOf("Arrow")===0&&shell.state==="playing")e.preventDefault();
+  if(e.code==="Space"&&shell.state==="playing"&&document.activeElement===canvas)e.preventDefault();
+});
+document.addEventListener("keyup",function(e){
+  shell.keys[e.code]=false;
+  if(def.onKey)def.onKey(e.code,false,shell,e);
+});
+function canvasPos(e){
+  var r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width*shell.W,y:(e.clientY-r.top)/r.height*shell.H};
+}
+canvas.addEventListener("pointerdown",function(e){
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  if(shell.state==="ready")start();
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("down",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointermove",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("move",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointerup",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+canvas.addEventListener("pointercancel",function(e){
+  var p=canvasPos(e);if(def.onPointer)def.onPointer("up",p.x,p.y,shell,e);
+});
+if(def.bindControls)def.bindControls(shell);
+buildDock();
+reset();
+applyI18n();
+if(autostart)start();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register(slug+"-sw.js").catch(function(){});
+}
+})();
+
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CrowdRescue" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CrowdRescue%20v1.01&amp;body=App%3A%20CrowdRescue%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CrowdRescue v'+v)+'&amp;body='+encodeURIComponent('App: CrowdRescue\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightTracker</title>
+<link rel="manifest" href="flight-tracker.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:760px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{color:var(--ink);font-weight:400;min-width:0;text-transform:uppercase}
+input[type="date"]{text-transform:none}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.grid label{display:block;margin-bottom:4px}
+.grid input,.grid select{width:100%}
+ul.flights{list-style:none;margin:8px 0;padding:0}
+ul.flights li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+ul.flights .grow{flex:1;overflow-wrap:anywhere}
+ul.flights button{min-height:36px;padding:4px 10px}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+</style>
+</head>
+<body>
+<main>
+<h1>FlightTracker</h1>
+<p class="sub">Keep a log of your flights. Online, you can also look up a live callsign in public OpenSky data.</p>
+
+<section class="card" aria-label="Your flights">
+<div class="stats" aria-live="polite">
+<span>Flights <b id="statFlights">0</b></span>
+<span>Distance <b id="statKm">0 km</b></span>
+<span>Airports <b id="statAirports">0</b></span>
+</div>
+<ul class="flights" id="flightList"></ul>
+<p id="emptyNote" class="help">No flights logged yet. Add your first one below.</p>
+</section>
+
+<section class="card">
+<h2>Add a flight</h2>
+<div class="grid">
+<div>
+<label for="flightInput">Flight number</label>
+<input id="flightInput" type="text" placeholder="BA249" autocomplete="off" data-i18n-skip>
+</div>
+<div>
+<label for="fromInput">From (airport code)</label>
+<input id="fromInput" type="text" maxlength="3" placeholder="LHR" autocomplete="off" data-i18n-skip>
+</div>
+<div>
+<label for="toInput">To (airport code)</label>
+<input id="toInput" type="text" maxlength="3" placeholder="JFK" autocomplete="off" data-i18n-skip>
+</div>
+<div>
+<label for="dateInput">Date</label>
+<input id="dateInput" type="date">
+</div>
+<div>
+<label for="statusSel">Status</label>
+<select id="statusSel">
+<option value="Planned">Planned</option>
+<option value="Flown">Flown</option>
+<option value="Cancelled">Cancelled</option>
+</select>
+</div>
+</div>
+<div class="controls" style="margin-top:12px">
+<button id="addBtn" type="button" class="primary">Add flight</button>
+</div>
+<p class="help">Distances are great-circle estimates between the airports this app knows. Unknown codes are still logged, without a distance.</p>
+</section>
+
+<section class="card">
+<h2>Live lookup</h2>
+<p class="help">Type an airline callsign, for example BAW249. Online, the app asks the public OpenSky Network whether that aircraft is broadcasting now. No match usually means it is on the ground, out of receiver range, or the callsign differs.</p>
+<div class="controls">
+<label for="callsignInput">Callsign</label>
+<input id="callsignInput" type="text" placeholder="BAW249" autocomplete="off" data-i18n-skip>
+<button id="lookupBtn" type="button">Look up live</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>Honest limits</h2>
+<ul class="help">
+<li>This app has no airline timetable and cannot tell you delays or gates. For that, use your airline.</li>
+<li>Live lookup only sees aircraft broadcasting ADS-B within range of OpenSky receivers. Offline, it says so and your log still works.</li>
+<li>Your log is saved on this device only.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* FlightTracker pure logic: no DOM, testable in Node. */
+/* Small built-in airport table: IATA code -> [name, lat, lon].
+   Coordinates are public facts, rounded. */
+var AIRPORTS={
+LHR:["London Heathrow",51.47,-0.45],LGW:["London Gatwick",51.15,-0.18],
+MAN:["Manchester",53.35,-2.28],EDI:["Edinburgh",55.95,-3.36],
+DUB:["Dublin",53.42,-6.27],CDG:["Paris Charles de Gaulle",49.01,2.55],
+AMS:["Amsterdam",52.31,4.76],FRA:["Frankfurt",50.03,8.56],
+MAD:["Madrid",40.50,-3.57],BCN:["Barcelona",41.30,2.08],
+FCO:["Rome Fiumicino",41.80,12.25],LIS:["Lisbon",38.77,-9.13],
+CPH:["Copenhagen",55.62,12.66],ARN:["Stockholm Arlanda",59.65,17.92],
+OSL:["Oslo",60.19,11.10],HEL:["Helsinki",60.32,24.96],
+WAW:["Warsaw",52.17,20.97],PRG:["Prague",50.10,14.26],
+VIE:["Vienna",48.11,16.57],ZRH:["Zurich",47.46,8.55],
+ATH:["Athens",37.94,23.94],IST:["Istanbul",41.28,28.75],
+JFK:["New York JFK",40.64,-73.78],LAX:["Los Angeles",33.94,-118.41],
+ORD:["Chicago O'Hare",41.97,-87.91],SFO:["San Francisco",37.62,-122.38],
+YYZ:["Toronto Pearson",43.68,-79.63],DXB:["Dubai",25.25,55.36],
+SIN:["Singapore",1.36,103.99],HND:["Tokyo Haneda",35.55,139.78],
+SYD:["Sydney",-33.95,151.18],AKL:["Auckland",-37.01,174.79]
+};
+function validIATA(code){return /^[A-Z]{3}$/.test(String(code||"").trim().toUpperCase());}
+function normCode(code){return String(code||"").trim().toUpperCase();}
+function greatCircleKm(a,b){
+  var R=6371,rad=function(d){return d*Math.PI/180;};
+  var dLat=rad(b[1]-a[1]),dLon=rad(b[2]-a[2]);
+  var s=Math.sin(dLat/2)*Math.sin(dLat/2)+
+    Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return Math.round(2*R*Math.asin(Math.min(1,Math.sqrt(s))));
+}
+/* Distance between two codes, or null when either is unknown. */
+function routeKm(from,to){
+  var a=AIRPORTS[normCode(from)],b=AIRPORTS[normCode(to)];
+  if(!a||!b)return null;
+  return greatCircleKm(a,b);
+}
+/* Rough block-time estimate: cruise 800 km/h plus 45 minutes. */
+function estimateHours(km){
+  if(!isFinite(km)||km<0)return null;
+  return Math.round((km/800+0.75)*10)/10;
+}
+function logStats(flights){
+  var km=0,airports={};
+  flights.forEach(function(f){
+    var d=routeKm(f.from,f.to);
+    if(d!==null&&f.status!=="Cancelled")km+=d;
+    airports[normCode(f.from)]=true;airports[normCode(f.to)]=true;
+  });
+  return {flights:flights.length,km:km,airports:Object.keys(airports).length};
+}
+function validFlight(f){
+  return f&&typeof f.number==="string"&&f.number.trim().length>=3&&
+    validIATA(f.from)&&validIATA(f.to)&&normCode(f.from)!==normCode(f.to);
+}
+/* Parse an OpenSky /states/all response for one callsign.
+   State vector indices: 0 icao24, 1 callsign, 2 origin country,
+   5 longitude, 6 latitude, 7 baro altitude m, 9 velocity m/s,
+   10 true track, 8 on ground. Returns null when not broadcasting. */
+function parseOpenSky(json,callsign){
+  if(!json||!Array.isArray(json.states))return null;
+  var want=String(callsign||"").trim().toUpperCase();
+  for(var i=0;i<json.states.length;i++){
+    var s=json.states[i];
+    if(!s||String(s[1]||"").trim().toUpperCase()!==want)continue;
+    return {icao24:s[0],callsign:want,country:s[2]||"",
+      lon:s[5],lat:s[6],altitudeM:s[7],onGround:!!s[8],
+      speedKmh:isFinite(s[9])?Math.round(s[9]*3.6):null,
+      heading:isFinite(s[10])?Math.round(s[10]):null};
+  }
+  return null;
+}
+globalThis.FlightTrackerLogic={AIRPORTS:AIRPORTS,validIATA:validIATA,
+  normCode:normCode,greatCircleKm:greatCircleKm,routeKm:routeKm,
+  estimateHours:estimateHours,logStats:logStats,validFlight:validFlight,
+  parseOpenSky:parseOpenSky};
+</script>
+
+<script>
+"use strict";
+var L=window.FlightTrackerLogic;
+var $=function(id){return document.getElementById(id);};
+var store={flights:[]};
+try{
+  var raw=JSON.parse(localStorage.getItem("flighttracker-v1")||"null");
+  if(raw&&Array.isArray(raw.flights))store=raw;
+}catch(e){}
+function save(){try{localStorage.setItem("flighttracker-v1",JSON.stringify(store));}catch(e){}}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+$("dateInput").value=new Date().toISOString().slice(0,10);
+function render(){
+  var st=L.logStats(store.flights);
+  $("statFlights").textContent=String(st.flights);
+  $("statKm").textContent=st.km.toLocaleString()+" km";
+  $("statAirports").textContent=String(st.airports);
+  $("emptyNote").hidden=store.flights.length>0;
+  var ul=$("flightList");ul.innerHTML="";
+  store.flights.slice().sort(function(a,b){
+    return String(b.date).localeCompare(String(a.date));
+  }).forEach(function(f){
+    var li=document.createElement("li");
+    var span=document.createElement("span");span.className="grow";
+    span.setAttribute("data-i18n-skip","");
+    var km=L.routeKm(f.from,f.to);
+    span.textContent=f.number+" "+f.from+" → "+f.to+" · "+f.date+" · "+f.status+
+      (km!==null?" · about "+km.toLocaleString()+" km, "+L.estimateHours(km)+" h":" · distance unknown");
+    var del=document.createElement("button");
+    del.type="button";del.textContent="Delete";
+    del.setAttribute("aria-label","Delete flight "+f.number);
+    del.addEventListener("click",function(){
+      store.flights=store.flights.filter(function(x){return x!==f;});
+      save();render();setStatus("Flight deleted.");
+    });
+    li.appendChild(span);li.appendChild(del);ul.appendChild(li);
+  });
+}
+$("addBtn").addEventListener("click",function(){
+  var f={number:$("flightInput").value.trim().toUpperCase(),
+    from:L.normCode($("fromInput").value),to:L.normCode($("toInput").value),
+    date:$("dateInput").value||new Date().toISOString().slice(0,10),
+    status:$("statusSel").value};
+  if(!L.validFlight(f)){
+    setStatus("Check the flight number and the two three-letter airport codes. They must differ.","bad");
+    return;
+  }
+  store.flights.push(f);save();render();
+  var km=L.routeKm(f.from,f.to);
+  setStatus(km!==null?
+    "Added. About "+km.toLocaleString()+" km, roughly "+L.estimateHours(km)+" hours.":
+    "Added. One of those airports is not in the built-in table, so no distance.","good");
+});
+$("lookupBtn").addEventListener("click",function(){
+  var callsign=$("callsignInput").value.trim().toUpperCase();
+  if(!/^[A-Z]{3}\d{1,4}[A-Z]?$/.test(callsign)){
+    setStatus("Callsigns look like BAW249: three letters, then numbers.","bad");return;
+  }
+  if(!navigator.onLine){
+    setStatus("You appear to be offline. Your flight log still works; live lookup needs a connection.","bad");
+    return;
+  }
+  setStatus("Asking OpenSky…");
+  $("lookupBtn").disabled=true;
+  fetch("https://opensky-network.org/api/states/all?callsign="+encodeURIComponent(callsign))
+    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+    .then(function(json){
+      var hit=L.parseOpenSky(json,callsign);
+      if(!hit){
+        setStatus(callsign+" is not broadcasting in OpenSky data right now. It may be on the ground or out of receiver range.","bad");
+        return;
+      }
+      if(hit.onGround){
+        setStatus(callsign+" is on the ground ("+hit.country+").","good");
+      }else{
+        setStatus(callsign+" is airborne at "+Number(hit.lat).toFixed(2)+", "+
+          Number(hit.lon).toFixed(2)+
+          (hit.altitudeM?" · "+Math.round(hit.altitudeM).toLocaleString()+" m":"")+
+          (hit.speedKmh?" · "+hit.speedKmh+" km/h":"")+
+          (hit.heading!==null?" · heading "+hit.heading+"°":"")+".","good");
+      }
+    })
+    .catch(function(){
+      setStatus("Lookup failed — no connection, or OpenSky is busy. Your log is unaffected.","bad");
+    })
+    .then(function(){$("lookupBtn").disabled=false;});
+});
+render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("flight-tracker-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="FlightTracker" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20FlightTracker%20v1.01&amp;body=App%3A%20FlightTracker%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] FlightTracker v'+v)+'&amp;body='+encodeURIComponent('App: FlightTracker\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["FlightTracker","Keep a log of your flights. Online, you can also look up a live callsign in public OpenSky data.","Your flights","Flights","Distance","Airports","No flights logged yet. Add your first one below.","Add a flight","Flight number","From (airport code)","To (airport code)","Date","Status","Planned","Flown","Cancelled","Add flight","Distances are great-circle estimates between the airports this app knows. Unknown codes are still logged, without a distance.","Live lookup","Type an airline callsign, for example BAW249. Online, the app asks the public OpenSky Network whether that aircraft is broadcasting now. No match usually means it is on the ground, out of receiver range, or the callsign differs.","Callsign","Look up live","Honest limits","This app has no airline timetable and cannot tell you delays or gates. For that, use your airline.","Live lookup only sees aircraft broadcasting ADS-B within range of OpenSky receivers. Offline, it says so and your log still works.","Your log is saved on this device only.","Delete","Flight deleted.","Check the flight number and the two three-letter airport codes. They must differ.","Callsigns look like BAW249: three letters, then numbers.","You appear to be offline. Your flight log still works; live lookup needs a connection.","Asking OpenSky…","Lookup failed — no connection, or OpenSky is busy. Your log is unaffected.","Added. One of those airports is not in the built-in table, so no distance.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

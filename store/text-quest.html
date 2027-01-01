@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>TextQuest</title>
+<link rel="manifest" href="text-quest.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+#transcript{background:#0a1120;border:2px solid #35507f;border-radius:14px;padding:16px;
+ height:420px;overflow-y:auto;font-size:1.05rem}
+#transcript p{margin:0 0 10px}#transcript .cmd{color:var(--accent);font-weight:700}
+#transcript .room{font-weight:800;font-size:1.15rem}
+.cmdrow{display:flex;gap:10px;margin:12px 0}
+.cmdrow input{flex:1;min-height:48px;padding:10px 14px;border-radius:999px;
+ border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit}
+</style>
+</head>
+<body>
+<main>
+<header><h1>TextQuest<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="A short original text adventure: relight the great lamp before the storm."></p>
+<div class="layout"><section class="stage">
+<div id="transcript" aria-live="polite" aria-label="TextQuest"></div>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Moves"></span><span class="v" id="moves">0</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<form class="cmdrow" id="cmdForm">
+<label class="sr" for="cmd" data-i18n="Type a command"></label>
+<input id="cmd" autocomplete="off" data-i18n-ph="Type a command" placeholder="Type a command">
+<button class="primary" type="submit" data-i18n="Send"></button>
+</form>
+<div class="controls">
+<button id="startBtn" class="primary" type="button" data-i18n="Start"></button>
+<button id="restartBtn" type="button" data-i18n="Restart"></button>
+</div>
+<div class="touch" id="quick"></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Type commands like TAKE LANTERN, NORTH, SEARCH DESK."></p>
+<p data-i18n="Commands are in English. Try HELP for the verb list."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["TextQuest", "A heavy desk with one drawer.", "A short original text adventure: relight the great lamp before the storm.", "A sturdy storm lantern, already lit.", "A warm hall. Doors lead east to the library, down to the cellar, and north to the lamp room.", "Best", "Cellar", "Commands are in English. Try HELP for the verb list.", "Cool stone walls and stored oil. Your lantern light dances.", "Depth", "Down", "Dropped.", "East", "Exits:", "Fire", "Game over", "Gold", "Hall", "Health", "Help", "How to play", "I do not understand. Try HELP.", "In the desk drawer you find a brass key.", "Inventory", "It is too dark. You need a lantern.", "Jump", "Lamp Room", "Language", "Left", "Level", "Library", "Lives", "Look", "Moves", "New best score!", "North", "Pause", "Paused", "Play again", "Playing", "Porch", "Rain hammers the porch roof. The great lamp above is dark, and a storm is coming.", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Score", "Send", "Shelves of tide tables and a heavy desk.", "South", "Start", "Taken.", "The desk drawer is empty now.", "The great lamp needs oil first.", "The great lamp stands cold and empty, facing the sea.", "The great lamp. It needs oil, then a match.", "The lamp room door is locked.", "Thrust", "Time", "Type a command", "Type commands like TAKE LANTERN, NORTH, SEARCH DESK.", "Up", "Verbs: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.", "Version 1.01", "Wave", "West", "You are carrying:", "You cannot go that way.", "You do not see that here.", "You light the great lamp. Its beam sweeps the storm, and the ships turn safely home. You win!", "You need matches to light it.", "You need the brass key.", "You pour the oil into the great lamp.", "You see:", "You unlock the door with the brass key.", "You win!", "brass key", "lantern", "matches", "nothing", "oil flask"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"A short original text adventure: relight the great lamp before the storm.":["Una breve aventura de texto original: enciende la gran lámpara antes de la tormenta.","Ein kurzes originales Textabenteuer: Entzünde die große Lampe vor dem Sturm.","Une courte aventure textuelle originale : rallumez la grande lampe avant la tempête.","Uma curta aventura de texto original: reacenda a grande lâmpada antes da tempestade.","Una breve avventura testuale originale: riaccendi la grande lampada prima della tempesta.","Een kort origineel tekstavontuur: steek de grote lamp aan voor de storm.","Krótka oryginalna przygoda tekstowa: zapal wielką lampę przed burzą.","Короткое оригинальное текстовое приключение: зажгите большую лампу перед штормом.","一个简短的原创文字冒险：在暴风雨前重新点亮大灯。","短いオリジナルのテキストアドベンチャー。嵐の前に大きなランプを灯しましょう。"],"Type commands like TAKE LANTERN, NORTH, SEARCH DESK.":["Escribe comandos como TAKE LANTERN, NORTH, SEARCH DESK.","Tippe Befehle wie TAKE LANTERN, NORTH, SEARCH DESK.","Tapez des commandes comme TAKE LANTERN, NORTH, SEARCH DESK.","Digite comandos como TAKE LANTERN, NORTH, SEARCH DESK.","Scrivi comandi come TAKE LANTERN, NORTH, SEARCH DESK.","Typ opdrachten zoals TAKE LANTERN, NORTH, SEARCH DESK.","Wpisz polecenia jak TAKE LANTERN, NORTH, SEARCH DESK.","Вводите команды вроде TAKE LANTERN, NORTH, SEARCH DESK.","输入 TAKE LANTERN、NORTH、SEARCH DESK 等命令。","TAKE LANTERN、NORTH、SEARCH DESK のようなコマンドを入力しましょう。"],"Commands are in English. Try HELP for the verb list.":["Los comandos están en inglés. Prueba HELP para ver los verbos.","Befehle sind auf Englisch. HELP zeigt die Verben.","Les commandes sont en anglais. HELP affiche les verbes.","Os comandos são em inglês. HELP mostra os verbos.","I comandi sono in inglese. HELP mostra i verbi.","Opdrachten zijn in het Engels. HELP toont de werkwoorden.","Polecenia są po angielsku. HELP pokazuje czasowniki.","Команды на английском. HELP покажет глаголы.","命令为英文。输入 HELP 查看动词列表。","コマンドは英語です。HELPで動詞一覧が見られます。"],"Moves":["Movimientos","Züge","Coups","Movimentos","Mosse","Zetten","Ruchy","Ходы","步数","手数"],"Type a command":["Escribe un comando","Befehl eingeben","Tapez une commande","Digite um comando","Scrivi un comando","Typ een opdracht","Wpisz polecenie","Введите команду","输入命令","コマンドを入力"],"Send":["Enviar","Senden","Envoyer","Enviar","Invia","Verstuur","Wyślij","Отправить","发送","送信"],"Look":["Mirar","Schauen","Regarder","Olhar","Guarda","Kijk","Patrz","Осмотреться","查看","見る"],"Inventory":["Inventario","Inventar","Inventaire","Inventário","Inventario","Inventaris","Ekwipunek","Инвентарь","物品","持ち物"],"Help":["Ayuda","Hilfe","Aide","Ajuda","Aiuto","Help","Pomoc","Помощь","帮助","ヘルプ"],"North":["Norte","Norden","Nord","Norte","Nord","Noord","Północ","Север","北","北"],"South":["Sur","Süden","Sud","Sul","Sud","Zuid","Południe","Юг","南","南"],"East":["Este","Osten","Est","Leste","Est","Oost","Wschód","Восток","东","東"],"West":["Oeste","Westen","Ouest","Oeste","Ovest","West","Zachód","Запад","西","西"],"Exits:":["Salidas:","Ausgänge:","Sorties :","Saídas:","Uscite:","Uitgangen:","Wyjścia:","Выходы:","出口：","出口："],"You see:":["Ves:","Du siehst:","Vous voyez :","Você vê:","Vedi:","Je ziet:","Widzisz:","Вы видите:","你看到：","見えるもの："],"You are carrying:":["Llevas:","Du trägst:","Vous portez :","Você carrega:","Porti:","Je draagt:","Niesiesz:","Вы несёте:","你带着：","持っているもの："],"nothing":["nada","nichts","rien","nada","nulla","niets","nic","ничего","无","何もない"],"Taken.":["Tomado.","Genommen.","Pris.","Pegou.","Preso.","Genomen.","Wzięto.","Взято.","已拿取。","取った。"],"Dropped.":["Soltado.","Fallen gelassen.","Posé.","Solto.","Lasciato.","Neergelegd.","Upuszczono.","Брошено.","已放下。","置いた。"],"You cannot go that way.":["No puedes ir por ahí.","Dorthin kannst du nicht gehen.","Vous ne pouvez pas aller par là.","Você não pode ir por aí.","Non puoi andare di là.","Je kunt die kant niet op.","Nie możesz tam pójść.","Туда нельзя.","你不能往那个方向走。","そちらへは行けません。"],"It is too dark. You need a lantern.":["Está demasiado oscuro. Necesitas una linterna.","Es ist zu dunkel. Du brauchst eine Laterne.","Il fait trop sombre. Il vous faut une lanterne.","Está escuro demais. Você precisa de uma lanterna.","È troppo buio. Ti serve una lanterna.","Het is te donker. Je hebt een lantaarn nodig.","Jest za ciemno. Potrzebujesz latarni.","Слишком темно. Нужен фонарь.","太黑了。你需要一盏提灯。","暗すぎます。ランタンが必要です。"],"The lamp room door is locked.":["La puerta de la sala de la lámpara está cerrada con llave.","Die Tür zum Lampenraum ist abgeschlossen.","La porte de la salle de la lampe est verrouillée.","A porta da sala da lâmpada está trancada.","La porta della sala della lampada è chiusa a chiave.","De deur van de lampkamer is op slot.","Drzwi pokoju lampy są zamknięte.","Дверь ламповой комнаты заперта.","灯室的门锁着。","ランプ室の扉は施錠されています。"],"You unlock the door with the brass key.":["Abres la puerta con la llave de latón.","Du schließt die Tür mit dem Messingschlüssel auf.","Vous déverrouillez la porte avec la clé en laiton.","Você destranca a porta com a chave de latão.","Apri la porta con la chiave di ottone.","Je ontgrendelt de deur met de messing sleutel.","Otwierasz drzwi mosiężnym kluczem.","Вы отпираете дверь латунным ключом.","你用黄铜钥匙打开了门。","真鍮の鍵で扉を開けた。"],"You need the brass key.":["Necesitas la llave de latón.","Du brauchst den Messingschlüssel.","Il vous faut la clé en laiton.","Você precisa da chave de latão.","Ti serve la chiave di ottone.","Je hebt de messing sleutel nodig.","Potrzebujesz mosiężnego klucza.","Нужен латунный ключ.","你需要黄铜钥匙。","真鍮の鍵が必要です。"],"In the desk drawer you find a brass key.":["En el cajón del escritorio encuentras una llave de latón.","In der Schreibtischschublade findest du einen Messingschlüssel.","Dans le tiroir du bureau, vous trouvez une clé en laiton.","Na gaveta da escrivaninha você acha uma chave de latão.","Nel cassetto della scrivania trovi una chiave di ottone.","In de bureaulade vind je een messing sleutel.","W szufladzie biurka znajdujesz mosiężny klucz.","В ящике стола вы находите латунный ключ.","你在书桌抽屉里找到一把黄铜钥匙。","机の引き出しに真鍮の鍵を見つけた。"],"The desk drawer is empty now.":["El cajón del escritorio ya está vacío.","Die Schreibtischschublade ist jetzt leer.","Le tiroir du bureau est vide maintenant.","A gaveta da escrivaninha está vazia agora.","Il cassetto della scrivania è vuoto ora.","De bureaulade is nu leeg.","Szuflada biurka jest już pusta.","Ящик стола теперь пуст.","书桌抽屉现在空了。","机の引き出しはもう空だ。"],"You pour the oil into the great lamp.":["Viertes el aceite en la gran lámpara.","Du gießt das Öl in die große Lampe.","Vous versez l'huile dans la grande lampe.","Você despeja o óleo na grande lâmpada.","Versi l'olio nella grande lampada.","Je giet de olie in de grote lamp.","Wlewasz olej do wielkiej lampy.","Вы наливаете масло в большую лампу.","你把油倒进大灯里。","大きなランプに油を注いだ。"],"The great lamp needs oil first.":["La gran lámpara necesita aceite primero.","Die große Lampe braucht zuerst Öl.","La grande lampe a d'abord besoin d'huile.","A grande lâmpada precisa de óleo primeiro.","La grande lampada ha prima bisogno di olio.","De grote lamp heeft eerst olie nodig.","Wielka lampa najpierw potrzebuje oleju.","Большой лампе сначала нужно масло.","大灯需要先加油。","大きなランプにはまず油が必要です。"],"You light the great lamp. Its beam sweeps the storm, and the ships turn safely home. You win!":["Enciendes la gran lámpara. Su haz barre la tormenta y los barcos vuelven a salvo. ¡Has ganado!","Du entzündest die große Lampe. Ihr Strahl durchfegt den Sturm, und die Schiffe kehren sicher heim. Du hast gewonnen!","Vous allumez la grande lampe. Son faisceau balaie la tempête et les navires rentrent sains et saufs. Vous avez gagné !","Você acende a grande lâmpada. Seu feixe varre a tempestade e os navios voltam em segurança. Você venceu!","Accendi la grande lampada. Il suo fascio spazza la tempesta e le navi tornano a casa sane e salve. Hai vinto!","Je steekt de grote lamp aan. Haar straal veegt door de storm en de schepen keren veilig terug. Je hebt gewonnen!","Zapalasz wielką lampę. Jej promień omiata burzę, a statki bezpiecznie wracają do domu. Wygrana!","Вы зажигаете большую лампу. Её луч прорезает шторм, и корабли благополучно возвращаются домой. Вы победили!","你点亮了大灯。它的光束扫过暴风雨，船只安全返航。你赢了！","大きなランプを灯した。光が嵐を掃い、船は無事に帰る。勝ちました！"],"You need matches to light it.":["Necesitas cerillas para encenderla.","Du brauchst Streichhölzer zum Anzünden.","Il vous faut des allumettes pour l'allumer.","Você precisa de fósforos para acendê-la.","Ti servono fiammiferi per accenderla.","Je hebt lucifers nodig om haar aan te steken.","Potrzebujesz zapałek, by ją zapalić.","Нужны спички, чтобы зажечь её.","你需要火柴来点燃它。","火をつけるにはマッチが必要です。"],"I do not understand. Try HELP.":["No entiendo. Prueba HELP.","Ich verstehe nicht. Versuche HELP.","Je ne comprends pas. Essayez HELP.","Não entendo. Tente HELP.","Non capisco. Prova HELP.","Ik begrijp het niet. Probeer HELP.","Nie rozumiem. Spróbuj HELP.","Не понимаю. Попробуйте HELP.","我不明白。试试 HELP。","分かりません。HELPを試してください。"],"You do not see that here.":["No ves eso aquí.","Das siehst du hier nicht.","Vous ne voyez pas cela ici.","Você não vê isso aqui.","Non vedi quello qui.","Je ziet dat hier niet.","Nie widzisz tego tutaj.","Вы не видите этого здесь.","你在这里看不到那个。","ここにはそれが見えません。"],"Verbs: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.":["Verbos: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Verben: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Verbes : LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Verbos: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Verbi: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Werkwoorden: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Czasowniki: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","Глаголы: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.","动词：LOOK、EXAMINE、TAKE、DROP、INVENTORY、NORTH、SOUTH、EAST、WEST、UP、DOWN、SEARCH、UNLOCK、POUR、LIGHT、HELP。","動詞：LOOK、EXAMINE、TAKE、DROP、INVENTORY、NORTH、SOUTH、EAST、WEST、UP、DOWN、SEARCH、UNLOCK、POUR、LIGHT、HELP。"],"Porch":["Porche","Veranda","Porche","Varanda","Portico","Veranda","Ganek","Крыльцо","门廊","玄関"],"Hall":["Vestíbulo","Halle","Hall","Saguão","Atrio","Hal","Hol","Холл","大厅","ホール"],"Library":["Biblioteca","Bibliothek","Bibliothèque","Biblioteca","Biblioteca","Bibliotheek","Biblioteka","Библиотека","图书馆","図書室"],"Cellar":["Sótano","Keller","Cave","Porão","Cantina","Kelder","Piwnica","Подвал","地窖","地下室"],"Lamp Room":["Sala de la lámpara","Lampenraum","Salle de la lampe","Sala da lâmpada","Sala della lampada","Lampkamer","Pokój lampy","Ламповая комната","灯室","ランプ室"],"Rain hammers the porch roof. The great lamp above is dark, and a storm is coming.":["La lluvia golpea el tejado del porche. La gran lámpara de arriba está apagada y viene una tormenta.","Regen hämmert aufs Verandadach. Die große Lampe oben ist dunkel, ein Sturm zieht auf.","La pluie martèle le toit du porche. La grande lampe au-dessus est éteinte et une tempête approche.","A chuva martela o telhado da varanda. A grande lâmpada acima está apagada e vem uma tempestade.","La pioggia batte sul tetto del portico. La grande lampada sopra è spenta e arriva una tempesta.","Regen hamert op het verandadak. De grote lamp boven is donker en er komt storm.","Deszcz wali w dach ganku. Wielka lampa na górze jest ciemna, nadchodzi burza.","Дождь стучит по крыше крыльца. Большая лампа наверху погасла, надвигается шторм.","雨敲打着门廊的屋顶。上方的大灯熄灭了，暴风雨即将来临。","雨が玄関の屋根を叩く。上の大きなランプは消え、嵐が近づいている。"],"A warm hall. Doors lead east to the library, down to the cellar, and north to the lamp room.":["Un vestíbulo cálido. Las puertas llevan al este a la biblioteca, abajo al sótano y al norte a la sala de la lámpara.","Eine warme Halle. Türen führen östlich zur Bibliothek, hinunter zum Keller und nördlich zum Lampenraum.","Un hall chaleureux. Des portes mènent à l'est vers la bibliothèque, en bas vers la cave et au nord vers la salle de la lampe.","Um saguão acolhedor. Portas levam a leste à biblioteca, abaixo ao porão e ao norte à sala da lâmpada.","Un atrio caldo. Le porte portano a est in biblioteca, giù in cantina e a nord nella sala della lampada.","Een warme hal. Deuren leiden oost naar de bibliotheek, omlaag naar de kelder en noord naar de lampkamer.","Ciepły hol. Drzwi prowadzą na wschód do biblioteki, w dół do piwnicy i na północ do pokoju lampy.","Тёплый холл. Двери ведут на восток в библиотеку, вниз в подвал и на север в ламповую комнату.","温暖的大厅。门通向东边的图书馆、下方的地窖和北边的灯室。","暖かいホール。扉は東の図書室、下の地下室、北のランプ室へ通じる。"],"Shelves of tide tables and a heavy desk.":["Estanterías de tablas de mareas y un escritorio pesado.","Regale mit Gezeitentabellen und ein schwerer Schreibtisch.","Des étagères de tables des marées et un bureau lourd.","Prateleiras de tabelas de marés e uma escrivaninha pesada.","Scaffali di tavole delle maree e una pesante scrivania.","Planken met getijdentabellen en een zwaar bureau.","Półki z tabelami pływów i ciężkie biurko.","Полки с таблицами приливов и тяжёлый стол.","书架上放着潮汐表，还有一张沉重的书桌。","潮汐表の棚と重い机がある。"],"Cool stone walls and stored oil. Your lantern light dances.":["Paredes frías de piedra y aceite guardado. La luz de tu linterna baila.","Kühle Steinwände und gelagertes Öl. Dein Laternenlicht tanzt.","Des murs de pierre frais et de l'huile stockée. La lumière de votre lanterne danse.","Paredes frias de pedra e óleo guardado. A luz da sua lanterna dança.","Pareti fredde di pietra e olio conservato. La luce della tua lanterna danza.","Koele stenen muren en opgeslagen olie. Je lantaarnlicht danst.","Chłodne kamienne ściany i przechowywany olej. Światło latarni tańczy.","Прохладные каменные стены и запас масла. Свет фонаря пляшет.","凉爽的石墙和储存的油。你的提灯光在跳动。","冷たい石壁と貯蔵された油。ランタンの光が揺れる。"],"The great lamp stands cold and empty, facing the sea.":["La gran lámpara está fría y vacía, frente al mar.","Die große Lampe steht kalt und leer, dem Meer zugewandt.","La grande lampe se dresse froide et vide, face à la mer.","A grande lâmpada está fria e vazia, de frente para o mar.","La grande lampada è fredda e vuota, rivolta al mare.","De grote lamp staat koud en leeg, naar de zee gericht.","Wielka lampa stoi zimna i pusta, zwrócona ku morzu.","Большая лампа стоит холодная и пустая, обращённая к морю.","大灯冰冷而空荡，面向大海。","大きなランプは冷たく空で、海を向いている。"],"lantern":["linterna","Laterne","lanterne","lanterna","lanterna","lantaarn","latarnia","фонарь","提灯","ランタン"],"matches":["cerillas","Streichhölzer","allumettes","fósforos","fiammiferi","lucifers","zapałki","спички","火柴","マッチ"],"brass key":["llave de latón","Messingschlüssel","clé en laiton","chave de latão","chiave di ottone","messing sleutel","mosiężny klucz","латунный ключ","黄铜钥匙","真鍮の鍵"],"oil flask":["frasco de aceite","Ölflasche","flacon d'huile","frasco de óleo","fiasca d'olio","oliefles","butelka oleju","фляга масла","油瓶","油の瓶"],"A sturdy storm lantern, already lit.":["Una linterna de tormenta resistente, ya encendida.","Eine robuste Sturmlaterne, bereits angezündet.","Une solide lanterne de tempête, déjà allumée.","Uma lanterna de tempestade resistente, já acesa.","Una robusta lanterna da tempesta, già accesa.","Een stevige stormlantaarn, al aangestoken.","Solidna latarnia sztormowa, już zapalona.","Прочный штормовой фонарь, уже зажжён.","一盏结实的防风提灯，已经点亮。","丈夫な嵐用ランタン。すでに灯っている。"],"A heavy desk with one drawer.":["Un escritorio pesado con un cajón.","Ein schwerer Schreibtisch mit einer Schublade.","Un bureau lourd avec un tiroir.","Uma escrivaninha pesada com uma gaveta.","Una pesante scrivania con un cassetto.","Een zwaar bureau met één lade.","Ciężkie biurko z jedną szufladą.","Тяжёлый стол с одним ящиком.","一张带抽屉的沉重书桌。","引き出しが一つの重い机。"],"The great lamp. It needs oil, then a match.":["La gran lámpara. Necesita aceite y luego una cerilla.","Die große Lampe. Sie braucht Öl, dann ein Streichholz.","La grande lampe. Il lui faut de l'huile, puis une allumette.","A grande lâmpada. Precisa de óleo, depois um fósforo.","La grande lampada. Ha bisogno di olio, poi di un fiammifero.","De grote lamp. Ze heeft olie nodig, dan een lucifer.","Wielka lampa. Potrzebuje oleju, potem zapałki.","Большая лампа. Ей нужно масло, затем спичка.","大灯。它需要油，然后需要火柴。","大きなランプ。油とマッチが必要だ。"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+var ROOMS={
+ porch:{name:'Porch',desc:'Rain hammers the porch roof. The great lamp above is dark, and a storm is coming.',
+   exits:{north:'hall'},items:['lantern']},
+ hall:{name:'Hall',desc:'A warm hall. Doors lead east to the library, down to the cellar, and north to the lamp room.',
+   exits:{south:'porch',east:'library',down:'cellar',north:'lampRoom'},items:['matches']},
+ library:{name:'Library',desc:'Shelves of tide tables and a heavy desk.',
+   exits:{west:'hall'},items:[]},
+ cellar:{name:'Cellar',desc:'Cool stone walls and stored oil. Your lantern light dances.',
+   exits:{up:'hall'},items:['oil flask'],dark:true},
+ lampRoom:{name:'Lamp Room',desc:'The great lamp stands cold and empty, facing the sea.',
+   exits:{south:'hall'},items:[]}};
+var ITEM_WORDS={'lantern':'lantern','matches':'matches','match':'matches',
+ 'key':'brass key','brass key':'brass key','oil':'oil flask','flask':'oil flask',
+ 'oil flask':'oil flask'};
+var EXAMINE={'lantern':'A sturdy storm lantern, already lit.',
+ 'desk':'A heavy desk with one drawer.',
+ 'lamp':'The great lamp. It needs oil, then a match.',
+ 'great lamp':'The great lamp. It needs oil, then a match.'};
+function createState(){var rooms=JSON.parse(JSON.stringify(ROOMS));
+ return{room:'porch',rooms:rooms,inventory:[],moves:0,score:0,
+  deskSearched:false,unlocked:false,oiled:false,won:false};}
+function describe(state){var r=state.rooms[state.room];
+ var exits=Object.keys(r.exits).map(function(d){
+   return d.charAt(0).toUpperCase()+d.slice(1);});
+ return{room:r.name,desc:r.desc,exits:exits,items:r.items.slice()};}
+function has(state,item){return state.inventory.indexOf(item)>=0;}
+var DIRS={north:'north',n:'north',south:'south',s:'south',east:'east',e:'east',
+ west:'west',w:'west',up:'up',u:'up',down:'down',d:'down'};
+function parse(state,input){
+ var text=String(input||'').trim().toLowerCase().replace(/\s+/g,' ');
+ if(!text)return{type:'error',text:'I do not understand. Try HELP.'};
+ state.moves++;
+ var words=text.split(' '),verb=words[0],rest=words.slice(1).join(' ');
+ if(verb==='go'||verb==='walk')verb=rest.split(' ')[0],rest='';
+ if(DIRS[verb]){var dir=DIRS[verb],r=state.rooms[state.room],dest=r.exits[dir];
+  if(!dest)return{type:'error',text:'You cannot go that way.'};
+  if(dest==='lampRoom'&&!state.unlocked)
+    return{type:'error',text:'The lamp room door is locked.'};
+  if(state.rooms[dest].dark&&!has(state,'lantern'))
+    return{type:'error',text:'It is too dark. You need a lantern.'};
+  state.room=dest;return{type:'room'};}
+ if(verb==='look'||verb==='l')return{type:'room'};
+ if(verb==='help'||verb==='verbs')
+  return{type:'text',text:'Verbs: LOOK, EXAMINE, TAKE, DROP, INVENTORY, NORTH, SOUTH, EAST, WEST, UP, DOWN, SEARCH, UNLOCK, POUR, LIGHT, HELP.'};
+ if(verb==='inventory'||verb==='i')
+  return{type:'inventory',items:state.inventory.slice()};
+ if(verb==='examine'||verb==='x'||verb==='look'&&rest){
+  if(EXAMINE[rest])return{type:'text',text:EXAMINE[rest]};
+  return{type:'error',text:'You do not see that here.'};}
+ if(verb==='search'){if(state.room!=='library'||rest.indexOf('desk')<0)
+   return{type:'error',text:'You do not see that here.'};
+  if(state.deskSearched)return{type:'text',text:'The desk drawer is empty now.'};
+  state.deskSearched=true;state.rooms.library.items.push('brass key');
+  return{type:'text',text:'In the desk drawer you find a brass key.'};}
+ if(verb==='take'||verb==='get'||verb==='grab'){
+  var item=ITEM_WORDS[rest],here=state.rooms[state.room].items;
+  if(!item||here.indexOf(item)<0)return{type:'error',text:'You do not see that here.'};
+  here.splice(here.indexOf(item),1);state.inventory.push(item);state.score+=25;
+  return{type:'text',text:'Taken.'};}
+ if(verb==='drop'){var it2=ITEM_WORDS[rest];
+  if(!it2||!has(state,it2))return{type:'error',text:'You do not see that here.'};
+  state.inventory.splice(state.inventory.indexOf(it2),1);
+  state.rooms[state.room].items.push(it2);return{type:'text',text:'Dropped.'};}
+ if(verb==='unlock'||verb==='open'){
+  if(state.room!=='hall')return{type:'error',text:'You do not see that here.'};
+  if(!has(state,'brass key'))return{type:'error',text:'You need the brass key.'};
+  state.unlocked=true;state.score+=50;
+  return{type:'text',text:'You unlock the door with the brass key.'};}
+ if(verb==='pour'||verb==='use'&&rest.indexOf('oil')>=0){
+  if(state.room!=='lampRoom')return{type:'error',text:'You do not see that here.'};
+  if(!has(state,'oil flask'))return{type:'error',text:'The great lamp needs oil first.'};
+  state.inventory.splice(state.inventory.indexOf('oil flask'),1);
+  state.oiled=true;state.score+=50;
+  return{type:'text',text:'You pour the oil into the great lamp.'};}
+ if(verb==='light'){
+  if(state.room!=='lampRoom')return{type:'error',text:'You do not see that here.'};
+  if(!state.oiled)return{type:'error',text:'The great lamp needs oil first.'};
+  if(!has(state,'matches'))return{type:'error',text:'You need matches to light it.'};
+  state.won=true;state.score+=200;
+  return{type:'win',text:'You light the great lamp. Its beam sweeps the storm, and the ships turn safely home. You win!'};}
+ return{type:'error',text:'I do not understand. Try HELP.'};
+}
+g.TextQuestLogic={ROOMS:ROOMS,createState:createState,describe:describe,parse:parse,has:has};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.TextQuestLogic,$=function(id){return document.getElementById(id);};
+var transcript=$('transcript'),cmd=$('cmd'),banner=$('banner'),live=$('live');
+var state,best=0,started=false;
+try{best=+localStorage.getItem('text-quest-best')||0;}catch(e){}
+function say(text,cls){var p=document.createElement('p');if(cls)p.className=cls;
+ p.textContent=text;transcript.appendChild(p);transcript.scrollTop=transcript.scrollHeight;}
+function sayRoom(){var d=L.describe(state);
+ say(t(d.room),'room');say(t(d.desc));
+ if(d.items.length)say(t('You see:')+' '+d.items.map(function(i){return t(i);}).join(', '));
+ say(t('Exits:')+' '+d.exits.map(function(e){return t(e);}).join(', '));}
+function updateHud(){$('score').textContent=state.score;$('moves').textContent=state.moves;
+ $('best').textContent=Math.max(best,state.score);}
+function reset(){state=L.createState();transcript.innerHTML='';started=true;
+ banner.textContent=t('Playing');banner.className='good';sayRoom();updateHud();cmd.focus();}
+function submit(text){if(!started)reset();
+ say('> '+text,'cmd');
+ var res=L.parse(state,text);
+ if(res.type==='room')sayRoom();
+ else if(res.type==='inventory')
+  say(t('You are carrying:')+' '+(res.items.length?
+    res.items.map(function(i){return t(i);}).join(', '):t('nothing')));
+ else say(t(res.text));
+ if(res.type==='win'){banner.textContent=t('You win!');banner.className='good';
+  live.textContent=banner.textContent;
+  if(state.score>best){best=state.score;
+   try{localStorage.setItem('text-quest-best',String(best));}catch(e){}}}
+ updateHud();}
+$('cmdForm').addEventListener('submit',function(e){e.preventDefault();
+ var v=cmd.value.trim();cmd.value='';if(v)submit(v);});
+$('startBtn').addEventListener('click',reset);
+$('restartBtn').addEventListener('click',reset);
+[['Look','look'],['Inventory','inventory'],['Help','help'],['North','north'],
+ ['South','south'],['East','east'],['West','west'],['Up','up'],['Down','down']
+].forEach(function(pair){var b=document.createElement('button');b.type='button';
+ b.setAttribute('data-i18n',pair[0]);b.textContent=t(pair[0]);
+ b.addEventListener('click',function(){submit(pair[1]);cmd.focus();});
+ $('quick').appendChild(b);});
+window.addEventListener('lenaos-languagechange',function(){
+ document.querySelectorAll('#quick button').forEach(function(b){
+  b.textContent=t(b.getAttribute('data-i18n'));});
+ if(started){sayRoom();updateHud();}});
+state=L.createState();banner.textContent=t('Ready');sayRoom();updateHud();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('text-quest-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="TextQuest" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20TextQuest%20v1.01&amp;body=App%3A%20TextQuest%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] TextQuest v'+v)+'&amp;body='+encodeURIComponent('App: TextQuest\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

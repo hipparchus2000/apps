@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MergeTown</title>
+<link rel="manifest" href="merge-town.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:640px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px auto;max-width:480px}
+.cell{aspect-ratio:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#eef3fa;color:var(--ink);padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.15}
+.cell .glyph{font-size:1.5rem;line-height:1}
+.cell .name{font-size:.68rem;font-weight:700}
+.cell .tier{font-size:.65rem;color:var(--muted);font-weight:700}
+.cell.selected{border-color:var(--focus);box-shadow:0 0 0 3px #ffd9bd}
+.cell.mergeable{border-color:var(--good)}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}.cell .glyph{font-size:1.15rem}.cell .name{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>MergeTown</h1>
+<p class="sub">Buy plots, merge two matching buildings into the next size up, and grow a tent into a palace.</p>
+
+<section class="card" aria-label="Game">
+<div class="controls">
+<button id="buyBtn" type="button" class="primary">Buy a tent</button>
+<button id="sellBtn" type="button" disabled>Sell selected</button>
+<button id="newBtn" type="button">New town</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Coins <b id="coins">0</b></span>
+<span>Income <b id="income">0</b>/s</span>
+<span>Best building <b id="best">—</b></span>
+<span>Merges <b id="merges">0</b></span>
+</div>
+<div id="board" role="group" aria-label="Town plots"></div>
+<p id="status" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Buy a tent for an empty plot. Tap two matching buildings to merge them into the next size: tent, hut, cottage, house, hall, tower, castle, palace.</li>
+<li>Every building earns coins each second; bigger buildings earn much more. Tents get dearer as your town grows.</li>
+<li>Stuck with a full board? Select a building and sell it to free a plot.</li>
+<li>Keyboard: Tab to a plot and press Enter to select or merge. Press B to buy a tent.</li>
+<li>Your town is saved on this device. Income only ticks while the page is open.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* MergeTown pure logic: no DOM, testable in Node. Original game. */
+var SIZE=5,CELLS=SIZE*SIZE;
+/* Tier 1..8. Glyphs are plain text shapes, names carry the meaning. */
+var TIERS=[
+ {name:"Tent",glyph:"△",income:1},
+ {name:"Hut",glyph:"⌂",income:3},
+ {name:"Cottage",glyph:"⌂",income:7},
+ {name:"House",glyph:"▣",income:16},
+ {name:"Hall",glyph:"▦",income:36},
+ {name:"Tower",glyph:"♜",income:80},
+ {name:"Castle",glyph:"♞",income:180},
+ {name:"Palace",glyph:"♛",income:420}
+];
+var MAX_TIER=TIERS.length;
+function emptyBoard(){return new Array(CELLS).fill(0);}
+function emptyCells(board){
+  var out=[];
+  board.forEach(function(v,i){if(!v)out.push(i);});
+  return out;
+}
+function canMerge(board,a,b){
+  return a!==b&&board[a]>0&&board[a]===board[b]&&board[a]<MAX_TIER;
+}
+/* Returns a new board after merging a into b, or null if illegal. */
+function merge(board,a,b){
+  if(!canMerge(board,a,b))return null;
+  var next=board.slice();
+  next[b]=board[b]+1;next[a]=0;
+  return next;
+}
+/* Tent price grows with the town so late game stays a decision. */
+function spawnCost(board,buys){
+  var built=board.filter(function(v){return v>0;}).length;
+  return 10+built*2+Math.floor((buys||0)/10)*5;
+}
+function placeTent(board,rng){
+  var free=emptyCells(board);
+  if(!free.length)return null;
+  var idx=free[Math.min(free.length-1,Math.floor(rng()*free.length))];
+  var next=board.slice();next[idx]=1;
+  return {board:next,index:idx};
+}
+function incomePerSec(board){
+  return board.reduce(function(sum,v){return sum+(v?TIERS[v-1].income:0);},0);
+}
+function sellValue(tier){
+  if(!tier)return 0;
+  return Math.round(5*Math.pow(2.2,tier-1));
+}
+function highestTier(board){
+  return board.reduce(function(m,v){return Math.max(m,v);},0);
+}
+function hasAnyMerge(board){
+  for(var a=0;a<CELLS;a++)for(var b=a+1;b<CELLS;b++)
+    if(canMerge(board,a,b))return true;
+  return false;
+}
+function isStuck(board,coins,buys){
+  return !emptyCells(board).length&&!hasAnyMerge(board);
+}
+globalThis.MergeTownLogic={SIZE:SIZE,CELLS:CELLS,TIERS:TIERS,MAX_TIER:MAX_TIER,
+  emptyBoard:emptyBoard,emptyCells:emptyCells,canMerge:canMerge,merge:merge,
+  spawnCost:spawnCost,placeTent:placeTent,incomePerSec:incomePerSec,
+  sellValue:sellValue,highestTier:highestTier,hasAnyMerge:hasAnyMerge,isStuck:isStuck};
+</script>
+
+<script>
+"use strict";
+var L=window.MergeTownLogic;
+var $=function(id){return document.getElementById(id);};
+var COLOURS=["#8a6d3b","#a4133c","#b9770e","#1d6fb8","#117a7a","#7d3c98","#1e8449","#8e44ad"];
+var state={board:L.emptyBoard(),coins:60,buys:0,merges:0,won:false};
+try{
+  var raw=JSON.parse(localStorage.getItem("mergetown-v1")||"null");
+  if(raw&&Array.isArray(raw.board)&&raw.board.length===L.CELLS)state=raw;
+}catch(e){}
+var selected=-1;
+function save(){try{localStorage.setItem("mergetown-v1",JSON.stringify(state));}catch(e){}}
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function cellLabel(i){
+  var v=state.board[i],row=Math.floor(i/L.SIZE)+1,col=i%L.SIZE+1;
+  if(!v)return "Plot row "+row+" column "+col+", empty";
+  return "Plot row "+row+" column "+col+", "+L.TIERS[v-1].name+
+    ", tier "+v+(i===selected?", selected":"");
+}
+function render(){
+  var cost=L.spawnCost(state.board,state.buys);
+  $("coins").textContent=String(Math.floor(state.coins));
+  $("income").textContent=String(L.incomePerSec(state.board));
+  var best=L.highestTier(state.board);
+  $("best").textContent=best?L.TIERS[best-1].name:"—";
+  $("merges").textContent=String(state.merges);
+  $("buyBtn").textContent="Buy a tent ("+cost+" coins)";
+  $("buyBtn").disabled=state.coins<cost||!L.emptyCells(state.board).length;
+  $("sellBtn").disabled=selected<0||!state.board[selected];
+  if(selected>=0&&state.board[selected])
+    $("sellBtn").textContent="Sell selected ("+L.sellValue(state.board[selected])+" coins)";
+  else $("sellBtn").textContent="Sell selected";
+  var board=$("board");board.innerHTML="";
+  state.board.forEach(function(v,i){
+    var b=document.createElement("button");
+    b.type="button";
+    b.className="cell"+(i===selected?" selected":"")+
+      (selected>=0&&L.canMerge(state.board,selected,i)?" mergeable":"");
+    b.setAttribute("aria-label",cellLabel(i));
+    b.setAttribute("aria-pressed",i===selected?"true":"false");
+    if(v){
+      var g=document.createElement("span");g.className="glyph";
+      g.textContent=L.TIERS[v-1].glyph;g.style.color=COLOURS[v-1];
+      g.setAttribute("aria-hidden","true");
+      var n=document.createElement("span");n.className="name";
+      n.textContent=L.TIERS[v-1].name;n.setAttribute("aria-hidden","true");
+      var t=document.createElement("span");t.className="tier";
+      t.textContent="T"+v;t.setAttribute("aria-hidden","true");
+      b.appendChild(g);b.appendChild(n);b.appendChild(t);
+    }
+    b.addEventListener("click",function(){choose(i);});
+    board.appendChild(b);
+  });
+}
+function choose(i){
+  if(selected===-1){
+    if(!state.board[i]){setStatus("That plot is empty. Buy a tent first.");render();return;}
+    selected=i;
+    setStatus(L.TIERS[state.board[i]-1].name+" selected. Tap a matching building to merge, or sell it.");
+    render();return;
+  }
+  if(selected===i){selected=-1;setStatus("Selection cleared.");render();return;}
+  var next=L.merge(state.board,selected,i);
+  if(!next){
+    if(state.board[i]&&state.board[i]!==state.board[selected]){
+      selected=i;setStatus("Those do not match. Selection moved.");render();return;
+    }
+    setStatus(state.board[selected]>=L.MAX_TIER?
+      "A palace cannot merge further.":"Pick a matching building to merge.","bad");
+    render();return;
+  }
+  state.board=next;state.merges++;
+  var tier=state.board[i];
+  selected=-1;save();
+  if(tier===L.MAX_TIER&&!state.won){
+    state.won=true;save();
+    setStatus("A palace! Your town is complete — keep merging for a richer town.","good");
+  }else{
+    setStatus("Merged into a "+L.TIERS[tier-1].name+". Income is now "+
+      L.incomePerSec(state.board)+" coins a second.","good");
+  }
+  render();
+}
+$("buyBtn").addEventListener("click",function(){
+  var cost=L.spawnCost(state.board,state.buys);
+  if(state.coins<cost){setStatus("Not enough coins yet. Buildings earn every second.","bad");return;}
+  var placed=L.placeTent(state.board,Math.random);
+  if(!placed){setStatus("No empty plot. Merge or sell something first.","bad");return;}
+  state.board=placed.board;state.coins-=cost;state.buys++;save();
+  setStatus("Tent pitched. Buy another, or merge two tents into a hut.");
+  render();
+});
+$("sellBtn").addEventListener("click",function(){
+  if(selected<0||!state.board[selected])return;
+  var v=state.board[selected];
+  state.coins+=L.sellValue(v);state.board[selected]=0;selected=-1;save();
+  setStatus("Sold the "+L.TIERS[v-1].name+". Plot freed.","good");
+  render();
+});
+$("newBtn").addEventListener("click",function(){
+  state={board:L.emptyBoard(),coins:60,buys:0,merges:0,won:false};
+  selected=-1;save();render();
+  setStatus("A fresh field and 60 coins. Buy your first tent.");
+});
+document.addEventListener("keydown",function(e){
+  if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"))return;
+  if(e.key==="b"||e.key==="B")$("buyBtn").click();
+  else if(e.key==="Escape"){selected=-1;render();}
+});
+setInterval(function(){
+  var inc=L.incomePerSec(state.board);
+  if(inc>0){state.coins+=inc;save();render();}
+},1000);
+render();
+if(!state.buys&&!state.merges)setStatus("Buy your first tent to start the town.");
+if("serviceWorker" in navigator){navigator.serviceWorker.register("merge-town-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="MergeTown" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20MergeTown%20v1.01&amp;body=App%3A%20MergeTown%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] MergeTown v'+v)+'&amp;body='+encodeURIComponent('App: MergeTown\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["MergeTown","Buy plots, merge two matching buildings into the next size up, and grow a tent into a palace.","Game","Buy a tent","Sell selected","New town","Coins","Income","Best building","Merges","Town plots","How to play","Buy a tent for an empty plot. Tap two matching buildings to merge them into the next size: tent, hut, cottage, house, hall, tower, castle, palace.","Every building earns coins each second; bigger buildings earn much more. Tents get dearer as your town grows.","Stuck with a full board? Select a building and sell it to free a plot.","Keyboard: Tab to a plot and press Enter to select or merge. Press B to buy a tent.","Your town is saved on this device. Income only ticks while the page is open.","Tent","Hut","Cottage","House","Hall","Tower","Castle","Palace","That plot is empty. Buy a tent first.","Selection cleared.","Those do not match. Selection moved.","A palace cannot merge further.","Pick a matching building to merge.","A palace! Your town is complete — keep merging for a richer town.","Not enough coins yet. Buildings earn every second.","No empty plot. Merge or sell something first.","Tent pitched. Buy another, or merge two tents into a hut.","A fresh field and 60 coins. Buy your first tent.","Buy your first tent to start the town.","Buy a tent ({n} coins)","Sell selected ({n} coins)","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

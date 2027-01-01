@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>DungeonDelve</title>
+<link rel="manifest" href="dungeon-delve.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>DungeonDelve<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Delve deeper: fight the goblins, grab the gold, find the stairs."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Dungeon game. Move with arrow keys, bump monsters to fight."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Health"></span><span class="v" id="health">10</span></div><div class="stat"><span class="k" data-i18n="Depth"></span><span class="v" id="depth">1</span></div><div class="stat"><span class="k" data-i18n="Gold"></span><span class="v" id="gold">0</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">◀</button><button type="button" id="btnU" data-i18n-aria="Up" aria-label="Up">⬆</button><button type="button" id="btnD" data-i18n-aria="Down" aria-label="Down">⬇</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">▶</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Move with the arrow keys or W A S D. Walk into a goblin to attack it. Press P to pause."></p><p data-i18n="Each step is a turn: goblins move too. Potions heal. Stairs lead deeper and score more."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["DungeonDelve", "A potion heals you.", "Best", "Delve deeper: fight the goblins, grab the gold, find the stairs.", "Depth", "Down", "Dungeon game. Move with arrow keys, bump monsters to fight.", "Each step is a turn: goblins move too. Potions heal. Stairs lead deeper and score more.", "Fire", "Game over", "Gold", "Health", "How to play", "Jump", "Language", "Left", "Level", "Lives", "Move with the arrow keys or W A S D. Walk into a goblin to attack it. Press P to pause.", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Score", "Start", "Thrust", "Time", "Up", "Version 1.01", "Wave", "You descend deeper.", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Delve deeper: fight the goblins, grab the gold, find the stairs.":["Desciende más: lucha contra los duendes, recoge el oro y encuentra las escaleras.","Dringe tiefer vor: Kämpfe gegen Goblins, nimm das Gold, finde die Treppe.","Descendez plus profond : combattez les gobelins, prenez l'or, trouvez l'escalier.","Desça mais: lute com os goblins, pegue o ouro, ache as escadas.","Scendi più a fondo: combatti i goblin, prendi l'oro, trova le scale.","Ga dieper: vecht tegen de goblins, pak het goud, vind de trap.","Schodź głębiej: walcz z goblinami, zbieraj złoto, znajdź schody.","Спускайтесь глубже: сражайтесь с гоблинами, берите золото, ищите лестницу.","深入地牢：与哥布林战斗，拿取金币，找到楼梯。","深く潜りましょう。ゴブリンと戦い、金貨を取り、階段を見つけましょう。"],"Dungeon game. Move with arrow keys, bump monsters to fight.":["Juego de mazmorra. Muévete con las flechas y choca con monstruos para luchar.","Verlies-Spiel. Bewege dich mit Pfeiltasten, ramme Monster zum Kämpfen.","Jeu de donjon. Déplacez-vous avec les flèches, foncez sur les monstres pour combattre.","Jogo de masmorra. Mova-se com as setas, esbarre nos monstros para lutar.","Gioco di dungeon. Muoviti con le frecce, urta i mostri per combattere.","Kerker spel. Beweeg met pijltjes, bots tegen monsters om te vechten.","Gra lochów. Poruszaj się strzałkami, wpadaj na potwory, by walczyć.","Игра подземелья. Двигайтесь стрелками, толкайте монстров для боя.","地牢游戏。用方向键移动，撞向怪物进行战斗。","ダンジョンゲーム。矢印キーで移動、モンスターにぶつかって戦います。"],"Move with the arrow keys or W A S D. Walk into a goblin to attack it. Press P to pause.":["Muévete con las flechas o W A S D. Camina hacia un duende para atacarlo. P pausa.","Bewege dich mit Pfeiltasten oder W A S D. Laufe in einen Goblin, um anzugreifen. P pausiert.","Déplacez-vous avec les flèches ou W A S D. Marchez sur un gobelin pour l'attaquer. P met en pause.","Mova-se com as setas ou W A S D. Ande contra um goblin para atacar. P pausa.","Muoviti con le frecce o W A S D. Cammina contro un goblin per attaccarlo. P mette in pausa.","Beweeg met pijltjes of W A S D. Loop tegen een goblin om aan te vallen. P pauzeert.","Poruszaj się strzałkami albo W A S D. Wejdź w goblina, by zaatakować. P pauzuje.","Двигайтесь стрелками или W A S D. Идите на гоблина, чтобы атаковать. P — пауза.","用方向键或 W A S D 移动。走向哥布林即可攻击，按 P 暂停。","矢印キーかW A S Dで移動。ゴブリンに歩いて攻撃、Pで一時停止。"],"Each step is a turn: goblins move too. Potions heal. Stairs lead deeper and score more.":["Cada paso es un turno: los duendes también se mueven. Las pociones curan. Las escaleras bajan y dan más puntos.","Jeder Schritt ist ein Zug: Goblins bewegen sich auch. Tränke heilen. Treppen führen tiefer und geben mehr Punkte.","Chaque pas est un tour : les gobelins bougent aussi. Les potions soignent. L'escalier descend et rapporte plus.","Cada passo é um turno: goblins também se movem. Poções curam. Escadas descem e dão mais pontos.","Ogni passo è un turno: anche i goblin si muovono. Le pozioni curano. Le scale scendono e danno più punti.","Elke stap is een beurt: goblins bewegen ook. Drankjes genezen. Trappen gaan dieper en scoren meer.","Każdy krok to tura: gobliny też się ruszają. Mikstury leczą. Schody prowadzą głębiej i dają więcej punktów.","Каждый шаг — ход: гоблины тоже движутся. Зелья лечат. Лестница ведёт глубже и даёт больше очков.","每一步都是一个回合：哥布林也会移动。药水可以治疗。楼梯通向更深处，得分更高。","一歩が1ターンで、ゴブリンも動きます。薬で回復。階段で深く進み得点が増えます。"],"You descend deeper.":["Desciendes más profundo.","Du steigst tiefer hinab.","Vous descendez plus profond.","Você desce mais fundo.","Scendi più a fondo.","Je daalt dieper af.","Schodzisz głębiej.","Вы спускаетесь глубже.","你下到了更深处。","さらに深く降りました。"],"A potion heals you.":["Una poción te cura.","Ein Trank heilt dich.","Une potion vous soigne.","Uma poção cura você.","Una pozione ti cura.","Een drankje geneest je.","Mikstura cię leczy.","Зелье лечит вас.","一瓶药水治好了你。","薬で回復しました。"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+function mulberry32(s){var a=s>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var W=24,H=15;
+function generate(rng,depth){
+  var grid=[],y,x;
+  for(y=0;y<H;y++){grid.push([]);for(x=0;x<W;x++)grid[y].push('#');}
+  var rooms=[],tries=0;
+  while(rooms.length<7&&tries++<200){
+    var w=3+Math.floor(rng()*5),h=3+Math.floor(rng()*3);
+    var rx=1+Math.floor(rng()*(W-w-2)),ry=1+Math.floor(rng()*(H-h-2));
+    var overlap=rooms.some(function(r){return rx<r.x+r.w+1&&rx+w+1>r.x&&ry<r.y+r.h+1&&ry+h+1>r.y;});
+    if(overlap)continue;
+    rooms.push({x:rx,y:ry,w:w,h:h});
+    for(y=ry;y<ry+h;y++)for(x=rx;x<rx+w;x++)grid[y][x]='.';
+  }
+  for(var i=1;i<rooms.length;i++){ // L corridors between room centres
+    var a=rooms[i-1],b=rooms[i];
+    var ax=a.x+(a.w>>1),ay=a.y+(a.h>>1),bx=b.x+(b.w>>1),by=b.y+(b.h>>1);
+    x=ax;while(x!==bx){grid[ay][x]='.';x+=bx>ax?1:-1;}
+    y=ay;while(y!==by){grid[y][bx]='.';y+=by>ay?1:-1;}
+    grid[by][bx]='.';
+  }
+  function freeCell(){for(var n=0;n<500;n++){var cx=1+Math.floor(rng()*(W-2)),
+    cy=1+Math.floor(rng()*(H-2));if(grid[cy][cx]==='.')return{x:cx,y:cy};}return{x:1,y:1};}
+  var start={x:rooms[0].x+(rooms[0].w>>1),y:rooms[0].y+(rooms[0].h>>1)};
+  var stairs=freeCell(),guard=0;
+  while(Math.abs(stairs.x-start.x)+Math.abs(stairs.y-start.y)<10&&guard++<50)stairs=freeCell();
+  var gold=[],potions=[],monsters=[];
+  for(i=0;i<6;i++)gold.push(freeCell());
+  for(i=0;i<2;i++)potions.push(freeCell());
+  for(i=0;i<3+depth;i++){var m=freeCell();
+    if(Math.abs(m.x-start.x)+Math.abs(m.y-start.y)>4)
+      monsters.push({x:m.x,y:m.y,hp:2+Math.floor(depth/2)});}
+  return{grid:grid,rooms:rooms,start:start,stairs:stairs,gold:gold,
+    potions:potions,monsters:monsters};
+}
+function isWall(level,x,y){return x<0||y<0||x>=W||y>=H||level.grid[y][x]==='#';}
+function monsterAt(level,x,y){for(var i=0;i<level.monsters.length;i++)
+  if(level.monsters[i].x===x&&level.monsters[i].y===y)return level.monsters[i];return null;}
+// One player turn. Returns an event string; mutates state.
+function turn(state,dx,dy){
+  var level=state.level,nx=state.player.x+dx,ny=state.player.y+dy;
+  if(isWall(level,nx,ny))return 'wall';
+  var m=monsterAt(level,nx,ny);
+  if(m){m.hp-=1;if(m.hp<=0){level.monsters.splice(level.monsters.indexOf(m),1);
+      state.score+=50;state.gold+=2;return 'kill';}return 'hit';}
+  state.player.x=nx;state.player.y=ny;
+  for(var i=0;i<level.gold.length;i++)if(level.gold[i].x===nx&&level.gold[i].y===ny){
+    level.gold.splice(i,1);state.gold+=5;state.score+=25;return 'gold';}
+  for(i=0;i<level.potions.length;i++)if(level.potions[i].x===nx&&level.potions[i].y===ny){
+    level.potions.splice(i,1);state.health=Math.min(12,state.health+4);return 'potion';}
+  if(level.stairs.x===nx&&level.stairs.y===ny)return 'stairs';
+  return 'move';
+}
+function monstersTurn(state,rng){
+  var level=state.level,damage=0;
+  level.monsters.forEach(function(m){
+    var dx=Math.sign(state.player.x-m.x),dy=Math.sign(state.player.y-m.y);
+    var dist=Math.abs(state.player.x-m.x)+Math.abs(state.player.y-m.y);
+    if(dist===1){damage+=1;return;}
+    if(dist>7){ // wander
+      var dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=dirs[Math.floor(rng()*4)];
+      if(!isWall(level,m.x+d[0],m.y+d[1])&&!monsterAt(level,m.x+d[0],m.y+d[1])){
+        m.x+=d[0];m.y+=d[1];}return;}
+    var tries=Math.abs(state.player.x-m.x)>Math.abs(state.player.y-m.y)
+      ?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];
+    for(var i=0;i<tries.length;i++){var tx=m.x+tries[i][0],ty=m.y+tries[i][1];
+      if(!isWall(level,tx,ty)&&!monsterAt(level,tx,ty)&&
+         !(tx===state.player.x&&ty===state.player.y)){m.x=tx;m.y=ty;break;}}
+  });
+  state.health-=damage;return damage;
+}
+g.DungeonDelveLogic={mulberry32:mulberry32,generate:generate,isWall:isWall,
+ monsterAt:monsterAt,turn:turn,monstersTurn:monstersTurn,W:W,H:H};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.DungeonDelveLogic,BEST_KEY='dungeon-delve-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var rng,state2,depth,gold,frame=0;
+function newDepth(){var level=L.generate(rng,depth);
+ state2={level:level,player:{x:level.start.x,y:level.start.y},
+   health:state2?state2.health:10,score:score,gold:gold};}
+function reset(){rng=L.mulberry32((Date.now()%2147483647)>>>0);
+ score=0;depth=1;gold=0;state2=null;newDepth();state2.health=10;state='ready';
+ startBtn.disabled=false;pauseBtn.disabled=true;setBanner(t('Ready'));updateHud();draw();}
+function updateHud(){score=state2.score;gold=state2.gold;
+ $('score').textContent=score;$('health').textContent=Math.max(0,state2.health);
+ $('depth').textContent=depth;$('gold').textContent=gold;
+ $('best').textContent=Math.max(best,score);}
+function onKey(dir){if(state!=='playing')return;
+ var d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir];if(!d)return;
+ var ev=L.turn(state2,d[0],d[1]);
+ if(ev==='wall'){draw();return;}
+ if(ev==='stairs'){depth++;state2.score+=100*depth;newDepth();
+  setBanner(t('You descend deeper.')+' '+t('Depth')+' '+depth,'good');
+  announce(banner.textContent);updateHud();draw();return;}
+ if(ev==='potion'){setBanner(t('A potion heals you.'),'good');announce(banner.textContent);}
+ L.monstersTurn(state2,rng);
+ updateHud();
+ if(state2.health<=0){gameOver(false);return;}
+ draw();}
+function step(dt){frame++;} // turn-based: nothing moves without a key
+function draw(){var cw=960/L.W,ch=600/L.H,level=state2.level;
+ ctx.fillStyle='#0b0f1c';ctx.fillRect(0,0,960,600);
+ for(var y=0;y<L.H;y++)for(var x=0;x<L.W;x++){
+  var wall=level.grid[y][x]==='#';
+  var dist=Math.abs(x-state2.player.x)+Math.abs(y-state2.player.y);
+  ctx.globalAlpha=reducedBox.checked?1:Math.max(0.25,1-dist*0.055);
+  ctx.fillStyle=wall?'#3a4f7d':'#1e3260';
+  ctx.fillRect(x*cw+1,y*ch+1,cw-2,ch-2);
+  if(wall){ctx.fillStyle='#3d5484';ctx.fillRect(x*cw+1,y*ch+1,cw-2,5);}}
+ ctx.globalAlpha=1;
+ function glyph(x,y,txt,size){ctx.font=size+'px system-ui';ctx.textAlign='center';
+  ctx.textBaseline='middle';ctx.fillText(txt,x*cw+cw/2,y*ch+ch/2+1);}
+ glyph(level.stairs.x,level.stairs.y,'🪜',26);
+ level.gold.forEach(function(g){glyph(g.x,g.y,'🪙',20);});
+ level.potions.forEach(function(p){glyph(p.x,p.y,'🧪',22);});
+ level.monsters.forEach(function(m){glyph(m.x,m.y,'👺',27);
+  ctx.fillStyle='#ff7a90';for(var i=0;i<m.hp;i++)
+   ctx.fillRect(m.x*cw+6+i*8,m.y*ch+3,6,4);});
+ glyph(state2.player.x,state2.player.y,'🧙',29);
+ if(state!=='playing')overlay(state==='over'?t('Game over'):(state==='paused'?t('Paused'):'DungeonDelve'),
+   state==='over'?t('Play again'):t('Start'));}
+['btnL','btnR','btnU','btnD'].forEach(function(id,i){
+ var dir=['left','right','up','down'][i];
+ $(id).addEventListener('click',function(){if(state==='ready')startGame();onKey(dir);});});
+canvas.addEventListener('pointerdown',function(e){if(state==='ready'){startGame();return;}
+ var r=canvas.getBoundingClientRect();
+ var tx=Math.floor((e.clientX-r.left)/r.width*L.W),ty=Math.floor((e.clientY-r.top)/r.height*L.H);
+ var dx=tx-state2.player.x,dy=ty-state2.player.y;
+ if(dx||dy)onKey(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('dungeon-delve-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="DungeonDelve" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20DungeonDelve%20v1.01&amp;body=App%3A%20DungeonDelve%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] DungeonDelve v'+v)+'&amp;body='+encodeURIComponent('App: DungeonDelve\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

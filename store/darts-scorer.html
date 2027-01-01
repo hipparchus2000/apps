@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DartsScorer</title>
+<link rel="manifest" href="darts-scorer.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:880px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 12px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}input[type=number]{width:96px}input[type=text]{width:150px;color:var(--ink)}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin:8px 0;min-width:430px}
+th,td{border:1px solid var(--line);padding:8px;text-align:left}
+th{background:#eef3fa}
+tr.current td{background:#fff3d6;font-weight:700}
+.remaining{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.segments{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.segments button{min-width:48px;padding:8px 6px}
+.mult button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.check{display:inline-flex;gap:6px;align-items:center;min-height:44px}.check input{width:22px;height:22px;min-height:22px}
+h2{margin:.6em 0 .3em;font-size:1.1rem}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}input[type=text]{width:118px}.remaining{font-size:1.35rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>DartsScorer</h1>
+<p class="sub">Score a game of 501 for up to four players, with busts, double finishes and checkout hints.</p>
+<section class="card" aria-label="Match setup">
+<div class="controls">
+<label for="playerCount">Players</label>
+<select id="playerCount">
+<option value="1">1</option><option value="2" selected>2</option>
+<option value="3">3</option><option value="4">4</option>
+</select>
+<label for="startScore">Start score</label>
+<select id="startScore">
+<option value="301">301</option><option value="501" selected>501</option><option value="701">701</option>
+</select>
+<label class="check"><input type="checkbox" id="doubleOut" checked> Double to finish</label>
+<button id="newMatchBtn" type="button" class="primary">New match</button>
+<button id="newLegBtn" type="button">New leg</button>
+<button id="undoBtn" type="button">Undo visit</button>
+</div>
+<div class="controls" id="nameRow" data-i18n-skip></div>
+<div class="tablewrap"><table aria-label="Scoreboard">
+<thead><tr><th>Player</th><th>Remaining</th><th>Legs</th><th>Last visit</th><th>Average</th><th>Checkout</th></tr></thead>
+<tbody id="board"></tbody>
+</table></div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card" aria-label="Enter score">
+<h2>Enter the visit total</h2>
+<div class="controls">
+<label for="visitTotal">Visit total (0 to 180)</label>
+<input id="visitTotal" type="number" min="0" max="180" step="1" inputmode="numeric">
+<label class="check"><input type="checkbox" id="finishedDouble"> Last dart was a double</label>
+<button id="submitTotalBtn" type="button" class="primary">Enter visit</button>
+</div>
+<h2>Or enter dart by dart</h2>
+<div class="controls mult" role="group" aria-label="Multiplier">
+<button type="button" data-mult="1" aria-pressed="true">Single</button>
+<button type="button" data-mult="2" aria-pressed="false">Double</button>
+<button type="button" data-mult="3" aria-pressed="false">Treble</button>
+</div>
+<div class="segments" id="segments" role="group" aria-label="Dart segment"></div>
+<div class="controls">
+<span>Current visit: <b id="visitDarts" data-i18n-skip>—</b></span>
+<button id="undoDartBtn" type="button">Undo dart</button>
+<button id="submitDartsBtn" type="button" class="primary">Enter visit</button>
+</div>
+</section>
+<section class="card">
+<h2>How it works</h2>
+<ul class="help">
+<li>Players take turns throwing three darts. Enter the visit total, or tap each dart: choose Single, Double or Treble, then the number hit. 25 is the outer bull and double 25 is the bull.</li>
+<li>Going below zero, leaving exactly one with double-to-finish on, or reaching zero without a double is a bust: the visit scores nothing.</li>
+<li>The checkout column suggests a finishing route when one is possible in three darts.</li>
+<li>Average is points scored per visit of three darts in the current leg.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* DartsScorer pure logic: no DOM, testable in Node. */
+function dartValue(segment,mult){
+  if(segment===0)return 0;
+  if(segment===25)return mult===2?50:25;
+  return segment*mult;
+}
+function dartLabel(segment,mult){
+  if(segment===0)return "Miss";
+  if(segment===25)return mult===2?"Bull":"25";
+  return (mult===2?"D":mult===3?"T":"")+segment;
+}
+function isDouble(segment,mult){return mult===2&&(segment>=1&&segment<=20||segment===25);}
+/* Apply a visit. opts: {doubleOut, finishedDouble}.
+   Returns {remaining, bust, won}. */
+function applyVisit(remaining,total,opts){
+  opts=opts||{};
+  var left=remaining-total;
+  if(left<0)return {remaining:remaining,bust:true,won:false};
+  if(left===0){
+    if(opts.doubleOut&&!opts.finishedDouble)
+      return {remaining:remaining,bust:true,won:false};
+    return {remaining:0,bust:false,won:true};
+  }
+  if(opts.doubleOut&&left===1)return {remaining:remaining,bust:true,won:false};
+  return {remaining:left,bust:false,won:false};
+}
+function allDarts(){
+  var darts=[];
+  for(var s=20;s>=1;s--){
+    darts.push({seg:s,mult:3});darts.push({seg:s,mult:1});darts.push({seg:s,mult:2});
+  }
+  darts.push({seg:25,mult:2});darts.push({seg:25,mult:1});darts.push({seg:0,mult:1});
+  return darts;
+}
+/* A finishing route in up to three darts ending on a double, or null.
+   Bogey numbers (159, 162, 163, 165, 166, 168, 169) return null. */
+function checkout(remaining){
+  if(remaining<2||remaining>170)return null;
+  var darts=allDarts();
+  var doubles=darts.filter(function(d){return isDouble(d.seg,d.mult);});
+  function labels(list){return list.map(function(d){return dartLabel(d.seg,d.mult);});}
+  var i,j,k;
+  for(i=0;i<doubles.length;i++)
+    if(dartValue(doubles[i].seg,doubles[i].mult)===remaining)return labels([doubles[i]]);
+  for(i=0;i<darts.length;i++)for(j=0;j<doubles.length;j++)
+    if(dartValue(darts[i].seg,darts[i].mult)+dartValue(doubles[j].seg,doubles[j].mult)===remaining)
+      return labels([darts[i],doubles[j]]);
+  for(i=0;i<darts.length;i++)for(j=0;j<darts.length;j++)for(k=0;k<doubles.length;k++)
+    if(dartValue(darts[i].seg,darts[i].mult)+dartValue(darts[j].seg,darts[j].mult)+
+       dartValue(doubles[k].seg,doubles[k].mult)===remaining)
+      return labels([darts[i],darts[j],doubles[k]]);
+  return null;
+}
+globalThis.DartsLogic={dartValue:dartValue,dartLabel:dartLabel,isDouble:isDouble,
+ applyVisit:applyVisit,checkout:checkout};
+</script>
+<script>
+"use strict";
+var L=window.DartsLogic,$=function(id){return document.getElementById(id);};
+var players=[],current=0,legOver=false,visitHistory=[],visitDarts=[],mult=1;
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function buildNames(){
+  var row=$("nameRow");row.innerHTML="";
+  var count=Number($("playerCount").value);
+  for(var i=0;i<count;i++){
+    var lab=document.createElement("label");
+    lab.textContent="Player "+(i+1)+" name ";
+    var inp=document.createElement("input");
+    inp.type="text";inp.id="name"+i;inp.value="Player "+(i+1);inp.maxLength=24;
+    lab.appendChild(inp);row.appendChild(lab);
+  }
+}
+function newMatch(){
+  buildNames();
+  players=[];
+  var count=Number($("playerCount").value),start=Number($("startScore").value);
+  for(var i=0;i<count;i++)
+    players.push({name:$("name"+i).value.trim()||("Player "+(i+1)),
+      remaining:start,legs:0,lastVisit:null,scored:0,visits:0});
+  current=0;visitHistory=[];visitDarts=[];legOver=false;
+  render();
+  setStatus(players[0].name+" to throw first.");
+}
+function newLeg(){
+  var start=Number($("startScore").value);
+  players.forEach(function(p,i){
+    p.name=($("name"+i)&&$("name"+i).value.trim())||p.name;
+    p.remaining=start;p.lastVisit=null;p.scored=0;p.visits=0;
+  });
+  current=0;visitHistory=[];visitDarts=[];legOver=false;
+  render();
+  setStatus("New leg. "+players[0].name+" to throw first.");
+}
+function render(){
+  var board=$("board");board.innerHTML="";
+  players.forEach(function(p,i){
+    var tr=document.createElement("tr");
+    if(i===current&&!legOver)tr.className="current";
+    var route=L.checkout(p.remaining);
+    var cells=[p.name+(i===current&&!legOver?" ●":""),String(p.remaining),String(p.legs),
+      p.lastVisit===null?"—":String(p.lastVisit),
+      p.visits?(p.scored/p.visits).toFixed(1):"—",
+      route?route.join(" "):"—"];
+    cells.forEach(function(text,j){
+      var td=document.createElement("td");td.textContent=text;
+      if(j===1)td.className="remaining";
+      if(j===0||j===5)td.setAttribute("data-i18n-skip","");
+      tr.appendChild(td);
+    });
+    board.appendChild(tr);
+  });
+  $("visitDarts").textContent=visitDarts.length?
+    visitDarts.map(function(d){return L.dartLabel(d.seg,d.mult);}).join("  ")+
+    "  =  "+visitDarts.reduce(function(s,d){return s+L.dartValue(d.seg,d.mult);},0):"—";
+  $("undoBtn").disabled=!visitHistory.length;
+}
+function snapshot(){
+  visitHistory.push(JSON.stringify({players:players,current:current,legOver:legOver}));
+}
+function submitVisit(total,finishedDouble){
+  if(legOver){setStatus("This leg is finished. Start a new leg.","bad");return;}
+  if(!Number.isInteger(total)||total<0||total>180){
+    setStatus("Enter a visit total from 0 to 180.","bad");return;
+  }
+  snapshot();
+  var p=players[current];
+  var result=L.applyVisit(p.remaining,total,
+    {doubleOut:$("doubleOut").checked,finishedDouble:finishedDouble});
+  p.visits++;
+  if(result.bust){
+    p.lastVisit=0;
+    setStatus("Bust! "+p.name+" stays on "+p.remaining+".","bad");
+  }else{
+    p.scored+=total;p.lastVisit=total;p.remaining=result.remaining;
+    if(result.won){
+      legOver=true;p.legs++;
+      setStatus(p.name+" wins the leg! Start a new leg when you are ready.","good");
+    }else{
+      var next=players[(current+1)%players.length];
+      setStatus(p.name+" scores "+total+" and needs "+p.remaining+". "+next.name+" to throw.");
+    }
+  }
+  if(!result.won)current=(current+1)%players.length;
+  visitDarts=[];$("visitTotal").value="";$("finishedDouble").checked=false;
+  render();
+}
+$("submitTotalBtn").addEventListener("click",function(){
+  submitVisit(Number($("visitTotal").value),$("finishedDouble").checked);
+});
+$("visitTotal").addEventListener("keydown",function(e){
+  if(e.key==="Enter")$("submitTotalBtn").click();
+});
+document.querySelectorAll("[data-mult]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    mult=Number(btn.dataset.mult);
+    document.querySelectorAll("[data-mult]").forEach(function(b){
+      b.setAttribute("aria-pressed",b===btn?"true":"false");});
+  });
+});
+(function buildSegments(){
+  var wrap=$("segments");
+  var order=[];for(var s=1;s<=20;s++)order.push(s);order.push(25,0);
+  order.forEach(function(seg){
+    var b=document.createElement("button");b.type="button";
+    b.textContent=seg===0?"Miss":String(seg);
+    b.setAttribute("aria-label",seg===0?"Miss, no score":seg===25?"Bull area, 25 or 50":"Segment "+seg);
+    b.addEventListener("click",function(){
+      if(visitDarts.length>=3){setStatus("Three darts entered. Enter the visit, or undo a dart.","bad");return;}
+      var m=(seg===25&&mult===3)?1:mult;
+      visitDarts.push({seg:seg,mult:seg===0?1:m});
+      render();
+      if(visitDarts.length===3)setStatus("Three darts entered. Press Enter visit to score them.");
+    });
+    wrap.appendChild(b);
+  });
+})();
+$("undoDartBtn").addEventListener("click",function(){visitDarts.pop();render();});
+$("submitDartsBtn").addEventListener("click",function(){
+  if(!visitDarts.length){setStatus("Tap the darts first, or enter the visit total.","bad");return;}
+  var total=visitDarts.reduce(function(s,d){return s+L.dartValue(d.seg,d.mult);},0);
+  var last=visitDarts[visitDarts.length-1];
+  submitVisit(total,L.isDouble(last.seg,last.mult));
+});
+$("undoBtn").addEventListener("click",function(){
+  if(!visitHistory.length)return;
+  var s=JSON.parse(visitHistory.pop());
+  players=s.players;current=s.current;legOver=s.legOver;visitDarts=[];
+  render();setStatus("Last visit undone.");
+});
+$("newMatchBtn").addEventListener("click",newMatch);
+$("newLegBtn").addEventListener("click",newLeg);
+$("playerCount").addEventListener("change",newMatch);
+$("startScore").addEventListener("change",newMatch);
+newMatch();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("darts-scorer-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="DartsScorer" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20DartsScorer%20v1.01&amp;body=App%3A%20DartsScorer%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] DartsScorer v'+v)+'&amp;body='+encodeURIComponent('App: DartsScorer\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["DartsScorer","Score a game of 501 for up to four players, with busts, double finishes and checkout hints.","Match setup","Players","Start score","Double to finish","New match","New leg","Undo visit","Player","Remaining","Legs","Last visit","Average","Checkout","Enter score","Enter the visit total","Visit total (0 to 180)","Last dart was a double","Enter visit","Or enter dart by dart","Multiplier","Single","Double","Treble","Dart segment","Miss","Current visit:","Undo dart","How it works","Players take turns throwing three darts. Enter the visit total, or tap each dart: choose Single, Double or Treble, then the number hit. 25 is the outer bull and double 25 is the bull.","Going below zero, leaving exactly one with double-to-finish on, or reaching zero without a double is a bust: the visit scores nothing.","The checkout column suggests a finishing route when one is possible in three darts.","Average is points scored per visit of three darts in the current leg.","This leg is finished. Start a new leg.","Enter a visit total from 0 to 180.","Three darts entered. Enter the visit, or undo a dart.","Three darts entered. Press Enter visit to score them.","Tap the darts first, or enter the visit total.","Last visit undone.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

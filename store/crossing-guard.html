@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>CrossingGuard</title>
+<link rel="manifest" href="crossing-guard.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>CrossingGuard<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Hop across the traffic and the river to reach the far pavement."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Crossing game. Hop with the arrow keys."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Lives"></span><span class="v" id="lives">3</span></div><div class="stat"><span class="k" data-i18n="Bays"></span><span class="v" id="bays">0 / 5</span></div><div class="stat"><span class="k" data-i18n="Time"></span><span class="v" id="time">60</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">◀</button><button type="button" id="btnU" data-i18n-aria="Up" aria-label="Up">⬆</button><button type="button" id="btnD" data-i18n-aria="Down" aria-label="Down">⬇</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">▶</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Hop with the arrow keys or W A S D. Press P to pause."></p><p data-i18n="Dodge the cars, ride the logs, and land on a glowing bay at the top. Fill all five bays."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["CrossingGuard", "Bay filled!", "Bays", "Best", "Crossing game. Hop with the arrow keys.", "Depth", "Dodge the cars, ride the logs, and land on a glowing bay at the top. Fill all five bays.", "Down", "Fire", "Game over", "Gold", "Health", "Hop across the traffic and the river to reach the far pavement.", "Hop with the arrow keys or W A S D. Press P to pause.", "How to play", "Jump", "Language", "Left", "Level", "Lives", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Score", "Start", "Thrust", "Time", "Up", "Version 1.01", "Wave", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Hop across the traffic and the river to reach the far pavement.":["Salta entre el tráfico y el río para llegar a la acera del otro lado.","Hüpfe über den Verkehr und den Fluss zum fernen Gehweg.","Sautez à travers la circulation et la rivière pour atteindre le trottoir opposé.","Salte pelo trânsito e pelo rio para chegar à calçada do outro lado.","Salta attraverso il traffico e il fiume per raggiungere il marciapiede opposto.","Hop over het verkeer en de rivier naar de overkant.","Skacz przez ruch uliczny i rzekę na drugą stronę.","Перепрыгивайте через поток машин и реку на дальний тротуар.","跳过车流和河流，到达对岸的人行道。","車の流れと川を跳び越えて向かいの歩道へ行きましょう。"],"Crossing game. Hop with the arrow keys.":["Juego de cruce. Salta con las flechas.","Überquerungsspiel. Hüpfe mit den Pfeiltasten.","Jeu de traversée. Sautez avec les flèches.","Jogo de travessia. Salte com as setas.","Gioco di attraversamento. Salta con le frecce.","Oversteekspel. Hop met de pijltjestoetsen.","Gra w przechodzenie. Skacz strzałkami.","Игра перехода. Прыгайте стрелками.","过马路游戏。用方向键跳跃。","横断ゲーム。矢印キーで跳びましょう。"],"Hop with the arrow keys or W A S D. Press P to pause.":["Salta con las flechas o W A S D. Pulsa P para pausar.","Hüpfe mit den Pfeiltasten oder W A S D. P pausiert.","Sautez avec les flèches ou W A S D. P met en pause.","Salte com as setas ou W A S D. P pausa.","Salta con le frecce o W A S D. P mette in pausa.","Hop met pijltjes of W A S D. P pauzeert.","Skacz strzałkami albo W A S D. P pauzuje.","Прыгайте стрелками или W A S D. P — пауза.","用方向键或 W A S D 跳跃，按 P 暂停。","矢印キーかW A S Dで跳び、Pで一時停止。"],"Dodge the cars, ride the logs, and land on a glowing bay at the top. Fill all five bays.":["Esquiva los coches, sube a los troncos y llega a una bahía brillante arriba. Llena las cinco bahías.","Weiche den Autos aus, fahre auf den Stämmen und lande in einer leuchtenden Bucht oben. Fülle alle fünf Buchten.","Évitez les voitures, montez sur les troncs et atterrissez dans une baie lumineuse en haut. Remplissez les cinq baies.","Desvie dos carros, ande nos troncos e pouse numa baía brilhante no topo. Preencha as cinco baías.","Schiva le auto, cavalca i tronchi e atterra in una baia luminosa in alto. Riempi tutte e cinque le baie.","Ontwijk de auto's, rijd op de stammen en land in een gloeiende baai bovenaan. Vul alle vijf de baaien.","Unikaj samochodów, płyn na kłodach i ląduj w świecącej zatoce na górze. Wypełnij wszystkie pięć zatok.","Уклоняйтесь от машин, плывите на брёвнах и попадайте в светящуюся бухту наверху. Заполните все пять бухт.","躲开汽车，乘上浮木，落到顶部的发光港湾。填满全部五个港湾。","車を避け、丸太に乗り、上の光る入江に着きましょう。5つ全部埋めましょう。"],"Bay filled!":["¡Bahía llena!","Bucht gefüllt!","Baie remplie !","Baía preenchida!","Baia riempita!","Baai gevuld!","Zatoka wypełniona!","Бухта заполнена!","港湾已填满！","入江を埋めました！"],"Bays":["Bahías","Buchten","Baies","Baías","Baie","Baaien","Zatoki","Бухты","港湾","入江"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+var COLS=15,ROWS=13,CELL=64; // 960 x 832 logical, scaled in draw
+// Row 0 bays, 1-5 river, 6 median, 7-11 road, 12 start pavement.
+var LANES={
+ 1:{kind:'log',dir:1,speed:70,len:3,gap:5,off:0},
+ 2:{kind:'log',dir:-1,speed:95,len:2,gap:4,off:2},
+ 3:{kind:'log',dir:1,speed:120,len:4,gap:6,off:1},
+ 4:{kind:'log',dir:-1,speed:80,len:3,gap:5,off:3},
+ 5:{kind:'log',dir:1,speed:100,len:2,gap:4,off:0},
+ 7:{kind:'car',dir:-1,speed:150,len:2,gap:6,off:1},
+ 8:{kind:'car',dir:1,speed:110,len:1,gap:5,off:3},
+ 9:{kind:'car',dir:-1,speed:190,len:2,gap:7,off:0},
+ 10:{kind:'car',dir:1,speed:130,len:1,gap:4,off:2},
+ 11:{kind:'car',dir:-1,speed:100,len:2,gap:6,off:4}};
+function laneOffset(lane,time){var span=(lane.len+lane.gap)*CELL;
+ var d=(lane.off*CELL+lane.dir*lane.speed*time)%span;return d<0?d+span:d;}
+function occupied(row,x,time){ // x in pixels; is a vehicle/log under this point?
+ var lane=LANES[row];if(!lane)return false;
+ var span=(lane.len+lane.gap)*CELL,off=laneOffset(lane,time);
+ var rel=((x-off)%span+span)%span;return rel<lane.len*CELL;}
+function rowKind(row){if(row===0)return 'bay';if(row>=1&&row<=5)return 'river';
+ if(row===6||row===12)return 'safe';return 'road';}
+function bayAt(col){var bays=[1,4,7,10,13];var i=bays.indexOf(col);return i;}
+function fate(row,col,time,filled){
+ var x=col*CELL+CELL/2,kind=rowKind(row);
+ if(kind==='bay'){var b=bayAt(col);return(b>=0&&!filled[b])?'bay':'dead';}
+ if(kind==='river')return occupied(row,x,time)?'log':'dead';
+ if(kind==='road')return occupied(row,x,time)?'dead':'safe';
+ return 'safe';}
+function hop(pos,dir){var p={col:pos.col,row:pos.row};
+ if(dir==='left')p.col--;if(dir==='right')p.col++;
+ if(dir==='up')p.row--;if(dir==='down')p.row++;
+ p.col=Math.max(0,Math.min(COLS-1,p.col));
+ p.row=Math.max(0,Math.min(ROWS-1,p.row));return p;}
+g.CrossingGuardLogic={COLS:COLS,ROWS:ROWS,CELL:CELL,LANES:LANES,laneOffset:laneOffset,
+ occupied:occupied,rowKind:rowKind,bayAt:bayAt,fate:fate,hop:hop};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.CrossingGuardLogic,BEST_KEY='crossing-guard-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var pos,filled,lives,timeLeft,clock,frame=0,furthest;
+var SY=600/ (L.ROWS*L.CELL); // vertical scale to canvas
+function resetPos(){pos={col:7,row:12};furthest=12;timeLeft=60;}
+function reset(){score=0;lives=3;filled=[false,false,false,false,false];clock=0;
+ resetPos();state='ready';startBtn.disabled=false;pauseBtn.disabled=true;
+ setBanner(t('Ready'));updateHud();draw();}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;
+ $('bays').textContent=filled.filter(Boolean).length+' / 5';
+ $('time').textContent=Math.max(0,Math.ceil(timeLeft));
+ $('best').textContent=Math.max(best,score);}
+function die(){lives--;announce(t('Lives')+' '+lives);
+ if(lives<=0){updateHud();gameOver(false);return;}resetPos();}
+function onKey(dir){if(state!=='playing')return;
+ if(['left','right','up','down'].indexOf(dir)<0)return;
+ pos=L.hop(pos,dir);
+ if(pos.row<furthest){furthest=pos.row;score+=10;}
+ var f=L.fate(pos.row,pos.col,clock,filled);
+ if(f==='dead')die();
+ else if(f==='bay'){filled[L.bayAt(pos.col)]=true;score+=200+Math.ceil(timeLeft)*2;
+  setBanner(t('Bay filled!'),'good');announce(banner.textContent);
+  if(filled.every(Boolean)){score+=500;updateHud();gameOver(true);return;}
+  resetPos();}
+ updateHud();draw();}
+function step(dt){frame++;clock+=dt;timeLeft-=dt;
+ if(timeLeft<=0){die();updateHud();return;}
+ // riding a log carries you sideways (in whole cells when it crosses)
+ if(L.rowKind(pos.row)==='river'){
+   var lane=L.LANES[pos.row];
+   pos.drift=(pos.drift||0)+lane.dir*lane.speed*dt;
+   if(Math.abs(pos.drift)>=L.CELL){pos.col+=pos.drift>0?1:-1;pos.drift=0;
+     if(pos.col<0||pos.col>=L.COLS){die();updateHud();return;}}}
+ var f=L.fate(pos.row,pos.col,clock,filled);
+ if(f==='dead')die();
+ updateHud();}
+function draw(){var cellH=600/L.ROWS;
+ for(var row=0;row<L.ROWS;row++){var y=row*cellH,kind=L.rowKind(row);
+  ctx.fillStyle=kind==='river'?'#155e8a':(kind==='road'?'#232a38':(kind==='bay'?'#1d4d33':'#2c5f46'));
+  ctx.fillRect(0,y,960,cellH);
+  if(kind==='road'){ctx.fillStyle='#ffd23f';
+   for(var dx=8;dx<960;dx+=64)ctx.fillRect(dx,y+cellH-3,32,3);}}
+ [1,4,7,10,13].forEach(function(col,i){var x=col*L.CELL;
+  ctx.fillStyle=filled[i]?'#51e6a8':'rgba(255,210,63,0.85)';
+  ctx.beginPath();ctx.arc(x+32,cellH/2,17,0,6.283);ctx.fill();
+  if(filled[i]){ctx.fillStyle='#14213d';ctx.font='700 18px system-ui';
+   ctx.textAlign='center';ctx.fillText('✓',x+32,cellH/2+6);}});
+ Object.keys(L.LANES).forEach(function(rs){var row=+rs,lane=L.LANES[row];
+  var y=row*cellH,span=(lane.len+lane.gap)*L.CELL,off=L.laneOffset(lane,clock);
+  for(var x=off-span;x<960;x+=span){
+   if(lane.kind==='log'){ctx.fillStyle='#8a5a33';
+    ctx.beginPath();ctx.roundRect(x+3,y+6,lane.len*L.CELL-6,cellH-12,10);ctx.fill();
+    ctx.strokeStyle='#5f3d20';ctx.lineWidth=2;
+    for(var lx=x+22;lx<x+lane.len*L.CELL-10;lx+=30){
+     ctx.beginPath();ctx.moveTo(lx,y+9);ctx.lineTo(lx,y+cellH-9);ctx.stroke();}}
+   else{ctx.fillStyle=['#ff7a90','#7dd7ff','#ffd23f','#c792ff'][row%4];
+    ctx.beginPath();ctx.roundRect(x+4,y+7,lane.len*L.CELL-8,cellH-14,9);ctx.fill();
+    ctx.fillStyle='#14213d';ctx.fillRect(x+lane.len*L.CELL*0.3,y+12,lane.len*L.CELL*0.4,cellH-24);
+    ctx.fillStyle='#fff8c9';
+    var hx=lane.dir>0?x+lane.len*L.CELL-12:x+6;
+    ctx.beginPath();ctx.arc(hx,y+14,4,0,6.283);ctx.arc(hx,y+cellH-14,4,0,6.283);ctx.fill();}}});
+ // the guard: hi-vis figure
+ var gx=pos.col*L.CELL+32+(pos.drift||0),gy=pos.row*cellH+cellH/2;
+ ctx.fillStyle='#e8ff47';ctx.beginPath();ctx.arc(gx,gy,16,0,6.283);ctx.fill();
+ ctx.strokeStyle='#14213d';ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle='#ff9d5c';ctx.fillRect(gx-13,gy-4,26,7);
+ ctx.fillStyle='#14213d';ctx.beginPath();
+ ctx.arc(gx-5,gy-7,2.6,0,6.283);ctx.arc(gx+5,gy-7,2.6,0,6.283);ctx.fill();
+ if(state!=='playing')overlay(state==='over'?(filled.every(Boolean)?t('You win!'):t('Game over'))
+   :(state==='paused'?t('Paused'):'CrossingGuard'),
+   state==='over'?t('Play again'):t('Start'));}
+['btnL','btnR','btnU','btnD'].forEach(function(id,i){
+ var dir=['left','right','up','down'][i],el=$(id);
+ el.addEventListener('click',function(){if(state==='ready')startGame();onKey(dir);});});
+canvas.addEventListener('pointerdown',function(e){if(state==='ready'){startGame();return;}
+ var r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+ var gx=(pos.col+0.5)/L.COLS,gy=(pos.row+0.5)/L.ROWS;
+ onKey(Math.abs(x-gx)>Math.abs(y-gy)?(x>gx?'right':'left'):(y>gy?'down':'up'));});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('crossing-guard-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CrossingGuard" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CrossingGuard%20v1.01&amp;body=App%3A%20CrossingGuard%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CrossingGuard v'+v)+'&amp;body='+encodeURIComponent('App: CrossingGuard\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordSearch</title>
+<link rel="manifest" href="word-search.manifest.json">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:880px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+button,select,textarea{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}textarea{width:100%;min-height:64px;color:var(--ink);font-weight:400}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0 2px}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}.help li{margin:.25em 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(150px,1fr);gap:16px;margin-top:10px}
+@media (max-width:620px){.layout{grid-template-columns:1fr}}
+#grid{display:grid;gap:2px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{padding:0;min-height:0;aspect-ratio:1;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);
+ font-weight:700;font-size:clamp(.65rem,2.6vw,1.05rem);display:flex;align-items:center;justify-content:center}
+.cell.sel{background:#ffd166}
+.cell.found{background:#bfe6c8;color:#0d4d20}
+.cell.hinted{outline:3px solid var(--focus);outline-offset:-3px}
+#wordList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+#wordList li{font-weight:700;letter-spacing:.04em}
+#wordList li.done{text-decoration:line-through;color:var(--good)}
+.check{display:inline-flex;gap:6px;align-items:center;min-height:44px}.check input{width:22px;height:22px}
+h2{margin:.2em 0 .4em}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>WordSearch</h1>
+<p class="sub">Make a word search from a theme or your own words, then hunt every word down.</p>
+<section class="card" aria-label="Puzzle">
+<div class="controls">
+<label for="themeSel">Theme</label>
+<select id="themeSel"></select>
+<label for="sizeSel">Grid</label>
+<select id="sizeSel">
+<option value="10" selected>10 × 10</option>
+<option value="12">12 × 12</option>
+<option value="15">15 × 15</option>
+</select>
+<label class="check"><input type="checkbox" id="diagChk" checked> Diagonals</label>
+<label class="check"><input type="checkbox" id="backChk" checked> Backwards words</label>
+<button id="newBtn" type="button" class="primary">New puzzle</button>
+<button id="hintBtn" type="button">Hint</button>
+<button id="revealBtn" type="button">Reveal all</button>
+</div>
+<label for="customWords">Your own words (one per line, or separated by commas). Leave empty to use the theme.</label>
+<textarea id="customWords" data-i18n-skip placeholder="harbour, lighthouse, tide"></textarea>
+<div class="stats" aria-live="polite">
+<span>Found <b id="foundCount">0 / 0</b></span>
+<span>Time <b id="time">0:00</b></span>
+</div>
+<div class="layout">
+<div id="grid" data-i18n-skip role="group" aria-label="Letter grid"></div>
+<div>
+<h2>Words to find</h2>
+<ul id="wordList" data-i18n-skip></ul>
+</div>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Drag across a word from its first letter to its last, or tap the first letter and then the last.</li>
+<li>Keyboard: Tab to a letter, press Enter, Tab to the last letter and press Enter again.</li>
+<li>Words can run across, down or diagonally, forwards or backwards, depending on the tick boxes.</li>
+<li>Hint flashes the first letter of a word you have not found yet.</li>
+</ul>
+</section>
+</main>
+<script id="logic">
+"use strict";
+/* WordSearch pure logic: no DOM, testable in Node. */
+var THEMES={
+ "Animals":["OTTER","BADGER","HERON","VOLE","KESTREL","MOTH","NEWT","PUFFIN","HARE","MOLE"],
+ "Seaside":["HARBOUR","LIGHTHOUSE","TIDE","PEBBLE","DUNE","PIER","GULL","SHELL","WAVE","ANCHOR"],
+ "Kitchen":["KETTLE","LADLE","OVEN","SIEVE","APRON","TOASTER","PANTRY","WHISK","COLANDER","SKILLET"],
+ "Space":["COMET","ORBIT","NEBULA","ECLIPSE","ROCKET","PLANET","METEOR","GALAXY","ASTEROID","TELESCOPE"]
+};
+function rng(seed){
+  var a=seed>>>0||1;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function normalizeWords(list,size){
+  var seen={},out=[];
+  (list||[]).forEach(function(w){
+    var clean=String(w).toUpperCase().replace(/[^A-Z]/g,"");
+    if(clean.length>=3&&clean.length<=size&&!seen[clean]){seen[clean]=true;out.push(clean);}
+  });
+  return out;
+}
+function directions(diagonals,backwards){
+  var dirs=[[0,1],[1,0]];
+  if(diagonals)dirs.push([1,1],[1,-1]);
+  if(backwards){
+    var rev=dirs.map(function(d){return[-d[0],-d[1]];});
+    dirs=dirs.concat(rev);
+  }
+  return dirs;
+}
+/* Places as many words as fit; returns grid rows of letters, placements
+   with their cells, and any words that could not be placed. */
+function generate(words,size,opts,seed){
+  opts=opts||{};
+  var rand=rng(seed||1);
+  var clean=normalizeWords(words,size);
+  var grid=[],r,c;
+  for(r=0;r<size;r++){grid.push(new Array(size).fill("")); }
+  var dirs=directions(opts.diagonals!==false,opts.backwards!==false);
+  var placements=[],failed=[];
+  var ordered=clean.slice().sort(function(a,b){return b.length-a.length;});
+  ordered.forEach(function(word){
+    var placed=false;
+    for(var attempt=0;attempt<300&&!placed;attempt++){
+      var d=dirs[Math.floor(rand()*dirs.length)];
+      var sr=Math.floor(rand()*size),sc=Math.floor(rand()*size);
+      var er=sr+d[0]*(word.length-1),ec=sc+d[1]*(word.length-1);
+      if(er<0||er>=size||ec<0||ec>=size)continue;
+      var ok=true,cells=[];
+      for(var i=0;i<word.length;i++){
+        var rr=sr+d[0]*i,cc=sc+d[1]*i;
+        if(grid[rr][cc]&&grid[rr][cc]!==word[i]){ok=false;break;}
+        cells.push([rr,cc]);
+      }
+      if(!ok)continue;
+      cells.forEach(function(cell,i){grid[cell[0]][cell[1]]=word[i];});
+      placements.push({word:word,cells:cells});
+      placed=true;
+    }
+    if(!placed)failed.push(word);
+  });
+  var filler="ETAOINSHRDLUCMFWYPVBGKQJXZ";
+  for(r=0;r<size;r++)for(c=0;c<size;c++)
+    if(!grid[r][c])grid[r][c]=filler[Math.floor(rand()*filler.length)];
+  return {size:size,grid:grid.map(function(row){return row.join("");}),
+          placements:placements,failed:failed};
+}
+/* Does the straight line from->to match a placed word (either way)? */
+function matchSelection(placements,from,to){
+  var dr=Math.sign(to[0]-from[0]),dc=Math.sign(to[1]-from[1]);
+  var len=Math.max(Math.abs(to[0]-from[0]),Math.abs(to[1]-from[1]))+1;
+  if(len<2)return null;
+  if(!(from[0]+dr*(len-1)===to[0]&&from[1]+dc*(len-1)===to[1]))return null;
+  for(var i=0;i<placements.length;i++){
+    var p=placements[i];
+    if(p.cells.length!==len)continue;
+    var fwd=p.cells.every(function(cell,j){
+      return cell[0]===from[0]+dr*j&&cell[1]===from[1]+dc*j;});
+    var rev=p.cells.every(function(cell,j){
+      return cell[0]===to[0]-dr*j&&cell[1]===to[1]-dc*j;});
+    if(fwd||rev)return p;
+  }
+  return null;
+}
+globalThis.WordLogic={THEMES:THEMES,rng:rng,normalizeWords:normalizeWords,
+ directions:directions,generate:generate,matchSelection:matchSelection};
+</script>
+<script>
+"use strict";
+var L=window.WordLogic,$=function(id){return document.getElementById(id);};
+var puzzle=null,found={},anchor=null,dragStart=null,dragEnd=null,startTs=0,timer=null,done=false;
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+Object.keys(L.THEMES).forEach(function(name){
+  var o=document.createElement("option");o.value=name;o.textContent=name;
+  $("themeSel").appendChild(o);
+});
+function newPuzzle(){
+  var size=Number($("sizeSel").value);
+  var custom=$("customWords").value.split(/[\n,;]+/).map(function(s){return s.trim();}).filter(Boolean);
+  var words=custom.length?custom:L.THEMES[$("themeSel").value];
+  puzzle=L.generate(words,size,
+    {diagonals:$("diagChk").checked,backwards:$("backChk").checked},
+    Date.now()%1000000);
+  found={};anchor=null;dragStart=null;dragEnd=null;done=false;startTs=Date.now();
+  if(timer)clearInterval(timer);timer=setInterval(updateTime,500);updateTime();
+  render();
+  if(!puzzle.placements.length)
+    setStatus("No words could be placed. Try shorter words or a bigger grid.","bad");
+  else if(puzzle.failed.length)
+    setStatus("Puzzle ready. Some words did not fit and were left out.");
+  else setStatus("Puzzle ready. Find every word in the list.");
+}
+function updateTime(){
+  if(done)return;
+  var s=Math.floor((Date.now()-startTs)/1000);
+  $("time").textContent=Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+}
+function cellKey(r,c){return r+","+c;}
+function foundCells(){
+  var set={};
+  puzzle.placements.forEach(function(p){
+    if(found[p.word])p.cells.forEach(function(cell){set[cellKey(cell[0],cell[1])]=true;});
+  });
+  return set;
+}
+function selectionCells(){
+  var from=dragStart||anchor,to=dragEnd;
+  if(!from||!to)return {};
+  var dr=Math.sign(to[0]-from[0]),dc=Math.sign(to[1]-from[1]);
+  var len=Math.max(Math.abs(to[0]-from[0]),Math.abs(to[1]-from[1]))+1;
+  if(!(from[0]+dr*(len-1)===to[0]&&from[1]+dc*(len-1)===to[1]))return {};
+  var set={};
+  for(var i=0;i<len;i++)set[cellKey(from[0]+dr*i,from[1]+dc*i)]=true;
+  return set;
+}
+function render(hintCell){
+  var grid=$("grid");grid.innerHTML="";
+  grid.style.gridTemplateColumns="repeat("+puzzle.size+",1fr)";
+  var fc=foundCells(),sc=selectionCells();
+  for(var r=0;r<puzzle.size;r++)for(var c=0;c<puzzle.size;c++)(function(r,c){
+    var b=document.createElement("button");b.type="button";b.className="cell";
+    var k=cellKey(r,c);
+    if(fc[k])b.classList.add("found");
+    if(sc[k])b.classList.add("sel");
+    if(hintCell&&hintCell[0]===r&&hintCell[1]===c)b.classList.add("hinted");
+    b.textContent=puzzle.grid[r][c];
+    b.setAttribute("aria-label","Row "+(r+1)+" column "+(c+1)+" letter "+puzzle.grid[r][c]);
+    b.addEventListener("pointerdown",function(e){e.preventDefault();dragStart=[r,c];dragEnd=[r,c];render();});
+    b.addEventListener("pointerenter",function(){if(dragStart){dragEnd=[r,c];render();}});
+    b.addEventListener("pointerup",function(){finishSelection([r,c]);});
+    b.addEventListener("click",function(e){if(e.detail===0)keyboardSelect([r,c]);});
+    grid.appendChild(b);
+  })(r,c);
+  var list=$("wordList");list.innerHTML="";
+  puzzle.placements.slice().sort(function(a,b){return a.word<b.word?-1:1;}).forEach(function(p){
+    var li=document.createElement("li");
+    li.textContent=p.word;
+    if(found[p.word])li.className="done";
+    list.appendChild(li);
+  });
+  $("foundCount").textContent=Object.keys(found).length+" / "+puzzle.placements.length;
+}
+function evaluate(from,to){
+  var hit=L.matchSelection(puzzle.placements,from,to);
+  if(hit&&!found[hit.word]){
+    found[hit.word]=true;
+    if(Object.keys(found).length===puzzle.placements.length){
+      done=true;updateTime();if(timer)clearInterval(timer);
+      setStatus("Every word found. Well done!","good");
+    }else setStatus("Found a word. Keep going.","good");
+  }else if(hit)setStatus("That word is already found.");
+  else setStatus("That is not one of the hidden words.","bad");
+}
+function finishSelection(cell){
+  if(!dragStart)return;
+  var from=dragStart;dragStart=null;
+  if(from[0]===cell[0]&&from[1]===cell[1]){
+    if(anchor&&!(anchor[0]===cell[0]&&anchor[1]===cell[1])){
+      var a=anchor;anchor=null;dragEnd=null;evaluate(a,cell);render();
+    }else{
+      anchor=cell;dragEnd=cell;render();
+      setStatus("First letter marked. Now tap the last letter of the word.");
+    }
+    return;
+  }
+  anchor=null;dragEnd=null;evaluate(from,cell);render();
+}
+function keyboardSelect(cell){
+  if(!anchor){anchor=cell;dragEnd=cell;render();
+    setStatus("First letter marked. Now tap the last letter of the word.");return;}
+  var a=anchor;anchor=null;dragEnd=null;evaluate(a,cell);render();
+}
+$("newBtn").addEventListener("click",newPuzzle);
+$("themeSel").addEventListener("change",function(){$("customWords").value="";newPuzzle();});
+$("sizeSel").addEventListener("change",newPuzzle);
+$("hintBtn").addEventListener("click",function(){
+  var left=puzzle.placements.filter(function(p){return !found[p.word];});
+  if(!left.length){setStatus("Every word found. Well done!","good");return;}
+  render(left[0].cells[0]);
+  setStatus("Hint: a word starts at the outlined letter.");
+  setTimeout(function(){render();},2500);
+});
+$("revealBtn").addEventListener("click",function(){
+  puzzle.placements.forEach(function(p){found[p.word]=true;});
+  done=true;if(timer)clearInterval(timer);render();
+  setStatus("All words revealed. Start a new puzzle when you are ready.");
+});
+newPuzzle();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("word-search-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="WordSearch" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20WordSearch%20v1.01&amp;body=App%3A%20WordSearch%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] WordSearch v'+v)+'&amp;body='+encodeURIComponent('App: WordSearch\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["WordSearch","Make a word search from a theme or your own words, then hunt every word down.","Puzzle","Theme","Grid","Diagonals","Backwards words","New puzzle","Hint","Reveal all","Your own words (one per line, or separated by commas). Leave empty to use the theme.","Found","Time","Letter grid","Words to find","How to play","Drag across a word from its first letter to its last, or tap the first letter and then the last.","Keyboard: Tab to a letter, press Enter, Tab to the last letter and press Enter again.","Words can run across, down or diagonally, forwards or backwards, depending on the tick boxes.","Hint flashes the first letter of a word you have not found yet.","Animals","Seaside","Kitchen","Space","Puzzle ready. Find every word in the list.","Puzzle ready. Some words did not fit and were left out.","No words could be placed. Try shorter words or a bigger grid.","Every word found. Well done!","Found a word. Keep going.","That word is already found.","That is not one of the hidden words.","First letter marked. Now tap the last letter of the word.","Hint: a word starts at the outlined letter.","All words revealed. Start a new puzzle when you are ready.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212f3d">
+<title>InertiaShip</title>
+<link rel="manifest" href="inertia-ship.manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#0d1526;--panel:#16223c;--panel2:#1d2c4d;--text:#f4f7ff;--muted:#c3cfe8;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:1180px;margin:0 auto;padding:52px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)}h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:66ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:1 1 560px;min-width:min(100%,300px)}
+.side{flex:0 1 270px;min-width:min(100%,240px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#101c33;border:2px solid #35507f;border-radius:14px;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid #2c4470;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{background:var(--panel);border:1px solid #2c4470;border-radius:12px;padding:8px 14px;min-width:100px}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button{min-height:48px;min-width:48px;padding:10px 20px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button:hover{border-color:var(--focus)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+label.check{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:8px 12px;border-radius:999px;border:2px solid #4a6aa8;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+#banner{min-height:1.6em;font-size:1.15rem;font-weight:700}#banner.bad{color:var(--bad)}#banner.good{color:var(--good)}
+.help{color:var(--muted)}.help p{margin:6px 0}
+.touch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.touch button{padding:10px 16px;font-size:1.15rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:52px 8px 20px}.stat{min-width:84px;flex:1}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>InertiaShip<span class="dot">.</span></h1></header>
+<p class="tagline" data-i18n="Thrust, drift and shoot the splitting rocks. Momentum is the enemy."></p>
+<div class="layout"><section class="stage">
+<canvas id="game" width="960" height="600" tabindex="0" role="application" data-i18n-aria="Inertia ship game. Rotate with left and right, thrust with up, shoot with space."></canvas>
+<div class="stats"><div class="stat"><span class="k" data-i18n="Score"></span><span class="v" id="score">0</span></div><div class="stat"><span class="k" data-i18n="Lives"></span><span class="v" id="lives">3</span></div><div class="stat"><span class="k" data-i18n="Level"></span><span class="v" id="level">1</span></div><div class="stat"><span class="k" data-i18n="Best"></span><span class="v" id="best">0</span></div></div>
+<p id="banner" role="status"></p>
+<div class="controls"><button id="startBtn" class="primary" type="button" data-i18n="Start"></button><button id="pauseBtn" type="button" data-i18n="Pause" disabled></button><button id="restartBtn" type="button" data-i18n="Restart"></button><label class="check"><input type="checkbox" id="reduced"><span data-i18n="Reduced motion"></span></label></div>
+<div class="touch"><button type="button" id="btnL" data-i18n-aria="Left" aria-label="Left">↺</button><button type="button" id="btnR" data-i18n-aria="Right" aria-label="Right">↻</button><button type="button" id="btnT" data-i18n-aria="Thrust" aria-label="Thrust">⬆</button><button type="button" id="btnF" data-i18n-aria="Fire" aria-label="Fire">●</button></div>
+</section>
+<aside class="side"><section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="How to play"></h2>
+<p data-i18n="Rotate with left and right. Thrust with up or W — you keep drifting. Shoot with space. Press P to pause."></p><p data-i18n="Big rocks split into medium, then small. Clear the field to advance. Crashing costs a life."></p>
+</section></aside></div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script>window.LenaosI18nEn=["InertiaShip", "Best", "Big rocks split into medium, then small. Clear the field to advance. Crashing costs a life.", "Depth", "Down", "Field cleared!", "Fire", "Game over", "Gold", "Health", "How to play", "Inertia ship game. Rotate with left and right, thrust with up, shoot with space.", "Jump", "Language", "Left", "Level", "Lives", "New best score!", "Pause", "Paused", "Play again", "Playing", "Ready", "Reduced motion", "Report bug", "Restart", "Resume", "Right", "Rotate with left and right. Thrust with up or W — you keep drifting. Shoot with space. Press P to pause.", "Score", "Start", "Thrust", "Thrust, drift and shoot the splitting rocks. Momentum is the enemy.", "Time", "Up", "Version 1.01", "Wave", "You win!"];</script>
+<script>
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var STRINGS={"Start":["Empezar","Start","Commencer","Começar","Inizia","Start","Start","Старт","开始","スタート"],"Pause":["Pausa","Pause","Pause","Pausar","Pausa","Pauze","Pauza","Пауза","暂停","一時停止"],"Resume":["Continuar","Weiter","Reprendre","Continuar","Riprendi","Hervat","Wznów","Продолжить","继续","再開"],"Restart":["Reiniciar","Neu starten","Recommencer","Reiniciar","Ricomincia","Opnieuw","Od nowa","Заново","重新开始","リスタート"],"Score":["Puntos","Punkte","Score","Pontos","Punti","Score","Wynik","Счёт","分数","スコア"],"Lives":["Vidas","Leben","Vies","Vidas","Vite","Levens","Życia","Жизни","生命","ライフ"],"Level":["Nivel","Level","Niveau","Nível","Livello","Level","Poziom","Уровень","关卡","レベル"],"Best":["Récord","Bestleistung","Record","Recorde","Record","Beste","Rekord","Рекорд","最佳","ベスト"],"How to play":["Cómo jugar","Spielanleitung","Comment jouer","Como jogar","Come giocare","Hoe te spelen","Jak grać","Как играть","玩法","遊び方"],"Reduced motion":["Movimiento reducido","Reduzierte Bewegung","Mouvement réduit","Movimento reduzido","Movimento ridotto","Minder beweging","Ograniczony ruch","Меньше движения","减少动态效果","動きを減らす"],"Game over":["Fin del juego","Spiel vorbei","Partie terminée","Fim de jogo","Fine della partita","Game over","Koniec gry","Игра окончена","游戏结束","ゲームオーバー"],"Play again":["Jugar otra vez","Nochmal spielen","Rejouer","Jogar novamente","Gioca ancora","Speel opnieuw","Zagraj ponownie","Играть снова","再玩一次","もう一度"],"Ready":["Listo","Bereit","Prêt","Pronto","Pronto","Klaar","Gotowy","Готово","准备好","準備完了"],"Playing":["Jugando","Spielt","En cours","Jogando","In gioco","Bezig","Gra trwa","Идёт игра","游戏中","プレイ中"],"Paused":["En pausa","Pausiert","En pause","Pausado","In pausa","Gepauzeerd","Wstrzymano","Пауза","已暂停","一時停止中"],"Report bug":["Informar de un error","Fehler melden","Signaler un bug","Relatar erro","Segnala un bug","Bug melden","Zgłoś błąd","Сообщить об ошибке","报告问题","バグを報告"],"Version 1.01":["Versión 1.01","Version 1.01","Version 1.01","Versão 1.01","Versione 1.01","Versie 1.01","Wersja 1.01","Версия 1.01","版本 1.01","バージョン 1.01"],"You win!":["¡Has ganado!","Du hast gewonnen!","Vous avez gagné !","Você venceu!","Hai vinto!","Je hebt gewonnen!","Wygrana!","Вы победили!","你赢了！","勝ちました！"],"Language":["Idioma","Sprache","Langue","Idioma","Lingua","Taal","Język","Язык","语言","言語"],"Health":["Salud","Gesundheit","Santé","Saúde","Salute","Gezondheid","Zdrowie","Здоровье","生命值","体力"],"Time":["Tiempo","Zeit","Temps","Tempo","Tempo","Tijd","Czas","Время","时间","時間"],"Wave":["Oleada","Welle","Vague","Onda","Ondata","Golf","Fala","Волна","波次","ウェーブ"],"New best score!":["¡Nuevo récord!","Neuer Rekord!","Nouveau record !","Novo recorde!","Nuovo record!","Nieuwe beste score!","Nowy rekord!","Новый рекорд!","新纪录！","新記録！"],"Left":["Izquierda","Links","Gauche","Esquerda","Sinistra","Links","W lewo","Влево","左","左"],"Right":["Derecha","Rechts","Droite","Direita","Destra","Rechts","W prawo","Вправо","右","右"],"Up":["Arriba","Hoch","Haut","Cima","Su","Omhoog","W górę","Вверх","上","上"],"Down":["Abajo","Runter","Bas","Baixo","Giù","Omlaag","W dół","Вниз","下","下"],"Fire":["Disparar","Schießen","Tirer","Atirar","Spara","Vuur","Strzał","Огонь","开火","発射"],"Jump":["Saltar","Springen","Sauter","Pular","Salta","Spring","Skok","Прыжок","跳跃","ジャンプ"],"Thrust":["Impulso","Schub","Poussée","Propulsão","Spinta","Stuwkracht","Ciąg","Тяга","推进","推進"],"Depth":["Profundidad","Tiefe","Profondeur","Profundidade","Profondità","Diepte","Głębokość","Глубина","深度","深さ"],"Gold":["Oro","Gold","Or","Ouro","Oro","Goud","Złoto","Золото","金币","ゴールド"],"Thrust, drift and shoot the splitting rocks. Momentum is the enemy.":["Impulsa, deriva y dispara a las rocas que se dividen. El momento es el enemigo.","Schub geben, driften und die sich spaltenden Felsen abschießen. Der Schwung ist der Feind.","Poussez, dérivez et tirez sur les rochers qui se divisent. L'élan est l'ennemi.","Impulsione, derive e atire nas rochas que se dividem. O momento é o inimigo.","Spingi, deriva e spara alle rocce che si dividono. La quantità di moto è il nemico.","Stuw, drift en schiet de splijtende rotsen. Momentum is de vijand.","Pchaj, dryfuj i strzelaj do dzielących się skał. Pęd to wróg.","Тяга, дрейф и стрельба по раскалывающимся камням. Импульс — ваш враг.","推进、漂移，射击会分裂的岩石。动量是敌人。","推進して漂い、分裂する岩を撃ちましょう。運動量が敵です。"],"Inertia ship game. Rotate with left and right, thrust with up, shoot with space.":["Juego de nave con inercia. Gira con izquierda y derecha, impulsa con arriba, dispara con espacio.","Trägheits-Raumschiffspiel. Drehe mit Links und Rechts, Schub mit Hoch, Schießen mit Leertaste.","Jeu de vaisseau à inertie. Tournez avec gauche et droite, poussez avec haut, tirez avec espace.","Jogo de nave com inércia. Gire com esquerda e direita, impulsione com cima, atire com espaço.","Gioco di nave inerziale. Ruota con sinistra e destra, spingi con su, spara con spazio.","Traagheidsschipspel. Draai met links en rechts, stuw met omhoog, schiet met spatie.","Gra statku z bezwładnością. Obracaj w lewo i prawo, pchaj w górę, strzelaj spacją.","Игра корабля с инерцией. Вращайтесь влево и вправо, тяга вверх, огонь пробелом.","惯性飞船游戏。左右旋转，按上推进，按空格射击。","慣性船ゲーム。左右で回転、上で推進、スペースで発射。"],"Rotate with left and right. Thrust with up or W — you keep drifting. Shoot with space. Press P to pause.":["Gira con izquierda y derecha. Impulsa con arriba o W: seguirás derivando. Dispara con espacio. P pausa.","Drehe mit Links und Rechts. Schub mit Hoch oder W — du driftest weiter. Schieße mit Leertaste. P pausiert.","Tournez avec gauche et droite. Poussez avec haut ou W — vous continuez de dériver. Tirez avec espace. P met en pause.","Gire com esquerda e direita. Impulsione com cima ou W — você continua derivando. Atire com espaço. P pausa.","Ruota con sinistra e destra. Spingi con su o W: continui a derivare. Spara con spazio. P mette in pausa.","Draai met links en rechts. Stuw met omhoog of W — je blijft driften. Schiet met spatie. P pauzeert.","Obracaj w lewo i prawo. Pchaj w górę lub W — dryfujesz dalej. Strzelaj spacją. P pauzuje.","Вращайтесь влево и вправо. Тяга вверх или W — дрейф продолжается. Огонь пробелом. P — пауза.","用左右旋转。按上或 W 推进——你会继续漂移。按空格射击，按 P 暂停。","左右で回転。上かWで推進すると漂い続けます。スペースで発射、Pで一時停止。"],"Big rocks split into medium, then small. Clear the field to advance. Crashing costs a life.":["Las rocas grandes se dividen en medianas y luego pequeñas. Limpia el campo para avanzar. Chocar cuesta una vida.","Große Felsen spalten sich in mittlere, dann kleine. Räume das Feld, um weiterzukommen. Absturz kostet ein Leben.","Les gros rochers se divisent en moyens, puis petits. Nettoyez le champ pour avancer. S'écraser coûte une vie.","Rochas grandes dividem-se em médias, depois pequenas. Limpe o campo para avançar. Bater custa uma vida.","Le rocce grandi si dividono in medie, poi piccole. Pulisci il campo per avanzare. Schiantarsi costa una vita.","Grote rotsen splitsen in middelgrote, dan kleine. Ruim het veld op om verder te gaan. Botsen kost een leven.","Duże skały dzielą się na średnie, potem małe. Wyczyść pole, by iść dalej. Rozbicie kosztuje życie.","Большие камни раскалываются на средние, затем мелкие. Зачистите поле. Крушение стоит жизни.","大岩石分裂成中岩石，再分裂成小岩石。清除全场才能前进。撞毁会失去一条生命。","大きな岩は中、小へ分裂します。全部倒して進みましょう。墜落するとライフを失います。"],"Field cleared!":["¡Campo limpio!","Feld geräumt!","Champ nettoyé !","Campo limpo!","Campo pulito!","Veld opgeruimd!","Pole wyczyszczone!","Поле зачищено!","全场清除！","フィールドクリア！"]};
+var PHRASES={};
+(function(){
+"use strict";
+function norm(v){if(!v)return null;var c=String(v).toLowerCase().replace('_','-').split('-')[0];return LANGS.indexOf(c)>=0?c:null;}
+function stored(){try{return norm(localStorage.getItem('lenaos-lang'));}catch(e){return null;}}
+function desktop(){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+ for(var i=0;i<l.length;i++){var c=norm(l[i]);if(c)return c;}return 'en';}
+var urlLang=null;try{urlLang=norm(new URLSearchParams(location.search).get('lang'));}catch(e){}
+var lang=urlLang||stored()||desktop();
+window.t=function(en){if(lang==='en')return en;var a=STRINGS[en];var i=LANGS.indexOf(lang)-1;
+ return (a&&a[i])?a[i]:en;};
+function apply(){
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-i18n]').forEach(function(el){el.textContent=window.t(el.getAttribute('data-i18n'));});
+ document.querySelectorAll('[data-i18n-aria]').forEach(function(el){el.setAttribute('aria-label',window.t(el.getAttribute('data-i18n-aria')));});
+ document.querySelectorAll('[data-i18n-ph]').forEach(function(el){el.setAttribute('placeholder',window.t(el.getAttribute('data-i18n-ph')));});
+ var rb=document.querySelector('[data-report-bug]');if(rb)rb.textContent=window.t('Report bug');
+ document.querySelectorAll('.lenaos-lang-chip').forEach(function(c){
+   var on=c.getAttribute('data-lang')===lang;c.classList.toggle('is-active',on);
+   c.setAttribute('aria-pressed',on?'true':'false');});
+}
+function setLang(code,persist){lang=norm(code)||'en';
+ if(persist){try{localStorage.setItem('lenaos-lang',lang);}catch(e){}}
+ apply();window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));}
+window.lenaosI18n={get language(){return lang;},setLanguage:function(c){setLang(c,true);},
+ translate:function(s){return window.t(s);},languages:LANGS.slice()};
+function buildDock(){
+ var st=document.createElement('style');
+ st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}'
+ +'.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}'
+ +'.lenaos-lang{width:42px;height:34px;min-height:34px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}'
+ +'.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}'
+ +'.lenaos-lang-ribbon[hidden]{display:none!important}'
+ +'.lenaos-lang-chip{min-height:40px;padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer}'
+ +'.lenaos-lang-chip.is-active{background:#111;color:#fff;border-color:#111}'
+ +'.lenaos-lang:focus-visible,.lenaos-lang-chip:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}';
+ document.head.appendChild(st);
+ var dock=document.createElement('div');dock.id='lenaosLangDock';dock.className='lenaos-lang-dock';
+ var row=document.createElement('div');row.className='lenaos-lang-row';
+ var btn=document.createElement('button');btn.type='button';btn.className='lenaos-lang';
+ btn.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg>';
+ btn.setAttribute('aria-label',window.t('Language'));btn.title=window.t('Language');
+ btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','lenaosLangRibbon');
+ var ribbon=document.createElement('div');ribbon.id='lenaosLangRibbon';ribbon.className='lenaos-lang-ribbon';
+ ribbon.hidden=true;ribbon.setAttribute('role','group');ribbon.setAttribute('aria-label',window.t('Language'));
+ LANGS.forEach(function(code){var c=document.createElement('button');c.type='button';
+  c.className='lenaos-lang-chip';c.textContent=FLAGS[code];c.setAttribute('data-lang',code);
+  c.setAttribute('aria-pressed','false');
+  c.onclick=function(){setLang(code,true);ribbon.hidden=true;btn.setAttribute('aria-expanded','false');btn.focus();};
+  ribbon.appendChild(c);});
+ btn.onclick=function(){var open=ribbon.hidden;ribbon.hidden=!open;
+  btn.setAttribute('aria-expanded',open?'true':'false');};
+ dock.addEventListener('keydown',function(e){if(e.key==='Escape'){ribbon.hidden=true;btn.focus();}});
+ document.addEventListener('click',function(e){if(!ribbon.hidden&&!dock.contains(e.target))ribbon.hidden=true;});
+ row.appendChild(btn);dock.appendChild(row);dock.appendChild(ribbon);
+ document.body.insertBefore(dock,document.body.firstChild);
+}
+buildDock();apply();
+})();
+
+</script>
+<script id="logic">
+
+(function(g){"use strict";
+function mulberry32(s){var a=s>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var W=960,H=600,RADII={3:46,2:28,1:16},SCORES={3:20,2:50,1:100};
+function wrap(o){if(o.x<-50)o.x+=W+100;if(o.x>W+50)o.x-=W+100;
+ if(o.y<-50)o.y+=H+100;if(o.y>H+50)o.y-=H+100;return o;}
+function thrust(ship,dt,on){if(on){ship.vx+=Math.cos(ship.angle)*260*dt;
+ ship.vy+=Math.sin(ship.angle)*260*dt;}
+ var sp=Math.sqrt(ship.vx*ship.vx+ship.vy*ship.vy),max=420;
+ if(sp>max){ship.vx*=max/sp;ship.vy*=max/sp;}
+ ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;return wrap(ship);}
+function makeRock(rng,size,x,y){var a=rng()*6.283,sp=28+rng()*55+(3-size)*22;
+ return{x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,size:size,r:RADII[size],
+  rot:rng()*6.283,vr:(rng()-0.5)*1.4,seed:Math.floor(rng()*1e9)};}
+function splitRock(rock,rng){if(rock.size<=1)return[];
+ return[makeRock(rng,rock.size-1,rock.x,rock.y),makeRock(rng,rock.size-1,rock.x,rock.y)];}
+function hits(a,b,pad){var dx=a.x-b.x,dy=a.y-b.y,r=(b.r||0)+(pad||0);return dx*dx+dy*dy<r*r;}
+g.InertiaShipLogic={mulberry32:mulberry32,wrap:wrap,thrust:thrust,makeRock:makeRock,
+ splitRock:splitRock,hits:hits,SCORES:SCORES,RADII:RADII,W:W,H:H};
+})(typeof window!=="undefined"?window:globalThis);
+
+</script>
+<script>
+
+var L=window.InertiaShipLogic,BEST_KEY='inertia-ship-best',score=0;
+
+var $=function(id){return document.getElementById(id);};
+var canvas=$('game'),ctx=canvas.getContext('2d');
+var banner=$('banner'),live=$('live'),startBtn=$('startBtn'),pauseBtn=$('pauseBtn'),
+    restartBtn=$('restartBtn'),reducedBox=$('reduced');
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)reducedBox.checked=true;
+var state='ready',keys={},last=0,best=0;
+try{best=+localStorage.getItem(BEST_KEY)||0;}catch(e){}
+function announce(m){live.textContent='';setTimeout(function(){live.textContent=m;},30);}
+function setBanner(m,cls){banner.textContent=m;banner.className=cls||'';}
+function saveBest(score){if(score>best){best=score;try{localStorage.setItem(BEST_KEY,String(best));}catch(e){}return true;}return false;}
+function startGame(){if(state==='over')reset();state='playing';startBtn.disabled=true;
+ pauseBtn.disabled=false;pauseBtn.textContent=t('Pause');setBanner(t('Playing'),'good');
+ announce(t('Playing'));canvas.focus();last=performance.now();requestAnimationFrame(loop);}
+function pauseToggle(){if(state==='playing'){state='paused';pauseBtn.textContent=t('Resume');
+  setBanner(t('Paused'));announce(t('Paused'));draw();}
+ else if(state==='paused'){state='playing';pauseBtn.textContent=t('Pause');
+  setBanner(t('Playing'),'good');last=performance.now();requestAnimationFrame(loop);}}
+function gameOver(win){state='over';var isBest=saveBest(score);
+ setBanner((win?t('You win!'):t('Game over'))+' '+t('Score')+': '+score+(isBest?' — '+t('New best score!'):''),win?'good':'bad');
+ announce(banner.textContent);startBtn.disabled=false;startBtn.textContent=t('Play again');
+ pauseBtn.disabled=true;updateHud();draw();}
+function loop(now){if(state!=='playing')return;var dt=Math.min(0.033,(now-last)/1000||0.016);
+ last=now;step(dt);if(state==='playing')draw();if(state==='playing')requestAnimationFrame(loop);}
+function overlay(title,sub){ctx.fillStyle='rgba(8,13,26,0.55)';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#f4f7ff';ctx.font='800 44px system-ui,sans-serif';ctx.textAlign='center';
+ ctx.fillText(title,480,290);ctx.font='600 20px system-ui,sans-serif';ctx.fillStyle='#c3cfe8';
+ ctx.fillText(sub,480,332);}
+var KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
+ ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'fire',KeyJ:'fire',KeyK:'jump'};
+document.addEventListener('keydown',function(e){
+ if(KEYMAP[e.code]){keys[KEYMAP[e.code]]=true;
+  if(e.code.indexOf('Arrow')===0||e.code==='Space')e.preventDefault();
+  if(typeof onKey==='function')onKey(KEYMAP[e.code]);}
+ if(e.code==='KeyP'&&(state==='playing'||state==='paused'))pauseToggle();
+ if(e.code==='Enter'&&state!=='playing'&&document.activeElement===canvas){e.preventDefault();startGame();}});
+document.addEventListener('keyup',function(e){if(KEYMAP[e.code])keys[KEYMAP[e.code]]=false;});
+function hold(id,key){var el=$(id);if(!el)return;
+ function on(e){e.preventDefault();keys[key]=true;if(typeof onKey==='function')onKey(key);
+  if(state==='ready')startGame();}
+ function off(){keys[key]=false;}
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+ el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
+startBtn.addEventListener('click',function(){if(state==='over'){reset();startBtn.textContent=t('Start');}startGame();});
+pauseBtn.addEventListener('click',pauseToggle);
+restartBtn.addEventListener('click',function(){reset();startBtn.textContent=t('Start');startGame();});
+reducedBox.addEventListener('change',function(){draw();});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='playing')pauseToggle();});
+window.addEventListener('lenaos-languagechange',function(){
+ pauseBtn.textContent=state==='paused'?t('Resume'):t('Pause');
+ if(state==='ready')setBanner(t('Ready'));updateHud();draw();});
+
+var rng,ship,rocks,bullets,lives,level,cool,invuln,frame=0,stars=[];
+function spawnField(){rocks=[];var n=3+level;
+ for(var i=0;i<n;i++){var x,y;do{x=rng()*960;y=rng()*600;}
+  while(Math.abs(x-480)<170&&Math.abs(y-300)<170);
+  rocks.push(L.makeRock(rng,3,x,y));}}
+function reset(){rng=L.mulberry32((Date.now()%2147483647)>>>0);score=0;lives=3;level=1;
+ ship={x:480,y:300,vx:0,vy:0,angle:-Math.PI/2};bullets=[];cool=0;invuln=2;
+ stars=[];for(var i=0;i<110;i++)stars.push({x:rng()*960,y:rng()*600,r:rng()*1.6+0.4});
+ spawnField();state='ready';startBtn.disabled=false;pauseBtn.disabled=true;
+ setBanner(t('Ready'));updateHud();draw();}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;
+ $('level').textContent=level;$('best').textContent=Math.max(best,score);}
+function step(dt){frame++;cool-=dt;invuln-=dt;
+ if(keys.left)ship.angle-=3.6*dt;if(keys.right)ship.angle+=3.6*dt;
+ L.thrust(ship,dt,!!keys.up);
+ if(keys.fire&&cool<=0){cool=0.24;bullets.push({x:ship.x+Math.cos(ship.angle)*18,
+  y:ship.y+Math.sin(ship.angle)*18,vx:ship.vx+Math.cos(ship.angle)*520,
+  vy:ship.vy+Math.sin(ship.angle)*520,life:0.95});}
+ bullets=bullets.filter(function(b){b.life-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;L.wrap(b);return b.life>0;});
+ rocks.forEach(function(r){r.x+=r.vx*dt;r.y+=r.vy*dt;r.rot+=r.vr*dt;L.wrap(r);});
+ var added=[];
+ bullets=bullets.filter(function(b){for(var i=0;i<rocks.length;i++){var r=rocks[i];
+   if(L.hits(b,r,3)){score+=L.SCORES[r.size];
+    added=added.concat(L.splitRock(r,rng));rocks.splice(i,1);return false;}}return true;});
+ rocks=rocks.concat(added);
+ if(invuln<=0)for(var i=0;i<rocks.length;i++){if(L.hits(ship,rocks[i],-4)){
+   lives--;announce(t('Lives')+' '+lives);
+   if(lives<=0){updateHud();gameOver(false);return;}
+   ship={x:480,y:300,vx:0,vy:0,angle:-Math.PI/2};invuln=2.5;break;}}
+ if(rocks.length===0){level++;score+=200;invuln=Math.max(invuln,1.5);spawnField();
+  setBanner(t('Field cleared!')+' '+t('Level')+' '+level,'good');announce(banner.textContent);}
+ updateHud();}
+function draw(){ctx.fillStyle='#081020';ctx.fillRect(0,0,960,600);
+ ctx.fillStyle='#c3cfe8';stars.forEach(function(s){ctx.globalAlpha=0.55;
+  ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.283);ctx.fill();});ctx.globalAlpha=1;
+ rocks.forEach(function(r){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.rot);
+  ctx.beginPath();var rr=L.mulberry32(r.seed);
+  for(var i=0;i<9;i++){var a=i/9*6.283,rad=r.r*(0.78+rr()*0.34);
+   var x=Math.cos(a)*rad,y=Math.sin(a)*rad;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.closePath();ctx.fillStyle='#3a4a6b';ctx.fill();
+  ctx.strokeStyle='#9db4ff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore();});
+ bullets.forEach(function(b){ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(b.x,b.y,4,0,6.283);ctx.fill();});
+ if(!(invuln>0&&frame%8<4)){ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.angle);
+  if(keys.up&&state==='playing'&&!reducedBox.checked){ctx.fillStyle='#ff9d5c';
+   ctx.beginPath();ctx.moveTo(-14,7);ctx.lineTo(-30-Math.random()*12,0);ctx.lineTo(-14,-7);ctx.fill();}
+  ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-14,12);ctx.lineTo(-8,0);ctx.lineTo(-14,-12);ctx.closePath();
+  ctx.fillStyle='#51e6a8';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#14213d';ctx.beginPath();ctx.arc(4,0,4.5,0,6.283);ctx.fill();ctx.restore();}
+ if(state!=='playing')overlay(state==='over'?t('Game over'):(state==='paused'?t('Paused'):'InertiaShip'),
+   state==='over'?t('Play again'):t('Start'));}
+hold('btnL','left');hold('btnR','right');hold('btnT','up');hold('btnF','fire');
+canvas.addEventListener('pointerdown',function(){if(state==='ready')startGame();});
+reset();
+
+</script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('inertia-ship-sw.js').catch(function(){});}</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="InertiaShip" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20InertiaShip%20v1.01&amp;body=App%3A%20InertiaShip%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] InertiaShip v'+v)+'&amp;body='+encodeURIComponent('App: InertiaShip\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>
