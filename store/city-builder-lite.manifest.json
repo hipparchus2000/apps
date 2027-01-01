@@ -1,6 +1,6 @@
 {
-  "name": "CityBuilderLite",
-  "short_name": "CityBuilderLite",
+  "name": "CityBuilder",
+  "short_name": "CityBuilder",
   "description": "Build a little town: roads, homes, shops, parks and power.",
   "start_url": "./city-builder-lite.html",
   "display": "standalone",

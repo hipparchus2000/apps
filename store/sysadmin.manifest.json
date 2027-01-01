@@ -1,6 +1,6 @@
 {
-  "name": "SysAdmin",
-  "short_name": "SysAdmin",
+  "name": "LenaSysAdmin",
+  "short_name": "LenaSysAdmin",
   "description": "Permissions, systemd units, GRUB, log and package analysis, config validators and a partition/RAID planner.",
   "start_url": "./sysadmin.html",
   "display": "standalone",

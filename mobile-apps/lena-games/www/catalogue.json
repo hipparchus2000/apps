@@ -44,7 +44,7 @@
       "category": "Arcade"
     },
     {
-      "title": "Breakout",
+      "title": "BrickBreaker",
       "source": "games/80s-games/breakout.html",
       "file": "breakout.html",
       "category": "Arcade"
@@ -56,37 +56,37 @@
       "category": "Board"
     },
     {
-      "title": "Blocks",
+      "title": "BlockDrop",
       "source": "games/blocks.html",
       "file": "blocks.html",
       "category": "Arcade"
     },
     {
-      "title": "Capy Kart",
+      "title": "CapyKart",
       "source": "games/capy-kart.html",
       "file": "capy-kart.html",
       "category": "Racing"
     },
     {
-      "title": "Capybara Castle",
+      "title": "CapybaraCastle",
       "source": "games/capybara-castle.html",
       "file": "capybara-castle.html",
       "category": "Arcade"
     },
     {
-      "title": "Chicken Darts",
+      "title": "ChickenDarts",
       "source": "games/chicken-darts.html",
       "file": "chicken-darts.html",
       "category": "Arcade"
     },
     {
-      "title": "Crazy Golf",
+      "title": "CrazyGolf",
       "source": "games/crazy-golf.html",
       "file": "crazy-golf.html",
       "category": "Sport"
     },
     {
-      "title": "Decision",
+      "title": "DecisionWheel",
       "source": "games/decision.html",
       "file": "decision.html",
       "category": "Party"
@@ -104,19 +104,19 @@
       "category": "Arcade"
     },
     {
-      "title": "Maze Muncher",
+      "title": "MazeMuncher",
       "source": "games/80s-games/maze-muncher.html",
       "file": "maze-muncher.html",
       "category": "Arcade"
     },
     {
-      "title": "Missile Command",
+      "title": "MissileDefence",
       "source": "games/80s-games/missile-command.html",
       "file": "missile-command.html",
       "category": "Arcade"
     },
     {
-      "title": "Platform",
+      "title": "PlatformJump",
       "source": "games/platform.html",
       "file": "platform.html",
       "category": "Arcade"
@@ -128,7 +128,7 @@
       "category": "Sport"
     },
     {
-      "title": "Word Board",
+      "title": "WordTiles",
       "source": "games/scrabble.html",
       "file": "scrabble.html",
       "category": "Words"
@@ -146,7 +146,7 @@
       "category": "BSD / text"
     },
     {
-      "title": "Morse",
+      "title": "MorseCode",
       "source": "games/bsd-games/morse.html",
       "file": "morse.html",
       "category": "BSD / text"
@@ -158,7 +158,7 @@
       "category": "BSD / text"
     },
     {
-      "title": "Trek",
+      "title": "StarVoyage",
       "source": "games/bsd-games/trek.html",
       "file": "trek.html",
       "category": "BSD / text"

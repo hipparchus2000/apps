@@ -1,6 +1,6 @@
 {
-  "name": "Comms",
-  "short_name": "Comms",
+  "name": "CommsTools",
+  "short_name": "CommsTools",
   "description": "Mail, messaging and communications: mbox/EML reader and composer, chat logs, RSS/Atom, vCard contacts, spam-rule tester and list archives.",
   "start_url": "./comms.html",
   "display": "standalone",

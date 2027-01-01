@@ -1,6 +1,6 @@
 {
-  "name": "Maps",
-  "short_name": "Maps",
+  "name": "LenaMaps",
+  "short_name": "LenaMaps",
   "description": "Offline GPX/KML/GeoJSON map, route stats, coordinate conversion, world clock, weather charts and sun/tide calculation.",
   "start_url": "./maps.html",
   "display": "standalone",

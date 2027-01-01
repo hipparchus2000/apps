@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crazy-golf-v5';
+const CACHE_NAME = 'crazy-golf-v6';
 const urlsToCache = [
   './crazy-golf.html',
   './crazy-golf.manifest.json',

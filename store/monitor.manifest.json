@@ -1,6 +1,6 @@
 {
-  "name": "Monitor",
-  "short_name": "Monitor",
+  "name": "LenaMonitor",
+  "short_name": "LenaMonitor",
   "description": "Metrics charting, process analysis, browser benchmarks, SLA maths, alert rules and SMART report parsing.",
   "start_url": "./monitor.html",
   "display": "standalone",

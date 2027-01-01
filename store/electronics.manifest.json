@@ -1,6 +1,6 @@
 {
-  "name": "Electronics",
-  "short_name": "Electronics",
+  "name": "LenaElectronics",
+  "short_name": "LenaElectronics",
   "description": "Circuit calculators, logic simulator, Gerber viewer, ham radio tools, SDR waterfall and embedded hex tools.",
   "start_url": "./electronics.html",
   "display": "standalone",

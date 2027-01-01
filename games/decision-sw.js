@@ -1,4 +1,4 @@
-const CACHE_NAME = 'decision-fatigue-v6';
+const CACHE_NAME = 'decision-fatigue-v7';
 const urlsToCache = [
   './decision.html',
   './decision.manifest.json',

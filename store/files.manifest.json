@@ -1,6 +1,6 @@
 {
-  "name": "Files",
-  "short_name": "Files",
+  "name": "LenaFiles",
+  "short_name": "LenaFiles",
   "description": "Files and archives: ZIP/TAR/gzip, file manager, checksums, hex editor, ISO9660 and partition-table reading.",
   "start_url": "./files.html",
   "display": "standalone",

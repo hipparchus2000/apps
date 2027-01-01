@@ -1,6 +1,6 @@
 {
-  "name": "RssReader",
-  "short_name": "RssReader",
+  "name": "RSSReader",
+  "short_name": "RSSReader",
   "description": "Quiet RSS and Atom reader with saved feeds and a labelled sample.",
   "start_url": "./rss-reader.html",
   "display": "standalone",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RssReader</title>
+<title>RSSReader</title>
 <link rel="manifest" href="rss-reader.manifest.json">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
@@ -37,7 +37,7 @@ input[type=search]{flex:1 1 200px;color:var(--ink);font-weight:400}
 </head>
 <body>
 <main>
-<h1>RssReader</h1>
+<h1>RSSReader</h1>
 <p class="sub">Read RSS and Atom feeds in one quiet list, without an account.</p>
 <section class="card" aria-label="Feeds">
 <div class="controls">
@@ -86,7 +86,7 @@ input[type=search]{flex:1 1 200px;color:var(--ink);font-weight:400}
 </main>
 <script id="logic">
 "use strict";
-/* RssReader pure logic: feed parsing with no DOM, testable in Node.
+/* RSSReader pure logic: feed parsing with no DOM, testable in Node.
    Deliberately a small tolerant parser for RSS 2.0 and Atom, not a full
    XML parser; anything it cannot understand yields fewer fields, and the
    UI only ever inserts the result as text. */
@@ -303,7 +303,7 @@ renderSaved();
 showFeed(L.parseFeed(L.SAMPLE_FEED),true,"sample");
 if("serviceWorker" in navigator){navigator.serviceWorker.register("rss-reader-sw.js").catch(function(){});}
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RssReader" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RssReader%20v1.01&amp;body=App%3A%20RssReader%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RssReader v'+v)+'&amp;body='+encodeURIComponent('App: RssReader\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
-<script>window.LenaosI18nEn=["RssReader","Read RSS and Atom feeds in one quiet list, without an account.","Feeds","Feed address","Load feed","Show sample feed","Saved feeds","Open","Remove","Mark all read","Search articles","Articles","Sample feed, built in. These articles are not live news.","How it works","Paste the address of an RSS or Atom feed and press Load feed. Saved feeds and read marks stay on this device.","Some publishers block other websites from reading their feeds directly (this is called CORS). When that happens this page cannot fetch the feed, and it will say so rather than pretend.","The sample feed is built into this page so you can see how reading works. It is not live news.","Article text is shown as plain text; scripts and tracking from feeds are never run.","That does not look like a feed address. It should start with https:// or http://.","Loading feed…","That address loaded, but no RSS or Atom articles were found in it. Check it is a feed address, not a web page.","This feed could not be loaded from here. Many publishers block other websites from reading their feeds (CORS), and some addresses need a login. The sample feed still works, and the feed itself may be fine in a dedicated reader app.","Showing the built-in sample feed. These articles are not live news.","Saved feed removed.","All articles marked as read.","No feed loaded","Nothing selected","Load a feed, then choose an article from the list.","Open the original article","Article","No articles match your search.","No articles yet.","No saved feeds yet","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="RSSReader" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RSSReader%20v1.02&amp;body=App%3A%20RSSReader%0AVersion%3A%201.02%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RSSReader v'+v)+'&amp;body='+encodeURIComponent('App: RSSReader\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["RSSReader","Read RSS and Atom feeds in one quiet list, without an account.","Feeds","Feed address","Load feed","Show sample feed","Saved feeds","Open","Remove","Mark all read","Search articles","Articles","Sample feed, built in. These articles are not live news.","How it works","Paste the address of an RSS or Atom feed and press Load feed. Saved feeds and read marks stay on this device.","Some publishers block other websites from reading their feeds directly (this is called CORS). When that happens this page cannot fetch the feed, and it will say so rather than pretend.","The sample feed is built into this page so you can see how reading works. It is not live news.","Article text is shown as plain text; scripts and tracking from feeds are never run.","That does not look like a feed address. It should start with https:// or http://.","Loading feed…","That address loaded, but no RSS or Atom articles were found in it. Check it is a feed address, not a web page.","This feed could not be loaded from here. Many publishers block other websites from reading their feeds (CORS), and some addresses need a login. The sample feed still works, and the feed itself may be fine in a dedicated reader app.","Showing the built-in sample feed. These articles are not live news.","Saved feed removed.","All articles marked as read.","No feed loaded","Nothing selected","Load a feed, then choose an article from the list.","Open the original article","Article","No articles match your search.","No articles yet.","No saved feeds yet","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('[lenaos-i18n] loader unavailable, English fallback')"></script>
 </body>
 </html>

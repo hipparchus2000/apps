@@ -1,6 +1,6 @@
 {
-  "name": "Word Tiles",
-  "short_name": "Word Tiles",
+  "name": "WordTiles",
+  "short_name": "WordTiles",
   "description": "Scrabble-style word game against the computer",
   "start_url": "./scrabble.html",
   "display": "standalone",

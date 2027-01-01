@@ -1,6 +1,6 @@
 {
-  "name": "GpsRecorder",
-  "short_name": "GpsRecorder",
+  "name": "GPSRecorder",
+  "short_name": "GPSRecorder",
   "description": "Record GPS tracks and export GPX, with manual and demo fallbacks.",
   "start_url": "./gps-recorder.html",
   "display": "standalone",

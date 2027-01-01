@@ -1,6 +1,6 @@
 {
-  "name": "FootballManagerLite",
-  "short_name": "FootballManagerLite",
+  "name": "ManagerSeason",
+  "short_name": "ManagerSeason",
   "description": "Fictional football management: tactics, training, matches and a league table.",
   "start_url": "./football-manager-lite.html",
   "display": "standalone",

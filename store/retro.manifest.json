@@ -1,6 +1,6 @@
 {
-  "name": "Retro",
-  "short_name": "Retro",
+  "name": "RetroGames",
+  "short_name": "RetroGames",
   "description": "Retro disk images, CHIP-8 and 6502 emulators, terminal, BASIC tools, ROM identification and Fidonet in one page.",
   "start_url": "./retro.html",
   "display": "standalone",

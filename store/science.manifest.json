@@ -1,6 +1,6 @@
 {
-  "name": "Science",
-  "short_name": "Science",
+  "name": "LenaScience",
+  "short_name": "LenaScience",
   "description": "Graphing calculator, matrices, statistics, periodic table, chemistry, astronomy, physics and sequence tools.",
   "start_url": "./science.html",
   "display": "standalone",

@@ -1,6 +1,6 @@
 {
-  "name": "Backup",
-  "short_name": "Backup",
+  "name": "LenaBackup",
+  "short_name": "LenaBackup",
   "description": "Backup, sync and recovery: snapshot manifests and diffs, backup plan scripts, file carver, sync conflicts and restore checklist.",
   "start_url": "./backup.html",
   "display": "standalone",

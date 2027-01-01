@@ -1,6 +1,6 @@
 {
-  "name": "Graphics",
-  "short_name": "Graphics",
+  "name": "LenaGraphics",
+  "short_name": "LenaGraphics",
   "description": "Vector drawing, raster paint, 3D OBJ/STL viewer, 2D CAD sketch, colour palettes and fractal patterns.",
   "start_url": "./graphics.html",
   "display": "standalone",

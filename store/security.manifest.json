@@ -1,6 +1,6 @@
 {
-  "name": "Security",
-  "short_name": "Security",
+  "name": "LenaSecurity",
+  "short_name": "LenaSecurity",
   "description": "Password vault, hashing, file encryption, TOTP, certificates, metadata stripping, forensics and firewall rules in one page.",
   "start_url": "./security.html",
   "display": "standalone",

@@ -1,6 +1,6 @@
 {
-  "name": "Capy Kart \u2014 The Unhurried Grand Prix",
-  "short_name": "Capy Kart",
+  "name": "CapyKart — The Unhurried Grand Prix",
+  "short_name": "CapyKart",
   "description": "Software-3D kart racer starring a capybara in helmet and goggles",
   "start_url": "./capy-kart.html",
   "display": "standalone",

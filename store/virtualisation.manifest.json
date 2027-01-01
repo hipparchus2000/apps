@@ -1,6 +1,6 @@
 {
-  "name": "Virtualisation",
-  "short_name": "Virtualisation",
+  "name": "LenaVirtualisation",
+  "short_name": "LenaVirtualisation",
   "description": "Dockerfile and Compose builders, QEMU commands, cloud cost calculator, image layers and Kubernetes YAML.",
   "start_url": "./virtualisation.html",
   "display": "standalone",

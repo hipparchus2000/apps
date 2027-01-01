@@ -121,7 +121,7 @@ iframe{flex:1;border:0;width:100%;background:#fff}
 // WebView — that left items empty, so the list and search found nothing
 // (Jeff, 22 Dec 2026). Keep this list in step with catalogue.json;
 // scripts/check-launcher.mjs fails if they drift apart.
-const ITEMS=[{"title":"2048","source":"games/game2048.html","file":"game2048.html","category":"Puzzle"},{"title":"Mahjong","source":"games/mahjong.html","file":"mahjong.html","category":"Board"},{"title":"Solitaire","source":"games/solitaire.html","file":"solitaire.html","category":"Cards"},{"title":"Sudoku","source":"games/sudoku.html","file":"sudoku.html","category":"Puzzle"},{"title":"Chess","source":"games/chess.html","file":"chess.html","category":"Board"},{"title":"Minesweeper","source":"games/minesweeper.html","file":"minesweeper.html","category":"Puzzle"},{"title":"Snake","source":"games/snake.html","file":"snake.html","category":"Arcade"},{"title":"Breakout","source":"games/80s-games/breakout.html","file":"breakout.html","category":"Arcade"},{"title":"Backgammon","source":"games/backgammon.html","file":"backgammon.html","category":"Board"},{"title":"Blocks","source":"games/blocks.html","file":"blocks.html","category":"Arcade"},{"title":"Capy Kart","source":"games/capy-kart.html","file":"capy-kart.html","category":"Racing"},{"title":"Capybara Castle","source":"games/capybara-castle.html","file":"capybara-castle.html","category":"Arcade"},{"title":"Chicken Darts","source":"games/chicken-darts.html","file":"chicken-darts.html","category":"Arcade"},{"title":"Crazy Golf","source":"games/crazy-golf.html","file":"crazy-golf.html","category":"Sport"},{"title":"Decision","source":"games/decision.html","file":"decision.html","category":"Party"},{"title":"Golf","source":"games/golf.html","file":"golf.html","category":"Sport"},{"title":"Invaders","source":"games/invaders.html","file":"invaders.html","category":"Arcade"},{"title":"Maze Muncher","source":"games/80s-games/maze-muncher.html","file":"maze-muncher.html","category":"Arcade"},{"title":"Missile Command","source":"games/80s-games/missile-command.html","file":"missile-command.html","category":"Arcade"},{"title":"Platform","source":"games/platform.html","file":"platform.html","category":"Arcade"},{"title":"Pool","source":"games/pool.html","file":"pool.html","category":"Sport"},{"title":"Word Board","source":"games/scrabble.html","file":"scrabble.html","category":"Words"},{"title":"Arithmetic","source":"games/bsd-games/arithmetic.html","file":"arithmetic.html","category":"BSD / text"},{"title":"Hangman","source":"games/bsd-games/hangman.html","file":"hangman.html","category":"BSD / text"},{"title":"Morse","source":"games/bsd-games/morse.html","file":"morse.html","category":"BSD / text"},{"title":"Robots","source":"games/bsd-games/robots.html","file":"robots.html","category":"BSD / text"},{"title":"Trek","source":"games/bsd-games/trek.html","file":"trek.html","category":"BSD / text"},{"title":"Wumpus","source":"games/bsd-games/wumpus.html","file":"wumpus.html","category":"BSD / text"}];
+const ITEMS=[{"title":"2048","source":"games/game2048.html","file":"game2048.html","category":"Puzzle"},{"title":"Mahjong","source":"games/mahjong.html","file":"mahjong.html","category":"Board"},{"title":"Solitaire","source":"games/solitaire.html","file":"solitaire.html","category":"Cards"},{"title":"Sudoku","source":"games/sudoku.html","file":"sudoku.html","category":"Puzzle"},{"title":"Chess","source":"games/chess.html","file":"chess.html","category":"Board"},{"title":"Minesweeper","source":"games/minesweeper.html","file":"minesweeper.html","category":"Puzzle"},{"title":"Snake","source":"games/snake.html","file":"snake.html","category":"Arcade"},{"title":"BrickBreaker","source":"games/80s-games/breakout.html","file":"breakout.html","category":"Arcade"},{"title":"Backgammon","source":"games/backgammon.html","file":"backgammon.html","category":"Board"},{"title":"BlockDrop","source":"games/blocks.html","file":"blocks.html","category":"Arcade"},{"title":"CapyKart","source":"games/capy-kart.html","file":"capy-kart.html","category":"Racing"},{"title":"CapybaraCastle","source":"games/capybara-castle.html","file":"capybara-castle.html","category":"Arcade"},{"title":"ChickenDarts","source":"games/chicken-darts.html","file":"chicken-darts.html","category":"Arcade"},{"title":"CrazyGolf","source":"games/crazy-golf.html","file":"crazy-golf.html","category":"Sport"},{"title":"DecisionWheel","source":"games/decision.html","file":"decision.html","category":"Party"},{"title":"Golf","source":"games/golf.html","file":"golf.html","category":"Sport"},{"title":"Invaders","source":"games/invaders.html","file":"invaders.html","category":"Arcade"},{"title":"MazeMuncher","source":"games/80s-games/maze-muncher.html","file":"maze-muncher.html","category":"Arcade"},{"title":"MissileDefence","source":"games/80s-games/missile-command.html","file":"missile-command.html","category":"Arcade"},{"title":"PlatformJump","source":"games/platform.html","file":"platform.html","category":"Arcade"},{"title":"Pool","source":"games/pool.html","file":"pool.html","category":"Sport"},{"title":"WordTiles","source":"games/scrabble.html","file":"scrabble.html","category":"Words"},{"title":"Arithmetic","source":"games/bsd-games/arithmetic.html","file":"arithmetic.html","category":"BSD / text"},{"title":"Hangman","source":"games/bsd-games/hangman.html","file":"hangman.html","category":"BSD / text"},{"title":"MorseCode","source":"games/bsd-games/morse.html","file":"morse.html","category":"BSD / text"},{"title":"Robots","source":"games/bsd-games/robots.html","file":"robots.html","category":"BSD / text"},{"title":"StarVoyage","source":"games/bsd-games/trek.html","file":"trek.html","category":"BSD / text"},{"title":"Wumpus","source":"games/bsd-games/wumpus.html","file":"wumpus.html","category":"BSD / text"}];
 // Not an app store (Jeff, 23 Dec 2026): one bundle of games, every one
 // just works. No unlock, no free/locked labels, no category filters.
 let items=ITEMS,current=null;
@@ -143,35 +143,35 @@ const ACCENT={"80s Arcade":"var(--coral)","BSD Classics":"var(--teal)","Board & 
   "Puzzle":"var(--violet)","Sport & Party":"var(--green)","Arcade & More":"var(--blue)",
 };
 const ICON={"2048":"2048","Mahjong":"東","Solitaire":"♠","Sudoku":"9","Chess":"♞","Minesweeper":"✹",
-  "Snake":"∿","Breakout":"▦","Backgammon":"◐","Blocks":"▚","Capy Kart":"◎","Capybara Castle":"♜",
-  "Chicken Darts":"✦","Crazy Golf":"⚑","Decision":"?","Golf":"⚑","Invaders":"▞","Maze Muncher":"●",
-  "Missile Command":"✛","Platform":"▬","Pool":"8","Word Board":"Aa","Arithmetic":"+","Hangman":"_",
+  "Snake":"∿","BrickBreaker":"▦","Backgammon":"◐","Blocks":"▚","CapyKart":"◎","CapybaraCastle":"♜",
+  "ChickenDarts":"✦","CrazyGolf":"⚑","Decision":"?","Golf":"⚑","Invaders":"▞","MazeMuncher":"●",
+  "MissileDefence":"✛","Platform":"▬","Pool":"8","WordTiles":"Aa","Arithmetic":"+","Hangman":"_",
   "Morse":"·−","Robots":"▣","Trek":"★","Wumpus":"◉"};
 const TAG={"2048":"Slide, merge, chase the tile.","Mahjong":"Match the tiles, clear the board.",
   "Solitaire":"The quiet classic, properly dealt.","Sudoku":"Nine by nine, no guessing needed.",
   "Chess":"A full game against the machine.","Minesweeper":"Logic, nerve and one wrong click.",
-  "Snake":"Eat, grow, don't bite yourself.","Breakout":"Bat, ball and a wall of bricks.",
+  "Snake":"Eat, grow, don't bite yourself.","BrickBreaker":"Bat, ball and a wall of bricks.",
   "Backgammon":"Race home and hit on the way.","Blocks":"Stack fast, keep the well clear.",
-  "Capy Kart":"A very relaxed kind of racing.","Capybara Castle":"Defend the castle, capybara-style.",
-  "Chicken Darts":"Darts, with poultry complications.","Crazy Golf":"Impossible holes, honest physics.",
+  "CapyKart":"A very relaxed kind of racing.","CapybaraCastle":"Defend the castle, capybara-style.",
+  "ChickenDarts":"Darts, with poultry complications.","CrazyGolf":"Impossible holes, honest physics.",
   "Decision":"Let the wheel settle it.","Golf":"Eighteen holes at your own pace.",
-  "Invaders":"They keep coming. Hold the line.","Maze Muncher":"Eat the dots, dodge the ghosts.",
-  "Missile Command":"Protect the cities from the sky.","Platform":"Run, jump, don't fall.",
-  "Pool":"Clear the table, mind the black.","Word Board":"Make words, claim the bonuses.",
+  "Invaders":"They keep coming. Hold the line.","MazeMuncher":"Eat the dots, dodge the ghosts.",
+  "MissileDefence":"Protect the cities from the sky.","Platform":"Run, jump, don't fall.",
+  "Pool":"Clear the table, mind the black.","WordTiles":"Make words, claim the bonuses.",
   "Arithmetic":"Mental maths against the clock.","Hangman":"Guess the word before the drawing ends.",
   "Morse":"Learn the code by ear and eye.","Robots":"Outwit the robots, teleport wisely.",
   "Trek":"Command the ship, hunt the Klingons.","Wumpus":"One cave, one Wumpus, three arrows."};
 // Names people actually type for renamed / lookalike games.
-const ALIAS={"Word Board":"scrabble words letters","Blocks":"tetris falling bricks",
-  "Maze Muncher":"pacman pac-man ghosts dots maze","Invaders":"space invaders aliens shooting",
+const ALIAS={"WordTiles":"scrabble words letters","Blocks":"tetris falling bricks",
+  "MazeMuncher":"pacman pac-man ghosts dots maze","Invaders":"space invaders aliens shooting",
   "Solitaire":"patience cards klondike","Minesweeper":"mines bombs","Mahjong":"tiles chinese",
   "Pool":"billiards snooker 8-ball","Trek":"star trek enterprise klingon",
   "Wumpus":"hunt the wumpus cave","Robots":"bsd robots teleport",
-  "Capy Kart":"capybara kart racing driving","Breakout":"arkanoid bricks bat ball",
-  "Missile Command":"missiles cities defence defense","Arithmetic":"maths math sums bsd",
+  "CapyKart":"capybara kart racing driving","BrickBreaker":"arkanoid bricks bat ball",
+  "MissileDefence":"missiles cities defence defense","Arithmetic":"maths math sums bsd",
   "Hangman":"bsd word guessing","Morse":"code dots dashes bsd","Chess":"board strategy",
   "Backgammon":"dice board race","Snake":"eat grow","Platform":"jump run",
-  "Chicken Darts":"darts poultry","Decision":"wheel choice spinner"};
+  "ChickenDarts":"darts poultry","Decision":"wheel choice spinner"};
 
 const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 function haystack(i){

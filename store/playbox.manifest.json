@@ -1,6 +1,6 @@
 {
-  "name": "Playbox",
-  "short_name": "Playbox",
+  "name": "PlayBox",
+  "short_name": "PlayBox",
   "description": "Puzzle, arcade, platform, board, shmup, racing, strategy, adventure and roguelike mini-games in one offline page.",
   "start_url": "./playbox.html",
   "display": "standalone",

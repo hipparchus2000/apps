@@ -1,6 +1,6 @@
 {
-  "name": "QrScanner",
-  "short_name": "QrScanner",
+  "name": "QRScanner",
+  "short_name": "QRScanner",
   "description": "QR and barcode scanner with honest fallback and history.",
   "start_url": "./qr-scanner.html",
   "display": "standalone",

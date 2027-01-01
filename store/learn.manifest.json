@@ -1,6 +1,6 @@
 {
-  "name": "Learn",
-  "short_name": "Learn",
+  "name": "LenaLearn",
+  "short_name": "LenaLearn",
   "description": "Flashcards, typing tutor, dictionary, maths, geography, languages, coding exercises and exam maker in one offline page.",
   "start_url": "./learn.html",
   "display": "standalone",

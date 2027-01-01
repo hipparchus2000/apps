@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BpLog</title>
+<title>BPLog</title>
 <link rel="manifest" href="bp-log.manifest.json">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
@@ -33,9 +33,9 @@ pre{white-space:pre-wrap;word-break:break-word}
 </head>
 <body>
 <main>
-<h1>BpLog</h1>
+<h1>BPLog</h1>
 <p class="sub">Log blood pressure readings and see the trend. Not medical advice.</p>
-<section class="card" aria-label="BpLog">
+<section class="card" aria-label="BPLog">
 <form id="f" class="controls">
 <label for="when">Date and time</label><input id="when" type="datetime-local" required>
 <label for="sys">Systolic</label><input id="sys" type="number" min="50" max="280" required inputmode="numeric">
@@ -60,7 +60,7 @@ pre{white-space:pre-wrap;word-break:break-word}
 </main>
 <script id="logic">
 "use strict";
-/* BpLog pure logic: no DOM, testable in Node. Original code. */
+/* BPLog pure logic: no DOM, testable in Node. Original code. */
 function validReading(r){return r&&isFinite(r.sys)&&isFinite(r.dia)&&r.sys>=50&&r.sys<=280&&r.dia>=30&&r.dia<=200&&r.sys>r.dia&&(!r.pulse||(r.pulse>=25&&r.pulse<=240))&&!!r.when;}
 function averages(rows){if(!rows.length)return null;var s=0,d=0,p=0,pn=0;
  rows.forEach(function(r){s+=r.sys;d+=r.dia;if(r.pulse){p+=r.pulse;pn++;}});
@@ -122,7 +122,7 @@ render();
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
  navigator.serviceWorker.register("bp-log-sw.js").catch(function(){});}
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="BpLog" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20BpLog%20v1.01&amp;body=App%3A%20BpLog%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] BpLog v'+v)+'&amp;body='+encodeURIComponent('App: BpLog\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
-<script>window.LenaosI18nEn=["Report bug", "Save", "Add", "Delete", "Export CSV", "Saved on this device only.", "BpLog", "Log blood pressure readings and see the trend. Not medical advice.", "Date and time", "Systolic", "Diastolic", "Pulse", "Note", "Average", "Readings", "Example readings", "Export JSON", "Import JSON", "Enter a systolic above the diastolic, both in a plausible range.", "Bands shown are general information only. Talk to your clinician about your own readings.", "Style"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="BPLog" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20BPLog%20v1.02&amp;body=App%3A%20BPLog%0AVersion%3A%201.02%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] BPLog v'+v)+'&amp;body='+encodeURIComponent('App: BPLog\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["Report bug", "Save", "Add", "Delete", "Export CSV", "Saved on this device only.", "BPLog", "Log blood pressure readings and see the trend. Not medical advice.", "Date and time", "Systolic", "Diastolic", "Pulse", "Note", "Average", "Readings", "Example readings", "Export JSON", "Import JSON", "Enter a systolic above the diastolic, both in a plausible range.", "Bands shown are general information only. Talk to your clinician about your own readings.", "Style"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
 </body>
 </html>

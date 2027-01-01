@@ -1,6 +1,6 @@
 {
-  "name": "Video",
-  "short_name": "Video",
+  "name": "LenaVideo",
+  "short_name": "LenaVideo",
   "description": "Video player with trim and bookmarks, frame grabs, subtitles, EXIF, batch image convert, slideshow and media info.",
   "start_url": "./video.html",
   "display": "standalone",

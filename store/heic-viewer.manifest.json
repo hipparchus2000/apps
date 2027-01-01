@@ -1,6 +1,6 @@
 {
-  "name": "HeicViewer",
-  "short_name": "HeicViewer",
+  "name": "HEICViewer",
+  "short_name": "HEICViewer",
   "description": "Open HEIC/HEIF photos when the browser can decode them; convert opened images to PNG or JPEG. Honest about unsupported browsers.",
   "start_url": "./heic-viewer.html",
   "display": "standalone",

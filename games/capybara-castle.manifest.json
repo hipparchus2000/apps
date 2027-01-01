@@ -1,6 +1,6 @@
 {
-  "name": "Capybara Castle",
-  "short_name": "Capybara Castle",
+  "name": "CapybaraCastle",
+  "short_name": "CapybaraCastle",
   "description": "First-person capybara raycaster: castle and forest, fruit, bees, golden key, save progress",
   "start_url": "./capybara-castle.html",
   "display": "standalone",

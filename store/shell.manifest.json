@@ -1,6 +1,6 @@
 {
-  "name": "Shell",
-  "short_name": "Shell",
+  "name": "LenaShell",
+  "short_name": "LenaShell",
   "description": "A mini-shell over an in-memory filesystem, command cheat-sheet, cron explainer and shell-script linter.",
   "start_url": "./shell.html",
   "display": "standalone",

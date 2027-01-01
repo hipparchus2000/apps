@@ -17,7 +17,7 @@ no subscription), per `~/workspace/your_files/mobile-steam-plan/PLAN.md`:
 | LenaGames | `uk.co.lenaosteam.games` | 28 games in one grouped list (search only, no filters) | one bundle, every game just works — no unlock, no free/locked labels (Jeff, 23 Dec 2026) |
 | LenaOffice | `uk.co.lenaosteam.office` | LenaWord/Sheet/Slides/Calc free; Draw/Math/Base Pro | one-off Pro unlock (`lena_office_pro_unlock`) |
 
-- Store-safe renames applied in catalogue: Scrabble → **Word Board**.
+- Store-safe renames applied in catalogue: Scrabble → **WordTiles**.
   Swans (deleted) and Judge (removed from user lists) excluded.
 - BSD/text games included in a "BSD / text" category; touch audit still owed
   per game before submission (keyboard-only titles may need on-screen controls

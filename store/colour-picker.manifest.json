@@ -1,6 +1,6 @@
 {
-  "name": "Colour Picker",
-  "short_name": "Colour Picker",
+  "name": "ColourPicker",
+  "short_name": "ColourPicker",
   "description": "Pick a colour, get hex and RGB, build a palette.",
   "start_url": "./colour-picker.html",
   "display": "standalone",

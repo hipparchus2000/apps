@@ -1,6 +1,6 @@
 {
-  "name": "Crazy Golf 3D",
-  "short_name": "Crazy Golf",
+  "name": "CrazyGolf 3D",
+  "short_name": "CrazyGolf",
   "description": "Nine seaside crazy golf holes: windmill, ramps, tunnel and moving obstacles",
   "start_url": "./crazy-golf.html",
   "display": "standalone",

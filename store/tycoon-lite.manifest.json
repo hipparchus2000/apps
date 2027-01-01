@@ -1,6 +1,6 @@
 {
-  "name": "TycoonLite",
-  "short_name": "TycoonLite",
+  "name": "Tycoon",
+  "short_name": "Tycoon",
   "description": "Original idle tycoon: tap, buy businesses, earn stars, offline gains.",
   "start_url": "./tycoon-lite.html",
   "display": "standalone",

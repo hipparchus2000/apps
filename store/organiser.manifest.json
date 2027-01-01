@@ -1,6 +1,6 @@
 {
-  "name": "Organiser",
-  "short_name": "Organiser",
+  "name": "LenaOrganiser",
+  "short_name": "LenaOrganiser",
   "description": "Contacts, tasks, finance ledger, home inventory, genealogy, projects, time tracking and health log in one offline page.",
   "start_url": "./organiser.html",
   "display": "standalone",

@@ -26,16 +26,16 @@ manifest + service worker, no libraries.
 
 ## The 10 launch apps
 
-Unit Converter, Tip Splitter, Password Generator, Pomodoro
-Timer, Habit Tracker, Shopping List, Dice Roller, Metronome,
-Colour Picker, Morse Code. All single-file, offline, no
+UnitConverter, TipSplitter, PasswordGenerator, Pomodoro
+Timer, HabitTracker, ShoppingList, DiceRoller, Metronome,
+ColourPicker, MorseCode. All single-file, offline, no
 libraries; local-storage ones say so in permissions.
 
 ## Functional-area apps (24 Dec 2026)
 
 One app per Debian stable functional area (libraries and
 programming tools discarded, similar packages joined, Lena-covered
-functions removed): Retro plus Playbox, Documents, Organiser,
+functions removed): Retro plus PlayBox, Documents, Organiser,
 Learn, Audio, Video, Graphics, Electronics, Science, Maps, Comms,
 Web, TextTools, Files, Backup, Print, Desktop, Shell, SysAdmin,
 Monitor, Security, Network, Database, Virtualisation and Misc.

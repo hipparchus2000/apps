@@ -1,6 +1,6 @@
 {
-  "name": "SpeedTest",
-  "short_name": "SpeedTest",
+  "name": "NetSpeed",
+  "short_name": "NetSpeed",
   "description": "Honest download speed test: timed fetch from a public endpoint, plus a labelled local loopback check.",
   "start_url": "./speed-test.html",
   "display": "standalone",

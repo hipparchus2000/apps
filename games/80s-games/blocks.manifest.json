@@ -1,6 +1,6 @@
 {
-  "name": "Blocks",
-  "short_name": "Blocks",
+  "name": "BlockDrop",
+  "short_name": "BlockDrop",
   "description": "Falling blocks puzzle game with levels and scoring",
   "start_url": "./blocks.html",
   "display": "standalone",

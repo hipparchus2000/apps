@@ -1,6 +1,6 @@
 {
-  "name": "Unit Converter",
-  "short_name": "Unit Converter",
+  "name": "UnitConverter",
+  "short_name": "UnitConverter",
   "description": "Convert length, mass and temperature, offline.",
   "start_url": "./unit-converter.html",
   "display": "standalone",

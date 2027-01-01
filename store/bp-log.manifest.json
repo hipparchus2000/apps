@@ -1,6 +1,6 @@
 {
-  "name": "BpLog",
-  "short_name": "BpLog",
+  "name": "BPLog",
+  "short_name": "BPLog",
   "description": "Blood pressure log with chart, averages and CSV/JSON export.",
   "start_url": "./bp-log.html",
   "display": "standalone",

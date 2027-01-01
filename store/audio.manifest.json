@@ -1,6 +1,6 @@
 {
-  "name": "Audio",
-  "short_name": "Audio",
+  "name": "LenaAudio",
+  "short_name": "LenaAudio",
   "description": "Recorder, waveform editor, synth, drum machine, MIDI/ABC notation, ID3 tags, podcasts, DJ mixer and tuner in one offline page.",
   "start_url": "./audio.html",
   "display": "standalone",

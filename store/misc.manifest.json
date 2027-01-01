@@ -1,6 +1,6 @@
 {
-  "name": "Misc",
-  "short_name": "Misc",
+  "name": "Toolbox",
+  "short_name": "Toolbox",
   "description": "Banner text, cowsay, fortune, matrix rain, bonsai, toys and small utilities in one page.",
   "start_url": "./misc.html",
   "display": "standalone",

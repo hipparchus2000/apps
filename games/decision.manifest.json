@@ -1,6 +1,6 @@
 {
-  "name": "Decision Fatigue",
-  "short_name": "Decide",
+  "name": "DecisionWheel",
+  "short_name": "DecisionWheel",
   "description": "Let the dice decide - What to eat, wear, or do",
   "start_url": "./decision.html",
   "display": "standalone",
@@ -21,7 +21,11 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["entertainment", "lifestyle", "utilities"],
+  "categories": [
+    "entertainment",
+    "lifestyle",
+    "utilities"
+  ],
   "screenshots": [
     {
       "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 720'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%236366f1'/%3E%3Cstop offset='100%25' style='stop-color:%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='540' height='720' fill='%230f172a'/%3E%3Ctext x='270' y='300' font-size='80' font-family='sans-serif' font-weight='bold' fill='url(%23bg)' text-anchor='middle'%3EDecision%3C/text%3E%3Ctext x='270' y='380' font-size='80' font-family='sans-serif' font-weight='bold' fill='url(%23bg)' text-anchor='middle'%3EFatigue%3C/text%3E%3Crect x='220' y='420' width='100' height='100' rx='15' fill='white' opacity='0.9'/%3E%3Ccircle cx='245' cy='445' r='8' fill='%230f172a'/%3E%3Ccircle cx='295' cy='495' r='8' fill='%230f172a'/%3E%3Ccircle cx='245' cy='495' r='8' fill='%230f172a'/%3E%3Ccircle cx='295' cy='445' r='8' fill='%230f172a'/%3E%3Ccircle cx='270' cy='470' r='8' fill='%230f172a'/%3E%3C/svg%3E",

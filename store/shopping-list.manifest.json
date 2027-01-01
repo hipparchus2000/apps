@@ -1,6 +1,6 @@
 {
-  "name": "Shopping List",
-  "short_name": "Shopping List",
+  "name": "ShoppingList",
+  "short_name": "ShoppingList",
   "description": "Simple offline shopping list with tick-off.",
   "start_url": "./shopping-list.html",
   "display": "standalone",

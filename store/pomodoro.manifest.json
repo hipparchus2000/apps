@@ -1,6 +1,6 @@
 {
-  "name": "Pomodoro Timer",
-  "short_name": "Pomodoro Timer",
+  "name": "PomodoroTimer",
+  "short_name": "PomodoroTimer",
   "description": "25-minute focus timer with breaks.",
   "start_url": "./pomodoro.html",
   "display": "standalone",

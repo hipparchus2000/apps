@@ -1,6 +1,6 @@
 {
-  "name": "Documents",
-  "short_name": "Documents",
+  "name": "LenaDocuments",
+  "short_name": "LenaDocuments",
   "description": "Document converter, EPUB/comic reader, PDF tools, BibTeX manager, library, writing and checking in one offline page.",
   "start_url": "./documents.html",
   "display": "standalone",

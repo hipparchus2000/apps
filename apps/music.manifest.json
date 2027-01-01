@@ -1,6 +1,6 @@
 {
-  "name": "Music App",
-  "short_name": "Music",
+  "name": "MusicPlayer App",
+  "short_name": "MusicPlayer",
   "description": "Local music player: playlist, file playback, sample tones, .jmusic export",
   "start_url": "./music.html",
   "display": "standalone",

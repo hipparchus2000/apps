@@ -1,6 +1,6 @@
 {
-  "name": "Tip Splitter",
-  "short_name": "Tip Splitter",
+  "name": "TipSplitter",
+  "short_name": "TipSplitter",
   "description": "Split a bill and tip between any number of people.",
   "start_url": "./tip-splitter.html",
   "display": "standalone",

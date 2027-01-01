@@ -35,16 +35,16 @@ ClawChat
 
 [Composer - chord-first](https://hipparchus2000.github.io/play/?app=apps:composer/index.html)
 
-[Mi Vida Loca — balance of life](https://hipparchus2000.github.io/play/?app=apps:apps/mividaloca.html)
+[MiVidaLoca — balance of life](https://hipparchus2000.github.io/play/?app=apps:apps/mividaloca.html)
 
-[Personal Spending Analysis](https://hipparchus2000.github.io/play/?app=apps:apps/personal-spending.html) — bank CSV import, vendor auto-categorise, overrides remembered
+[PersonalSpending](https://hipparchus2000.github.io/play/?app=apps:apps/personal-spending.html) — bank CSV import, vendor auto-categorise, overrides remembered
 
 [Showcase](https://hipparchus2000.github.io/)
 
 Office apps are LenaOffice (LenaWord, LenaSheet, LenaBase, LenaSlides, LenaDraw, LenaCalc, LenaMath) — wrappers in LenaOffice/, canonical files in office/ until the planned tidy session updates the LenaOS build script.
 
-[BSD Games](https://hipparchus2000.github.io/play/?app=apps:games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
+[BSDGames](https://hipparchus2000.github.io/play/?app=apps:games/bsd-games/index.html) — hangman, trek, wumpus, robots, arithmetic, morse
 
-[80s Games](https://hipparchus2000.github.io/play/?app=apps:games/80s-games/index.html) — invaders/snake/blocks/platform copies plus Maze Muncher, Missile Command and Breakout; pinball, galaxians queued
+[80sGames](https://hipparchus2000.github.io/play/?app=apps:games/80s-games/index.html) — invaders/snake/blocks/platform copies plus MazeMuncher, MissileDefence and BrickBreaker; pinball, galaxians queued
 
 [LenaOffice](https://hipparchus2000.github.io/play/?app=apps:LenaOffice/index.html)

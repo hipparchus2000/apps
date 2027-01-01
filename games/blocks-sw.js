@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blocks-v5';
+const CACHE_NAME = 'blocks-v6';
 const urlsToCache = [
   './blocks.html',
   './blocks.manifest.json',

@@ -1,6 +1,6 @@
 {
-  "name": "Platform Adventure",
-  "short_name": "Platform",
+  "name": "PlatformJump",
+  "short_name": "PlatformJump",
   "description": "A classic platformer game with coins and portals",
   "start_url": "./platform.html",
   "display": "standalone",
@@ -15,6 +15,9 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "screenshots": []
 }

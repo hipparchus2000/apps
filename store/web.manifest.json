@@ -1,6 +1,6 @@
 {
-  "name": "Web",
-  "short_name": "Web",
+  "name": "WebTools",
+  "short_name": "WebTools",
   "description": "Web and downloads: download queue, torrent and magnet tools, URL/HTTP explainers, bookmarks, page saver, feeds and podcasts.",
   "start_url": "./web.html",
   "display": "standalone",

@@ -1,6 +1,6 @@
 {
-  "name": "Habit Tracker",
-  "short_name": "Habit Tracker",
+  "name": "HabitTracker",
+  "short_name": "HabitTracker",
   "description": "Tick off daily habits; stored only on this device.",
   "start_url": "./habit-tracker.html",
   "display": "standalone",

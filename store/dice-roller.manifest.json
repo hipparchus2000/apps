@@ -1,6 +1,6 @@
 {
-  "name": "Dice Roller",
-  "short_name": "Dice Roller",
+  "name": "DiceRoller",
+  "short_name": "DiceRoller",
   "description": "Roll any dice, from d4 to d100.",
   "start_url": "./dice-roller.html",
   "display": "standalone",

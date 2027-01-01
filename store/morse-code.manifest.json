@@ -1,6 +1,6 @@
 {
-  "name": "Morse Code",
-  "short_name": "Morse Code",
+  "name": "MorseCode",
+  "short_name": "MorseCode",
   "description": "Translate text to and from Morse code.",
   "start_url": "./morse-code.html",
   "display": "standalone",

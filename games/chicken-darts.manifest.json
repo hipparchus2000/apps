@@ -1,6 +1,6 @@
 {
-  "name": "Rubber Chicken Darts",
-  "short_name": "Chicken Darts",
+  "name": "Rubber ChickenDarts",
+  "short_name": "ChickenDarts",
   "description": "A fun rubber chicken dart throwing game",
   "start_url": "./chicken-darts.html",
   "display": "standalone",
@@ -15,6 +15,9 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "screenshots": []
 }

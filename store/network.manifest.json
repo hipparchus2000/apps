@@ -1,6 +1,6 @@
 {
-  "name": "Network",
-  "short_name": "Network",
+  "name": "LenaNetwork",
+  "short_name": "LenaNetwork",
   "description": "Subnet maths, DNS tools, packet-capture reading, Wake-on-LAN, diagrams and server config generators in one page.",
   "start_url": "./network.html",
   "display": "standalone",

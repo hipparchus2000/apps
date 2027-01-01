@@ -1,6 +1,6 @@
 {
-  "name": "Desktop",
-  "short_name": "Desktop",
+  "name": "DesktopTools",
+  "short_name": "DesktopTools",
   "description": "Window-manager playground, launcher builder, accessibility tools, screenshot annotator, clipboard history and theme builder.",
   "start_url": "./desktop.html",
   "display": "standalone",

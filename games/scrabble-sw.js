@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrabble-v5';
+const CACHE_NAME = 'scrabble-v6';
 const urlsToCache = [
   './scrabble.html',
   './scrabble.manifest.json',

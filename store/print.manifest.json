@@ -1,6 +1,6 @@
 {
-  "name": "Print",
-  "short_name": "Print",
+  "name": "PrintTools",
+  "short_name": "PrintTools",
   "description": "Booklet imposition, labels, font viewer, scan-to-PDF with OCR prep and a printer test page.",
   "start_url": "./print.html",
   "display": "standalone",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GpsRecorder</title>
+<title>GPSRecorder</title>
 <link rel="manifest" href="gps-recorder.manifest.json">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#fff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
@@ -32,7 +32,7 @@ canvas{width:100%;height:auto;background:#eef3fa;border:1px solid var(--line);bo
 </head>
 <body>
 <main>
-<h1>GpsRecorder</h1>
+<h1>GPSRecorder</h1>
 <p class="sub">Record a walk or ride from your device GPS, then export it as a GPX file. Your track stays on this device.</p>
 
 <section class="card" aria-label="Recorder">
@@ -84,7 +84,7 @@ canvas{width:100%;height:auto;background:#eef3fa;border:1px solid var(--line);bo
 
 <script id="logic">
 "use strict";
-/* GpsRecorder pure logic: no DOM, testable in Node. */
+/* GPSRecorder pure logic: no DOM, testable in Node. */
 var EARTH_R=6371000;
 function rad(d){return d*Math.PI/180;}
 function haversine(a,b){
@@ -126,7 +126,7 @@ function esc(s){
 }
 function toGPX(points,name){
   var out=['<?xml version="1.0" encoding="UTF-8"?>',
-    '<gpx version="1.1" creator="GpsRecorder" xmlns="http://www.topografix.com/GPX/1/1">',
+    '<gpx version="1.1" creator="GPSRecorder" xmlns="http://www.topografix.com/GPX/1/1">',
     "<trk><name>"+esc(name||"Track")+"</name><trkseg>"];
   points.forEach(function(p){
     out.push('<trkpt lat="'+p.lat.toFixed(6)+'" lon="'+p.lon.toFixed(6)+'">'+
@@ -295,7 +295,7 @@ $("addPointBtn").addEventListener("click",function(){
   setStatus("Manual point added.","good");
 });
 $("gpxBtn").addEventListener("click",function(){
-  var blob=new Blob([L.toGPX(points,"GpsRecorder track")],{type:"application/gpx+xml"});
+  var blob=new Blob([L.toGPX(points,"GPSRecorder track")],{type:"application/gpx+xml"});
   var a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download="track-"+new Date().toISOString().slice(0,10)+".gpx";
@@ -315,7 +315,7 @@ $("gpxFile").addEventListener("change",function(){
 setButtons();render();
 if("serviceWorker" in navigator){navigator.serviceWorker.register("gps-recorder-sw.js").catch(function(){});}
 </script>
-<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="GpsRecorder" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20GpsRecorder%20v1.01&amp;body=App%3A%20GpsRecorder%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] GpsRecorder v'+v)+'&amp;body='+encodeURIComponent('App: GpsRecorder\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
-<script>window.LenaosI18nEn=["GpsRecorder","Record a walk or ride from your device GPS, then export it as a GPX file. Your track stays on this device.","Recorder","Start recording","Pause","Stop","Demo track","Clear","Simulated demo track — not GPS","Distance","Time","Speed","Points","Climb","Track outline","Download GPX","Import GPX","Add a point by hand","No GPS signal? Type coordinates yourself. Hand-added points are marked as manual in the GPX file.","Latitude","Longitude","Add point","Honest limits","GPS needs your permission and a clear view of the sky. Indoors it may never get a fix — the app says so instead of inventing a position.","The outline is a plain plot of latitude and longitude, not a map. No map tiles are downloaded.","Keep the screen on while recording: browsers pause location updates in the background.","Resume","Waiting for a GPS fix…","Recording again.","Paused. New points are ignored until you resume.","Stopped. Download the GPX to keep your track.","Stopped. No points were recorded.","Demo track loaded. It is simulated, not a real GPS recording.","Track cleared.","Latitude must be −90 to 90 and longitude −180 to 180.","Manual point added.","GPX downloaded.","No track points found in that file.","Could not read that file.","GPS unavailable. You can add points by hand or load the demo track.","Location permission denied. Allow location for this page, or add points by hand.","No GPS fix yet. Move outdoors with a clear view of the sky.","This browser has no geolocation. Add points by hand or load the demo track.","No points yet.","One point so far.","Recording. Accuracy about {n} m.","Imported {n} points.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.02" aria-label="Version 1.02" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.02</div><!-- report-bug --><a data-report-bug="GPSRecorder" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20GPSRecorder%20v1.02&amp;body=App%3A%20GPSRecorder%0AVersion%3A%201.02%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] GPSRecorder v'+v)+'&amp;body='+encodeURIComponent('App: GPSRecorder\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["GPSRecorder","Record a walk or ride from your device GPS, then export it as a GPX file. Your track stays on this device.","Recorder","Start recording","Pause","Stop","Demo track","Clear","Simulated demo track — not GPS","Distance","Time","Speed","Points","Climb","Track outline","Download GPX","Import GPX","Add a point by hand","No GPS signal? Type coordinates yourself. Hand-added points are marked as manual in the GPX file.","Latitude","Longitude","Add point","Honest limits","GPS needs your permission and a clear view of the sky. Indoors it may never get a fix — the app says so instead of inventing a position.","The outline is a plain plot of latitude and longitude, not a map. No map tiles are downloaded.","Keep the screen on while recording: browsers pause location updates in the background.","Resume","Waiting for a GPS fix…","Recording again.","Paused. New points are ignored until you resume.","Stopped. Download the GPX to keep your track.","Stopped. No points were recorded.","Demo track loaded. It is simulated, not a real GPS recording.","Track cleared.","Latitude must be −90 to 90 and longitude −180 to 180.","Manual point added.","GPX downloaded.","No track points found in that file.","Could not read that file.","GPS unavailable. You can add points by hand or load the demo track.","Location permission denied. Allow location for this page, or add points by hand.","No GPS fix yet. Move outdoors with a clear view of the sky.","This browser has no geolocation. Add points by hand or load the demo track.","No points yet.","One point so far.","Recording. Accuracy about {n} m.","Imported {n} points.","Report bug"];</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
 </body>
 </html>
