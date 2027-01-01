@@ -68,7 +68,7 @@ function loadApp(file) {
   globalThis.addEventListener = () => {};
   try { (0, eval)(script); } catch (e) { /* editor init needs real DOM */ }
 }
-loadApp("richtext-editor");
+loadApp("LenaWord");
 const word = globalThis.RichTextEditor;
 loadApp("sheet");
 const loadSheet = () => { loadApp("sheet"); return globalThis.SheetApp; };
@@ -925,7 +925,7 @@ const timingXml = (presetId, presetClass, spid, nodeType = "clickEffect") =>
     String(back.deck.slides.length));
 }
 // Copies identical (office/apps/mobile).
-for (const f of ["richtext-editor", "sheet", "slides"]) {
+for (const f of ["LenaWord", "sheet", "slides"]) {
   const office = readFileSync(join(root, `office/${f}.html`), "utf8");
   check(`${f}: office/apps/mobile copies identical`,
     office === readFileSync(join(root, `apps/${f}.html`), "utf8") &&

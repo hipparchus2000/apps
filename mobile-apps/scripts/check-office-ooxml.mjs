@@ -51,7 +51,7 @@ function loadApp(file) {
 }
 
 // ---- LenaWord .docx ----
-const word = loadApp("richtext-editor").RichTextEditor;
+const word = loadApp("LenaWord").RichTextEditor;
 check("word: htmlToDocx/docxToHtml exposed",
   !!word && typeof word.htmlToDocx === "function" &&
   typeof word.docxToHtml === "function");
@@ -113,7 +113,7 @@ catch (e) { rejected2 = true; }
 check("sheet: non-xlsx input rejected", rejected2);
 
 // UI wiring present in both copies
-for (const [file, needle] of [["richtext-editor", 'value="docx"'],
+for (const [file, needle] of [["LenaWord", 'value="docx"'],
                               ["sheet", "exportXLSX()"]]) {
   const office = readFileSync(join(root, `office/${file}.html`), "utf8");
   const copy = readFileSync(join(root, `apps/${file}.html`), "utf8");

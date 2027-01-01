@@ -128,7 +128,7 @@ const isOpen = (els, id) => !!els[id]?.classList.contains("open");
     (els.groups.innerHTML.match(/class="row"/g) || []).length === 7);
   ctx.__t.open(ctx.__t.items[0]);
   check("mobile: app opens even before dismissing (document work not gated)",
-    els.frame.src === "content/richtext-editor.html" && isOpen(els, "viewer"));
+    els.frame.src === "content/LenaWord.html" && isOpen(els, "viewer"));
   els.firstRunTerms.onclick();
   check("mobile: terms reachable from notice (notice stays behind)",
     isOpen(els, "terms") && isOpen(els, "firstRun"));
@@ -165,7 +165,7 @@ const isOpen = (els, id) => !!els[id]?.classList.contains("open");
 }
 
 // ---- apps untouched: copies identical, OOXML UI still wired ----
-const APPS = ["base", "calc", "draw", "math", "richtext-editor", "sheet", "slides"];
+const APPS = ["base", "calc", "draw", "math", "LenaWord", "sheet", "slides"];
 for (const f of APPS) {
   const office = readFileSync(join(root, `office/${f}.html`), "utf8");
   check(`${f}: office/apps/mobile-content copies identical`,
@@ -173,7 +173,7 @@ for (const f of APPS) {
     office === readFileSync(join(root, `mobile-apps/lena-office/www/content/${f}.html`), "utf8"));
 }
 const NEEDLES = [
-  ["richtext-editor", 'value="docx"', "LenaWord .docx export UI wired"],
+  ["LenaWord", 'value="docx"', "LenaWord .docx export UI wired"],
   ["sheet", "exportXLSX()", "LenaSheet .xlsx export UI wired"],
   ["slides", 'id="btnExportPptx"', "LenaSlides .pptx export UI wired"],
 ];

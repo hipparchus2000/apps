@@ -84,7 +84,7 @@ function loadApp(file) {
   try { vm.runInContext(script, ctx); } catch (e) { /* init needs real DOM */ }
   return ctx;
 }
-const word = loadApp("richtext-editor").RichTextEditor;
+const word = loadApp("LenaWord").RichTextEditor;
 const slidesApp = loadApp("slides").SlidesApp;
 check("apis exposed", !!word?.docxToHtml && !!slidesApp?.parsePPTX &&
   typeof loadApp("sheet").SheetApp?.parseXLSX === "function");

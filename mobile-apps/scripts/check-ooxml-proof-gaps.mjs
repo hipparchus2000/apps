@@ -135,7 +135,7 @@ for (const editor of ["slides", "draw", "math", "base"]) {
     /inflateCapped/.test(src) && /65536/.test(src));
 }
 {
-  const src = readFileSync(join(root, "office", "richtext-editor.html"), "utf8");
+  const src = readFileSync(join(root, "office", "LenaWord.html"), "utf8");
   check("richtext: capped inflate slices chunks, truncated directory rejected",
     /i \+= 65536/.test(src) && /truncated zip directory/.test(src));
 }

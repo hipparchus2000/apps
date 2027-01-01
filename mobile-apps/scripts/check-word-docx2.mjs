@@ -30,7 +30,7 @@ function loadWord() {
   // multi-MiB boundary cases below take minutes. The editor init
   // throws on the stub DOM; window.RichTextEditor is assigned
   // before it.
-  const html = readFileSync(join(root, "office/richtext-editor.html"), "utf8");
+  const html = readFileSync(join(root, "office/LenaWord.html"), "utf8");
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
     .map(m => m[1]).sort((a, b) => b.length - a.length)[0];
   const el = () => ({
@@ -90,8 +90,8 @@ const imgTag = (mime, b64, attrs = "") =>
 
 // ---- copies, GUID header, native .odt default ----
 {
-  const office = readFileSync(join(root, "office/richtext-editor.html"), "utf8");
-  const copy = readFileSync(join(root, "apps/richtext-editor.html"), "utf8");
+  const office = readFileSync(join(root, "office/LenaWord.html"), "utf8");
+  const copy = readFileSync(join(root, "apps/LenaWord.html"), "utf8");
   check("office/apps copies identical", office === copy);
   check("GUID header preserved",
     office.startsWith("<!-- LENAOS-LINK: 21a9582a-d842-531c-91d8-e47602a158d5"));

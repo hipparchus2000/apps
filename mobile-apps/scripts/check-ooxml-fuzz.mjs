@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // LenaOffice OOXML fuzz/security check (29 Dec 2026, Phase 4):
 // structure-aware seeded mutations of .docx/.xlsx/.pptx packages
-// against office/richtext-editor.html (docxToHtml), office/sheet.html
+// against office/LenaWord.html (docxToHtml), office/sheet.html
 // (parseXLSX) and office/slides.html (parsePPTX).
 //
 // Every case runs in a worker thread with a hard per-case timeout
@@ -72,7 +72,7 @@ if (!isMainThread) {
     return ctx;
   }
   const parsers = {
-    docx: loadApp("richtext-editor").RichTextEditor.docxToHtml,
+    docx: loadApp("LenaWord").RichTextEditor.docxToHtml,
     xlsx: loadApp("sheet").SheetApp.parseXLSX,
     pptx: loadApp("slides").SlidesApp.parsePPTX,
   };
@@ -622,7 +622,7 @@ function assertCase(c, r) {
 async function runAll() {
   // copy identity: office == apps == mobile for the three apps
   let copyFailures = 0;
-  for (const f of ["richtext-editor", "sheet", "slides"]) {
+  for (const f of ["LenaWord", "sheet", "slides"]) {
     const office = readFileSync(join(root, `office/${f}.html`), "utf8");
     for (const copy of [`apps/${f}.html`,
         `mobile-apps/lena-office/www/content/${f}.html`]) {
