@@ -636,8 +636,8 @@ function sampleDB() {
                     { id: 6, title: 'Anonymous Tract', authorId: null, year: 1701, price: null, inPrint: false }
                 ] }
         ], queries: [
-            { name: 'Books with authors', sql: 'SELECT Books.title, Authors.name AS author, Books.year\nFROM Books\nLEFT JOIN Authors ON Books.authorId = Authors.id\nORDER BY Books.year' },
-            { name: 'Books per country', sql: 'SELECT Authors.country, COUNT(*) AS books, AVG(Books.price) AS avgPrice\nFROM Books JOIN Authors ON Books.authorId = Authors.id\nGROUP BY Authors.country\nORDER BY books DESC' }
+            { name: 'Books with authors', sql: 'SELECT "Books"."title", "Authors"."name" AS "author", "Books"."year"\nFROM "Books"\nLEFT JOIN "Authors" ON "Books"."authorId" = "Authors"."id"\nORDER BY "Books"."year"' },
+            { name: 'Books per country', sql: 'SELECT "Authors"."country", COUNT(*) AS "books", AVG("Books"."price") AS "avgPrice"\nFROM "Books" JOIN "Authors" ON "Books"."authorId" = "Authors"."id"\nGROUP BY "Authors"."country"\nORDER BY "books" DESC' }
         ] };
 }
 function findTable(db, name) {

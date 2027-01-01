@@ -1492,8 +1492,11 @@ const STARMATH_ACCENTS = {
     '¯': 'bar', '→': 'vec', '‾': 'overline', '_': 'underline'
 };
 function starMathToken(text) {
-    // Quote text that StarMath would parse as markup.
-    if (/^[A-Za-z0-9]+$/.test(text))
+    // Quote text that StarMath would parse as markup. Decimal
+    // numbers stay bare (quoting them makes LibreOffice Math render
+    // them as text, referee 1 Jan 2027).
+    if (/^[A-Za-z0-9]+$/.test(text) ||
+        /^[0-9]+\.[0-9]*$/.test(text) || /^\.[0-9]+$/.test(text))
         return text;
     if (text.length === 1 && '+-=<>()[]|/!.,:;*'.indexOf(text) >= 0)
         return text;
@@ -1521,6 +1524,8 @@ function nodeToStarMath(node) {
                 return '>=';
             if (s === '≠')
                 return '<>';
+            if (s === '≈')
+                return 'approx';
             if (s === '−' || s === '–')
                 return '-';
             if (s === '×')
