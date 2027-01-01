@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InkNotes</title>
+<style>
+:root{--bg:#eef0f2;--fg:#191b1e;--panel:#ffffff;--line:#9aa3ad;--accent:#14532d;--accentfg:#fff;--focus:#005fcc;--paper:#fffef8;--rule:#b9c9dd}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:2.2rem .8rem .6rem;background:var(--panel);border-bottom:2px solid var(--line)}
+h1{font-size:1.35rem;margin:0 0 .4rem}
+.toolbar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.35rem 0}
+button,input,select{font:inherit;color:var(--fg);background:var(--panel);border:1.5px solid var(--line);border-radius:.45rem;padding:.38rem .65rem;min-height:2.4rem}
+button{cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accentfg);border-color:var(--accent);font-weight:700}
+button[disabled]{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.swatch{width:2.4rem;padding:0;border-radius:50%}
+label{font-weight:600}
+#status{margin:.35rem 0 0;min-height:1.45em}
+main{padding:.8rem}
+#paperWrap{position:relative;max-width:56rem;margin:0 auto;background:var(--paper);border:1.5px solid var(--line);border-radius:.4rem;box-shadow:0 2px 10px rgba(0,0,0,.18);aspect-ratio:4/3}
+#paperWrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:.4rem}
+#ink{touch-action:none;cursor:crosshair}
+.pager{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:center;margin:.7rem auto;max-width:56rem}
+details{max-width:56rem;margin:.6rem auto;background:var(--panel);border:1.5px solid var(--line);border-radius:.45rem;padding:.55rem .8rem}
+kbd{background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:.3rem;padding:0 .3rem;font-family:inherit}
+@media(max-width:480px){#paperWrap{aspect-ratio:3/4}main{padding:.45rem}}
+</style>
+</head>
+<body>
+<header>
+<h1>InkNotes</h1>
+<div class="toolbar" role="toolbar" aria-label="Drawing tools" data-i18n-aria="tools">
+<button id="penBtn" type="button" aria-pressed="true" data-i18n="pen">✎ Pen</button>
+<button id="eraserBtn" type="button" aria-pressed="false" data-i18n="eraser">Eraser</button>
+<span id="swatches" role="group" aria-label="Pen colour" data-i18n-aria="colour"></span>
+<label for="customColour" data-i18n="customColour">Custom</label>
+<input id="customColour" type="color" value="#1a3a8f" aria-label="Custom pen colour">
+<label for="width" data-i18n="width">Width</label>
+<input id="width" type="range" min="1" max="24" step="1" value="4" aria-label="Pen width">
+<span id="widthVal" aria-hidden="true">4</span>
+<label for="background" data-i18n="background">Paper</label>
+<select id="background">
+<option value="lined" data-i18n="lined">Lined</option>
+<option value="plain" data-i18n="plain">Plain</option>
+</select>
+<button id="undoBtn" type="button" data-i18n="undo">↩ Undo</button>
+<button id="redoBtn" type="button" data-i18n="redo">↪ Redo</button>
+<button id="clearBtn" type="button" data-i18n="clear">Clear page</button>
+<button id="exportBtn" type="button" data-i18n="exportPng">Export PNG</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</header>
+<main>
+<div id="paperWrap">
+<canvas id="paper" aria-hidden="true"></canvas>
+<canvas id="ink" tabindex="0" role="img" aria-label="Handwriting page. Draw with mouse, finger or stylus. Press P for pen, E for eraser, Control Z to undo." data-i18n-aria="canvasLabel"></canvas>
+</div>
+<div class="pager">
+<button id="prevPage" type="button" data-i18n="prevPage">← Previous page</button>
+<span id="pageInfo" aria-live="polite"></span>
+<button id="nextPage" type="button" data-i18n="nextPage">Next page →</button>
+<button id="addPage" type="button" data-i18n="addPage">+ New page</button>
+<button id="deletePage" type="button" data-i18n="deletePage">Delete page</button>
+</div>
+<details>
+<summary data-i18n="shortcutsTitle">Keyboard shortcuts and saving</summary>
+<ul>
+<li><kbd>P</kbd> <span data-i18n="scPen">pen</span> · <kbd>E</kbd> <span data-i18n="scEraser">eraser</span></li>
+<li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <span data-i18n="scUndo">undo</span> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> <span data-i18n="scRedo">redo</span></li>
+<li><kbd>[</kbd> / <kbd>]</kbd> <span data-i18n="scPages">previous / next page</span> · <kbd>+</kbd> / <kbd>−</kbd> <span data-i18n="scWidth">pen width</span></li>
+<li><kbd>Ctrl</kbd>+<kbd>S</kbd> <span data-i18n="scExport">export this page as PNG</span></li>
+</ul>
+<p data-i18n="saveNote">Pages are saved automatically on this device (browser storage). Nothing is uploaded. Stylus pressure changes line width where the device reports it; mouse and finger draw at the chosen width.</p>
+</details>
+</main>
+<script>
+window.LenaosI18nEn={
+tools:"Drawing tools",pen:"✎ Pen",eraser:"Eraser",colour:"Pen colour",customColour:"Custom",
+width:"Width",background:"Paper",lined:"Lined",plain:"Plain",undo:"↩ Undo",redo:"↪ Redo",
+clear:"Clear page",exportPng:"Export PNG",prevPage:"← Previous page",nextPage:"Next page →",
+addPage:"+ New page",deletePage:"Delete page",shortcutsTitle:"Keyboard shortcuts and saving",
+scPen:"pen",scEraser:"eraser",scUndo:"undo",scRedo:"redo",scPages:"previous / next page",
+scWidth:"pen width",scExport:"export this page as PNG",
+saveNote:"Pages are saved automatically on this device (browser storage). Nothing is uploaded. Stylus pressure changes line width where the device reports it; mouse and finger draw at the chosen width.",
+canvasLabel:"Handwriting page. Draw with mouse, finger or stylus. Press P for pen, E for eraser, Control Z to undo.",
+pageOf:"Page {c} of {n}",penOn:"Pen selected.",eraserOn:"Eraser selected.",
+colourSet:"Pen colour {c}.",widthSet:"Pen width {w}.",undone:"Undone.",redone:"Redone.",
+nothingUndo:"Nothing to undo.",nothingRedo:"Nothing to redo.",
+cleared:"Page cleared. Undo brings it back.",pageAdded:"New page {c} of {n}.",
+pageDeleted:"Page deleted. Now page {c} of {n}.",onlyPage:"This is the only page, so it cannot be deleted.",
+confirmClear:"Clear everything on this page?",confirmDelete:"Delete this page for good?",
+exported:"PNG exported for page {c}.",saved:"Saved on this device.",
+saveFailed:"Could not save — browser storage is full. Export pages as PNG to keep them.",
+ready:"Ready. Draw on the page with mouse, finger or stylus."};
+</script>
+<script src="../i18n/loader.js" defer></script>
+<script id="logic">
+"use strict";
+/* InkNotes pure logic: notebook/page/stroke model. Points are normalised
+   {x,y,p} in 0..1 page coordinates so pages survive resize. No DOM. */
+var InkNotesLogic=(function(){
+var COLOURS=["#191b1e","#1a3a8f","#b91c1c","#14532d","#7c2d12","#6d28d9"];
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function newPage(background){return{background:background==="plain"?"plain":"lined",strokes:[],redo:[]};}
+function newNotebook(){return{pages:[newPage("lined")],current:0};}
+function currentPage(nb){return nb.pages[clamp(nb.current,0,nb.pages.length-1)];}
+/* Relative width = pressure-scaled px / pageWidthPx. Pressure 0 (mouse) = full width. */
+function relativeWidth(basePx,pressure,pageWidthPx){
+  var p=(typeof pressure==="number"&&pressure>0)?clamp(pressure,0.05,1):1;
+  var px=Math.max(0.4,basePx*(0.35+0.65*p));
+  return px/Math.max(1,pageWidthPx||800);
+}
+function startStroke(tool,colour,basePx,point){
+  return{tool:tool==="eraser"?"eraser":"pen",colour:colour||COLOURS[0],
+    basePx:clamp(basePx||4,1,48),points:[normalisePoint(point)]};
+}
+function normalisePoint(pt){
+  return{x:clamp(+pt.x||0,0,1),y:clamp(+pt.y||0,0,1),
+    p:(typeof pt.p==="number"&&pt.p>0)?clamp(pt.p,0,1):0};
+}
+function addPoint(stroke,point){
+  var pt=normalisePoint(point),last=stroke.points[stroke.points.length-1];
+  if(last&&Math.abs(last.x-pt.x)<0.0004&&Math.abs(last.y-pt.y)<0.0004)return false;
+  stroke.points.push(pt);return true;
+}
+function commitStroke(page,stroke){
+  if(!stroke||!stroke.points.length)return false;
+  page.strokes.push(stroke);page.redo=[];return true;
+}
+function undo(page){
+  var s=page.strokes.pop();if(!s)return false;page.redo.push(s);return true;
+}
+function redo(page){
+  var s=page.redo.pop();if(!s)return false;page.strokes.push(s);return true;
+}
+function clearPage(page){
+  if(!page.strokes.length)return false;
+  /* Represent clear as one undoable pseudo-stroke holding removed strokes. */
+  page.strokes.push({tool:"clear",colour:"#000",basePx:0,points:[],removed:page.strokes.slice()});
+  page.redo=[];return true;
+}
+/* Strokes actually visible, honouring clear pseudo-strokes. */
+function visibleStrokes(page){
+  var out=[];
+  page.strokes.forEach(function(s){
+    if(s.tool==="clear")out=[];else out.push(s);
+  });
+  return out;
+}
+function addPage(nb,afterIndex){
+  var idx=clamp((afterIndex==null?nb.current:afterIndex)+1,0,nb.pages.length);
+  nb.pages.splice(idx,0,newPage(currentPage(nb).background));
+  nb.current=idx;return idx;
+}
+function deletePage(nb,index){
+  if(nb.pages.length<=1)return false;
+  nb.pages.splice(clamp(index,0,nb.pages.length-1),1);
+  nb.current=clamp(nb.current,0,nb.pages.length-1);return true;
+}
+function goPage(nb,index){
+  nb.current=clamp(index,0,nb.pages.length-1);return nb.current;
+}
+function serialise(nb){
+  return JSON.stringify({v:1,current:nb.current,pages:nb.pages.map(function(pg){
+    return{background:pg.background,strokes:pg.strokes};
+  })});
+}
+function deserialise(json){
+  try{
+    var data=typeof json==="string"?JSON.parse(json):json;
+    if(!data||!Array.isArray(data.pages)||!data.pages.length)return newNotebook();
+    var nb={pages:data.pages.map(function(pg){
+      var page=newPage(pg&&pg.background);
+      page.strokes=(pg&&Array.isArray(pg.strokes)?pg.strokes:[]).filter(function(s){
+        return s&&(Array.isArray(s.points)||s.tool==="clear");
+      }).map(function(s){
+        return{tool:s.tool,colour:s.colour||COLOURS[0],basePx:clamp(s.basePx||4,0,48),
+          points:(s.points||[]).map(normalisePoint),
+          removed:s.tool==="clear"?(s.removed||[]):undefined};
+      });
+      return page;
+    }),current:0};
+    nb.current=clamp(data.current|0,0,nb.pages.length-1);
+    return nb;
+  }catch(e){return newNotebook();}
+}
+function strokeCount(page){return visibleStrokes(page).length;}
+return{COLOURS:COLOURS,clamp:clamp,newPage:newPage,newNotebook:newNotebook,currentPage:currentPage,
+  effectiveWidth:relativeWidth,relativeWidth:relativeWidth,startStroke:startStroke,addPoint:addPoint,
+  normalisePoint:normalisePoint,commitStroke:commitStroke,undo:undo,redo:redo,clearPage:clearPage,
+  visibleStrokes:visibleStrokes,addPage:addPage,deletePage:deletePage,goPage:goPage,
+  serialise:serialise,deserialise:deserialise,strokeCount:strokeCount};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=InkNotesLogic;
+</script>
+<script>
+(function(){
+"use strict";
+var L=InkNotesLogic,EN=window.LenaosI18nEn||{};
+function t(k,vars){var s=(window.LenaosI18n&&window.LenaosI18n[k])||EN[k]||k;
+  if(vars)Object.keys(vars).forEach(function(v){s=s.replace("{"+v+"}",vars[v]);});return s;}
+var $=function(id){return document.getElementById(id);};
+var storeKey="inknotes:v1",nb=L.newNotebook();
+try{var raw=localStorage.getItem(storeKey);if(raw)nb=L.deserialise(raw);}catch(e){}
+var tool="pen",colour=L.COLOURS[1],basePx=4,drawing=null,saveTimer=null;
+function status(msg){$("status").textContent=msg;}
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){
+    try{localStorage.setItem(storeKey,L.serialise(nb));}
+    catch(e){status(t("saveFailed"));}
+  },250);
+}
+var wrap=$("paperWrap"),paper=$("paper"),ink=$("ink");
+function sizeCanvases(){
+  var r=wrap.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  [paper,ink].forEach(function(c){
+    c.width=Math.max(1,Math.round(r.width*dpr));
+    c.height=Math.max(1,Math.round(r.height*dpr));
+  });
+  drawPaper();drawInk();
+}
+function drawPaper(){
+  var ctx=paper.getContext("2d"),w=paper.width,h=paper.height;
+  ctx.fillStyle="#fffef8";ctx.fillRect(0,0,w,h);
+  if(L.currentPage(nb).background==="lined"){
+    ctx.strokeStyle="#b9c9dd";ctx.lineWidth=Math.max(1,h/900);
+    var gap=h/18;
+    ctx.beginPath();
+    for(var y=gap;y<h;y+=gap){ctx.moveTo(0,y);ctx.lineTo(w,y);}
+    ctx.stroke();
+    ctx.strokeStyle="#e5a3a3";ctx.beginPath();
+    ctx.moveTo(w*0.07,0);ctx.lineTo(w*0.07,h);ctx.stroke();
+  }
+}
+function drawStroke(ctx,stroke,w,h){
+  if(!stroke.points.length)return;
+  ctx.save();
+  ctx.globalCompositeOperation=stroke.tool==="eraser"?"destination-out":"source-over";
+  ctx.strokeStyle=stroke.colour;ctx.fillStyle=stroke.colour;
+  ctx.lineCap="round";ctx.lineJoin="round";
+  var pts=stroke.points;
+  if(pts.length===1){
+    var r=Math.max(0.6,L.relativeWidth(stroke.basePx*(stroke.tool==="eraser"?3:1),pts[0].p,w)*w/2);
+    ctx.beginPath();ctx.arc(pts[0].x*w,pts[0].y*h,r,0,Math.PI*2);ctx.fill();
+  }else{
+    for(var i=1;i<pts.length;i++){
+      ctx.lineWidth=Math.max(0.6,L.relativeWidth(stroke.basePx*(stroke.tool==="eraser"?3:1),pts[i].p,w)*w);
+      ctx.beginPath();
+      ctx.moveTo(pts[i-1].x*w,pts[i-1].y*h);
+      ctx.lineTo(pts[i].x*w,pts[i].y*h);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function drawInk(extra){
+  var ctx=ink.getContext("2d");
+  ctx.clearRect(0,0,ink.width,ink.height);
+  L.visibleStrokes(L.currentPage(nb)).forEach(function(s){drawStroke(ctx,s,ink.width,ink.height);});
+  if(extra)drawStroke(ctx,extra,ink.width,ink.height);
+}
+function refresh(){
+  var page=L.currentPage(nb);
+  $("pageInfo").textContent=t("pageOf",{c:nb.current+1,n:nb.pages.length});
+  $("prevPage").disabled=nb.current===0;
+  $("nextPage").disabled=nb.current===nb.pages.length-1;
+  $("undoBtn").disabled=!page.strokes.length;
+  $("redoBtn").disabled=!page.redo.length;
+  $("background").value=page.background;
+  drawPaper();drawInk();
+}
+function pointFromEvent(e){
+  var r=ink.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,
+    p:e.pointerType==="pen"?e.pressure:0};
+}
+ink.addEventListener("pointerdown",function(e){
+  if(e.button!==undefined&&e.button>0)return;
+  ink.setPointerCapture(e.pointerId);
+  drawing=L.startStroke(tool,colour,basePx,pointFromEvent(e));
+  drawInk(drawing);e.preventDefault();
+});
+ink.addEventListener("pointermove",function(e){
+  if(!drawing)return;
+  var events=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  if(!events.length)events=[e];
+  events.forEach(function(ev){L.addPoint(drawing,pointFromEvent(ev));});
+  drawInk(drawing);e.preventDefault();
+});
+function endStroke(e){
+  if(!drawing)return;
+  L.addPoint(drawing,pointFromEvent(e));
+  L.commitStroke(L.currentPage(nb),drawing);
+  drawing=null;refresh();save();
+}
+ink.addEventListener("pointerup",endStroke);
+ink.addEventListener("pointercancel",function(){drawing=null;drawInk();});
+function setTool(next){
+  tool=next;
+  $("penBtn").setAttribute("aria-pressed",tool==="pen");
+  $("eraserBtn").setAttribute("aria-pressed",tool==="eraser");
+  status(t(tool==="pen"?"penOn":"eraserOn"));
+}
+$("penBtn").addEventListener("click",function(){setTool("pen");});
+$("eraserBtn").addEventListener("click",function(){setTool("eraser");});
+L.COLOURS.forEach(function(c){
+  var b=document.createElement("button");
+  b.type="button";b.className="swatch";b.style.background=c;
+  b.setAttribute("aria-label",t("colour")+" "+c);
+  b.addEventListener("click",function(){colour=c;$("customColour").value=c;setTool("pen");status(t("colourSet",{c:c}));});
+  $("swatches").appendChild(b);
+});
+$("customColour").addEventListener("input",function(){colour=$("customColour").value;setTool("pen");});
+function setWidth(v){
+  basePx=L.clamp(v,1,24);$("width").value=basePx;$("widthVal").textContent=basePx;
+}
+$("width").addEventListener("input",function(){setWidth(+$("width").value);status(t("widthSet",{w:basePx}));});
+$("background").addEventListener("change",function(){
+  L.currentPage(nb).background=$("background").value;refresh();save();
+});
+$("undoBtn").addEventListener("click",function(){
+  status(L.undo(L.currentPage(nb))?t("undone"):t("nothingUndo"));refresh();save();
+});
+$("redoBtn").addEventListener("click",function(){
+  status(L.redo(L.currentPage(nb))?t("redone"):t("nothingRedo"));refresh();save();
+});
+$("clearBtn").addEventListener("click",function(){
+  if(!L.strokeCount(L.currentPage(nb)))return;
+  if(!window.confirm(t("confirmClear")))return;
+  L.clearPage(L.currentPage(nb));status(t("cleared"));refresh();save();
+});
+$("prevPage").addEventListener("click",function(){L.goPage(nb,nb.current-1);refresh();save();});
+$("nextPage").addEventListener("click",function(){L.goPage(nb,nb.current+1);refresh();save();});
+$("addPage").addEventListener("click",function(){
+  L.addPage(nb);status(t("pageAdded",{c:nb.current+1,n:nb.pages.length}));refresh();save();
+});
+$("deletePage").addEventListener("click",function(){
+  if(nb.pages.length<=1){status(t("onlyPage"));return;}
+  if(!window.confirm(t("confirmDelete")))return;
+  L.deletePage(nb,nb.current);
+  status(t("pageDeleted",{c:nb.current+1,n:nb.pages.length}));refresh();save();
+});
+function exportPng(){
+  var scale=2,out=document.createElement("canvas");
+  out.width=ink.width*scale/(window.devicePixelRatio||1);
+  out.height=ink.height*scale/(window.devicePixelRatio||1);
+  var ctx=out.getContext("2d");
+  ctx.drawImage(paper,0,0,out.width,out.height);
+  ctx.drawImage(ink,0,0,out.width,out.height);
+  var a=document.createElement("a");
+  a.href=out.toDataURL("image/png");
+  a.download="inknotes-page-"+(nb.current+1)+".png";
+  document.body.appendChild(a);a.click();a.remove();
+  status(t("exported",{c:nb.current+1}));
+}
+$("exportBtn").addEventListener("click",exportPng);
+document.addEventListener("keydown",function(e){
+  var mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key.toLowerCase()==="s"){e.preventDefault();exportPng();return;}
+  if(mod&&e.key.toLowerCase()==="z"){e.preventDefault();
+    status(e.shiftKey?(L.redo(L.currentPage(nb))?t("redone"):t("nothingRedo"))
+                     :(L.undo(L.currentPage(nb))?t("undone"):t("nothingUndo")));
+    refresh();save();return;}
+  if(mod&&e.key.toLowerCase()==="y"){e.preventDefault();
+    status(L.redo(L.currentPage(nb))?t("redone"):t("nothingRedo"));refresh();save();return;}
+  if(e.target.matches("input,select,textarea"))return;
+  if(e.key==="p"||e.key==="P")setTool("pen");
+  else if(e.key==="e"||e.key==="E")setTool("eraser");
+  else if(e.key==="["){L.goPage(nb,nb.current-1);refresh();save();}
+  else if(e.key==="]"){L.goPage(nb,nb.current+1);refresh();save();}
+  else if(e.key==="+"||e.key==="="){setWidth(basePx+1);status(t("widthSet",{w:basePx}));}
+  else if(e.key==="-"||e.key==="_"){setWidth(basePx-1);status(t("widthSet",{w:basePx}));}
+});
+window.addEventListener("resize",sizeCanvases);
+setWidth(4);sizeCanvases();refresh();status(t("ready"));
+})();
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="InkNotes" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20InkNotes%20v1.01&amp;body=App%3A%20InkNotes%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] InkNotes v'+v)+'&amp;body='+encodeURIComponent('App: InkNotes\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

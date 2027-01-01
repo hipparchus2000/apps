@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GemMatch</title>
+<style>
+:root{color-scheme:dark;--bg:#141021;--panel:#221a38;--text:#f5f1ff;--muted:#cfc6ea;--accent:#ffd97f;--border:#574a7d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 40px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:1.9rem;margin:.2em 0 .1em}
+p{color:var(--muted)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.stat{flex:1 1 100px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:8px 12px;text-align:center}
+.stat b{display:block;font-size:1.35rem}
+.stat span{color:var(--muted);font-size:.85rem}
+#board{display:grid;gap:5px;margin:14px auto;max-width:520px}
+.cell{aspect-ratio:1;min-width:40px;min-height:40px;border-radius:12px;border:2px solid var(--border);background:#1b1430;font-size:clamp(1.5rem,9vw,2.7rem);line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+.cell:hover{filter:brightness(1.3)}
+.cell.selected{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent) inset}
+.cell.hint{border-color:#9fe8b1;box-shadow:0 0 0 3px #9fe8b1 inset}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+button{min-height:44px;min-width:44px;padding:9px 16px;border-radius:9px;border:1px solid var(--border);background:var(--panel);color:var(--text);font:inherit;font-weight:600;cursor:pointer;flex:1 1 auto}
+button.primary{background:#5b3a9e;border-color:#8a63d6}
+select{min-height:44px;padding:8px;border-radius:9px;border:1px solid var(--border);background:#1b1430;color:var(--text);font:inherit}
+label{font-weight:600}
+#status{font-weight:700;min-height:1.6em;color:var(--accent)}
+.small{font-size:.92rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>GemMatch</h1>
+<p>Swap neighbouring gems to line up three or more of a kind. Reach the target score before your moves run out.</p>
+<div class="row">
+<label for="levelSel">Level</label>
+<select id="levelSel"></select>
+<button id="restartBtn" type="button">Restart level</button>
+<button id="hintBtn" type="button">Hint</button>
+</div>
+<div class="stats">
+<div class="stat"><b id="scoreVal">0</b><span>Score</span></div>
+<div class="stat"><b id="targetVal">0</b><span>Target</span></div>
+<div class="stat"><b id="movesVal">0</b><span>Moves left</span></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="board" role="grid" aria-label="Gem board"></div>
+<p class="row"><button id="nextBtn" class="primary" type="button" hidden>Next level</button></p>
+<p class="small">Keyboard: arrow keys move around the board, Enter or Space picks a gem, then pick a neighbouring gem to swap. Longer lines and chain reactions score more. If no swap can make a line, the board is shuffled for you.</p>
+</main>
+
+<script id="logic">
+(function (root) {
+'use strict';
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function levelConfig(level) {
+  level = Math.max(1, Math.floor(level) || 1);
+  var colors = Math.min(4 + Math.floor((level - 1) / 3), 7);
+  var size = level < 4 ? 7 : 8;
+  return { level: level, rows: size, cols: size, colors: colors,
+    moves: 18 + (level % 5) * 2, target: 900 + level * 450,
+    seed: (0x9E3779B9 ^ Math.imul(level, 2654435761)) >>> 0 };
+}
+function clone(board) { return board.map(function (r) { return r.slice(); }); }
+function findMatches(board) {
+  var rows = board.length, cols = board[0].length, hit = {}, r, c, run, v;
+  for (r = 0; r < rows; r++) {
+    run = 1;
+    for (c = 1; c <= cols; c++) {
+      v = c < cols ? board[r][c] : -2;
+      if (v !== -1 && v === board[r][c - 1]) run++;
+      else { if (board[r][c - 1] !== -1 && run >= 3) for (var k = c - run; k < c; k++) hit[r + ',' + k] = 1; run = 1; }
+    }
+  }
+  for (c = 0; c < cols; c++) {
+    run = 1;
+    for (r = 1; r <= rows; r++) {
+      v = r < rows ? board[r][c] : -2;
+      if (v !== -1 && v === board[r - 1][c]) run++;
+      else { if (board[r - 1][c] !== -1 && run >= 3) for (var k2 = r - run; k2 < r; k2++) hit[k2 + ',' + c] = 1; run = 1; }
+    }
+  }
+  return Object.keys(hit).map(function (s) { var p = s.split(','); return [+p[0], +p[1]]; });
+}
+function swapped(board, a, b) {
+  var nb = clone(board), t = nb[a[0]][a[1]];
+  nb[a[0]][a[1]] = nb[b[0]][b[1]]; nb[b[0]][b[1]] = t;
+  return nb;
+}
+function findMove(board) {
+  var rows = board.length, cols = board[0].length;
+  for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+    var dirs = [[0, 1], [1, 0]];
+    for (var d = 0; d < 2; d++) {
+      var r2 = r + dirs[d][0], c2 = c + dirs[d][1];
+      if (r2 >= rows || c2 >= cols) continue;
+      if (board[r][c] === board[r2][c2]) continue;
+      if (findMatches(swapped(board, [r, c], [r2, c2])).length) return [[r, c], [r2, c2]];
+    }
+  }
+  return null;
+}
+function generateBoard(cfg, rng) {
+  rng = rng || mulberry32(cfg.seed);
+  for (var attempt = 0; attempt < 200; attempt++) {
+    var board = [];
+    for (var r = 0; r < cfg.rows; r++) {
+      board.push([]);
+      for (var c = 0; c < cfg.cols; c++) {
+        var v;
+        do { v = Math.floor(rng() * cfg.colors); }
+        while ((c >= 2 && board[r][c - 1] === v && board[r][c - 2] === v) ||
+               (r >= 2 && board[r - 1][c] === v && board[r - 2][c] === v));
+        board[r].push(v);
+      }
+    }
+    if (findMove(board)) return board;
+  }
+  throw new Error('could not generate a playable board');
+}
+function resolve(board, cfg, rng) {
+  var total = 0, cleared = 0, cascade = 0, b = clone(board);
+  while (true) {
+    var hits = findMatches(b);
+    if (!hits.length) break;
+    cascade++;
+    var bonus = hits.length > 3 ? (hits.length - 3) * 20 : 0;
+    total += (hits.length * 30 + bonus) * cascade;
+    cleared += hits.length;
+    hits.forEach(function (h) { b[h[0]][h[1]] = -1; });
+    for (var c = 0; c < cfg.cols; c++) {
+      var stack = [];
+      for (var r = cfg.rows - 1; r >= 0; r--) if (b[r][c] !== -1) stack.push(b[r][c]);
+      for (var r2 = cfg.rows - 1; r2 >= 0; r2--) b[r2][c] = stack.length ? stack.shift() : Math.floor(rng() * cfg.colors);
+    }
+  }
+  return { board: b, score: total, cleared: cleared, cascades: cascade };
+}
+function trySwap(board, a, b, cfg, rng) {
+  if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return null;
+  var nb = swapped(board, a, b);
+  if (!findMatches(nb).length) return null;
+  return resolve(nb, cfg, rng);
+}
+function reshuffle(board, cfg, rng) {
+  var flat = [];
+  board.forEach(function (row) { row.forEach(function (v) { flat.push(v); }); });
+  for (var attempt = 0; attempt < 500; attempt++) {
+    for (var i = flat.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1)), t = flat[i]; flat[i] = flat[j]; flat[j] = t;
+    }
+    var b = [], k = 0;
+    for (var r = 0; r < cfg.rows; r++) { b.push(flat.slice(k, k + cfg.cols)); k += cfg.cols; }
+    if (!findMatches(b).length && findMove(b)) return b;
+  }
+  return generateBoard(cfg, rng);
+}
+root.GemMatchLogic = { mulberry32: mulberry32, levelConfig: levelConfig,
+  generateBoard: generateBoard, findMatches: findMatches, findMove: findMove,
+  trySwap: trySwap, reshuffle: reshuffle, resolve: resolve };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+window.LenaosI18nEn=["Swap neighbouring gems to line up three or more of a kind. Reach the target score before your moves run out.","Level","Restart level","Hint","Score","Target","Moves left","Gem board","Next level","Keyboard: arrow keys move around the board, Enter or Space picks a gem, then pick a neighbouring gem to swap. Longer lines and chain reactions score more. If no swap can make a line, the board is shuffled for you.","Pick a neighbouring gem to swap.","That swap makes no line.","No moves left on this board, so it has been shuffled.","Level complete. Well played!","Out of moves. Try the level again.","Gem selected.","row","column","red circle","blue diamond","green triangle","yellow square","purple star","orange hexagon","pink cross","Report bug"];
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('GemMatch: i18n loader unavailable, staying in English')"></script>
+
+<script>
+(function () {
+'use strict';
+var G = window.GemMatchLogic;
+var GEMS = [
+  { ch: '\u25CF', name: 'red circle', color: '#ff7b7b' },
+  { ch: '\u25C6', name: 'blue diamond', color: '#6fc3ff' },
+  { ch: '\u25B2', name: 'green triangle', color: '#7fe8a8' },
+  { ch: '\u25A0', name: 'yellow square', color: '#ffd97f' },
+  { ch: '\u2605', name: 'purple star', color: '#c39bff' },
+  { ch: '\u2B22', name: 'orange hexagon', color: '#ffb26f' },
+  { ch: '\u271A', name: 'pink cross', color: '#ff9fd0' }
+];
+var $ = function (id) { return document.getElementById(id); };
+var cfg, board, score, moves, selected, rng, over, cells = [];
+var sel = $('levelSel');
+for (var i = 1; i <= 30; i++) {
+  var o = document.createElement('option'); o.value = i; o.textContent = i; sel.append(o);
+}
+try { sel.value = Math.min(30, Math.max(1, +localStorage.getItem('gemmatch-level') || 1)); } catch (e) {}
+function status(t) { $('status').textContent = t; }
+function start(level) {
+  cfg = G.levelConfig(level);
+  rng = G.mulberry32(cfg.seed ^ 0x51AB);
+  board = G.generateBoard(cfg, G.mulberry32(cfg.seed));
+  score = 0; moves = cfg.moves; selected = null; over = false;
+  $('nextBtn').hidden = true; status('');
+  try { localStorage.setItem('gemmatch-level', level); } catch (e) {}
+  draw();
+}
+function draw() {
+  $('scoreVal').textContent = score;
+  $('targetVal').textContent = cfg.target;
+  $('movesVal').textContent = moves;
+  var el = $('board');
+  el.style.gridTemplateColumns = 'repeat(' + cfg.cols + ', 1fr)';
+  el.textContent = ''; cells = [];
+  board.forEach(function (row, r) {
+    row.forEach(function (v, c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cell'; b.setAttribute('role', 'gridcell');
+      b.textContent = GEMS[v].ch; b.style.color = GEMS[v].color;
+      b.setAttribute('aria-label', GEMS[v].name + ', row ' + (r + 1) + ', column ' + (c + 1));
+      if (selected && selected[0] === r && selected[1] === c) b.classList.add('selected');
+      b.addEventListener('click', function () { pick(r, c); });
+      b.addEventListener('keydown', function (e) { keyNav(e, r, c); });
+      el.append(b); cells.push(b);
+    });
+  });
+}
+function keyNav(e, r, c) {
+  var dr = 0, dc = 0;
+  if (e.key === 'ArrowUp') dr = -1; else if (e.key === 'ArrowDown') dr = 1;
+  else if (e.key === 'ArrowLeft') dc = -1; else if (e.key === 'ArrowRight') dc = 1;
+  else return;
+  e.preventDefault();
+  var r2 = Math.min(cfg.rows - 1, Math.max(0, r + dr));
+  var c2 = Math.min(cfg.cols - 1, Math.max(0, c + dc));
+  cells[r2 * cfg.cols + c2].focus();
+}
+function pick(r, c) {
+  if (over) return;
+  if (!selected) { selected = [r, c]; status('Gem selected.'); draw(); cells[r * cfg.cols + c].focus(); return; }
+  if (selected[0] === r && selected[1] === c) { selected = null; draw(); cells[r * cfg.cols + c].focus(); return; }
+  if (Math.abs(selected[0] - r) + Math.abs(selected[1] - c) !== 1) {
+    selected = [r, c]; status('Pick a neighbouring gem to swap.'); draw(); cells[r * cfg.cols + c].focus(); return;
+  }
+  var res = G.trySwap(board, selected, [r, c], cfg, rng);
+  selected = null;
+  if (!res) { status('That swap makes no line.'); draw(); cells[r * cfg.cols + c].focus(); return; }
+  board = res.board; score += res.score; moves--;
+  if (score >= cfg.target) {
+    over = true; status('Level complete. Well played!'); $('nextBtn').hidden = false;
+  } else if (moves <= 0) {
+    over = true; status('Out of moves. Try the level again.');
+  } else if (!G.findMove(board)) {
+    board = G.reshuffle(board, cfg, rng);
+    status('No moves left on this board, so it has been shuffled.');
+  } else status('');
+  draw(); cells[r * cfg.cols + c].focus();
+}
+sel.addEventListener('change', function () { start(+sel.value); });
+$('restartBtn').addEventListener('click', function () { start(cfg.level); });
+$('nextBtn').addEventListener('click', function () {
+  var n = Math.min(30, cfg.level + 1); sel.value = n; start(n);
+});
+$('hintBtn').addEventListener('click', function () {
+  var m = G.findMove(board); if (!m) return;
+  m.forEach(function (p) { cells[p[0] * cfg.cols + p[1]].classList.add('hint'); });
+  cells[m[0][0] * cfg.cols + m[0][1]].focus();
+});
+start(+sel.value || 1);
+})();
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="GemMatch" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20GemMatch%20v1.01&body=App%3A%20GemMatch%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] GemMatch v'+v)+'&body='+encodeURIComponent('App: GemMatch\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

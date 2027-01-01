@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QrScanner</title>
+<meta name="description" content="Scan QR codes and barcodes with your camera or from an image, locally in your browser.">
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--panel:#fff;--ink:#16202a;--muted:#4d5b68;--accent:#0b5cad;--accent-ink:#fff;--line:#c3ced8;--warn-bg:#fff3d6;--warn-ink:#5c4300;--bad-bg:#fde3e0;--bad-ink:#7a1610;--ok-bg:#e2f2e4;--ok-ink:#14532d;--focus:#005fcc}
+@media(prefers-color-scheme:dark){:root{--bg:#10161c;--panel:#1a232d;--ink:#eef4fa;--muted:#b4c2d0;--accent:#5aa9e6;--accent-ink:#08131d;--line:#3a4a59;--warn-bg:#4a3a08;--warn-ink:#ffe9a8;--bad-bg:#4d1712;--bad-ink:#ffc9c2;--ok-bg:#12351f;--ok-ink:#b9e8c6;--focus:#8ecbff}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:760px;margin:0 auto;padding:44px 14px 36px}
+h1{margin:.1em 0;font-size:2rem}
+.sub{color:var(--muted);margin:.2em 0 1em}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+h2{margin:.1em 0 .5em;font-size:1.15rem}
+button,input,textarea{font:inherit}
+.btn{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+video{width:100%;max-height:60vh;background:#000;border-radius:10px;display:none}
+video.on{display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.note{border-radius:10px;padding:10px 12px;margin:10px 0}
+.note.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.note.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.note.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.result{word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Menlo,monospace}
+textarea{width:100%;min-height:52px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+label{font-weight:600;display:block;margin-bottom:6px}
+input[type=file]{min-height:44px;padding:8px 0;max-width:100%}
+ul.history{list-style:none;margin:0;padding:0}
+ul.history li{border-top:1px solid var(--line);padding:10px 0}
+ul.history .txt{word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:.92rem}
+.meta{color:var(--muted);font-size:.88rem}
+.small{min-height:40px;padding:6px 12px;font-size:.92rem}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>QrScanner</h1>
+<p class="sub">Scan a QR code or barcode with your camera, or decode one from an image. Scanning happens on this device; nothing is uploaded.</p>
+</header>
+
+<section aria-labelledby="camH">
+<h2 id="camH">Camera</h2>
+<p id="support" class="note warn" role="status">Checking what this browser supports…</p>
+<video id="video" playsinline muted aria-label="Camera preview"></video>
+<div class="row">
+<button class="btn primary" id="startCam" type="button">Start camera</button>
+<button class="btn" id="stopCam" type="button" disabled>Stop camera</button>
+</div>
+<p class="meta">Point the camera at a code and hold steady. The camera is only used while scanning, and only on this page.</p>
+</section>
+
+<section aria-labelledby="imgH">
+<h2 id="imgH">Decode from an image</h2>
+<label for="file">Choose an image containing a QR code or barcode</label>
+<input type="file" id="file" accept="image/*">
+</section>
+
+<section aria-labelledby="manualH">
+<h2 id="manualH">Type or paste a code</h2>
+<label for="manual">Code contents (for example a link you were sent)</label>
+<textarea id="manual" rows="2" placeholder="https://example.org/…"></textarea>
+<div class="row"><button class="btn" id="manualBtn" type="button">Check this text</button></div>
+</section>
+
+<section aria-labelledby="resH" id="resultSection" hidden>
+<h2 id="resH">Result</h2>
+<div aria-live="polite">
+<p id="resultType" class="meta"></p>
+<p class="result" id="resultText"></p>
+<div id="resultWarnings"></div>
+</div>
+<div class="row">
+<button class="btn" id="copyBtn" type="button">Copy result</button>
+<button class="btn primary" id="openBtn" type="button" hidden>Open link…</button>
+</div>
+<div id="confirmBox" class="note warn" hidden role="alertdialog" aria-labelledby="confirmH" aria-describedby="confirmDest">
+<p id="confirmH" style="font-weight:700;margin:.2em 0">Open this link?</p>
+<p style="margin:.2em 0">It goes to:</p>
+<p class="result" id="confirmDest"></p>
+<p style="margin:.4em 0">Only continue if you recognise and trust this destination. Never enter a password or payment details on a page a code sent you to unless you were expecting it.</p>
+<div class="row">
+<button class="btn primary" id="confirmOpen" type="button">Open it</button>
+<button class="btn" id="confirmCancel" type="button">Cancel</button>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="safetyH">
+<h2 id="safetyH">Stay safe with codes</h2>
+<ul>
+<li>A QR code is just text — often a link. It can point to a fake bank, shop or login page.</li>
+<li>Check the destination shown here before opening. Look at the domain name carefully; extra words or odd spellings are a warning sign.</li>
+<li>This scanner never opens a link by itself, and never sends your camera images or results anywhere.</li>
+</ul>
+</section>
+
+<section aria-labelledby="histH">
+<h2 id="histH">History</h2>
+<p class="meta">Saved only in this browser on this device.</p>
+<ul class="history" id="history"></ul>
+<p id="histEmpty" class="meta">Nothing scanned yet.</p>
+<div class="row"><button class="btn" id="clearHist" type="button">Clear history</button></div>
+</section>
+</div>
+
+<script id="logic">
+"use strict";
+/* Pure result-classification, URL-safety and history logic: no DOM. */
+var QrLogic = (function () {
+  var MAX_HISTORY = 50;
+
+  function classify(text, format) {
+    var raw = String(text == null ? "" : text);
+    var t = raw.trim();
+    var out = { text: raw, format: format || "unknown", type: "text", label: "Text",
+                href: null, host: null, safeToOpen: false, warnings: [] };
+    if (!t) { out.type = "empty"; out.label = "Empty"; out.warnings.push("The code contains no text."); return out; }
+    if (format && format !== "qr_code" && format !== "unknown" && format !== "manual") {
+      out.type = "barcode"; out.label = "Barcode (" + format + ")";
+      if (/^\d{8,14}$/.test(t)) out.warnings.push("This looks like a product barcode number.");
+      return out;
+    }
+    if (/^wifi:/i.test(t)) {
+      out.type = "wifi"; out.label = "Wi-Fi network details";
+      out.warnings.push("This code contains Wi-Fi details, possibly including a password. Do not share it further.");
+      return out;
+    }
+    if (/^mailto:/i.test(t) || (/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(t) && t.indexOf(":") < 0)) {
+      out.type = "email"; out.label = "Email address"; return out;
+    }
+    if (/^tel:/i.test(t)) { out.type = "phone"; out.label = "Phone number"; return out; }
+    if (/^sms(to)?:/i.test(t)) { out.type = "sms"; out.label = "Text message"; return out; }
+    if (/^geo:/i.test(t)) { out.type = "geo"; out.label = "Map location"; return out; }
+    if (/^begin:vcard/i.test(t)) { out.type = "contact"; out.label = "Contact card"; return out; }
+
+    var url = null;
+    try { url = new URL(t); } catch (e) { url = null; }
+    var knownScheme = url && /^(https?|javascript|data|file|ftp|blob|vbscript|about|chrome):$/i.test(url.protocol);
+    if (url && (knownScheme || t.indexOf("://") > 0)) {
+      out.type = "url"; out.label = "Link"; out.host = url.hostname || null;
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        out.href = url.href; out.safeToOpen = true;
+        if (url.protocol === "http:") out.warnings.push("This link is not encrypted (http, not https). Do not enter passwords or payment details there.");
+        if (url.username || url.password) out.warnings.push("This link contains a username or password before the @ sign — a common trick to disguise the real destination. The real host is " + url.hostname + ".");
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname) || url.hostname.indexOf(":") >= 0)
+          out.warnings.push("This link goes to a raw IP address rather than a named website, which is unusual for a legitimate service.");
+        if (url.hostname.indexOf("xn--") >= 0)
+          out.warnings.push("This domain uses punycode (xn--), which can imitate a well-known name with look-alike characters.");
+        if (!url.hostname) { out.safeToOpen = false; out.href = null; out.warnings.push("This link has no destination host, so it will not be opened."); }
+      } else {
+        out.warnings.push("This is a " + url.protocol.replace(":", "") + " link, not a web page. It will not be opened from here.");
+      }
+      return out;
+    }
+    if (/^www\./i.test(t)) {
+      out.warnings.push("This looks like a web address without https:// in front. It is shown as text and will not be opened automatically.");
+    }
+    return out;
+  }
+
+  function sanitiseEntry(e) {
+    if (!e || typeof e.text !== "string" || !e.text) return null;
+    return { text: e.text.slice(0, 2000), format: String(e.format || "unknown").slice(0, 40),
+             type: String(e.type || "text").slice(0, 40),
+             time: typeof e.time === "number" && isFinite(e.time) ? e.time : 0 };
+  }
+
+  function addHistory(list, entry, limit) {
+    var clean = sanitiseEntry(entry);
+    if (!clean) return (list || []).slice();
+    var rest = (list || []).filter(function (e) { return !(e.text === clean.text && e.format === clean.format); });
+    return [clean].concat(rest).slice(0, limit || MAX_HISTORY);
+  }
+
+  function parseHistory(json) {
+    try {
+      var arr = JSON.parse(json);
+      if (!Array.isArray(arr)) return [];
+      return arr.map(sanitiseEntry).filter(Boolean).slice(0, MAX_HISTORY);
+    } catch (e) { return []; }
+  }
+
+  function removeHistory(list, index) {
+    return (list || []).filter(function (_, i) { return i !== index; });
+  }
+
+  return { classify: classify, addHistory: addHistory, parseHistory: parseHistory,
+           removeHistory: removeHistory, MAX_HISTORY: MAX_HISTORY };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = QrLogic;
+</script>
+
+<script>
+"use strict";
+window.LenaosI18nEn = ["QrScanner","Scan a QR code or barcode with your camera, or decode one from an image. Scanning happens on this device; nothing is uploaded.","Camera","Checking what this browser supports…","Camera preview","Start camera","Stop camera","Point the camera at a code and hold steady. The camera is only used while scanning, and only on this page.","Decode from an image","Choose an image containing a QR code or barcode","Type or paste a code","Code contents (for example a link you were sent)","Check this text","Result","Copy result","Open link…","Open this link?","It goes to:","Only continue if you recognise and trust this destination. Never enter a password or payment details on a page a code sent you to unless you were expecting it.","Open it","Cancel","Stay safe with codes","A QR code is just text — often a link. It can point to a fake bank, shop or login page.","Check the destination shown here before opening. Look at the domain name carefully; extra words or odd spellings are a warning sign.","This scanner never opens a link by itself, and never sends your camera images or results anywhere.","History","Saved only in this browser on this device.","Nothing scanned yet.","Clear history","Report bug","This browser cannot scan codes: it has no BarcodeDetector support, so camera and image decoding will not work here. You can still type or paste a code below to check it. A recent Chrome-based browser on Android or desktop can scan.","Camera scanning is supported in this browser.","Camera access was refused or no camera was found. You can still decode an image or type a code below.","No code was found in that image. Try a sharper, closer image.","Copied.","Delete"];
+(function () {
+  var L = QrLogic;
+  var $ = function (id) { return document.getElementById(id); };
+  var supportEl = $("support"), video = $("video"), startBtn = $("startCam"), stopBtn = $("stopCam");
+  var hasDetector = "BarcodeDetector" in window;
+  var hasCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var detector = null, stream = null, scanTimer = null, current = null;
+  var KEY = "qr-scanner-history-v1";
+  var history = [];
+  try { history = L.parseHistory(localStorage.getItem(KEY) || "[]"); } catch (e) { history = []; }
+
+  if (!hasDetector) {
+    supportEl.textContent = "This browser cannot scan codes: it has no BarcodeDetector support, so camera and image decoding will not work here. You can still type or paste a code below to check it. A recent Chrome-based browser on Android or desktop can scan.";
+    supportEl.className = "note bad";
+    startBtn.disabled = true; $("file").disabled = true;
+  } else if (!hasCamera) {
+    supportEl.textContent = "This browser can decode codes from an image, but camera access is unavailable here (it usually needs a secure https page). Image decoding and manual entry below still work.";
+    startBtn.disabled = true;
+  } else {
+    supportEl.textContent = "Camera scanning is supported in this browser.";
+    supportEl.className = "note ok";
+  }
+
+  function makeDetector() {
+    if (detector || !hasDetector) return Promise.resolve(detector);
+    var wanted = ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "data_matrix", "pdf417", "aztec"];
+    var done = function (formats) {
+      try { detector = new window.BarcodeDetector(formats && formats.length ? { formats: formats } : undefined); }
+      catch (e) { detector = new window.BarcodeDetector(); }
+      return detector;
+    };
+    if (window.BarcodeDetector.getSupportedFormats) {
+      return window.BarcodeDetector.getSupportedFormats().then(function (sup) {
+        return done(wanted.filter(function (f) { return sup.indexOf(f) >= 0; }));
+      }).catch(function () { return done(null); });
+    }
+    return Promise.resolve(done(null));
+  }
+
+  function saveHistory() { try { localStorage.setItem(KEY, JSON.stringify(history)); } catch (e) {} }
+
+  function showResult(text, format) {
+    current = L.classify(text, format);
+    $("resultSection").hidden = false;
+    $("resultType").textContent = current.label + (current.host ? " — destination host: " + current.host : "");
+    $("resultText").textContent = current.text;
+    var w = $("resultWarnings"); w.innerHTML = "";
+    current.warnings.forEach(function (msg) {
+      var p = document.createElement("p"); p.className = "note warn"; p.textContent = msg; w.appendChild(p);
+    });
+    $("openBtn").hidden = !current.safeToOpen;
+    $("confirmBox").hidden = true;
+    history = L.addHistory(history, { text: current.text, format: current.format, type: current.type, time: Date.now() });
+    saveHistory(); renderHistory();
+    $("resultSection").scrollIntoView({ block: "nearest" });
+  }
+
+  function renderHistory() {
+    var ul = $("history"); ul.innerHTML = "";
+    $("histEmpty").hidden = history.length > 0;
+    history.forEach(function (e, i) {
+      var li = document.createElement("li");
+      var txt = document.createElement("div"); txt.className = "txt"; txt.textContent = e.text;
+      var meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = e.type + " · " + e.format + (e.time ? " · " + new Date(e.time).toLocaleString() : "");
+      var row = document.createElement("div"); row.className = "row";
+      var use = document.createElement("button"); use.type = "button"; use.className = "btn small"; use.textContent = "Check again";
+      use.setAttribute("aria-label", "Check again: " + e.text.slice(0, 60));
+      use.addEventListener("click", function () { showResult(e.text, e.format); });
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn small"; del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete from history: " + e.text.slice(0, 60));
+      del.addEventListener("click", function () { history = L.removeHistory(history, i); saveHistory(); renderHistory(); });
+      row.appendChild(use); row.appendChild(del);
+      li.appendChild(txt); li.appendChild(meta); li.appendChild(row);
+      ul.appendChild(li);
+    });
+  }
+
+  function stopCamera() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.classList.remove("on"); video.srcObject = null;
+    startBtn.disabled = !hasDetector || !hasCamera; stopBtn.disabled = true;
+  }
+
+  startBtn.addEventListener("click", function () {
+    makeDetector().then(function () {
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    }).then(function (s) {
+      stream = s; video.srcObject = s; video.classList.add("on");
+      return video.play();
+    }).then(function () {
+      startBtn.disabled = true; stopBtn.disabled = false;
+      supportEl.textContent = "Scanning… point the camera at a code.";
+      supportEl.className = "note ok";
+      scanTimer = setInterval(function () {
+        if (!detector || video.readyState < 2) return;
+        detector.detect(video).then(function (codes) {
+          if (codes && codes.length) {
+            var c = codes[0];
+            stopCamera();
+            supportEl.textContent = "Code found.";
+            showResult(c.rawValue, c.format);
+          }
+        }).catch(function () { /* frame not ready; keep trying */ });
+      }, 250);
+    }).catch(function () {
+      stopCamera();
+      supportEl.textContent = "Camera access was refused or no camera was found. You can still decode an image or type a code below.";
+      supportEl.className = "note bad";
+    });
+  });
+  stopBtn.addEventListener("click", function () {
+    stopCamera();
+    supportEl.textContent = "Camera stopped.";
+    supportEl.className = "note warn";
+  });
+
+  $("file").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    makeDetector().then(function () {
+      return window.createImageBitmap ? createImageBitmap(f) : Promise.reject(new Error("no bitmap"));
+    }).then(function (bmp) {
+      return detector.detect(bmp);
+    }).then(function (codes) {
+      if (codes && codes.length) showResult(codes[0].rawValue, codes[0].format);
+      else { supportEl.textContent = "No code was found in that image. Try a sharper, closer image."; supportEl.className = "note warn"; }
+    }).catch(function () {
+      supportEl.textContent = "That image could not be decoded in this browser. No code was read.";
+      supportEl.className = "note bad";
+    });
+    ev.target.value = "";
+  });
+
+  $("manualBtn").addEventListener("click", function () {
+    var v = $("manual").value;
+    if (v.trim()) showResult(v, "manual");
+  });
+
+  $("copyBtn").addEventListener("click", function () {
+    if (!current) return;
+    var done = function () { $("copyBtn").textContent = "Copied."; setTimeout(function () { $("copyBtn").textContent = "Copy result"; }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(current.text).then(done).catch(function () { fallbackCopy(); });
+    } else fallbackCopy();
+    function fallbackCopy() {
+      var ta = document.createElement("textarea");
+      ta.value = current.text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+
+  $("openBtn").addEventListener("click", function () {
+    if (!current || !current.safeToOpen) return;
+    $("confirmDest").textContent = current.href;
+    $("confirmBox").hidden = false;
+    $("confirmCancel").focus();
+  });
+  $("confirmCancel").addEventListener("click", function () {
+    $("confirmBox").hidden = true; $("openBtn").focus();
+  });
+  $("confirmOpen").addEventListener("click", function () {
+    if (!current || !current.safeToOpen) return;
+    window.open(current.href, "_blank", "noopener,noreferrer");
+    $("confirmBox").hidden = true;
+  });
+
+  $("clearHist").addEventListener("click", function () {
+    if (!history.length) return;
+    if (window.confirm("Clear all scan history saved in this browser?")) {
+      history = []; saveHistory(); renderHistory();
+    }
+  });
+
+  renderHistory();
+})();
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable; showing English')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="QrScanner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20QrScanner%20v1.01&amp;body=App%3A%20QrScanner%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] QrScanner v'+v)+'&amp;body='+encodeURIComponent('App: QrScanner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

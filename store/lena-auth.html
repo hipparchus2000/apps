@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LenaAuth</title>
+<style>
+:root{color-scheme:dark;--bg:#10141c;--panel:#1a2130;--panel2:#232d42;--text:#f2f5fa;--muted:#c3cbdb;--accent:#7fd0ff;--accent2:#ffd97f;--bad:#ff9d9d;--good:#9fe8b1;--border:#46536e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 14px 40px}
+main{max-width:680px;margin:0 auto}
+h1{font-size:1.9rem;margin:.2em 0 .1em}
+h2{font-size:1.15rem;margin:1.2em 0 .4em}
+p{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-weight:600;margin:.7em 0 .25em}
+input,select,textarea{width:100%;min-height:44px;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:#0c1018;color:var(--text);font:inherit}
+textarea{min-height:64px}
+button{min-height:44px;min-width:44px;padding:9px 16px;border-radius:9px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+button.primary{background:#155e86;border-color:#2b87b8}
+button.danger{background:#6e2430;border-color:#a03a48}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 auto}
+.entry{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin:10px 0;flex-wrap:wrap}
+.entry .who{flex:1 1 160px;min-width:0}
+.entry .issuer{font-weight:700;overflow-wrap:anywhere}
+.entry .account{color:var(--muted);overflow-wrap:anywhere}
+.code{font:700 1.9rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--accent)}
+.count{color:var(--muted);font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center}
+.bar{height:6px;background:#0c1018;border-radius:3px;overflow:hidden;margin:4px 0 12px}
+.bar>div{height:100%;background:var(--accent);transition:width .25s linear}
+.msg{min-height:1.5em;font-weight:600}
+.msg.bad{color:var(--bad)} .msg.good{color:var(--good)}
+video{width:100%;max-height:320px;background:#000;border-radius:12px}
+[hidden]{display:none!important}
+.small{font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>LenaAuth</h1>
+<p>One-time codes (TOTP and HOTP) for your accounts, kept in an encrypted vault on this device only.</p>
+
+<section id="lockedView" class="card" aria-labelledby="lockHeading">
+<h2 id="lockHeading">Vault</h2>
+<p id="vaultState">No vault on this device yet. Choose a passphrase to create one.</p>
+<label for="passphrase">Passphrase</label>
+<input id="passphrase" type="password" autocomplete="current-password">
+<div id="confirmWrap">
+<label for="passphrase2">Passphrase again</label>
+<input id="passphrase2" type="password" autocomplete="new-password">
+</div>
+<p class="row"><button id="unlockBtn" class="primary" type="button">Create vault</button></p>
+<p class="small">Your passphrase encrypts the vault with AES-GCM (PBKDF2 key stretching). It is never stored and never leaves this device. If you forget it, the vault cannot be recovered — there is no reset and no server copy.</p>
+</section>
+
+<section id="unlockedView" hidden>
+<div class="row">
+<button id="lockBtn" type="button">Lock now</button>
+<button id="exportBtn" type="button">Export encrypted backup</button>
+<label for="importFile" style="margin:0">Import backup</label>
+<input id="importFile" type="file" accept=".json,application/json" style="flex:2 1 180px">
+</div>
+<p class="small">The vault locks itself after 5 minutes without use. Codes depend on this device's clock being right. Browser storage can be cleared by the browser or by you, so keep an exported backup somewhere safe. Anyone who has your unlocked device or your passphrase can read the secrets — treat the backup file the same way.</p>
+<div class="bar" aria-hidden="true"><div id="countBar" style="width:100%"></div></div>
+<div id="entries"></div>
+<p id="emptyMsg">No accounts yet. Add one below.</p>
+
+<section class="card" aria-labelledby="addHeading">
+<h2 id="addHeading">Add an account</h2>
+<label for="otpauth">Paste an otpauth:// link</label>
+<textarea id="otpauth" autocomplete="off" spellcheck="false" placeholder="otpauth://totp/Issuer:account?secret=..."></textarea>
+<p class="row"><button id="addLinkBtn" class="primary" type="button">Add from link</button>
+<button id="scanBtn" type="button">Scan QR code with camera</button></p>
+<div id="scanWrap" hidden>
+<video id="scanVideo" playsinline muted aria-label="Camera preview for QR scanning"></video>
+<p class="row"><button id="stopScanBtn" type="button">Stop camera</button></p>
+</div>
+<p id="scanMsg" class="small"></p>
+<h2>Or type the secret in</h2>
+<label for="issuer">Issuer</label>
+<input id="issuer" autocomplete="off">
+<label for="account">Account name</label>
+<input id="account" autocomplete="off">
+<label for="secret">Secret key (base32)</label>
+<input id="secret" autocomplete="off" spellcheck="false" placeholder="JBSWY3DPEHPK3PXP">
+<div class="row">
+<div><label for="algo">Algorithm</label>
+<select id="algo"><option value="SHA-1">SHA-1</option><option value="SHA-256">SHA-256</option><option value="SHA-512">SHA-512</option></select></div>
+<div><label for="digits">Digits</label>
+<select id="digits"><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></div>
+<div><label for="period">Period (seconds)</label>
+<select id="period"><option value="30">30</option><option value="60">60</option></select></div>
+</div>
+<p class="row"><button id="addManualBtn" class="primary" type="button">Add account</button></p>
+</section>
+</section>
+
+<p id="msg" class="msg" role="status" aria-live="polite"></p>
+<p class="small">Secrets never leave this device: LenaAuth makes no network requests. Encryption protects the stored vault, but it cannot protect codes shown on screen or a device that is already compromised.</p>
+</main>
+
+<script id="logic">
+(function (root) {
+'use strict';
+var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Decode(input) {
+  if (typeof input !== 'string') throw new Error('secret must be text');
+  var s = input.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  if (!s) throw new Error('secret is empty');
+  var bits = 0, value = 0, out = [];
+  for (var i = 0; i < s.length; i++) {
+    var idx = B32.indexOf(s[i]);
+    if (idx < 0) throw new Error('secret is not valid base32');
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  if (!out.length) throw new Error('secret is too short');
+  return new Uint8Array(out);
+}
+function base32Encode(bytes) {
+  var bits = 0, value = 0, out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    value = (value << 8) | bytes[i]; bits += 8;
+    while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
+}
+function counterBytes(counter) {
+  var b = new Uint8Array(8), c = BigInt(counter);
+  for (var i = 7; i >= 0; i--) { b[i] = Number(c & 255n); c >>= 8n; }
+  return b;
+}
+function subtle() {
+  var c = root.crypto;
+  if (!c || !c.subtle) throw new Error('WebCrypto is not available in this browser');
+  return c.subtle;
+}
+async function hotp(secretBytes, counter, digits, algo) {
+  digits = digits || 6; algo = algo || 'SHA-1';
+  var key = await subtle().importKey('raw', secretBytes, { name: 'HMAC', hash: algo }, false, ['sign']);
+  var sig = new Uint8Array(await subtle().sign('HMAC', key, counterBytes(counter)));
+  var off = sig[sig.length - 1] & 15;
+  var bin = ((sig[off] & 127) << 24) | ((sig[off + 1] & 255) << 16) | ((sig[off + 2] & 255) << 8) | (sig[off + 3] & 255);
+  return String(bin % Math.pow(10, digits)).padStart(digits, '0');
+}
+async function totp(secretBytes, timeMs, period, digits, algo) {
+  period = period || 30;
+  return hotp(secretBytes, Math.floor(timeMs / 1000 / period), digits, algo);
+}
+function remainingSeconds(period, timeMs) {
+  period = period || 30;
+  return period - (Math.floor(timeMs / 1000) % period);
+}
+function normAlgo(a) {
+  a = String(a || 'SHA1').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (a === 'SHA1') return 'SHA-1';
+  if (a === 'SHA256') return 'SHA-256';
+  if (a === 'SHA512') return 'SHA-512';
+  throw new Error('unsupported algorithm: ' + a);
+}
+function parseOtpauth(uri) {
+  if (typeof uri !== 'string') throw new Error('link must be text');
+  var m = uri.trim().match(/^otpauth:\/\/(totp|hotp)\/([^?]*)(?:\?(.*))?$/i);
+  if (!m) throw new Error('not an otpauth:// link');
+  var type = m[1].toLowerCase();
+  var label = decodeURIComponent(m[2] || '');
+  var params = {};
+  (m[3] || '').split('&').forEach(function (pair) {
+    if (!pair) return;
+    var eq = pair.indexOf('=');
+    params[decodeURIComponent(pair.slice(0, eq)).toLowerCase()] = decodeURIComponent(pair.slice(eq + 1).replace(/\+/g, ' '));
+  });
+  if (!params.secret) throw new Error('link has no secret');
+  base32Decode(params.secret); // validate
+  var issuer = params.issuer || '', account = label;
+  var colon = label.indexOf(':');
+  if (colon >= 0) { if (!issuer) issuer = label.slice(0, colon); account = label.slice(colon + 1); }
+  var digits = parseInt(params.digits || '6', 10);
+  if (!(digits >= 6 && digits <= 8)) throw new Error('digits must be 6 to 8');
+  var period = parseInt(params.period || '30', 10);
+  if (!(period >= 5 && period <= 300)) throw new Error('period out of range');
+  var counter = parseInt(params.counter || '0', 10);
+  if (type === 'hotp' && !(counter >= 0)) throw new Error('counter out of range');
+  return { type: type, issuer: issuer.trim(), account: account.trim(),
+    secret: params.secret.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, ''),
+    algo: normAlgo(params.algorithm), digits: digits, period: period, counter: counter };
+}
+function makeEntry(fields) {
+  var e = { type: fields.type === 'hotp' ? 'hotp' : 'totp',
+    issuer: String(fields.issuer || '').trim(), account: String(fields.account || '').trim(),
+    secret: String(fields.secret || '').toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, ''),
+    algo: normAlgo(fields.algo), digits: fields.digits || 6,
+    period: fields.period || 30, counter: fields.counter || 0 };
+  base32Decode(e.secret);
+  if (!e.issuer && !e.account) throw new Error('give an issuer or an account name');
+  return e;
+}
+var ITER = 310000;
+function b64(bytes) { var s = ''; bytes.forEach(function (b) { s += String.fromCharCode(b); }); return root.btoa(s); }
+function unb64(s) { var bin = root.atob(s), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+async function deriveKey(passphrase, salt, iter) {
+  var base = await subtle().importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return subtle().deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptVault(passphrase, data) {
+  if (!passphrase) throw new Error('passphrase is empty');
+  var salt = root.crypto.getRandomValues(new Uint8Array(16));
+  var iv = root.crypto.getRandomValues(new Uint8Array(12));
+  var key = await deriveKey(passphrase, salt, ITER);
+  var ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: iv }, key,
+    new TextEncoder().encode(JSON.stringify(data))));
+  return { app: 'LenaAuth', v: 1, kdf: 'PBKDF2-SHA256', iter: ITER,
+    salt: b64(salt), iv: b64(iv), data: b64(ct) };
+}
+async function decryptVault(passphrase, blob) {
+  if (!blob || blob.app !== 'LenaAuth' || blob.v !== 1) throw new Error('not a LenaAuth backup');
+  var key = await deriveKey(passphrase, unb64(blob.salt), blob.iter || ITER);
+  var pt;
+  try {
+    pt = await subtle().decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, key, unb64(blob.data));
+  } catch (e) { throw new Error('wrong passphrase or damaged vault'); }
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+root.LenaAuthLogic = { base32Decode: base32Decode, base32Encode: base32Encode, hotp: hotp,
+  totp: totp, remainingSeconds: remainingSeconds, parseOtpauth: parseOtpauth,
+  makeEntry: makeEntry, encryptVault: encryptVault, decryptVault: decryptVault, ITER: ITER };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+window.LenaosI18nEn=["One-time codes (TOTP and HOTP) for your accounts, kept in an encrypted vault on this device only.","Vault","No vault on this device yet. Choose a passphrase to create one.","Passphrase","Passphrase again","Create vault","Your passphrase encrypts the vault with AES-GCM (PBKDF2 key stretching). It is never stored and never leaves this device. If you forget it, the vault cannot be recovered — there is no reset and no server copy.","Lock now","Export encrypted backup","Import backup","The vault locks itself after 5 minutes without use. Codes depend on this device's clock being right. Browser storage can be cleared by the browser or by you, so keep an exported backup somewhere safe. Anyone who has your unlocked device or your passphrase can read the secrets — treat the backup file the same way.","No accounts yet. Add one below.","Add an account","Paste an otpauth:// link","Add from link","Scan QR code with camera","Camera preview for QR scanning","Stop camera","Or type the secret in","Issuer","Account name","Secret key (base32)","Algorithm","Digits","Period (seconds)","Add account","Secrets never leave this device: LenaAuth makes no network requests. Encryption protects the stored vault, but it cannot protect codes shown on screen or a device that is already compromised.","Unlock","Enter your passphrase to unlock the vault on this device.","Copy code","Copied","Delete","Next code","Vault unlocked.","Vault created.","Vault locked.","Account added.","Account deleted.","Backup exported. Keep it somewhere safe.","Backup imported.","Passphrases do not match.","Use a passphrase of at least 8 characters.","Wrong passphrase, or the vault is damaged.","That link could not be read. Check it and try again.","That secret could not be read. Check it and try again.","Camera scanning is not available in this browser. Paste the otpauth:// link or type the secret instead.","Camera permission was refused. Paste the otpauth:// link or type the secret instead.","QR code read.","seconds left","Report bug"];
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('LenaAuth: i18n loader unavailable, staying in English')"></script>
+
+<script>
+(function () {
+'use strict';
+var L = window.LenaAuthLogic;
+var KEY = 'lenaauth-vault-v1';
+var $ = function (id) { return document.getElementById(id); };
+var passphrase = null, entries = [], timer = null, lastUse = Date.now(), stream = null, scanTimer = null;
+function msg(text, ok) { var m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'good' : 'bad'); }
+function stored() { try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function refreshLockView() {
+  var has = !!stored();
+  $('vaultState').textContent = has ? 'Enter your passphrase to unlock the vault on this device.'
+    : 'No vault on this device yet. Choose a passphrase to create one.';
+  $('confirmWrap').hidden = has;
+  $('unlockBtn').textContent = has ? 'Unlock' : 'Create vault';
+}
+async function save() {
+  var blob = await L.encryptVault(passphrase, { entries: entries });
+  localStorage.setItem(KEY, JSON.stringify(blob));
+}
+async function unlock() {
+  var pass = $('passphrase').value, blob = stored();
+  try {
+    if (blob) { entries = (await L.decryptVault(pass, blob)).entries || []; }
+    else {
+      if (pass.length < 8) { msg('Use a passphrase of at least 8 characters.'); return; }
+      if (pass !== $('passphrase2').value) { msg('Passphrases do not match.'); return; }
+      entries = [];
+    }
+    passphrase = pass; $('passphrase').value = ''; $('passphrase2').value = '';
+    if (!blob) await save();
+    $('lockedView').hidden = true; $('unlockedView').hidden = false;
+    lastUse = Date.now(); render(); startTimer();
+    msg(blob ? 'Vault unlocked.' : 'Vault created.', true);
+  } catch (e) { msg('Wrong passphrase, or the vault is damaged.'); }
+}
+function lock() {
+  passphrase = null; entries = []; stopScan();
+  if (timer) clearInterval(timer); timer = null;
+  $('entries').textContent = '';
+  $('unlockedView').hidden = true; $('lockedView').hidden = false;
+  refreshLockView(); msg('Vault locked.', true);
+}
+async function render() {
+  var wrap = $('entries'); wrap.textContent = '';
+  $('emptyMsg').hidden = entries.length > 0;
+  var now = Date.now();
+  for (var i = 0; i < entries.length; i++) {
+    (function (entry, idx) {
+      var div = document.createElement('div'); div.className = 'entry';
+      var who = document.createElement('div'); who.className = 'who';
+      var iss = document.createElement('div'); iss.className = 'issuer'; iss.textContent = entry.issuer || entry.account;
+      var acc = document.createElement('div'); acc.className = 'account'; acc.textContent = entry.issuer ? entry.account : '';
+      who.append(iss, acc);
+      var code = document.createElement('div'); code.className = 'code'; code.textContent = '------';
+      code.setAttribute('aria-label', (entry.issuer || entry.account) + ' code');
+      var count = document.createElement('div'); count.className = 'count';
+      count.dataset.period = entry.period; count.dataset.type = entry.type;
+      var copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Copy code';
+      copy.addEventListener('click', function () {
+        lastUse = Date.now();
+        if (navigator.clipboard) navigator.clipboard.writeText(code.textContent.replace(/\s/g, ''));
+        msg('Copied', true);
+      });
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'danger'; del.textContent = 'Delete';
+      del.setAttribute('aria-label', 'Delete ' + (entry.issuer || entry.account));
+      del.addEventListener('click', async function () {
+        entries.splice(idx, 1); await save(); render(); msg('Account deleted.', true);
+      });
+      div.append(who, code, count, copy);
+      if (entry.type === 'hotp') {
+        var next = document.createElement('button'); next.type = 'button'; next.textContent = 'Next code';
+        next.addEventListener('click', async function () { entry.counter++; await save(); render(); });
+        div.append(next);
+      }
+      div.append(del); wrap.append(div);
+      var secret = L.base32Decode(entry.secret);
+      var p = entry.type === 'hotp' ? L.hotp(secret, entry.counter, entry.digits, entry.algo)
+        : L.totp(secret, now, entry.period, entry.digits, entry.algo);
+      p.then(function (c) { code.textContent = c.length === 6 ? c.slice(0, 3) + ' ' + c.slice(3) : c; });
+    })(entries[i], i);
+  }
+  tick();
+}
+function tick() {
+  var now = Date.now();
+  document.querySelectorAll('.count').forEach(function (el) {
+    var left = L.remainingSeconds(+el.dataset.period, now);
+    el.textContent = el.dataset.type === 'hotp' ? '' : left + 's';
+    el.setAttribute('aria-label', left + ' seconds left');
+  });
+  $('countBar').style.width = (L.remainingSeconds(30, now) / 30 * 100) + '%';
+}
+function startTimer() {
+  if (timer) clearInterval(timer);
+  var lastPeriod = Math.floor(Date.now() / 30000);
+  timer = setInterval(function () {
+    if (Date.now() - lastUse > 5 * 60 * 1000) { lock(); return; }
+    tick();
+    var p = Math.floor(Date.now() / 30000);
+    if (p !== lastPeriod) { lastPeriod = p; render(); }
+  }, 500);
+}
+document.addEventListener('pointerdown', function () { lastUse = Date.now(); });
+document.addEventListener('keydown', function () { lastUse = Date.now(); });
+async function addEntry(entry) {
+  entries.push(entry); await save(); render(); msg('Account added.', true);
+}
+$('unlockBtn').addEventListener('click', unlock);
+$('passphrase').addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });
+$('lockBtn').addEventListener('click', lock);
+$('addLinkBtn').addEventListener('click', async function () {
+  try { await addEntry(L.makeEntry(L.parseOtpauth($('otpauth').value))); $('otpauth').value = ''; }
+  catch (e) { msg('That link could not be read. Check it and try again.'); }
+});
+$('addManualBtn').addEventListener('click', async function () {
+  try {
+    await addEntry(L.makeEntry({ issuer: $('issuer').value, account: $('account').value,
+      secret: $('secret').value, algo: $('algo').value, digits: +$('digits').value, period: +$('period').value }));
+    $('secret').value = '';
+  } catch (e) { msg('That secret could not be read. Check it and try again.'); }
+});
+$('exportBtn').addEventListener('click', function () {
+  var blob = stored(); if (!blob) return;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+  a.download = 'lenaauth-backup.json'; a.click(); URL.revokeObjectURL(a.href);
+  msg('Backup exported. Keep it somewhere safe.', true);
+});
+$('importFile').addEventListener('change', function () {
+  var f = $('importFile').files[0]; if (!f) return;
+  f.text().then(async function (text) {
+    try {
+      var blob = JSON.parse(text);
+      var data = await L.decryptVault(passphrase, blob); // same passphrase must open it
+      entries = data.entries || [];
+      localStorage.setItem(KEY, JSON.stringify(blob));
+      render(); msg('Backup imported.', true);
+    } catch (e) { msg('Wrong passphrase, or the vault is damaged.'); }
+  });
+});
+function stopScan() {
+  if (scanTimer) clearInterval(scanTimer); scanTimer = null;
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null; $('scanWrap').hidden = true;
+}
+$('stopScanBtn').addEventListener('click', stopScan);
+$('scanBtn').addEventListener('click', async function () {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('scanMsg').textContent = 'Camera scanning is not available in this browser. Paste the otpauth:// link or type the secret instead.';
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch (e) {
+    $('scanMsg').textContent = 'Camera permission was refused. Paste the otpauth:// link or type the secret instead.';
+    return;
+  }
+  $('scanWrap').hidden = false;
+  var video = $('scanVideo'); video.srcObject = stream; await video.play();
+  var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+  scanTimer = setInterval(async function () {
+    try {
+      var codes = await detector.detect(video);
+      if (codes.length && /^otpauth:/i.test(codes[0].rawValue)) {
+        stopScan(); $('scanMsg').textContent = 'QR code read.';
+        await addEntry(L.makeEntry(L.parseOtpauth(codes[0].rawValue)));
+      }
+    } catch (e) { /* keep scanning */ }
+  }, 400);
+});
+refreshLockView();
+})();
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="LenaAuth" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20LenaAuth%20v1.01&body=App%3A%20LenaAuth%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] LenaAuth v'+v)+'&body='+encodeURIComponent('App: LenaAuth\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

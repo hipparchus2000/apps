@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RhythmTiles</title>
+<style>
+:root{color-scheme:dark;--bg:#141026;--panel:#211a3d;--panel2:#2b2250;--text:#f7f4ff;--muted:#cfc7ec;--accent:#ffd23f;--accent-text:#201a00;--good:#51e6a8;--bad:#ff7a90;--focus:#7dd7ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:44px 14px 28px}
+h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem)} h1 .dot{color:var(--accent)}
+.tagline{color:var(--muted);margin:4px 0 14px;max-width:64ch}
+.layout{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.stage{flex:0 1 460px;min-width:min(100%,300px)}
+.side{flex:1 1 280px;min-width:min(100%,260px);display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:23/30;background:#191233;border:2px solid #4a3d85;border-radius:14px 14px 0 0;touch-action:none}
+canvas:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.lanes button{min-height:64px;border-radius:0;border:2px solid #4a3d85;border-top:none;background:var(--panel2);color:var(--text);font:inherit;font-size:1.25rem;font-weight:800;cursor:pointer}
+.lanes button:first-child{border-bottom-left-radius:14px}.lanes button:last-child{border-bottom-right-radius:14px}
+.lanes button.hit{background:var(--accent);color:var(--accent-text)}
+.panel{background:var(--panel);border:1px solid #3d3170;border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 8px;font-size:1.05rem}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{background:var(--panel);border:1px solid #3d3170;border-radius:12px;padding:8px 14px;min-width:100px;flex:1}
+.stat .k{display:block;color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums}
+#judgement{min-height:1.5em;font-size:1.6rem;font-weight:850;margin:4px 0}
+#judgement.good{color:var(--good)} #judgement.bad{color:var(--bad)} #judgement.mid{color:var(--accent)}
+#banner{min-height:1.6em;font-weight:700}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button.ctl,select{min-height:48px;min-width:48px;padding:10px 18px;border-radius:999px;border:2px solid #5a4aa0;background:var(--panel2);color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+label.check,label.sel{display:inline-flex;gap:9px;align-items:center;min-height:48px;padding:6px 12px;border-radius:999px;border:2px solid #5a4aa0;background:var(--panel2);cursor:pointer;font-weight:600}
+label.check input{width:22px;height:22px;accent-color:var(--accent)}
+label.sel select{border:none;min-height:36px;padding:4px 6px}
+progress{width:100%;height:18px;accent-color:var(--accent)}
+.help{color:var(--muted)} .help p{margin:6px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:420px){main{padding:44px 8px 20px}.stat{min-width:82px}}
+</style>
+</head>
+<body>
+<main>
+<h1>RhythmTiles<span class="dot">.</span></h1>
+<p class="tagline" data-i18n="1"></p>
+<div class="layout">
+<section class="stage">
+<canvas id="game" width="460" height="600" tabindex="0" role="application" data-i18n-aria="2"></canvas>
+<div class="lanes" role="group" data-i18n-aria="3">
+<button type="button" data-lane="0" data-i18n-aria="4">D</button>
+<button type="button" data-lane="1" data-i18n-aria="5">F</button>
+<button type="button" data-lane="2" data-i18n-aria="6">J</button>
+<button type="button" data-lane="3" data-i18n-aria="7">K</button>
+</div>
+</section>
+<aside class="side">
+<div class="stats">
+<div class="stat"><span class="k" data-i18n="8"></span><span class="v" id="score">0</span></div>
+<div class="stat"><span class="k" data-i18n="9"></span><span class="v" id="combo">0</span></div>
+<div class="stat"><span class="k" data-i18n="10"></span><span class="v" id="accuracy">–</span></div>
+</div>
+<p id="judgement" aria-hidden="true"></p>
+<p id="banner" role="status"></p>
+<div>
+<label for="progress" data-i18n="11"></label>
+<progress id="progress" value="0" max="100"></progress>
+</div>
+<div class="controls">
+<button id="startBtn" class="ctl primary" type="button" data-i18n="12"></button>
+<button id="pauseBtn" class="ctl" type="button" data-i18n="13" disabled></button>
+<button id="restartBtn" class="ctl" type="button" data-i18n="14"></button>
+<button id="muteBtn" class="ctl" type="button" data-i18n="15" aria-pressed="false"></button>
+</div>
+<div class="controls">
+<label class="sel"><span data-i18n="16"></span>
+<select id="speed">
+<option value="slow" data-i18n="17"></option>
+<option value="normal" data-i18n="18" selected></option>
+<option value="fast" data-i18n="19"></option>
+</select></label>
+<label class="check"><input type="checkbox" id="reduced"><span data-i18n="20"></span></label>
+</div>
+<section class="panel help" aria-labelledby="howH">
+<h2 id="howH" data-i18n="21"></h2>
+<p data-i18n="22"></p>
+<p data-i18n="23"></p>
+</section>
+</aside>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</main>
+
+<script>
+window.LenaosI18nEn=[
+"RhythmTiles",
+"Tap the tiles in time with a generated melody, made in your browser. No recorded music.",
+"Rhythm game board. Press D, F, J or K, or tap a lane, when a tile reaches the line.",
+"Lane buttons","Lane D","Lane F","Lane J","Lane K",
+"Score","Combo","Accuracy","Song progress","Start","Pause","Restart","Mute",
+"Speed","Slow","Normal","Fast","Reduced motion","How to play",
+"Press D, F, J or K, or tap a lane button, exactly when a tile crosses the glowing line.",
+"Closer timing earns more points and builds your combo. Press P to pause and M to mute.",
+"Unmute","Resume","Perfect","Great","Good","Miss","No tile there",
+"Song finished","Play again","Paused","Ready","Playing","Best combo","Notes hit",
+"Report bug","Version 1.01","Generated melody"
+];
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable; using English strings')"></script>
+
+<script id="logic">
+(function(g){
+"use strict";
+var SCALE=[0,2,4,7,9,12,14,16]; /* major pentatonic steps, own generated tunes */
+var SPEEDS={slow:{bpm:84,fallMs:2600},normal:{bpm:112,fallMs:2000},fast:{bpm:140,fallMs:1500}};
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function laneForStep(step){return ((step%4)+4)%4;}
+function freqForStep(step,base){return (base||261.63)*Math.pow(2,SCALE[((step%SCALE.length)+SCALE.length)%SCALE.length]/12);}
+function generateMelody(seed,count,bpm){
+  var rng=mulberry32(seed),beatMs=60000/(bpm||112),notes=[],step=2,time=beatMs*2;
+  for(var i=0;i<(count||48);i++){
+    var move=Math.floor(rng()*5)-2; /* walk -2..+2 so the tune sings rather than jumps */
+    step=Math.max(0,Math.min(SCALE.length-1,step+move));
+    var beats=rng()<0.22?0.5:(rng()<0.18?1.5:1);
+    notes.push({index:i,timeMs:Math.round(time),step:step,lane:laneForStep(step),
+      freq:Math.round(freqForStep(step)*100)/100,beats:beats,hit:false,missed:false,played:false});
+    time+=beatMs*beats;
+  }
+  return{notes:notes,durationMs:Math.round(time+beatMs*2),generated:true};
+}
+function judge(deltaMs){
+  var a=Math.abs(deltaMs);
+  if(a<=60)return"Perfect";
+  if(a<=120)return"Great";
+  if(a<=190)return"Good";
+  return"Miss";
+}
+function scoreFor(judgement,combo){
+  var base={Perfect:300,Great:200,Good:100,Miss:0}[judgement]||0;
+  return base===0?0:base+Math.min(100,Math.floor(combo/10)*10);
+}
+function tileY(noteTimeMs,nowMs,fallMs,hitLineY){
+  var p=1-(noteTimeMs-nowMs)/fallMs; /* 0 at spawn, 1 on the line */
+  return p*hitLineY;
+}
+function nearestNote(notes,lane,nowMs,windowMs){
+  var best=null,bd=1e18;
+  for(var i=0;i<notes.length;i++){var n=notes[i];
+    if(n.lane!==lane||n.hit||n.missed)continue;
+    var d=Math.abs(n.timeMs-nowMs);
+    if(d<bd){bd=d;best=n;}}
+  return bd<=(windowMs||190)?best:null;
+}
+function accuracy(hit,total){return total<=0?100:Math.round(hit/total*100);}
+g.RhythmLogic={SCALE:SCALE,SPEEDS:SPEEDS,mulberry32:mulberry32,laneForStep:laneForStep,
+freqForStep:freqForStep,generateMelody:generateMelody,judge:judge,scoreFor:scoreFor,
+tileY:tileY,nearestNote:nearestNote,accuracy:accuracy};
+})(typeof window!=="undefined"?window:globalThis);
+</script>
+
+<script>
+(function(){
+"use strict";
+var L=window.RhythmLogic,EN=window.LenaosI18nEn;
+function t(i){return EN[i];}
+document.querySelectorAll("[data-i18n]").forEach(function(el){el.textContent=t(+el.getAttribute("data-i18n"));});
+document.querySelectorAll("[data-i18n-aria]").forEach(function(el){el.setAttribute("aria-label",t(+el.getAttribute("data-i18n-aria")));});
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+var scoreEl=document.getElementById("score"),comboEl=document.getElementById("combo"),accEl=document.getElementById("accuracy");
+var judgeEl=document.getElementById("judgement"),banner=document.getElementById("banner"),live=document.getElementById("live");
+var progressEl=document.getElementById("progress");
+var startBtn=document.getElementById("startBtn"),pauseBtn=document.getElementById("pauseBtn"),
+    restartBtn=document.getElementById("restartBtn"),muteBtn=document.getElementById("muteBtn");
+var speedSel=document.getElementById("speed"),reducedBox=document.getElementById("reduced");
+var laneBtns=Array.prototype.slice.call(document.querySelectorAll(".lanes button"));
+if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reducedBox.checked=true;
+var HIT_Y=520,LANE_COLOURS=["#51e6a8","#7dd7ff","#ffd23f","#ff7a90"],KEYS=["KeyD","KeyF","KeyJ","KeyK"];
+var song=null,state="ready",score=0,combo=0,bestCombo=0,hits=0,judged=0,muted=false;
+var startStamp=0,pausedAt=0,flash=[0,0,0,0],audio=null,lastAnnounce=0;
+function nowMs(){return state==="paused"?pausedAt:(performance.now()-startStamp);}
+function announce(msg){live.textContent="";window.setTimeout(function(){live.textContent=msg;},30);}
+function ensureAudio(){
+  if(!audio){var AC=window.AudioContext||window.webkitAudioContext;if(AC)audio=new AC();}
+  if(audio&&audio.state==="suspended")audio.resume();
+}
+function tone(freq,when,dur,gain,type){
+  if(muted||!audio)return;
+  var o=audio.createOscillator(),gn=audio.createGain(),t0=audio.currentTime+(when||0);
+  o.type=type||"triangle";o.frequency.value=freq;
+  gn.gain.setValueAtTime(0.0001,t0);
+  gn.gain.exponentialRampToValueAtTime(gain||0.16,t0+0.02);
+  gn.gain.exponentialRampToValueAtTime(0.0001,t0+(dur||0.42));
+  o.connect(gn);gn.connect(audio.destination);o.start(t0);o.stop(t0+(dur||0.42)+0.05);
+}
+function reset(){
+  var sp=L.SPEEDS[speedSel.value]||L.SPEEDS.normal;
+  song=L.generateMelody((Date.now()%2147483647)>>>0,48,sp.bpm);
+  song.fallMs=sp.fallMs;
+  score=0;combo=0;bestCombo=0;hits=0;judged=0;state="ready";flash=[0,0,0,0];
+  judgeEl.textContent="";banner.textContent=t(40)+". "+t(34);
+  startBtn.disabled=false;startBtn.textContent=t(12);pauseBtn.disabled=true;pauseBtn.textContent=t(13);
+  updateHud();draw(0);
+}
+function updateHud(){
+  scoreEl.textContent=score;comboEl.textContent=combo;
+  accEl.textContent=judged?L.accuracy(hits,judged)+"%":"–";
+}
+function showJudgement(word,cls){
+  judgeEl.textContent=word;judgeEl.className=cls||"";
+  var now=performance.now();
+  if(now-lastAnnounce>900){lastAnnounce=now;
+    announce(word+". "+t(8)+" "+score+". "+t(9)+" "+combo);}
+}
+function start(){
+  ensureAudio();
+  if(state==="finished"||state==="ready")reset();
+  state="playing";startStamp=performance.now();
+  startBtn.disabled=true;pauseBtn.disabled=false;pauseBtn.textContent=t(13);
+  banner.textContent=t(35);announce(t(35)+". "+t(40));
+  canvas.focus();requestAnimationFrame(loop);
+}
+function pauseToggle(){
+  if(state==="playing"){pausedAt=nowMs();state="paused";pauseBtn.textContent=t(25);
+    banner.textContent=t(33);announce(t(33));draw(pausedAt);}
+  else if(state==="paused"){state="playing";startStamp=performance.now()-pausedAt;
+    pauseBtn.textContent=t(13);banner.textContent=t(35);requestAnimationFrame(loop);}
+}
+function finish(){
+  state="finished";
+  banner.textContent=t(31)+". "+t(8)+": "+score+". "+t(36)+": "+bestCombo+
+    ". "+t(37)+": "+hits+"/"+song.notes.length+". "+t(10)+": "+L.accuracy(hits,song.notes.length)+"%";
+  announce(banner.textContent);
+  startBtn.disabled=false;startBtn.textContent=t(32);pauseBtn.disabled=true;
+  progressEl.value=100;draw(song.durationMs);
+}
+function tapLane(lane){
+  flash[lane]=performance.now();
+  laneBtns[lane].classList.add("hit");
+  window.setTimeout(function(){laneBtns[lane].classList.remove("hit");},reducedBox.checked?60:160);
+  if(state!=="playing")return;
+  var now=nowMs(),note=L.nearestNote(song.notes,lane,now,190);
+  if(!note){combo=0;updateHud();showJudgement(t(30),"bad");return;}
+  note.hit=true;judged++;hits++;combo++;bestCombo=Math.max(bestCombo,combo);
+  var j=L.judge(now-note.timeMs);
+  score+=L.scoreFor(j,combo);
+  tone(note.freq*2,0,0.25,0.07,"sine");
+  var idx={Perfect:26,Great:27,Good:28}[j];
+  updateHud();showJudgement(t(idx),j==="Good"?"mid":"good");
+}
+function step(now){
+  song.notes.forEach(function(n){
+    if(!n.played&&now>=n.timeMs){n.played=true;tone(n.freq,0,0.5,0.15);}
+    if(!n.hit&&!n.missed&&now>n.timeMs+190){
+      n.missed=true;judged++;combo=0;updateHud();showJudgement(t(29),"bad");
+    }
+  });
+  progressEl.value=Math.min(100,Math.round(now/song.durationMs*100));
+  if(now>song.durationMs)finish();
+}
+function draw(now){
+  var W=canvas.width,H=canvas.height,lw=W/4;
+  ctx.fillStyle="#191233";ctx.fillRect(0,0,W,H);
+  for(var i=0;i<4;i++){
+    var lit=performance.now()-flash[i]<(reducedBox.checked?60:180);
+    ctx.fillStyle=lit?"rgba(255,210,63,0.28)":(i%2?"rgba(255,255,255,0.03)":"rgba(255,255,255,0)");
+    ctx.fillRect(i*lw,0,lw,H);
+    ctx.strokeStyle="#4a3d85";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(i*lw,0);ctx.lineTo(i*lw,H);ctx.stroke();
+    ctx.beginPath();ctx.arc(i*lw+lw/2,HIT_Y,30,0,6.283);
+    ctx.strokeStyle=LANE_COLOURS[i];ctx.lineWidth=3;ctx.stroke();
+  }
+  ctx.strokeStyle="#ffd23f";ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(0,HIT_Y);ctx.lineTo(W,HIT_Y);ctx.stroke();
+  if(song)song.notes.forEach(function(n){
+    if(n.hit||n.missed)return;
+    var y=L.tileY(n.timeMs,now,song.fallMs,HIT_Y);
+    if(y<-70||y>H+70)return;
+    var x=n.lane*lw+10,w=lw-20,h=54;
+    ctx.fillStyle=LANE_COLOURS[n.lane];
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x,y-h/2,w,h,12);else ctx.rect(x,y-h/2,w,h);
+    ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,0.5)";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#191233";ctx.font="800 22px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("DFJK"[n.lane],x+w/2,y);
+  });
+  if(state!=="playing"){
+    ctx.fillStyle="rgba(12,8,28,0.58)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#f7f4ff";ctx.font="800 38px system-ui,sans-serif";ctx.textAlign="center";
+    ctx.fillText(state==="finished"?t(31):(state==="paused"?t(33):t(0)),W/2,H/2-12);
+    ctx.font="600 19px system-ui,sans-serif";ctx.fillStyle="#cfc7ec";
+    ctx.fillText(state==="finished"?t(32):t(40),W/2,H/2+30);
+  }
+}
+function loop(){
+  if(state!=="playing")return;
+  var now=nowMs();step(now);
+  if(state==="playing"){draw(now);requestAnimationFrame(loop);}
+}
+document.addEventListener("keydown",function(e){
+  var lane=KEYS.indexOf(e.code);
+  if(lane>=0&&!e.repeat){tapLane(lane);return;}
+  if(e.code==="KeyP"&&(state==="playing"||state==="paused"))pauseToggle();
+  if(e.code==="KeyM")muteToggle();
+});
+laneBtns.forEach(function(btn){
+  btn.addEventListener("pointerdown",function(e){e.preventDefault();tapLane(+btn.getAttribute("data-lane"));});
+});
+canvas.addEventListener("pointerdown",function(e){
+  var r=canvas.getBoundingClientRect();
+  var lane=Math.min(3,Math.max(0,Math.floor((e.clientX-r.left)/r.width*4)));
+  tapLane(lane);
+});
+function muteToggle(){
+  muted=!muted;muteBtn.textContent=muted?t(24):t(15);
+  muteBtn.setAttribute("aria-pressed",String(muted));
+}
+startBtn.addEventListener("click",start);
+pauseBtn.addEventListener("click",pauseToggle);
+restartBtn.addEventListener("click",function(){reset();start();});
+muteBtn.addEventListener("click",muteToggle);
+speedSel.addEventListener("change",function(){if(state!=="playing")reset();});
+reducedBox.addEventListener("change",function(){draw(state==="playing"?nowMs():0);});
+document.addEventListener("visibilitychange",function(){if(document.hidden&&state==="playing")pauseToggle();});
+reset();
+})();
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="RhythmTiles" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20RhythmTiles%20v1.01&amp;body=App%3A%20RhythmTiles%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] RhythmTiles v'+v)+'&amp;body='+encodeURIComponent('App: RhythmTiles\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

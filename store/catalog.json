@@ -615,6 +615,210 @@
       "offline": true,
       "size_bytes": 35345,
       "sha256": "ed3427c54778d02808be56683a44d62347ceae6c8168a76db34fb6cb49de03c0"
+    },
+    {
+      "id": "tidy-sort",
+      "name": "TidySort",
+      "icon": "🧺",
+      "category": "games",
+      "description": "Sort and unjam puzzle pack with levels, undo and hints.",
+      "version": "1.01",
+      "file": "tidy-sort.html",
+      "manifest": "tidy-sort.manifest.json",
+      "service_worker": "tidy-sort-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 19578,
+      "sha256": "d2fd5848c1a876e05676b104e3be269771aeb1487787af77a099b3b68ad697b9"
+    },
+    {
+      "id": "cat-grid",
+      "name": "CatGrid",
+      "icon": "🐱",
+      "category": "games",
+      "description": "Cat-placement logic puzzle: one cat per row, column and region.",
+      "version": "1.01",
+      "file": "cat-grid.html",
+      "manifest": "cat-grid.manifest.json",
+      "service_worker": "cat-grid-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 19931,
+      "sha256": "5d56658ed1c1291da459d0c0d5a69272f7b0980e5750ac739a7d6408c402d5c4"
+    },
+    {
+      "id": "lena-auth",
+      "name": "LenaAuth",
+      "icon": "🔐",
+      "category": "security",
+      "description": "Offline TOTP authenticator with encrypted local vault.",
+      "version": "1.01",
+      "file": "lena-auth.html",
+      "manifest": "lena-auth.manifest.json",
+      "service_worker": "lena-auth-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 24484,
+      "sha256": "cabcd53cf90a5aa4855284b6b71f926844be325e9d7a3da2617ca5beed6ef6f6"
+    },
+    {
+      "id": "gem-match",
+      "name": "GemMatch",
+      "icon": "💎",
+      "category": "games",
+      "description": "Original match-3 with seeded levels and cascades.",
+      "version": "1.01",
+      "file": "gem-match.html",
+      "manifest": "gem-match.manifest.json",
+      "service_worker": "gem-match-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 14021,
+      "sha256": "1c64b100c5e61025fbb1ef9e1918425d0a5ab0fdf3fdeff1925fbf94cb085bde"
+    },
+    {
+      "id": "blob-arena",
+      "name": "BlobArena",
+      "icon": "🫧",
+      "category": "games",
+      "description": "Arena game against bots: eat, grow, avoid bigger blobs.",
+      "version": "1.01",
+      "file": "blob-arena.html",
+      "manifest": "blob-arena.manifest.json",
+      "service_worker": "blob-arena-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 19499,
+      "sha256": "a59df78a23c5304cc8c320cca65e24c06f18350a08cd5848bc8e6dfb481b622b"
+    },
+    {
+      "id": "rhythm-tiles",
+      "name": "RhythmTiles",
+      "icon": "🎵",
+      "category": "games",
+      "description": "Rhythm tile game with generated tunes.",
+      "version": "1.01",
+      "file": "rhythm-tiles.html",
+      "manifest": "rhythm-tiles.manifest.json",
+      "service_worker": "rhythm-tiles-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 18066,
+      "sha256": "f8bc091e0c8fa0379d073be6050913bf9d498deb432c4177064a92a7ec0be1f5"
+    },
+    {
+      "id": "meal-planner",
+      "name": "MealPlanner",
+      "icon": "🍽️",
+      "category": "productivity",
+      "description": "Week meal planner with generated shopping list.",
+      "version": "1.01",
+      "file": "meal-planner.html",
+      "manifest": "meal-planner.manifest.json",
+      "service_worker": "meal-planner-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 26778,
+      "sha256": "58fd1085093f640fca9703646542901b01d93e0b0b43f21b89095d66ae4ebb1f"
+    },
+    {
+      "id": "invoice-maker",
+      "name": "InvoiceMaker",
+      "icon": "🧾",
+      "category": "productivity",
+      "description": "Invoices with VAT, paid log and print/PDF.",
+      "version": "1.01",
+      "file": "invoice-maker.html",
+      "manifest": "invoice-maker.manifest.json",
+      "service_worker": "invoice-maker-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 29808,
+      "sha256": "e9124946ffd24ebe49433e23298e272856a9b80e99ff10965914f9124043fa33"
+    },
+    {
+      "id": "lena-reader",
+      "name": "LenaReader",
+      "icon": "📖",
+      "category": "reading",
+      "description": "EPUB reader, offline, your books stay on device.",
+      "version": "1.01",
+      "file": "lena-reader.html",
+      "manifest": "lena-reader.manifest.json",
+      "service_worker": "lena-reader-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 26598,
+      "sha256": "d367019c80d26e05987339c281f90d69800d89f0411c7b704df664754eb2ff62"
+    },
+    {
+      "id": "ink-notes",
+      "name": "InkNotes",
+      "icon": "✒️",
+      "category": "productivity",
+      "description": "Handwriting notebook with pages and PNG export.",
+      "version": "1.01",
+      "file": "ink-notes.html",
+      "manifest": "ink-notes.manifest.json",
+      "service_worker": "ink-notes-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 20151,
+      "sha256": "c0940eff9c888129f9c2998fbe34bee9558cd78950f3df6116ab10a89f7fcfab"
+    },
+    {
+      "id": "checkers",
+      "name": "Checkers",
+      "icon": "⚫",
+      "category": "games",
+      "description": "Draughts against AI or a friend, keyboard accessible.",
+      "version": "1.01",
+      "file": "checkers.html",
+      "manifest": "checkers.manifest.json",
+      "service_worker": "checkers-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 20398,
+      "sha256": "1da0f911667b46f741686f1b2baa6f204ab23125e1f46efe2aee36b85f10e5dd"
+    },
+    {
+      "id": "qr-scanner",
+      "name": "QrScanner",
+      "icon": "📷",
+      "category": "utilities",
+      "description": "QR and barcode scanner with honest fallback and history.",
+      "version": "1.01",
+      "file": "qr-scanner.html",
+      "manifest": "qr-scanner.manifest.json",
+      "service_worker": "qr-scanner-sw.js",
+      "permissions": [
+        "none"
+      ],
+      "offline": true,
+      "size_bytes": 22252,
+      "sha256": "5252fd0f149d22af0e168014205a8b59f2fb13c51e238ce4032db2ccf2b8170d"
     }
   ]
 }

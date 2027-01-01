@@ -1,0 +1,159 @@
+{
+ "format": 1,
+ "generated": "2027-01-01",
+ "source": "/home/hatch/workspace/i18n-apps",
+ "source_files": 70,
+ "languages": [
+  "en",
+  "es",
+  "de",
+  "fr",
+  "pt",
+  "it",
+  "nl",
+  "pl",
+  "ru",
+  "zh",
+  "ja"
+ ],
+ "string_keys": 1141,
+ "phrase_keys": 104,
+ "counts": {
+  "en": {
+   "strings": 0,
+   "phrases": 0
+  },
+  "es": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "de": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "fr": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "pt": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "it": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "nl": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "pl": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "ru": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "zh": {
+   "strings": 1141,
+   "phrases": 104
+  },
+  "ja": {
+   "strings": 1141,
+   "phrases": 104
+  }
+ },
+ "conflicts": {
+  "Nothing playing": {
+   "chosen_variant_files": 69,
+   "variants": [
+    {
+     "translations": [
+      "Nada en reproducción",
+      "Es läuft nichts",
+      "Rien en lecture",
+      "Nada a tocar",
+      "Niente in riproduzione",
+      "Niets aan het spelen",
+      "Nic nie gra",
+      "Ничего не играет",
+      "没有正在播放",
+      "再生中はありません"
+     ],
+     "files": [
+      "apps.html",
+      "apps/base.html",
+      "apps/calc.html",
+      "apps/calendar.html",
+      "apps/clock.html"
+     ],
+     "file_count": 69
+    },
+    {
+     "translations": [
+      "Nada en reproducción",
+      "Nichts wird abgespielt",
+      "Rien en lecture",
+      "Nada a reproduzir",
+      "Nulla in riproduzione",
+      "Er speelt niets",
+      "Nic nie jest odtwarzane",
+      "Ничего не воспроизводится",
+      "未在播放",
+      "再生中のものはありません"
+     ],
+     "files": [
+      "apps/music.html"
+     ],
+     "file_count": 1
+    }
+   ]
+  },
+  "Nothing playing.": {
+   "chosen_variant_files": 69,
+   "variants": [
+    {
+     "translations": [
+      "Nada en reproducción.",
+      "Es läuft nichts.",
+      "Rien en lecture.",
+      "Nada a tocar.",
+      "Niente in riproduzione.",
+      "Niets aan het spelen.",
+      "Nic nie gra.",
+      "Ничего не играет.",
+      "没有正在播放。",
+      "再生中はありません。"
+     ],
+     "files": [
+      "apps.html",
+      "apps/base.html",
+      "apps/calc.html",
+      "apps/calendar.html",
+      "apps/clock.html"
+     ],
+     "file_count": 69
+    },
+    {
+     "translations": [
+      "Nada reproduciéndose.",
+      "Nichts wird abgespielt.",
+      "Rien en lecture.",
+      "Nada a reproduzir.",
+      "Niente in riproduzione.",
+      "Niets aan het spelen.",
+      "Nic nie jest odtwarzane.",
+      "Ничего не воспроизводится.",
+      "没有正在播放的内容。",
+      "再生中のものはありません。"
+     ],
+     "files": [
+      "apps/music.html"
+     ],
+     "file_count": 1
+    }
+   ]
+  }
+ }
+}

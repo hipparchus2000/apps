@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatGrid</title>
+<style>
+:root{--bg:#f4f1ea;--card:#ffffff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#ffffff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:680px;margin:0 auto}
+h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#board{display:grid;gap:0;justify-content:center;margin:16px auto 6px;width:min(100%,480px)}
+.cell{min-width:0;min-height:0;aspect-ratio:1;border-radius:0;border:1px solid rgba(28,36,48,.35);padding:0;font-size:clamp(18px,6vw,30px);line-height:1;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.cell:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;z-index:2}
+.cell .x{color:#5a2436;font-weight:800;font-size:.75em}
+.cell.conflict{box-shadow:inset 0 0 0 4px var(--bad)}
+.cell.hinted{box-shadow:inset 0 0 0 4px var(--accent)}
+.cell.won{background:#cdeccd!important}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}
+#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}
+.help li{margin:.25em 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:380px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>CatGrid</h1>
+<p class="sub">Place one cat in every row, column and coloured region. Cats must not touch, not even diagonally.</p>
+
+<section class="card" aria-label="Game">
+<div class="controls">
+<label for="sizeSel">Grid size</label>
+<select id="sizeSel">
+<option value="5">5 × 5 · Gentle</option>
+<option value="6" selected>6 × 6 · Classic</option>
+<option value="7">7 × 7 · Tricky</option>
+<option value="8">8 × 8 · Expert</option>
+</select>
+<button id="newBtn" class="primary" type="button">New puzzle</button>
+<button id="checkBtn" type="button">Check</button>
+<button id="hintBtn" type="button">Hint</button>
+<button id="undoBtn" type="button">Undo</button>
+<button id="clearBtn" type="button">Clear</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Cats placed <b id="placed">0</b></span>
+<span>Moves <b id="moves">0</b></span>
+<span>Time <b id="time">0:00</b></span>
+<span>Solved <b id="solvedCount">0</b></span>
+<span>Streak <b id="streak">0</b></span>
+</div>
+<div id="board" role="grid" aria-label="Cat grid"></div>
+<p id="status" aria-live="polite"></p>
+</section>
+
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Tap a square to place a cat, tap again to mark it with a cross, and tap once more to clear it.</li>
+<li>Every row, column and coloured region needs exactly one cat.</li>
+<li>No two cats may touch, including diagonally. Thick borders show where regions end.</li>
+<li>Every puzzle has exactly one solution. Use Check to spot clashes, or Hint to reveal one correct square.</li>
+<li>Keyboard: arrow keys move around the grid, Enter cycles cat, cross and empty, C places a cat, X places a cross, Delete clears, and U undoes.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* CatGrid pure logic: no DOM, testable in Node.
+   A puzzle is {n, regions:[n*n region ids], solution:[col per row]}.
+   Rules: one cat per row, column and region; cats never touch,
+   including diagonally (so neighbouring rows differ by >1 column). */
+function mulberry32(seed){
+  var a=seed>>>0;
+  return function(){
+    a=(a+0x6D2B79F5)>>>0;
+    var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function shuffled(arr,rng){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){var j=Math.floor(rng()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+/* Random valid cat placement: permutation of columns, adjacent rows
+   more than one column apart. Backtracking with shuffled order. */
+function randomSolution(n,rng){
+  var cols=[],used={};
+  function go(row){
+    if(row===n)return true;
+    var order=shuffled(Array.from({length:n},function(_,i){return i;}),rng);
+    for(var k=0;k<order.length;k++){
+      var c=order[k];
+      if(used[c])continue;
+      if(row>0&&Math.abs(c-cols[row-1])<=1)continue;
+      cols[row]=c;used[c]=true;
+      if(go(row+1))return true;
+      delete used[c];
+    }
+    return false;
+  }
+  return go(0)?cols.slice():null;
+}
+/* Grow one contiguous region around each solution cat by randomised
+   frontier expansion, so every region contains exactly its cat.
+   Regions get random growth weights (some stay small, which is what
+   makes the puzzle have a unique solution) and a size cap so no
+   region swallows the board. */
+function growRegions(n,solution,rng){
+  var regions=new Array(n*n).fill(-1);
+  var frontier=[],size=new Array(n).fill(1);
+  var weights=solution.map(function(){return Math.exp((rng()*2-1)*1.2);});
+  var cap=Math.ceil(2.2*n);
+  solution.forEach(function(c,r){
+    regions[r*n+c]=r;
+    frontier.push([r,c]);
+  });
+  var remaining=n*n-n;
+  while(remaining>0){
+    var pool=frontier.filter(function(cell){return size[regions[cell[0]*n+cell[1]]]<cap;});
+    if(!pool.length)pool=frontier; /* enclosed pocket: cap must give way */
+    var total=0,i;
+    for(i=0;i<pool.length;i++)total+=weights[regions[pool[i][0]*n+pool[i][1]]];
+    var x=rng()*total,pick=pool[0];
+    for(i=0;i<pool.length;i++){
+      x-=weights[regions[pool[i][0]*n+pool[i][1]]];
+      if(x<=0){pick=pool[i];break;}
+    }
+    var r=pick[0],c=pick[1],reg=regions[r*n+c];
+    var dirs=shuffled([[1,0],[-1,0],[0,1],[0,-1]],rng);
+    var grew=false;
+    for(var k=0;k<dirs.length;k++){
+      var nr=r+dirs[k][0],nc=c+dirs[k][1];
+      if(nr<0||nc<0||nr>=n||nc>=n)continue;
+      if(regions[nr*n+nc]!==-1)continue;
+      regions[nr*n+nc]=reg;size[reg]++;frontier.push([nr,nc]);remaining--;grew=true;break;
+    }
+    if(!grew)frontier.splice(frontier.indexOf(pick),1);
+  }
+  return regions;
+}
+/* Count solutions up to cap (default 2, enough to prove uniqueness).
+   Picks the most constrained unfilled row first, which makes the
+   uniqueness check fast enough to run inside the generator. */
+function countSolutions(n,regions,cap){
+  cap=cap||2;
+  var count=0,first=null;
+  var cols=new Array(n).fill(-1);
+  var usedCol=new Array(n).fill(false),usedReg=new Array(n).fill(false);
+  function candidates(r){
+    var out=[];
+    for(var c=0;c<n;c++){
+      if(usedCol[c]||usedReg[regions[r*n+c]])continue;
+      if(r>0&&cols[r-1]>=0&&Math.abs(c-cols[r-1])<=1)continue;
+      if(r<n-1&&cols[r+1]>=0&&Math.abs(c-cols[r+1])<=1)continue;
+      out.push(c);
+    }
+    return out;
+  }
+  function go(done){
+    if(count>=cap)return;
+    if(done===n){count++;if(!first)first=cols.slice();return;}
+    var best=-1,bestList=null;
+    for(var r=0;r<n;r++){
+      if(cols[r]>=0)continue;
+      var list=candidates(r);
+      if(!bestList||list.length<bestList.length){best=r;bestList=list;if(list.length<=1)break;}
+    }
+    for(var i=0;i<bestList.length;i++){
+      var c=bestList[i],reg=regions[best*n+c];
+      cols[best]=c;usedCol[c]=true;usedReg[reg]=true;
+      go(done+1);
+      cols[best]=-1;usedCol[c]=false;usedReg[reg]=false;
+      if(count>=cap)return;
+    }
+  }
+  go(0);
+  return {count:count,solution:first};
+}
+function generate(n,seed){
+  var rng=mulberry32(seed);
+  for(var attempt=0;attempt<3000;attempt++){
+    var sol=randomSolution(n,rng);
+    if(!sol)continue;
+    var regions=growRegions(n,sol,rng);
+    var res=countSolutions(n,regions,2);
+    if(res.count===1)return {n:n,regions:regions,solution:res.solution,seed:seed,attempts:attempt+1};
+  }
+  return null;
+}
+/* cats: array of [row,col]. Returns list of conflicting [row,col] cells. */
+function conflicts(n,regions,cats){
+  var bad={},seenRow={},seenCol={},seenReg={};
+  cats.forEach(function(cell){
+    var r=cell[0],c=cell[1],reg=regions[r*n+c];
+    [[seenRow,r],[seenCol,c],[seenReg,reg]].forEach(function(pair){
+      var map=pair[0],key=pair[1];
+      if(map[key]){bad[map[key][0]+","+map[key][1]]=map[key];bad[r+","+c]=cell;}
+      else map[key]=cell;
+    });
+  });
+  for(var i=0;i<cats.length;i++)for(var j=i+1;j<cats.length;j++){
+    var a=cats[i],b=cats[j];
+    if(Math.abs(a[0]-b[0])<=1&&Math.abs(a[1]-b[1])<=1){
+      bad[a[0]+","+a[1]]=a;bad[b[0]+","+b[1]]=b;
+    }
+  }
+  return Object.keys(bad).map(function(k){return bad[k];});
+}
+function isWin(n,regions,cats){
+  return cats.length===n&&conflicts(n,regions,cats).length===0;
+}
+/* A correct square the player has not found yet, or null. */
+function hintCell(n,solution,cats){
+  var have={};
+  cats.forEach(function(cell){have[cell[0]+","+cell[1]]=true;});
+  for(var r=0;r<n;r++){
+    if(!have[r+","+solution[r]])return [r,solution[r]];
+  }
+  return null;
+}
+globalThis.CatLogic={mulberry32:mulberry32,randomSolution:randomSolution,growRegions:growRegions,
+  countSolutions:countSolutions,generate:generate,conflicts:conflicts,isWin:isWin,hintCell:hintCell};
+</script>
+
+<script>
+"use strict";
+var L=window.CatLogic;
+var REGION_COLOURS=["#f6c6c6","#bcd8f6","#c3e8c3","#f9e2ae","#ddc8f2","#bfe8e2","#f6d3b3","#c9cdea"];
+var $=function(id){return document.getElementById(id);};
+var store={};
+try{store=JSON.parse(localStorage.getItem("catgrid-v1")||"{}");}catch(e){store={};}
+if(typeof store.solved!=="number")store.solved=0;
+if(typeof store.streak!=="number")store.streak=0;
+function save(){try{localStorage.setItem("catgrid-v1",JSON.stringify(store));}catch(e){}}
+
+var puzzle=null,marks=[],undoStack=[],moves=0,hintsUsed=0,won=false,winCounted=false;
+var conflictSet={},hintPos=null,startedAt=Date.now(),timer=null,elapsedBefore=0;
+
+function setStatus(msg,cls){var el=$("status");el.textContent=msg;el.className=cls||"";}
+function cats(){
+  var out=[];
+  marks.forEach(function(m,i){if(m===1)out.push([Math.floor(i/puzzle.n),i%puzzle.n]);});
+  return out;
+}
+function fmtTime(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function tick(){
+  var s=elapsedBefore+(won?0:Math.floor((Date.now()-startedAt)/1000));
+  $("time").textContent=fmtTime(s);
+}
+function newPuzzle(size,seed,keepMarks){
+  var s=typeof seed==="number"?seed:Math.floor(Math.random()*2147483647);
+  puzzle=L.generate(size,s);
+  if(!puzzle){setStatus("Could not make a puzzle. Try again.","bad");return;}
+  marks=keepMarks&&keepMarks.length===size*size?keepMarks.slice():new Array(size*size).fill(0);
+  undoStack=[];moves=0;hintsUsed=0;won=false;winCounted=false;conflictSet={};hintPos=null;
+  elapsedBefore=0;startedAt=Date.now();
+  store.size=size;store.seed=s;store.marks=marks;save();
+  $("sizeSel").value=String(size);
+  render();
+  setStatus("New "+size+" by "+size+" puzzle. Place "+size+" cats, one in each row, column and region.");
+}
+function persistMarks(){store.marks=marks;save();}
+function render(focusIdx){
+  var n=puzzle.n,board=$("board");
+  board.innerHTML="";
+  board.style.gridTemplateColumns="repeat("+n+",1fr)";
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++){
+    (function(r,c){
+      var i=r*n+c,reg=puzzle.regions[i];
+      var b=document.createElement("button");
+      b.type="button";b.className="cell";b.setAttribute("role","gridcell");
+      b.style.background=REGION_COLOURS[reg%REGION_COLOURS.length];
+      /* Thick border where the region changes: regions readable
+         without relying on colour alone. */
+      b.style.borderTopWidth=(r===0||puzzle.regions[i-n]!==reg)?"3px":"1px";
+      b.style.borderLeftWidth=(c===0||puzzle.regions[i-1]!==reg)?"3px":"1px";
+      b.style.borderBottomWidth=(r===n-1||puzzle.regions[i+n]!==reg)?"3px":"1px";
+      b.style.borderRightWidth=(c===n-1||puzzle.regions[i+1]!==reg)?"3px":"1px";
+      b.style.borderColor="#1c2430";
+      if(conflictSet[r+","+c])b.className+=" conflict";
+      if(hintPos&&hintPos[0]===r&&hintPos[1]===c)b.className+=" hinted";
+      if(won&&marks[i]===1)b.className+=" won";
+      var what=marks[i]===1?"cat":marks[i]===2?"cross":"empty";
+      b.setAttribute("aria-label","Row "+(r+1)+", column "+(c+1)+", region "+(reg+1)+", "+what);
+      if(marks[i]===1)b.textContent="🐱";
+      else if(marks[i]===2){var x=document.createElement("span");x.className="x";x.textContent="✕";x.setAttribute("aria-hidden","true");b.appendChild(x);}
+      b.dataset.idx=String(i);
+      b.addEventListener("click",function(){cycle(i);});
+      b.addEventListener("keydown",function(e){cellKey(e,r,c);});
+      board.appendChild(b);
+    })(r,c);
+  }
+  $("placed").textContent=cats().length+" / "+n;
+  $("moves").textContent=String(moves);
+  $("solvedCount").textContent=String(store.solved);
+  $("streak").textContent=String(store.streak);
+  $("undoBtn").disabled=!undoStack.length;
+  tick();
+  if(typeof focusIdx==="number"){
+    var el=board.children[focusIdx];if(el)el.focus();
+  }
+}
+function afterChange(idx){
+  moves++;conflictSet={};hintPos=null;persistMarks();
+  var cs=cats();
+  if(L.isWin(puzzle.n,puzzle.regions,cs)){
+    won=true;elapsedBefore+=Math.floor((Date.now()-startedAt)/1000);
+    if(!winCounted){winCounted=true;store.solved++;store.streak++;}save();
+    setStatus("Solved! All "+puzzle.n+" cats are placed with no clashes, in "+moves+" moves and "+fmtTime(elapsedBefore)+
+      (hintsUsed?" with "+hintsUsed+" hint"+(hintsUsed>1?"s":""):" with no hints")+".","good");
+  }else{
+    won=false;
+    setStatus(cs.length+" of "+puzzle.n+" cats placed.");
+  }
+  render(idx);
+}
+function setMark(i,value){
+  if(marks[i]===value)return;
+  undoStack.push(marks.slice());
+  marks[i]=value;
+  afterChange(i);
+}
+function cycle(i){setMark(i,(marks[i]+1)%3);}
+function cellKey(e,r,c){
+  var n=puzzle.n,i=r*n+c,nr=r,nc=c;
+  if(e.key==="ArrowUp")nr=Math.max(0,r-1);
+  else if(e.key==="ArrowDown")nr=Math.min(n-1,r+1);
+  else if(e.key==="ArrowLeft")nc=Math.max(0,c-1);
+  else if(e.key==="ArrowRight")nc=Math.min(n-1,c+1);
+  else if(e.key==="c"||e.key==="C"){e.preventDefault();setMark(i,marks[i]===1?0:1);return;}
+  else if(e.key==="x"||e.key==="X"){e.preventDefault();setMark(i,marks[i]===2?0:2);return;}
+  else if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();setMark(i,0);return;}
+  else return;
+  e.preventDefault();
+  var el=$("board").children[nr*n+nc];if(el)el.focus();
+}
+$("newBtn").addEventListener("click",function(){newPuzzle(Number($("sizeSel").value));});
+$("sizeSel").addEventListener("change",function(){newPuzzle(Number($("sizeSel").value));});
+$("checkBtn").addEventListener("click",function(){
+  var cs=cats(),bad=L.conflicts(puzzle.n,puzzle.regions,cs);
+  conflictSet={};
+  bad.forEach(function(cell){conflictSet[cell[0]+","+cell[1]]=true;});
+  if(L.isWin(puzzle.n,puzzle.regions,cs))setStatus("Solved! Every row, column and region has exactly one cat.","good");
+  else if(bad.length)setStatus(bad.length+" cat"+(bad.length>1?"s clash":" clashes")+" — outlined in red. Cats must not share a row, column or region, or touch.","bad");
+  else setStatus("No clashes so far. "+cs.length+" of "+puzzle.n+" cats placed, and every one could still be right.");
+  render();
+});
+$("hintBtn").addEventListener("click",function(){
+  if(won){setStatus("This puzzle is already solved.","good");return;}
+  var h=L.hintCell(puzzle.n,puzzle.solution,cats());
+  if(!h){setStatus("Every cat is already in a correct square. Press Check.","good");return;}
+  hintsUsed++;hintPos=h;conflictSet={};
+  setStatus("Hint: a cat belongs in row "+(h[0]+1)+", column "+(h[1]+1)+" — outlined in blue.");
+  render(h[0]*puzzle.n+h[1]);
+});
+$("undoBtn").addEventListener("click",function(){
+  if(!undoStack.length)return;
+  marks=undoStack.pop();moves++;won=false;conflictSet={};hintPos=null;persistMarks();
+  setStatus("Undone. "+cats().length+" of "+puzzle.n+" cats placed.");
+  render();
+});
+$("clearBtn").addEventListener("click",function(){
+  if(marks.every(function(m){return m===0;})){setStatus("The grid is already empty.");return;}
+  undoStack.push(marks.slice());
+  marks=new Array(puzzle.n*puzzle.n).fill(0);
+  afterChange();
+  setStatus("Grid cleared. Undo brings your cats back.");
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="u"||e.key==="U")$("undoBtn").click();
+});
+timer=setInterval(tick,1000);
+/* Restore the puzzle in progress, if any. */
+if(typeof store.size==="number"&&typeof store.seed==="number"&&Array.isArray(store.marks)){
+  newPuzzle(store.size,store.seed,store.marks);
+  if(cats().length)setStatus("Puzzle restored. "+cats().length+" of "+puzzle.n+" cats placed.");
+}else{
+  newPuzzle(6);
+}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="CatGrid" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20CatGrid%20v1.01&amp;body=App%3A%20CatGrid%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] CatGrid v'+v)+'&amp;body='+encodeURIComponent('App: CatGrid\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["CatGrid", "Place one cat in every row, column and coloured region. Cats must not touch, not even diagonally.", "Grid size", "5 × 5 · Gentle", "6 × 6 · Classic", "7 × 7 · Tricky", "8 × 8 · Expert", "Gentle", "Classic", "Tricky", "Expert", "New puzzle", "Check", "Hint", "Undo", "Clear", "Cats placed", "Moves", "Time", "Solved", "Streak", "Cat grid", "Game", "How to play", "Tap a square to place a cat, tap again to mark it with a cross, and tap once more to clear it.", "Every row, column and coloured region needs exactly one cat.", "No two cats may touch, including diagonally. Thick borders show where regions end.", "Every puzzle has exactly one solution. Use Check to spot clashes, or Hint to reveal one correct square.", "Keyboard: arrow keys move around the grid, Enter cycles cat, cross and empty, C places a cat, X places a cross, Delete clears, and U undoes.", "Report bug", "Could not make a puzzle. Try again.", "No clashes so far.", "The grid is already empty.", "Grid cleared. Undo brings your cats back.", "This puzzle is already solved.", "Every cat is already in a correct square. Press Check.", "Solved! Every row, column and region has exactly one cat.", "Puzzle restored.", "Row", "column", "region", "cat", "cross", "empty"]</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>

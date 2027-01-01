@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvoiceMaker</title>
+<style>
+  :root{
+    --ink:#17202a; --muted:#3f4c5c; --accent:#0a4d8c; --danger:#8c1d18;
+    --line:#b9c4d0; --card:#ffffff; --bg:#eef2f6; --focus:#b35c00;
+    --paid-bg:#dff0e2; --paid-ink:#14532d; --unpaid-bg:#fde8e0; --unpaid-ink:#7a2e0e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+  header{background:#0f3556;color:#fff;padding:52px 16px 20px}
+  header .wrap,main,footer{max-width:1180px;margin:0 auto}
+  h1{margin:0;font-size:2rem;line-height:1.15}
+  header p{margin:6px 0 0;color:#dbe7f3;max-width:70ch}
+  main{padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+  h2{margin:0 0 12px;font-size:1.25rem}
+  h3{margin:0 0 8px;font-size:1.05rem}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid #6b7a8c;border-radius:8px;font:inherit;color:var(--ink);background:#fff}
+  textarea{min-height:76px;resize:vertical}
+  .hint{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  .row>div{flex:1 1 150px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  button{font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:8px;padding:9px 14px;background:var(--accent);color:#fff;cursor:pointer}
+  button.secondary{background:#fff;color:var(--accent)}
+  button.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  button.small{padding:5px 10px;font-size:.92rem}
+  .line-row{display:grid;grid-template-columns:2.2fr .8fr 1fr .9fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px}
+  .line-row label{margin-top:0;font-size:.92rem}
+  .amount{font-weight:700;padding:9px 0;text-align:right;font-variant-numeric:tabular-nums}
+  .totals{margin-left:auto;max-width:340px;width:100%}
+  .totals div{display:flex;justify-content:space-between;gap:16px;padding:4px 0}
+  .totals .grand{border-top:2px solid var(--ink);font-size:1.2rem;font-weight:800}
+  .badge{display:inline-block;font-size:.8rem;font-weight:700;border-radius:999px;padding:1px 9px}
+  .badge.paid{background:var(--paid-bg);color:var(--paid-ink)}
+  .badge.unpaid{background:var(--unpaid-bg);color:var(--unpaid-ink)}
+  .table-wrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;min-width:560px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e9f1;vertical-align:top}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .status{min-height:1.5em;font-weight:600}
+  .empty{color:var(--muted)}
+  footer{padding:0 16px 28px;color:var(--muted)}
+  /* The invoice document itself (also the printed page) */
+  .document{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;margin:0 0 16px}
+  .document .doc-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;border-bottom:3px solid #0f3556;padding-bottom:14px}
+  .document .doc-title{font-size:1.8rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+  .document address{font-style:normal;white-space:pre-line}
+  .document .parties{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+  .document table{min-width:0}
+  @media (max-width:820px){
+    .cols{grid-template-columns:1fr}
+    .line-row{grid-template-columns:1fr 1fr}
+    .document .parties{grid-template-columns:1fr}
+    .document{padding:16px}
+  }
+  @media (max-width:360px){ main{padding:10px} .card{padding:12px} h1{font-size:1.6rem} }
+  @media print{
+    [data-app-version],[data-report-bug]{display:none !important}
+    body{background:#fff}
+    header,footer,.no-print{display:none !important}
+    main{padding:0}
+    .document{border:0;border-radius:0;padding:0;margin:0}
+    @page{margin:16mm}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>InvoiceMaker</h1>
+    <p>Make an invoice, print it, keep a paid and unpaid log.</p>
+    <p>Stored only in this browser (local storage). There is no cloud, no account, and nothing is sent anywhere. Clearing browser data deletes your invoices, so print or save a PDF of any you need to keep.</p>
+  </div>
+</header>
+<main>
+  <div class="cols no-print">
+    <section class="card" aria-labelledby="businessHeading">
+      <h2 id="businessHeading">Your business</h2>
+      <label for="bizName">Business name</label>
+      <input id="bizName" autocomplete="organization" placeholder="Your name or company">
+      <label for="bizAddress">Business address</label>
+      <textarea id="bizAddress" autocomplete="street-address" placeholder="Street, town, postcode"></textarea>
+      <label for="bizEmail">Business email</label>
+      <input id="bizEmail" type="email" autocomplete="email" placeholder="name@example.com">
+      <label for="bizVat">VAT number (optional)</label>
+      <input id="bizVat" autocomplete="off">
+    </section>
+
+    <section class="card" aria-labelledby="clientHeading">
+      <h2 id="clientHeading">Client</h2>
+      <label for="clientName">Client name</label>
+      <input id="clientName" autocomplete="off" placeholder="Client name or company">
+      <label for="clientAddress">Client address</label>
+      <textarea id="clientAddress" placeholder="Street, town, postcode"></textarea>
+      <label for="clientEmail">Client email</label>
+      <input id="clientEmail" type="email" autocomplete="off" placeholder="name@example.com">
+    </section>
+  </div>
+
+  <section class="card no-print" aria-labelledby="invoiceHeading">
+    <h2 id="invoiceHeading">Invoice</h2>
+    <div class="row">
+      <div>
+        <label for="numberPrefix">Number prefix</label>
+        <input id="numberPrefix" value="INV-" autocomplete="off">
+      </div>
+      <div>
+        <label for="nextNumber">Next number</label>
+        <input id="nextNumber" type="number" min="1" step="1" value="1">
+      </div>
+      <div>
+        <label for="invoiceNumber">Invoice number</label>
+        <input id="invoiceNumber" value="INV-0001" autocomplete="off">
+      </div>
+      <div>
+        <button type="button" class="secondary" id="useNextNumber">Use next number</button>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="issueDate">Issue date</label>
+        <input id="issueDate" type="date">
+      </div>
+      <div>
+        <label for="dueDate">Due date</label>
+        <input id="dueDate" type="date">
+      </div>
+      <div>
+        <label for="currency">Currency</label>
+        <select id="currency">
+          <option selected>GBP</option><option>EUR</option><option>USD</option>
+          <option>CHF</option><option>JPY</option><option>AUD</option>
+          <option>CAD</option><option>NZD</option><option>SEK</option>
+          <option>NOK</option><option>DKK</option><option>PLN</option>
+        </select>
+      </div>
+      <div>
+        <label for="status">Status</label>
+        <select id="status">
+          <option value="unpaid">Unpaid</option>
+          <option value="paid">Paid</option>
+        </select>
+      </div>
+    </div>
+
+    <h3 style="margin-top:20px">Line items</h3>
+    <div id="lineRows"></div>
+    <button type="button" class="secondary" id="addLine">Add line</button>
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" placeholder="Payment terms or thank-you note"></textarea>
+
+    <div class="totals" id="formTotals" aria-live="polite" style="margin-top:16px"></div>
+
+    <p class="row" style="margin-top:16px">
+      <button type="button" id="saveInvoice">Save invoice to log</button>
+      <button type="button" class="secondary" id="newInvoice">New invoice</button>
+      <button type="button" class="secondary" id="loadSample">Load sample invoice</button>
+      <button type="button" id="printInvoice">Print / save as PDF</button>
+    </p>
+    <p class="hint">In the print window, choose “Save as PDF” to make a PDF file.</p>
+    <p class="status" id="formStatus" aria-live="polite"></p>
+  </section>
+
+  <article class="document" id="document" aria-label="Invoice"></article>
+
+  <section class="card no-print" aria-labelledby="logHeading">
+    <h2 id="logHeading">Saved invoices</h2>
+    <p id="logSummary" aria-live="polite"></p>
+    <div class="table-wrap">
+      <table id="logTable">
+        <thead>
+          <tr>
+            <th scope="col">Number</th>
+            <th scope="col">Date</th>
+            <th scope="col">Client</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col">Status</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="logEmpty" hidden>No saved invoices yet.</p>
+  </section>
+</main>
+<footer>
+  <p>Stored only in this browser (local storage). There is no cloud, no account, and nothing is sent anywhere. Clearing browser data deletes your invoices, so print or save a PDF of any you need to keep.</p>
+</footer>
+
+<script id="logic">
+"use strict";
+globalThis.InvoiceMakerLogic = (() => {
+  function round2(n){
+    return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  }
+
+  // lines: [{description, qty, rate, vatRate}]
+  // VAT is worked out per line and rounded to the penny, then summed.
+  function computeTotals(lines){
+    const byRate = new Map();
+    let subtotal = 0, vatTotal = 0;
+    const computed = (lines || []).map(line => {
+      const qty = Number(line.qty) || 0;
+      const rate = Number(line.rate) || 0;
+      const vatRate = Number(line.vatRate) || 0;
+      const net = round2(qty * rate);
+      const vat = round2(net * vatRate / 100);
+      subtotal = round2(subtotal + net);
+      vatTotal = round2(vatTotal + vat);
+      const bucket = byRate.get(vatRate) || {rate: vatRate, net: 0, vat: 0};
+      bucket.net = round2(bucket.net + net);
+      bucket.vat = round2(bucket.vat + vat);
+      byRate.set(vatRate, bucket);
+      return {...line, qty, rate, vatRate, net, vat, gross: round2(net + vat)};
+    });
+    return {
+      lines: computed,
+      subtotal,
+      vatTotal,
+      total: round2(subtotal + vatTotal),
+      vatByRate: [...byRate.values()].sort((a,b) => a.rate - b.rate)
+    };
+  }
+
+  function formatInvoiceNumber(prefix, n){
+    return String(prefix ?? "") + String(Math.max(1, Math.floor(Number(n) || 1))).padStart(4, "0");
+  }
+
+  function isOverdue(invoice, todayISO){
+    return invoice && invoice.status !== "paid" &&
+      invoice.dueDate && todayISO && invoice.dueDate < todayISO;
+  }
+
+  // Totals kept apart per currency: adding pounds to euros would be a lie.
+  function summarize(invoices){
+    const byCurrency = {};
+    for (const invoice of invoices || []){
+      const currency = invoice.currency || "GBP";
+      const total = computeTotals(invoice.lines).total;
+      const bucket = byCurrency[currency] ||
+        {currency, paid: 0, outstanding: 0, paidCount: 0, unpaidCount: 0};
+      if (invoice.status === "paid"){ bucket.paid = round2(bucket.paid + total); bucket.paidCount += 1; }
+      else { bucket.outstanding = round2(bucket.outstanding + total); bucket.unpaidCount += 1; }
+      byCurrency[currency] = bucket;
+    }
+    return byCurrency;
+  }
+
+  function validateInvoice(invoice){
+    const errors = [];
+    if (!invoice || !String(invoice.clientName || "").trim()) errors.push("client");
+    const hasLine = (invoice?.lines || []).some(line =>
+      String(line.description || "").trim() && (Number(line.qty) || 0) !== 0);
+    if (!hasLine) errors.push("lines");
+    if (!String(invoice?.number || "").trim()) errors.push("number");
+    return errors;
+  }
+
+  return {round2, computeTotals, formatInvoiceNumber, isOverdue, summarize, validateInvoice};
+})();
+</script>
+
+<script>
+"use strict";
+(() => {
+  const L = globalThis.InvoiceMakerLogic;
+  const DRAFT_KEY = "invoicemaker.draft.v1";
+  const LOG_KEY = "invoicemaker.invoices.v1";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const dateFmt = new Intl.DateTimeFormat(undefined, {dateStyle:"medium"});
+  const todayISO = () => {
+    const d = new Date(), pad = n => String(n).padStart(2,"0");
+    return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+  };
+  const plusDays = (iso, days) => {
+    const d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + days);
+    const pad = n => String(n).padStart(2,"0");
+    return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+  };
+  const money = (amount, currency) =>
+    new Intl.NumberFormat(undefined, {style:"currency", currency: currency || "GBP"}).format(amount);
+  const fmtDate = iso => iso ? dateFmt.format(new Date(iso + "T12:00:00")) : "";
+
+  function blankLine(){ return {description:"", qty:1, rate:"", vatRate:20}; }
+  function defaultDraft(){
+    const today = todayISO();
+    return {
+      id:null, bizName:"", bizAddress:"", bizEmail:"", bizVat:"",
+      clientName:"", clientAddress:"", clientEmail:"",
+      numberPrefix:"INV-", nextNumber:1, number:"INV-0001",
+      issueDate:today, dueDate:plusDays(today,14),
+      currency:"GBP", status:"unpaid", notes:"", lines:[blankLine()]
+    };
+  }
+
+  let draft = defaultDraft();
+  let log = [];
+  try {
+    const savedDraft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    if (savedDraft && Array.isArray(savedDraft.lines)) draft = {...defaultDraft(), ...savedDraft};
+    const savedLog = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
+    if (Array.isArray(savedLog)) log = savedLog;
+  } catch { /* corrupted storage: start clean rather than crash */ }
+
+  function persist(){
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(LOG_KEY, JSON.stringify(log));
+    } catch { /* storage full/blocked: app still works for the session */ }
+  }
+
+  const FIELDS = ["bizName","bizAddress","bizEmail","bizVat","clientName","clientAddress",
+    "clientEmail","numberPrefix","nextNumber","number","issueDate","dueDate",
+    "currency","status","notes"];
+  const FIELD_IDS = {number:"invoiceNumber"};
+
+  function readForm(){
+    for (const field of FIELDS){
+      const el = $(FIELD_IDS[field] || field);
+      draft[field] = field === "nextNumber" ? Math.max(1, Number(el.value) || 1) : el.value;
+    }
+    draft.lines = [...document.querySelectorAll(".line-row")].map(row => ({
+      description: row.querySelector("[data-f=description]").value,
+      qty: row.querySelector("[data-f=qty]").value,
+      rate: row.querySelector("[data-f=rate]").value,
+      vatRate: Number(row.querySelector("[data-f=vatRate]").value)
+    }));
+  }
+
+  function writeForm(){
+    for (const field of FIELDS){
+      $(FIELD_IDS[field] || field).value = draft[field] ?? "";
+    }
+    renderLines();
+  }
+
+  function renderLines(){
+    const wrap = $("lineRows");
+    wrap.innerHTML = "";
+    draft.lines.forEach((line, i) => {
+      const n = i + 1;
+      const row = document.createElement("div");
+      row.className = "line-row";
+      const vatOptions = [0,5,10,20,21,23,25].map(rate =>
+        '<option value="' + rate + '"' + (Number(line.vatRate) === rate ? " selected" : "") +
+        ">" + rate + "%</option>").join("");
+      row.innerHTML =
+        '<div><label for="desc-' + n + '">Description</label>' +
+        '<input id="desc-' + n + '" data-f="description" autocomplete="off" ' +
+        'aria-label="Description, line ' + n + '" placeholder="e.g. Design work" value="' +
+        esc(line.description) + '"></div>' +
+        '<div><label for="qty-' + n + '">Quantity</label>' +
+        '<input id="qty-' + n + '" data-f="qty" type="number" step="any" min="0" ' +
+        'aria-label="Quantity, line ' + n + '" value="' + esc(line.qty) + '"></div>' +
+        '<div><label for="rate-' + n + '">Rate</label>' +
+        '<input id="rate-' + n + '" data-f="rate" type="number" step="any" min="0" ' +
+        'aria-label="Rate, line ' + n + '" value="' + esc(line.rate) + '"></div>' +
+        '<div><label for="vat-' + n + '">VAT %</label>' +
+        '<select id="vat-' + n + '" data-f="vatRate" aria-label="VAT %, line ' + n + '">' +
+        vatOptions + "</select></div>" +
+        '<div><div style="font-weight:600;font-size:.92rem;margin-bottom:4px">Amount</div>' +
+        '<div class="amount" data-amount></div></div>' +
+        '<div><button type="button" class="small danger" data-remove="' + i +
+        '" aria-label="Remove line ' + n + '">Remove line</button></div>';
+      wrap.append(row);
+    });
+  }
+
+  function totalsHtml(totals, currency){
+    const vatRows = totals.vatByRate
+      .filter(() => totals.vatByRate.length > 1)
+      .map(b => "<div><span>" + esc("VAT " + b.rate + "%") + "</span><span>" +
+        esc(money(b.vat, currency)) + "</span></div>").join("");
+    return "<div><span>Subtotal</span><span>" + esc(money(totals.subtotal, currency)) + "</span></div>" +
+      vatRows +
+      "<div><span>VAT</span><span>" + esc(money(totals.vatTotal, currency)) + "</span></div>" +
+      '<div class="grand"><span>Total due</span><span>' + esc(money(totals.total, currency)) + "</span></div>";
+  }
+
+  function render(){
+    readForm();
+    const totals = L.computeTotals(draft.lines);
+    document.querySelectorAll(".line-row [data-amount]").forEach((el, i) => {
+      el.textContent = money(totals.lines[i]?.net || 0, draft.currency);
+    });
+    $("formTotals").innerHTML = totalsHtml(totals, draft.currency);
+
+    const statusBadge = draft.status === "paid"
+      ? '<span class="badge paid">Paid</span>'
+      : '<span class="badge unpaid">Unpaid</span>';
+    const lineRows = totals.lines
+      .filter(line => String(line.description || "").trim() || line.net !== 0)
+      .map(line => "<tr><td>" + esc(line.description) + '</td><td class="num">' +
+        esc(new Intl.NumberFormat(undefined,{maximumFractionDigits:3}).format(line.qty)) +
+        '</td><td class="num">' + esc(money(line.rate, draft.currency)) +
+        '</td><td class="num">' + esc(line.vatRate + "%") +
+        '</td><td class="num">' + esc(money(line.net, draft.currency)) + "</td></tr>").join("");
+    $("document").innerHTML =
+      '<div class="doc-head"><div><div class="doc-title">Invoice</div>' +
+      "<div>" + esc(draft.number) + " " + statusBadge + "</div></div>" +
+      "<div><div><strong>Issue date</strong>: " + esc(fmtDate(draft.issueDate)) + "</div>" +
+      "<div><strong>Due date</strong>: " + esc(fmtDate(draft.dueDate)) + "</div></div></div>" +
+      '<div class="parties"><div><h3>From</h3><address>' +
+      esc([draft.bizName, draft.bizAddress, draft.bizEmail,
+           draft.bizVat]
+           .filter(Boolean).join("\n")) + "</address></div>" +
+      "<div><h3>Bill to</h3><address>" +
+      esc([draft.clientName, draft.clientAddress, draft.clientEmail].filter(Boolean).join("\n")) +
+      "</address></div></div>" +
+      '<div class="table-wrap"><table><thead><tr><th scope="col">Description</th>' +
+      '<th scope="col" class="num">Quantity</th><th scope="col" class="num">Rate</th>' +
+      '<th scope="col" class="num">VAT %</th><th scope="col" class="num">Amount</th></tr></thead>' +
+      "<tbody>" + lineRows + "</tbody></table></div>" +
+      '<div class="totals" style="margin-top:14px">' + totalsHtml(totals, draft.currency) + "</div>" +
+      (draft.notes ? '<p style="white-space:pre-line"><strong>Notes</strong><br>' +
+        esc(draft.notes) + "</p>" : "");
+
+    renderLog();
+    persist();
+  }
+
+  function renderLog(){
+    $("logEmpty").hidden = log.length > 0;
+    $("logTable").hidden = log.length === 0;
+    const summary = L.summarize(log);
+    const parts = Object.values(summary).map(b =>
+      "Outstanding (unpaid): " + money(b.outstanding, b.currency) +
+      " · Paid total: " + money(b.paid, b.currency));
+    $("logSummary").textContent =
+      (log.length ? log.length + " saved invoices" + (parts.length ? " · " + parts.join(" · ") : "") : "");
+
+    const body = $("logBody");
+    body.innerHTML = "";
+    const today = todayISO();
+    [...log].sort((a,b) => String(b.issueDate).localeCompare(String(a.issueDate)))
+      .forEach(invoice => {
+        const total = L.computeTotals(invoice.lines).total;
+        const tr = document.createElement("tr");
+        const overdue = L.isOverdue(invoice, today);
+        tr.innerHTML =
+          "<td>" + esc(invoice.number) + "</td>" +
+          "<td>" + esc(fmtDate(invoice.issueDate)) + "</td>" +
+          "<td>" + esc(invoice.clientName) + "</td>" +
+          '<td class="num">' + esc(money(total, invoice.currency)) + "</td>" +
+          "<td>" + (invoice.status === "paid"
+            ? '<span class="badge paid">Paid</span>'
+            : '<span class="badge unpaid">Unpaid</span>') +
+            (overdue ? ' <span class="badge unpaid">Overdue</span>' : "") + "</td>" +
+          '<td><div class="row" style="gap:6px">' +
+          '<button type="button" class="small secondary" data-load="' + esc(invoice.id) +
+            '" aria-label="' + esc("Load " + invoice.number) + '">Load</button>' +
+          '<button type="button" class="small secondary" data-toggle="' + esc(invoice.id) +
+            '" aria-label="' + esc((invoice.status === "paid" ? "Mark unpaid " : "Mark paid ") + invoice.number) + '">' +
+            (invoice.status === "paid" ? "Mark unpaid" : "Mark paid") + "</button>" +
+          '<button type="button" class="small danger" data-delete="' + esc(invoice.id) +
+            '" aria-label="' + esc("Delete " + invoice.number) + '">Delete</button>' +
+          "</div></td>";
+        body.append(tr);
+      });
+  }
+
+  document.querySelector("main").addEventListener("input", event => {
+    if (event.target.closest("#logTable")) return;
+    render();
+  });
+  document.querySelector("main").addEventListener("change", event => {
+    if (event.target.closest("#logTable")) return;
+    render();
+  });
+
+  $("addLine").addEventListener("click", () => {
+    readForm();
+    draft.lines.push(blankLine());
+    renderLines(); render();
+    document.querySelector(".line-row:last-child [data-f=description]")?.focus();
+  });
+
+  $("lineRows").addEventListener("click", event => {
+    const btn = event.target.closest("[data-remove]");
+    if (!btn) return;
+    readForm();
+    draft.lines.splice(Number(btn.dataset.remove), 1);
+    if (!draft.lines.length) draft.lines.push(blankLine());
+    renderLines(); render();
+    $("addLine").focus();
+  });
+
+  $("useNextNumber").addEventListener("click", () => {
+    readForm();
+    draft.number = L.formatInvoiceNumber(draft.numberPrefix, draft.nextNumber);
+    $("invoiceNumber").value = draft.number;
+    render();
+  });
+
+  $("saveInvoice").addEventListener("click", () => {
+    readForm();
+    const errors = L.validateInvoice(draft);
+    if (errors.includes("client")){
+      $("formStatus").textContent = "Client name is required.";
+      $("clientName").focus(); return;
+    }
+    if (errors.includes("lines")){
+      $("formStatus").textContent = "Add at least one line with a description and quantity.";
+      document.querySelector("[data-f=description]")?.focus(); return;
+    }
+    if (errors.includes("number")){
+      $("formStatus").textContent = "Invoice number is required.";
+      $("invoiceNumber").focus(); return;
+    }
+    const snapshot = JSON.parse(JSON.stringify(draft));
+    if (draft.id && log.some(inv => inv.id === draft.id)){
+      log = log.map(inv => inv.id === draft.id ? snapshot : inv);
+    } else {
+      snapshot.id = "inv-" + Date.now().toString(36);
+      draft.id = snapshot.id;
+      log.push(snapshot);
+      if (draft.number === L.formatInvoiceNumber(draft.numberPrefix, draft.nextNumber)){
+        draft.nextNumber += 1;
+        $("nextNumber").value = draft.nextNumber;
+      }
+    }
+    render();
+    $("formStatus").textContent = "Invoice saved to the log.";
+  });
+
+  $("newInvoice").addEventListener("click", () => {
+    readForm();
+    const keep = {bizName:draft.bizName, bizAddress:draft.bizAddress, bizEmail:draft.bizEmail,
+      bizVat:draft.bizVat, numberPrefix:draft.numberPrefix, nextNumber:draft.nextNumber,
+      currency:draft.currency};
+    draft = {...defaultDraft(), ...keep};
+    draft.number = L.formatInvoiceNumber(draft.numberPrefix, draft.nextNumber);
+    writeForm(); render();
+    $("formStatus").textContent = "";
+    $("clientName").focus();
+  });
+
+  $("loadSample").addEventListener("click", () => {
+    const today = todayISO();
+    draft = {...defaultDraft(),
+      bizName:"Sample Studio", bizAddress:"1 Sample Street\nSampletown AB1 2CD",
+      bizEmail:"hello@sample.example", clientName:"Sample Client Ltd",
+      clientAddress:"2 Example Road\nExampletown EF3 4GH",
+      issueDate:today, dueDate:plusDays(today,14), currency:"GBP",
+      lines:[
+        {description:"Design work", qty:2, rate:250, vatRate:20},
+        {description:"Hosting (one year)", qty:1, rate:60, vatRate:20},
+        {description:"Printed leaflets", qty:100, rate:0.4, vatRate:0}
+      ],
+      notes:"Payment by bank transfer within 14 days. Thank you."};
+    writeForm(); render();
+    $("formStatus").textContent = "Sample loaded. Edit or clear it before use.";
+  });
+
+  $("printInvoice").addEventListener("click", () => { render(); window.print(); });
+
+  $("logBody").addEventListener("click", event => {
+    const loadId = event.target.closest("[data-load]")?.dataset.load;
+    const toggleId = event.target.closest("[data-toggle]")?.dataset.toggle;
+    const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
+    if (loadId){
+      const invoice = log.find(inv => inv.id === loadId);
+      if (!invoice) return;
+      const {numberPrefix, nextNumber} = draft;
+      draft = {...defaultDraft(), ...JSON.parse(JSON.stringify(invoice)),
+               numberPrefix: invoice.numberPrefix || numberPrefix,
+               nextNumber: invoice.nextNumber || nextNumber};
+      writeForm(); render();
+      $("formStatus").textContent = "Invoice loaded from the log.";
+      $("clientName").focus();
+    }
+    if (toggleId){
+      log = log.map(inv => inv.id === toggleId
+        ? {...inv, status: inv.status === "paid" ? "unpaid" : "paid"} : inv);
+      if (draft.id === toggleId){
+        draft.status = draft.status === "paid" ? "unpaid" : "paid";
+        $("status").value = draft.status;
+      }
+      render();
+    }
+    if (deleteId){
+      log = log.filter(inv => inv.id !== deleteId);
+      if (draft.id === deleteId) draft.id = null;
+      render();
+      $("formStatus").textContent = "Invoice deleted from the log.";
+    }
+  });
+
+  writeForm();
+  render();
+})();
+</script>
+
+<script>
+window.LenaosI18nEn = ["InvoiceMaker","Make an invoice, print it, keep a paid and unpaid log.","Stored only in this browser (local storage). There is no cloud, no account, and nothing is sent anywhere. Clearing browser data deletes your invoices, so print or save a PDF of any you need to keep.","Your business","Business name","Your name or company","Business address","Street, town, postcode","Business email","name@example.com","VAT number (optional)","Client","Client name","Client name or company","Client address","Client email","Invoice","Number prefix","Next number","Invoice number","Use next number","Issue date","Due date","Currency","Status","Unpaid","Paid","Line items","Description","Quantity","Rate","VAT %","Amount","e.g. Design work","Description, line {n}","Quantity, line {n}","Rate, line {n}","VAT %, line {n}","Add line","Remove line","Remove line {n}","Notes","Payment terms or thank-you note","Subtotal","VAT","VAT {rate}%","Total due","Save invoice to log","New invoice","Load sample invoice","Print / save as PDF","In the print window, choose “Save as PDF” to make a PDF file.","Invoice saved to the log.","Invoice loaded from the log.","Invoice deleted from the log.","Sample loaded. Edit or clear it before use.","Client name is required.","Add at least one line with a description and quantity.","Invoice number is required.","From","Bill to","Saved invoices","{n} saved invoices","Outstanding (unpaid)","Paid total","No saved invoices yet.","Number","Date","Total","Overdue","Load","Mark paid","Mark unpaid","Delete","Load {number}","Mark paid {number}","Mark unpaid {number}","Delete {number}","Report bug","Version"];
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('[i18n] loader.js failed to load; continuing in English')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="InvoiceMaker" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20InvoiceMaker%20v1.01&amp;body=App%3A%20InvoiceMaker%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] InvoiceMaker v'+v)+'&body='+encodeURIComponent('App: InvoiceMaker\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

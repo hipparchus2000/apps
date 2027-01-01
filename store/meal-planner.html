@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MealPlanner</title>
+<style>
+  :root{
+    --ink:#17202a; --muted:#3f4c5c; --accent:#0a4d8c; --accent-ink:#ffffff;
+    --danger:#8c1d18; --line:#b9c4d0; --card:#ffffff; --bg:#eef2f6;
+    --sample-bg:#fff3cd; --sample-ink:#5c4300; --focus:#b35c00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+  header{background:#0f3556;color:#fff;padding:52px 16px 20px}
+  header .wrap,main{max-width:1180px;margin:0 auto}
+  h1{margin:0;font-size:2rem;line-height:1.15}
+  header p{margin:6px 0 0;color:#dbe7f3}
+  main{padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+  h2{margin:0 0 12px;font-size:1.25rem}
+  h3{margin:0 0 8px;font-size:1.05rem}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  label:first-of-type{margin-top:0}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid #6b7a8c;border-radius:8px;font:inherit;color:var(--ink);background:#fff}
+  textarea{min-height:120px;resize:vertical}
+  .hint{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  .row>div{flex:1 1 150px}
+  button{font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:8px;padding:9px 14px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+  button.secondary{background:#fff;color:var(--accent)}
+  button.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  button.small{padding:5px 10px;font-size:.92rem}
+  .layout{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;align-items:start}
+  .layout .card{margin:0}
+  .week{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .day{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfe}
+  .day h3{font-size:1rem}
+  .day .date{color:var(--muted);font-size:.88rem;font-weight:400;display:block}
+  .meal{border-top:1px solid var(--line);padding:8px 0}
+  .meal:first-of-type{border-top:0}
+  .meal .name{font-weight:700}
+  .badge{display:inline-block;font-size:.78rem;font-weight:700;border-radius:999px;padding:1px 8px;background:#dbe7f3;color:#0f3556;vertical-align:middle}
+  .badge.sample{background:var(--sample-bg);color:var(--sample-ink)}
+  .meal ul{margin:4px 0;padding-left:18px;color:var(--muted);font-size:.92rem}
+  .meal .actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .banner{background:var(--sample-bg);color:var(--sample-ink);border:1px solid #d9b64a;border-radius:12px;padding:12px 16px;margin:0 0 16px}
+  .banner p{margin:0 0 8px;font-weight:600}
+  .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .groups ul{list-style:none;margin:0;padding:0}
+  .groups li{padding:4px 0;border-bottom:1px solid #e2e9f1}
+  .groups label{display:flex;gap:8px;align-items:baseline;font-weight:400;margin:0;cursor:pointer}
+  .groups input[type=checkbox]{width:auto;flex:0 0 auto}
+  .done span{text-decoration:line-through;color:var(--muted)}
+  .status{min-height:1.5em;font-weight:600}
+  .empty{color:var(--muted)}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:var(--muted)}
+  @media (max-width:760px){ .layout{grid-template-columns:1fr} }
+  @media (max-width:360px){ main{padding:10px} .card{padding:12px} h1{font-size:1.6rem} }
+  @media print{
+    [data-app-version],[data-report-bug]{display:none !important}
+    body{background:#fff}
+    header{padding:8px 0;background:#fff;color:#000}
+    header p,footer,.no-print{display:none !important}
+    main{padding:0}
+    .layout{display:block}
+    .card{border:0;padding:0 0 16px}
+    .day{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>MealPlanner</h1>
+    <p>Plan the week, shop once.</p>
+  </div>
+</header>
+<main>
+  <div class="banner no-print" id="sampleBanner" hidden>
+    <p>This is a sample week. Delete it and add your own meals.</p>
+    <button type="button" class="danger" id="deleteSample">Delete sample week</button>
+  </div>
+
+  <section class="card no-print" aria-label="Your week">
+    <div class="row">
+      <div>
+        <label for="weekStart">Week starting</label>
+        <input type="date" id="weekStart">
+      </div>
+      <div>
+        <button type="button" class="secondary" id="clearAll">Clear all meals</button>
+      </div>
+    </div>
+    <p class="hint" id="weekSummary" aria-live="polite"></p>
+  </section>
+
+  <div class="layout">
+    <section class="card no-print" aria-labelledby="formHeading">
+      <h2 id="formHeading">Add a meal</h2>
+      <form id="mealForm">
+        <label for="mealName">Meal or recipe name</label>
+        <input id="mealName" required autocomplete="off" placeholder="e.g. Tomato pasta">
+        <div class="row">
+          <div>
+            <label for="mealDay">Day</label>
+            <select id="mealDay"></select>
+          </div>
+          <div>
+            <label for="mealSlot">Meal</label>
+            <select id="mealSlot">
+              <option>Breakfast</option>
+              <option>Lunch</option>
+              <option selected>Dinner</option>
+              <option>Snack</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="recipeServes">Recipe serves</label>
+            <input id="recipeServes" type="number" min="1" step="1" value="2" required>
+          </div>
+          <div>
+            <label for="people">People to cook for</label>
+            <input id="people" type="number" min="1" step="1" value="2" required>
+          </div>
+        </div>
+        <label for="ingredients">Ingredients, one per line</label>
+        <textarea id="ingredients" placeholder="200 g pasta | Pantry"></textarea>
+        <p class="hint">One ingredient per line: quantity unit name | group. Groups such as Produce, Dairy and eggs or Pantry keep the list tidy; anything else is kept as its own group. Quantity is optional, for example just salt | Pantry.</p>
+        <p class="row" style="margin-top:14px">
+          <button type="submit" id="submitMeal">Add meal</button>
+          <button type="button" class="secondary" id="cancelEdit" hidden>Cancel editing</button>
+        </p>
+      </form>
+      <p class="status" id="formStatus" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="weekHeading">
+      <h2 id="weekHeading">Your week</h2>
+      <div class="week" id="weekGrid"></div>
+      <p class="empty" id="weekEmpty" hidden>No meals yet.</p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="shoppingHeading" style="margin-top:16px">
+    <h2 id="shoppingHeading">Shopping list</h2>
+    <p>Generated from every meal above, scaled to the people you are cooking for.</p>
+    <p class="hint no-print">Tick items off as you shop. Ticks are saved on this device.</p>
+    <p id="shoppingSummary" aria-live="polite"></p>
+    <div class="groups" id="shoppingGroups"></div>
+    <p class="empty" id="shoppingEmpty" hidden>Shopping list is empty. Add a meal with ingredients.</p>
+    <p class="row no-print" style="margin-top:14px">
+      <button type="button" id="copyList">Copy shopping list</button>
+      <button type="button" class="secondary" id="printList">Print week and list</button>
+    </p>
+    <p class="status" id="shoppingStatus" aria-live="polite"></p>
+  </section>
+</main>
+<footer>
+  <p>Stored only in this browser. No account and nothing is sent anywhere.</p>
+</footer>
+
+<script id="logic">
+"use strict";
+globalThis.MealPlannerLogic = (() => {
+  const UNITS = {
+    g:{base:"g",factor:1}, kg:{base:"g",factor:1000}, mg:{base:"g",factor:0.001},
+    ml:{base:"ml",factor:1}, l:{base:"ml",factor:1000}, cl:{base:"ml",factor:10},
+    tbsp:{base:"tbsp",factor:1}, tsp:{base:"tsp",factor:1},
+    cup:{base:"cup",factor:1}, cups:{base:"cup",factor:1},
+    pc:{base:"",factor:1}, pcs:{base:"",factor:1}, piece:{base:"",factor:1}, pieces:{base:"",factor:1},
+    can:{base:"can",factor:1}, cans:{base:"can",factor:1},
+    pack:{base:"pack",factor:1}, packs:{base:"pack",factor:1},
+    clove:{base:"clove",factor:1}, cloves:{base:"clove",factor:1},
+    slice:{base:"slice",factor:1}, slices:{base:"slice",factor:1}
+  };
+  const GROUP_ORDER = ["Produce","Meat and fish","Bakery","Dairy and eggs","Frozen","Pantry","Other"];
+
+  function parseQuantity(text){
+    if (text.includes("/")){
+      const [a,b] = text.split("/").map(Number);
+      return b ? a/b : NaN;
+    }
+    return Number(text.replace(",","."));
+  }
+
+  // "200 g pasta | Pantry" / "2 eggs | Dairy and eggs" / "salt | Pantry"
+  function parseIngredient(line){
+    const raw = String(line || "").trim();
+    if (!raw) return null;
+    const [left, ...rest] = raw.split("|");
+    const category = rest.join("|").trim() || "Other";
+    const text = left.trim();
+    const m = text.match(/^(\d+(?:[.,]\d+)?(?:\/\d+)?)\s*(.*)$/);
+    if (!m) return {qty:null, unit:"", name:text, category};
+    const qty = parseQuantity(m[1]);
+    const tail = m[2].trim();
+    if (!tail) return {qty, unit:"", name:"", category};
+    const firstWord = tail.split(/\s+/)[0].toLowerCase().replace(/\.$/,"");
+    if (Object.hasOwn(UNITS, firstWord)){
+      const name = tail.slice(tail.split(/\s+/)[0].length).trim();
+      const u = UNITS[firstWord];
+      return {qty: qty * u.factor, unit: u.base, name: name || firstWord, category};
+    }
+    return {qty, unit:"", name:tail, category};
+  }
+
+  function scaleFactor(meal){
+    const serves = Number(meal.recipeServes) || 0;
+    const people = Number(meal.people) || 0;
+    return serves > 0 && people > 0 ? people / serves : 1;
+  }
+
+  function displayAmount(qty, unit){
+    if (qty === null || qty === undefined) return {qty:null, unit:""};
+    if (unit === "g" && qty >= 1000) return {qty: qty/1000, unit:"kg"};
+    if (unit === "ml" && qty >= 1000) return {qty: qty/1000, unit:"l"};
+    const plural = ["clove","can","pack","slice","cup"].includes(unit) && qty !== 1
+      ? unit + "s" : unit;
+    return {qty, unit: plural};
+  }
+
+  function formatQty(qty){
+    if (qty === null || qty === undefined) return "";
+    const rounded = qty >= 100 ? Math.round(qty)
+      : qty >= 10 ? Math.round(qty*10)/10
+      : Math.round(qty*100)/100;
+    return String(rounded);
+  }
+
+  // meals: [{recipeServes, people, ingredients:[line,...]}]
+  // returns [{category, items:[{name, qty, unit, count, key}]}] grouped and merged
+  function aggregateShoppingList(meals){
+    const byKey = new Map();
+    for (const meal of meals || []){
+      const factor = scaleFactor(meal);
+      for (const line of meal.ingredients || []){
+        const ing = parseIngredient(line);
+        if (!ing || !ing.name) continue;
+        const key = [ing.category.toLowerCase(), ing.name.toLowerCase(), ing.unit].join("|");
+        const existing = byKey.get(key);
+        if (existing){
+          if (existing.qty !== null && ing.qty !== null) existing.qty += ing.qty * factor;
+          else if (ing.qty !== null) existing.qty = ing.qty * factor;
+          existing.count += 1;
+        } else {
+          byKey.set(key, {
+            name: ing.name, category: ing.category, unit: ing.unit,
+            qty: ing.qty === null ? null : ing.qty * factor, count: 1, key
+          });
+        }
+      }
+    }
+    const groups = new Map();
+    for (const item of byKey.values()){
+      const shown = displayAmount(item.qty, item.unit);
+      const out = {...item, qty: shown.qty, unit: shown.unit};
+      if (!groups.has(item.category)) groups.set(item.category, []);
+      groups.get(item.category).push(out);
+    }
+    return [...groups.entries()]
+      .sort((a,b) => {
+        const ia = GROUP_ORDER.indexOf(a[0]), ib = GROUP_ORDER.indexOf(b[0]);
+        if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        return a[0].localeCompare(b[0]);
+      })
+      .map(([category, items]) => ({
+        category,
+        items: items.sort((a,b) => a.name.localeCompare(b.name))
+      }));
+  }
+
+  function shoppingListText(groups, formatNumber){
+    const fmt = formatNumber || formatQty;
+    return (groups || []).map(group =>
+      group.category + "\n" + group.items.map(item => {
+        const amount = item.qty === null ? "" : fmt(item.qty) + (item.unit ? " " + item.unit : "") + " ";
+        return "- " + amount + item.name;
+      }).join("\n")
+    ).join("\n\n");
+  }
+
+  function toISODate(date){
+    const pad = n => String(n).padStart(2,"0");
+    return date.getFullYear() + "-" + pad(date.getMonth()+1) + "-" + pad(date.getDate());
+  }
+  function mondayOf(iso){
+    const d = new Date(iso + "T12:00:00");
+    if (Number.isNaN(d.getTime())) return iso;
+    const shift = (d.getDay() + 6) % 7; // Monday = 0
+    d.setDate(d.getDate() - shift);
+    return toISODate(d);
+  }
+  function addDaysISO(iso, days){
+    const d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + days);
+    return toISODate(d);
+  }
+
+  return {parseIngredient, scaleFactor, aggregateShoppingList, shoppingListText,
+          formatQty, displayAmount, mondayOf, addDaysISO, toISODate, GROUP_ORDER};
+})();
+</script>
+
+<script>
+"use strict";
+(() => {
+  const L = globalThis.MealPlannerLogic;
+  const KEY = "mealplanner.v1";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const numberFmt = new Intl.NumberFormat(undefined, {maximumFractionDigits:2});
+  const dayFmt = new Intl.DateTimeFormat(undefined, {weekday:"long"});
+  const dateFmt = new Intl.DateTimeFormat(undefined, {day:"numeric", month:"short"});
+
+  function sampleMeals(){
+    const meal = (day, slot, name, ingredients) => ({
+      id:"sample-" + day + "-" + slot, sample:true, day, slot, name,
+      recipeServes:2, people:2, ingredients
+    });
+    return [
+      meal(0,"Breakfast","Porridge with banana",
+        ["80 g oats | Pantry","300 ml milk | Dairy and eggs","1 banana | Produce"]),
+      meal(0,"Dinner","Tomato pasta",
+        ["200 g spaghetti | Pantry","400 g chopped tomatoes | Pantry",
+         "2 cloves garlic | Produce","1 tbsp olive oil | Pantry","50 g parmesan | Dairy and eggs"]),
+      meal(1,"Dinner","Vegetable curry",
+        ["1 onion | Produce","2 potatoes | Produce","400 g chickpeas | Pantry",
+         "400 ml coconut milk | Pantry","2 tbsp curry paste | Pantry","150 g rice | Pantry"]),
+      meal(2,"Dinner","Cheese omelette",
+        ["4 eggs | Dairy and eggs","50 g cheddar | Dairy and eggs","1 tomato | Produce"]),
+      meal(3,"Dinner","Salmon and greens",
+        ["2 salmon fillets | Meat and fish","200 g broccoli | Produce","300 g new potatoes | Produce"]),
+      meal(4,"Dinner","Chicken stir fry",
+        ["300 g chicken breast | Meat and fish","1 pepper | Produce",
+         "150 g noodles | Pantry","2 tbsp soy sauce | Pantry"])
+    ];
+  }
+
+  let state;
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    state = saved && Array.isArray(saved.meals) ? saved : null;
+  } catch { state = null; }
+  if (!state){
+    state = {weekStart: L.mondayOf(L.toISODate(new Date())), meals: sampleMeals(), checked: []};
+    save();
+  }
+  if (!Array.isArray(state.checked)) state.checked = [];
+  let editingId = null;
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full/blocked: app still works for the session */ }
+  }
+
+  function fillDayOptions(){
+    const select = $("mealDay");
+    const current = select.value;
+    select.innerHTML = "";
+    for (let i = 0; i < 7; i++){
+      const iso = L.addDaysISO(state.weekStart, i);
+      const option = document.createElement("option");
+      option.value = String(i);
+      option.textContent = dayFmt.format(new Date(iso + "T12:00:00"));
+      select.append(option);
+    }
+    if (current !== "") select.value = current;
+  }
+
+  function scaledIngredientText(meal){
+    const factor = L.scaleFactor(meal);
+    return (meal.ingredients || []).map(line => {
+      const ing = L.parseIngredient(line);
+      if (!ing || !ing.name) return "";
+      if (ing.qty === null) return ing.name;
+      const shown = L.displayAmount(ing.qty * factor, ing.unit);
+      return numberFmt.format(Number(L.formatQty(shown.qty))) +
+        (shown.unit ? " " + shown.unit : "") + " " + ing.name;
+    }).filter(Boolean);
+  }
+
+  function render(){
+    $("weekStart").value = state.weekStart;
+    fillDayOptions();
+    $("sampleBanner").hidden = !state.meals.some(m => m.sample);
+    $("weekEmpty").hidden = state.meals.length > 0;
+
+    const grid = $("weekGrid");
+    grid.innerHTML = "";
+    for (let day = 0; day < 7; day++){
+      const iso = L.addDaysISO(state.weekStart, day);
+      const date = new Date(iso + "T12:00:00");
+      const card = document.createElement("div");
+      card.className = "day";
+      card.innerHTML = "<h3>" + esc(dayFmt.format(date)) +
+        '<span class="date">' + esc(dateFmt.format(date)) + "</span></h3>";
+      const todays = state.meals.filter(m => Number(m.day) === day);
+      for (const meal of todays){
+        const el = document.createElement("article");
+        el.className = "meal";
+        const items = scaledIngredientText(meal);
+        el.innerHTML =
+          '<span class="name">' + esc(meal.name) + '</span> ' +
+          '<span class="badge">' + esc(meal.slot) + "</span> " +
+          (meal.sample ? '<span class="badge sample">Sample week</span>' : "") +
+          "<div>" + esc("Cook for " + meal.people + " · recipe serves " + meal.recipeServes) + "</div>" +
+          (items.length ? "<ul>" + items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul>" : "") +
+          '<div class="actions no-print">' +
+          '<button type="button" class="small secondary" data-edit="' + esc(meal.id) +
+            '" aria-label="' + esc("Edit " + meal.name) + '">Edit</button>' +
+          '<button type="button" class="small danger" data-delete="' + esc(meal.id) +
+            '" aria-label="' + esc("Delete " + meal.name) + '">Delete</button></div>';
+        card.append(el);
+      }
+      grid.append(card);
+    }
+
+    const groups = L.aggregateShoppingList(state.meals);
+    const itemCount = groups.reduce((n,g) => n + g.items.length, 0);
+    $("weekSummary").textContent =
+      state.meals.length + " meals · " + itemCount + " shopping items";
+    $("shoppingSummary").textContent =
+      state.meals.length + " meals · " + itemCount + " shopping items";
+    $("shoppingEmpty").hidden = itemCount > 0;
+
+    const wrap = $("shoppingGroups");
+    wrap.innerHTML = "";
+    for (const group of groups){
+      const section = document.createElement("div");
+      section.innerHTML = "<h3>" + esc(group.category) + "</h3>";
+      const ul = document.createElement("ul");
+      for (const item of group.items){
+        const li = document.createElement("li");
+        const checked = state.checked.includes(item.key);
+        if (checked) li.className = "done";
+        const amount = item.qty === null ? "" :
+          numberFmt.format(Number(L.formatQty(item.qty))) + (item.unit ? " " + item.unit : "") + " ";
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = checked;
+        box.setAttribute("aria-label", "Bought: " + amount + item.name);
+        box.addEventListener("change", () => {
+          state.checked = box.checked
+            ? [...new Set([...state.checked, item.key])]
+            : state.checked.filter(k => k !== item.key);
+          save(); render();
+        });
+        const span = document.createElement("span");
+        span.textContent = amount + item.name;
+        label.append(box, span);
+        li.append(label);
+        ul.append(li);
+      }
+      section.append(ul);
+      wrap.append(section);
+    }
+    return groups;
+  }
+
+  function resetForm(){
+    editingId = null;
+    $("mealForm").reset();
+    $("recipeServes").value = "2";
+    $("people").value = "2";
+    $("mealSlot").value = "Dinner";
+    $("formHeading").textContent = "Add a meal";
+    $("submitMeal").textContent = "Add meal";
+    $("cancelEdit").hidden = true;
+    fillDayOptions();
+  }
+
+  $("mealForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const name = $("mealName").value.trim();
+    if (!name){ $("formStatus").textContent = "Name is required."; $("mealName").focus(); return; }
+    const meal = {
+      id: editingId || "meal-" + Date.now().toString(36),
+      sample: false,
+      day: Number($("mealDay").value),
+      slot: $("mealSlot").value,
+      name,
+      recipeServes: Math.max(1, Number($("recipeServes").value) || 1),
+      people: Math.max(1, Number($("people").value) || 1),
+      ingredients: $("ingredients").value.split("\n").map(s => s.trim()).filter(Boolean)
+    };
+    if (editingId){
+      state.meals = state.meals.map(m => m.id === editingId ? meal : m);
+      $("formStatus").textContent = "Meal updated.";
+    } else {
+      state.meals.push(meal);
+      $("formStatus").textContent = "Meal added.";
+    }
+    save(); resetForm(); render();
+    $("mealName").focus();
+  });
+
+  $("cancelEdit").addEventListener("click", () => { resetForm(); $("mealName").focus(); });
+
+  $("weekGrid").addEventListener("click", event => {
+    const editId = event.target.closest("[data-edit]")?.dataset.edit;
+    const deleteId = event.target.closest("[data-delete]")?.dataset.delete;
+    if (editId){
+      const meal = state.meals.find(m => m.id === editId);
+      if (!meal) return;
+      editingId = meal.id;
+      $("mealName").value = meal.name;
+      fillDayOptions();
+      $("mealDay").value = String(meal.day);
+      $("mealSlot").value = meal.slot;
+      $("recipeServes").value = meal.recipeServes;
+      $("people").value = meal.people;
+      $("ingredients").value = (meal.ingredients || []).join("\n");
+      $("formHeading").textContent = "Edit meal";
+      $("submitMeal").textContent = "Save changes";
+      $("cancelEdit").hidden = false;
+      $("mealName").focus();
+    }
+    if (deleteId){
+      state.meals = state.meals.filter(m => m.id !== deleteId);
+      if (editingId === deleteId) resetForm();
+      save(); render();
+      $("formStatus").textContent = "Meal deleted.";
+    }
+  });
+
+  $("weekStart").addEventListener("change", () => {
+    if (!$("weekStart").value) return;
+    state.weekStart = L.mondayOf($("weekStart").value);
+    save(); render();
+  });
+
+  $("deleteSample").addEventListener("click", () => {
+    state.meals = state.meals.filter(m => !m.sample);
+    save(); render();
+    $("formStatus").textContent = "Sample week deleted.";
+  });
+
+  $("clearAll").addEventListener("click", () => {
+    state.meals = [];
+    state.checked = [];
+    resetForm(); save(); render();
+    $("formStatus").textContent = "All meals cleared.";
+  });
+
+  $("copyList").addEventListener("click", async () => {
+    const groups = L.aggregateShoppingList(state.meals);
+    const text = L.shoppingListText(groups, q => numberFmt.format(Number(L.formatQty(q))));
+    try {
+      await navigator.clipboard.writeText(text);
+      $("shoppingStatus").textContent = "Shopping list copied.";
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("aria-label", "Shopping list");
+      document.body.append(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      area.remove();
+      $("shoppingStatus").textContent = ok
+        ? "Shopping list copied."
+        : "Copy failed. Select the list and copy it manually.";
+    }
+  });
+
+  $("printList").addEventListener("click", () => window.print());
+
+  render();
+})();
+</script>
+
+<script>
+window.LenaosI18nEn = ["MealPlanner","Plan the week, shop once.","This is a sample week. Delete it and add your own meals.","Delete sample week","Your week","Week starting","Clear all meals","Add a meal","Meal or recipe name","e.g. Tomato pasta","Day","Meal","Breakfast","Lunch","Dinner","Snack","Recipe serves","People to cook for","Ingredients, one per line","200 g pasta | Pantry","One ingredient per line: quantity unit name | group. Groups such as Produce, Dairy and eggs or Pantry keep the list tidy; anything else is kept as its own group. Quantity is optional, for example just salt | Pantry.","Add meal","Cancel editing","Edit meal","Save changes","Name is required.","Meal added.","Meal updated.","Meal deleted.","Sample week deleted.","All meals cleared.","No meals yet.","Sample week","Cook for {people} · recipe serves {serves}","Edit","Delete","Edit {name}","Delete {name}","Shopping list","Generated from every meal above, scaled to the people you are cooking for.","Tick items off as you shop. Ticks are saved on this device.","{meals} meals · {items} shopping items","Shopping list is empty. Add a meal with ingredients.","Copy shopping list","Print week and list","Shopping list copied.","Copy failed. Select the list and copy it manually.","Bought: {item}","Stored only in this browser. No account and nothing is sent anywhere.","Produce","Meat and fish","Bakery","Dairy and eggs","Frozen","Pantry","Other","Report bug","Version"];
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('[i18n] loader.js failed to load; continuing in English')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="MealPlanner" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20MealPlanner%20v1.01&amp;body=App%3A%20MealPlanner%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] MealPlanner v'+v)+'&body='+encodeURIComponent('App: MealPlanner\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

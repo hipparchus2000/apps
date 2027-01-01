@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LenaReader</title>
+<style>
+:root{--bg:#f7f3ea;--fg:#1c1a16;--panel:#fffdf7;--line:#c9bfa8;--accent:#7a4b12;--accentfg:#fff;--focus:#005fcc}
+body[data-theme="dark"]{--bg:#16181d;--fg:#ece7db;--panel:#20232a;--line:#4a4f5a;--accent:#d99a3d;--accentfg:#16181d;--focus:#7db4ff}
+body[data-theme="sepia"]{--bg:#efe0c3;--fg:#3b2c18;--panel:#f7ecd2;--line:#c4a878;--accent:#7a4b12;--accentfg:#fff;--focus:#005fcc}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:2.2rem .8rem .6rem;border-bottom:2px solid var(--line);background:var(--panel)}
+h1{font-size:1.35rem;margin:0 0 .4rem}
+.toolbar{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+button,select,input{font:inherit;color:var(--fg);background:var(--panel);border:1.5px solid var(--line);border-radius:.45rem;padding:.38rem .65rem;min-height:2.4rem}
+button{cursor:pointer}
+button.primary{background:var(--accent);color:var(--accentfg);border-color:var(--accent);font-weight:650}
+button[disabled]{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}
+#status{margin:.5rem 0 0;min-height:1.5em}
+#note{margin:.2rem 0 0;font-size:.9rem}
+main{display:grid;grid-template-columns:15rem 1fr;gap:0;align-items:start}
+nav#chapters{border-right:1.5px solid var(--line);padding:.7rem;position:sticky;top:0;max-height:100vh;overflow:auto}
+nav#chapters h2{font-size:1rem;margin:.1rem 0 .5rem}
+nav#chapters ol{margin:0;padding-left:1.4rem}
+nav#chapters button{border:none;background:none;text-align:left;padding:.3rem .35rem;min-height:2rem;width:100%}
+nav#chapters button[aria-current="true"]{font-weight:750;text-decoration:underline}
+article#page{padding:1rem 1.2rem 3rem;max-width:44rem;margin:0 auto;width:100%;overflow-wrap:break-word}
+article#page img{max-width:100%;height:auto}
+article#page a{color:var(--accent)}
+.pager{display:flex;justify-content:space-between;gap:.6rem;padding:.7rem 1.2rem;border-top:1.5px solid var(--line);max-width:44rem;margin:0 auto}
+#progressWrap{height:.65rem;background:var(--panel);border-top:1px solid var(--line)}
+#progressBar{height:100%;width:0;background:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:640px){main{grid-template-columns:1fr}nav#chapters{position:static;border-right:none;border-bottom:1.5px solid var(--line);max-height:12rem}}
+</style>
+</head>
+<body data-theme="light">
+<header>
+<h1>LenaReader</h1>
+<div class="toolbar" role="toolbar" aria-label="Reader controls" data-i18n-aria="controls">
+<button id="openBtn" class="primary" type="button" data-i18n="openBook">Open EPUB…</button>
+<input id="file" class="sr" type="file" accept=".epub,application/epub+zip" aria-label="Choose an EPUB file" data-i18n-aria="chooseFile">
+<button id="sampleBtn" type="button" data-i18n="sample">Read the sample book</button>
+<button id="bookmarkBtn" type="button" data-i18n="bookmark">Bookmark this chapter</button>
+<button id="goBookmarkBtn" type="button" data-i18n="goBookmark">Go to bookmark</button>
+<label for="fontSize" data-i18n="fontSize">Text size</label>
+<button id="fontDown" type="button" aria-label="Smaller text" data-i18n-aria="smaller">A−</button>
+<input id="fontSize" type="range" min="14" max="28" step="1" value="18" aria-label="Text size in pixels">
+<button id="fontUp" type="button" aria-label="Larger text" data-i18n-aria="larger">A+</button>
+<label for="theme" data-i18n="theme">Theme</label>
+<select id="theme">
+<option value="light" data-i18n="themeLight">Light</option>
+<option value="sepia" data-i18n="themeSepia">Sepia</option>
+<option value="dark" data-i18n="themeDark">Dark</option>
+</select>
+</div>
+<p id="status" aria-live="polite"></p>
+<p id="note" data-i18n="storageNote">Your place, bookmark and settings are saved on this device. The book file itself is not stored — reopen the same file and LenaReader returns you to where you left off. Nothing is uploaded.</p>
+</header>
+<div id="progressWrap" role="progressbar" aria-label="Reading progress" data-i18n-aria="progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progressBar"></div></div>
+<main>
+<nav id="chapters" aria-label="Chapters" data-i18n-aria="chapters"><h2 data-i18n="chapters">Chapters</h2><ol id="chapterList"></ol></nav>
+<section>
+<article id="page" tabindex="-1" aria-label="Book page" data-i18n-aria="bookPage"></article>
+<div class="pager">
+<button id="prevBtn" type="button" data-i18n="prev">← Previous chapter</button>
+<span id="pageInfo" aria-live="polite"></span>
+<button id="nextBtn" type="button" data-i18n="next">Next chapter →</button>
+</div>
+</section>
+</main>
+<script>
+window.LenaosI18nEn={
+controls:"Reader controls",openBook:"Open EPUB…",chooseFile:"Choose an EPUB file",
+sample:"Read the sample book",bookmark:"Bookmark this chapter",goBookmark:"Go to bookmark",
+fontSize:"Text size",smaller:"Smaller text",larger:"Larger text",theme:"Theme",
+themeLight:"Light",themeSepia:"Sepia",themeDark:"Dark",chapters:"Chapters",
+bookPage:"Book page",prev:"← Previous chapter",next:"Next chapter →",progress:"Reading progress",
+storageNote:"Your place, bookmark and settings are saved on this device. The book file itself is not stored — reopen the same file and LenaReader returns you to where you left off. Nothing is uploaded.",
+welcomeTitle:"Welcome to LenaReader",
+welcomeBody:"Open an EPUB file from your device, or read the tiny sample book built into this page. Use the chapter list, the Previous and Next buttons, or the left and right arrow keys.",
+sampleTitle:"The Sample Book (built-in sample)",
+noBook:"No book open yet.",opened:"Opened “{title}” — {n} chapters.",
+resumed:"Opened “{title}” — back to chapter {c} of {n}, where you left off.",
+chapterOf:"Chapter {c} of {n} · {pct}% through the book",
+bookmarked:"Bookmarked chapter {c}.",noBookmark:"No bookmark saved for this book yet.",
+wentBookmark:"Went to your bookmark, chapter {c}.",
+errNotEpub:"That file could not be read as an EPUB: {msg}",
+errNoInflate:"This browser cannot unpack compressed EPUB files (no DecompressionStream). Try a current browser.",
+errEncrypted:"This EPUB is encrypted or DRM-protected, so LenaReader cannot open it.",
+errZip64:"This EPUB uses ZIP64, which LenaReader does not support yet.",
+untitled:"Untitled book",chapterN:"Chapter {n}"};
+</script>
+<script src="../i18n/loader.js" defer></script>
+<script id="logic">
+"use strict";
+/* LenaReader pure logic: own ZIP reader, EPUB container/OPF/spine/nav parsing,
+   HTML sanitising, sample book. No DOM, no network. Tested in node via vm. */
+var LenaReaderLogic=(function(){
+function u16(b,o){return b[o]|(b[o+1]<<8);}
+function u32(b,o){return (b[o]|(b[o+1]<<8)|(b[o+2]<<16)|(b[o+3]<<24))>>>0;}
+/* Parse ZIP central directory. Returns {entries:Map name->{name,method,comp,uncompSize,flags}}
+   comp is a Uint8Array view of the compressed data. Throws Error with .code. */
+function parseZip(bytes){
+  if(!bytes||bytes.length<22)throw err("notzip","file too small to be a ZIP/EPUB");
+  var eocd=-1,scan=Math.max(0,bytes.length-22-65536);
+  for(var i=bytes.length-22;i>=scan;i--){if(u32(bytes,i)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw err("notzip","no ZIP end-of-central-directory record");
+  var count=u16(bytes,eocd+10),cdOff=u32(bytes,eocd+16);
+  if(count===0xffff||cdOff===0xffffffff)throw err("zip64","ZIP64 archive");
+  var entries=new Map(),dec=(typeof TextDecoder!=="undefined")?new TextDecoder("utf-8"):null;
+  var p=cdOff;
+  for(var n=0;n<count;n++){
+    if(p+46>bytes.length||u32(bytes,p)!==0x02014b50)throw err("notzip","corrupt central directory");
+    var flags=u16(bytes,p+8),method=u16(bytes,p+10);
+    var compSize=u32(bytes,p+20),uncompSize=u32(bytes,p+24);
+    var nameLen=u16(bytes,p+28),extraLen=u16(bytes,p+30),commentLen=u16(bytes,p+32);
+    var localOff=u32(bytes,p+42);
+    if(compSize===0xffffffff||uncompSize===0xffffffff||localOff===0xffffffff)throw err("zip64","ZIP64 entry");
+    var nameBytes=bytes.subarray(p+46,p+46+nameLen);
+    var name=dec?dec.decode(nameBytes):String.fromCharCode.apply(null,nameBytes);
+    if(localOff+30>bytes.length||u32(bytes,localOff)!==0x04034b50)throw err("notzip","corrupt local header for "+name);
+    var lNameLen=u16(bytes,localOff+26),lExtraLen=u16(bytes,localOff+28);
+    var dataOff=localOff+30+lNameLen+lExtraLen;
+    entries.set(name,{name:name,method:method,flags:flags,uncompSize:uncompSize,
+      comp:bytes.subarray(dataOff,dataOff+compSize)});
+    p+=46+nameLen+extraLen+commentLen;
+  }
+  return entries;
+}
+function err(code,msg){var e=new Error(msg);e.code=code;return e;}
+/* inflateFn(compBytes)->Promise<Uint8Array> for method 8; injected so the
+   browser uses DecompressionStream and tests use node zlib. */
+function entryBytes(entry,inflateFn){
+  if(entry.flags&1)return Promise.reject(err("encrypted","encrypted entry "+entry.name));
+  if(entry.method===0)return Promise.resolve(entry.comp.slice());
+  if(entry.method===8){
+    if(!inflateFn)return Promise.reject(err("noinflate","no inflate available"));
+    return Promise.resolve(inflateFn(entry.comp));
+  }
+  return Promise.reject(err("method","unsupported ZIP compression method "+entry.method));
+}
+function decodeText(bytes){
+  if(typeof TextDecoder!=="undefined")return new TextDecoder("utf-8").decode(bytes);
+  return Buffer.from(bytes).toString("utf8");
+}
+function attr(tag,name){
+  var m=new RegExp("\\b"+name+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')","i").exec(tag);
+  return m?(m[1]!==undefined?m[1]:m[2]):null;
+}
+function unescapeXml(s){
+  return String(s==null?"":s).replace(/&lt;/g,"<").replace(/&gt;/g,">")
+    .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(_,d){return String.fromCodePoint(+d);})
+    .replace(/&amp;/g,"&");
+}
+function stripTags(s){return unescapeXml(String(s).replace(/<[^>]*>/g,"")).replace(/\s+/g," ").trim();}
+/* Resolve href relative to the directory of basePath, inside the archive. */
+function resolvePath(basePath,href){
+  href=String(href||"").split("#")[0].split("?")[0];
+  try{href=decodeURIComponent(href);}catch(e){/* keep raw */}
+  if(!href)return "";
+  var parts;
+  if(href.charAt(0)==="/"){parts=[];href=href.slice(1);}
+  else{var dir=basePath.indexOf("/")>=0?basePath.slice(0,basePath.lastIndexOf("/")):"";
+    parts=dir?dir.split("/"):[];
+  }
+  href.split("/").forEach(function(seg){
+    if(seg===""||seg===".")return;
+    if(seg==="..")parts.pop();else parts.push(seg);
+  });
+  return parts.join("/");
+}
+function parseContainer(xml){
+  var m=/<rootfile\b[^>]*>/i.exec(xml);
+  if(!m)throw err("container","META-INF/container.xml has no rootfile");
+  var path=attr(m[0],"full-path");
+  if(!path)throw err("container","container rootfile has no full-path");
+  return path;
+}
+function firstTagText(xml,local){
+  var re=new RegExp("<(?:[A-Za-z0-9_-]+:)?"+local+"\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?"+local+">","i");
+  var m=re.exec(xml);return m?stripTags(m[1]):"";
+}
+function parseOpf(xml,opfPath){
+  var manifest={},navId=null,ncxId=null,m;
+  var itemRe=/<item\b[^>]*\/?>/gi;
+  while((m=itemRe.exec(xml))){
+    var id=attr(m[0],"id"),href=attr(m[0],"href");
+    if(!id||!href)continue;
+    var props=attr(m[0],"properties")||"";
+    manifest[id]={id:id,href:resolvePath(opfPath,href),
+      mediaType:attr(m[0],"media-type")||"",properties:props};
+    if(/\bnav\b/.test(props))navId=id;
+  }
+  var spineTag=/<spine\b[^>]*>/i.exec(xml);
+  if(spineTag)ncxId=attr(spineTag[0],"toc");
+  var spine=[],refRe=/<itemref\b[^>]*\/?>/gi;
+  while((m=refRe.exec(xml))){
+    var idref=attr(m[0],"idref");
+    if(idref&&manifest[idref]&&attr(m[0],"linear")!=="no")spine.push(idref);
+  }
+  if(!spine.length)throw err("opf","OPF spine is empty");
+  return{title:firstTagText(xml,"title"),creator:firstTagText(xml,"creator"),
+    language:firstTagText(xml,"language"),manifest:manifest,spine:spine,navId:navId,ncxId:ncxId};
+}
+/* EPUB3 nav document: list of {label,path} from anchors. */
+function parseNav(html,navPath){
+  var out=[],re=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi,m;
+  while((m=re.exec(html))){
+    var href=attr("<a"+m[1]+">","href");
+    if(!href||/^[a-z][a-z0-9+.-]*:/i.test(href))continue;
+    var path=resolvePath(navPath,href),label=stripTags(m[2]);
+    if(path&&label)out.push({label:label,path:path});
+  }
+  return out;
+}
+/* EPUB2 NCX: navPoint text + content src. */
+function parseNcx(xml,ncxPath){
+  var out=[],re=/<navPoint\b[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\b[^>]*>/gi,m;
+  while((m=re.exec(xml))){
+    var src=attr(m[0].slice(m[0].lastIndexOf("<content")),"src");
+    if(!src)continue;
+    var path=resolvePath(ncxPath,src),label=stripTags(m[1]);
+    if(path&&label)out.push({label:label,path:path});
+  }
+  return out;
+}
+function extractBody(html){
+  var m=/<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(html);
+  return m?m[1]:html;
+}
+/* Sanitise book HTML: drop active/external content. imgMap maps archive path
+   -> safe URL (blob:); internal links become data-href for in-book navigation;
+   everything else external is removed. chapterPath resolves relative refs. */
+function sanitiseHtml(html,chapterPath,imgMap){
+  imgMap=imgMap||{};
+  var s=extractBody(String(html));
+  s=s.replace(/<!--[\s\S]*?-->/g,"");
+  s=s.replace(/<(script|style|iframe|object|embed|form|noscript|template|svg|math|video|audio|source|track|canvas)\b[\s\S]*?<\/\1\s*>/gi,"");
+  s=s.replace(/<(script|style|link|meta|base|input|button|textarea|select|frame|frameset|applet)\b[^>]*\/?>/gi,"");
+  s=s.replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,"");
+  s=s.replace(/\sstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi,"");
+  s=s.replace(/<img\b([^>]*)>/gi,function(_,attrs){
+    var src=attr("<img"+attrs+">","src"),alt=attr("<img"+attrs+">","alt")||"";
+    var path=src?resolvePath(chapterPath,src):"";
+    var url=path?imgMap[path]:null;
+    var safeAlt=alt.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+    if(url)return '<img src="'+url+'" alt="'+safeAlt+'">';
+    return safeAlt?'<span>[Image: '+safeAlt+']</span>':"";
+  });
+  s=s.replace(/<a\b([^>]*)>/gi,function(_,attrs){
+    var href=attr("<a"+attrs+">","href");
+    if(!href)return "<a>";
+    if(/^\s*(javascript|data|vbscript):/i.test(href))return "<a>";
+    if(/^[a-z][a-z0-9+.-]*:/i.test(href)||href.indexOf("//")===0)return "<a>"; /* external: text only, no load */
+    var path=resolvePath(chapterPath,href);
+    return path?'<a href="#" data-href="'+path.replace(/"/g,"&quot;")+'">':"<a>";
+  });
+  s=s.replace(/\s(?:src|href|poster|background|data|action|formaction|xlink:href)\s*=\s*("[^"]*"|'[^']*')/gi,
+    function(m0,val){return /^["'](?:blob:|#)/.test(val)?m0:"";});
+  return s;
+}
+/* Open an EPUB from bytes. inflateFn as in entryBytes.
+   Returns {title,creator,chapters:[{title,path,html}],images:Map path->bytes} */
+function openEpub(bytes,inflateFn){
+  var entries;
+  try{entries=parseZip(bytes);}catch(e){return Promise.reject(e);}
+  function textOf(path){
+    var e=entries.get(path);
+    if(!e)return Promise.reject(err("missing","archive has no "+path));
+    return entryBytes(e,inflateFn).then(decodeText);
+  }
+  var containerPath=entries.has("META-INF/container.xml")?"META-INF/container.xml":null;
+  if(!containerPath)return Promise.reject(err("container","no META-INF/container.xml — not an EPUB"));
+  return textOf(containerPath).then(function(cxml){
+    var opfPath=parseContainer(cxml);
+    return textOf(opfPath).then(function(oxml){
+      var opf=parseOpf(oxml,opfPath);
+      var tocPromise=Promise.resolve([]);
+      if(opf.navId&&opf.manifest[opf.navId]){
+        var navPath=opf.manifest[opf.navId].href;
+        tocPromise=textOf(navPath).then(function(h){return parseNav(h,navPath);},function(){return[];});
+      }else if(opf.ncxId&&opf.manifest[opf.ncxId]){
+        var ncxPath=opf.manifest[opf.ncxId].href;
+        tocPromise=textOf(ncxPath).then(function(x){return parseNcx(x,ncxPath);},function(){return[];});
+      }
+      return tocPromise.then(function(toc){
+        var labelByPath={};
+        toc.forEach(function(t){if(!labelByPath[t.path])labelByPath[t.path]=t.label;});
+        var images=new Map();
+        Object.keys(opf.manifest).forEach(function(id){
+          var it=opf.manifest[id];
+          if(/^image\//.test(it.mediaType)&&entries.has(it.href))images.set(it.href,entries.get(it.href));
+        });
+        var chapterPromises=opf.spine.map(function(id,i){
+          var path=opf.manifest[id].href;
+          return textOf(path).then(function(html){
+            var h1=/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i.exec(html);
+            var title=labelByPath[path]||(h1?stripTags(h1[1]):"")||("Chapter "+(i+1));
+            return{title:title,path:path,html:html};
+          });
+        });
+        return Promise.all(chapterPromises).then(function(chapters){
+          var imagePromises=[];
+          images.forEach(function(entry,path){
+            imagePromises.push(entryBytes(entry,inflateFn).then(
+              function(b){return[path,b];},function(){return[path,null];}));
+          });
+          return Promise.all(imagePromises).then(function(pairs){
+            var imgBytes=new Map();
+            pairs.forEach(function(pr){if(pr[1])imgBytes.set(pr[0],pr[1]);});
+            return{title:opf.title||"",creator:opf.creator||"",chapters:chapters,images:imgBytes,toc:toc};
+          });
+        });
+      });
+    });
+  });
+}
+function bookKey(title,size){return "book:"+String(title||"")+"|"+(size||0);}
+function progressPct(chapter,count){return count>0?Math.round(((chapter+1)/count)*100):0;}
+function clampChapter(i,count){return Math.max(0,Math.min(count-1,i|0));}
+function sampleBook(){
+  return{title:"The Sample Book (built-in sample)",creator:"LenaReader",chapters:[
+    {title:"Chapter 1 — A Tiny Sample",path:"sample/ch1.xhtml",html:
+      "<h2>Chapter 1 — A Tiny Sample</h2><p>This is the <strong>built-in sample book</strong>, generated in code so you can try LenaReader without a file. It is a sample, not a real book.</p><p>Open your own EPUB with the button above. The file is unpacked on this device only; nothing is uploaded anywhere.</p>"},
+    {title:"Chapter 2 — Reading Controls",path:"sample/ch2.xhtml",html:
+      "<h2>Chapter 2 — Reading Controls</h2><p>Use the chapter list on the left, the Previous and Next buttons below, or the left and right arrow keys. Change the text size and theme at the top; both are remembered.</p><p>Bookmark this chapter, close the page, come back, and use “Go to bookmark”. Your place is saved on this device, but the book file itself is not stored — for a real book you reopen the same file and LenaReader resumes where you left off.</p>"},
+    {title:"Chapter 3 — Safety",path:"sample/ch3.xhtml",html:
+      "<h2>Chapter 3 — Safety</h2><p>Book pages are cleaned before display: scripts, event handlers and external loads are stripped, so a book cannot run code or phone home. Images inside the EPUB are shown; images hosted elsewhere are not fetched.</p><p>That is the end of the sample. Happy reading.</p>"}
+  ],images:new Map(),toc:[]};
+}
+return{parseZip:parseZip,entryBytes:entryBytes,parseContainer:parseContainer,parseOpf:parseOpf,
+  parseNav:parseNav,parseNcx:parseNcx,resolvePath:resolvePath,sanitiseHtml:sanitiseHtml,
+  extractBody:extractBody,openEpub:openEpub,bookKey:bookKey,progressPct:progressPct,
+  clampChapter:clampChapter,sampleBook:sampleBook,stripTags:stripTags};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=LenaReaderLogic;
+</script>
+<script>
+(function(){
+"use strict";
+var L=LenaReaderLogic,EN=window.LenaosI18nEn||{};
+function t(k,vars){var s=(window.LenaosI18n&&window.LenaosI18n[k])||EN[k]||k;
+  if(vars)Object.keys(vars).forEach(function(v){s=s.replace("{"+v+"}",vars[v]);});return s;}
+var $=function(id){return document.getElementById(id);};
+var storeKey="lenareader:v1",state={settings:{font:18,theme:"light"},books:{}};
+try{var raw=localStorage.getItem(storeKey);if(raw)state=Object.assign(state,JSON.parse(raw));}catch(e){}
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(state));}catch(e){}}
+var book=null,chapter=0,key=null,imgUrls={};
+function status(msg){$("status").textContent=msg;}
+function applySettings(){
+  document.body.dataset.theme=state.settings.theme||"light";
+  $("theme").value=document.body.dataset.theme;
+  $("fontSize").value=state.settings.font||18;
+  $("page").style.fontSize=(state.settings.font||18)+"px";
+}
+function renderChapters(){
+  var ol=$("chapterList");ol.innerHTML="";
+  if(!book)return;
+  book.chapters.forEach(function(ch,i){
+    var li=document.createElement("li"),b=document.createElement("button");
+    b.type="button";b.textContent=ch.title;
+    if(i===chapter)b.setAttribute("aria-current","true");
+    b.addEventListener("click",function(){go(i,true);});
+    li.appendChild(b);ol.appendChild(li);
+  });
+}
+function go(i,focus){
+  if(!book)return;
+  chapter=L.clampChapter(i,book.chapters.length);
+  var ch=book.chapters[chapter];
+  $("page").innerHTML=L.sanitiseHtml(ch.html,ch.path,imgUrls);
+  $("page").querySelectorAll("a[data-href]").forEach(function(a){
+    a.addEventListener("click",function(ev){
+      ev.preventDefault();
+      var target=a.getAttribute("data-href");
+      var idx=book.chapters.findIndex(function(c){return c.path===target;});
+      if(idx>=0)go(idx,true);
+    });
+  });
+  var pct=L.progressPct(chapter,book.chapters.length);
+  $("pageInfo").textContent=t("chapterOf",{c:chapter+1,n:book.chapters.length,pct:pct});
+  $("progressBar").style.width=pct+"%";
+  $("progressWrap").setAttribute("aria-valuenow",pct);
+  $("prevBtn").disabled=chapter===0;
+  $("nextBtn").disabled=chapter===book.chapters.length-1;
+  if(key){state.books[key]=state.books[key]||{};state.books[key].chapter=chapter;save();}
+  renderChapters();
+  if(focus)$("page").focus({preventScroll:false});
+  window.scrollTo(0,0);
+}
+function setBook(b,size,resumeMsg){
+  Object.values(imgUrls).forEach(function(u){URL.revokeObjectURL(u);});
+  imgUrls={};
+  if(b.images)b.images.forEach(function(bytes,path){
+    var type=/\.png$/i.test(path)?"image/png":/\.gif$/i.test(path)?"image/gif":
+      /\.svg$/i.test(path)?"image/svg+xml":/\.webp$/i.test(path)?"image/webp":"image/jpeg";
+    imgUrls[path]=URL.createObjectURL(new Blob([bytes],{type:type}));
+  });
+  book=b;key=L.bookKey(b.title,size);
+  var saved=state.books[key];
+  var start=saved&&typeof saved.chapter==="number"?saved.chapter:0;
+  document.title=(b.title||"LenaReader")+" — LenaReader";
+  go(start,false);
+  if(start>0)status(t("resumed",{title:b.title||t("untitled"),c:start+1,n:b.chapters.length}));
+  else status(resumeMsg||t("opened",{title:b.title||t("untitled"),n:b.chapters.length}));
+}
+function inflateBrowser(comp){
+  if(typeof DecompressionStream==="undefined")
+    return Promise.reject(Object.assign(new Error("no DecompressionStream"),{code:"noinflate"}));
+  var stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Response(stream).arrayBuffer().then(function(ab){return new Uint8Array(ab);});
+}
+$("openBtn").addEventListener("click",function(){$("file").click();});
+$("file").addEventListener("change",function(){
+  var f=$("file").files[0];if(!f)return;
+  f.arrayBuffer().then(function(ab){
+    return L.openEpub(new Uint8Array(ab),inflateBrowser);
+  }).then(function(b){setBook(b,f.size);}).catch(function(e){
+    if(e&&e.code==="noinflate")status(t("errNoInflate"));
+    else if(e&&e.code==="encrypted")status(t("errEncrypted"));
+    else if(e&&e.code==="zip64")status(t("errZip64"));
+    else status(t("errNotEpub",{msg:(e&&e.message)||String(e)}));
+  });
+  $("file").value="";
+});
+$("sampleBtn").addEventListener("click",function(){setBook(L.sampleBook(),0);});
+$("prevBtn").addEventListener("click",function(){go(chapter-1,true);});
+$("nextBtn").addEventListener("click",function(){go(chapter+1,true);});
+$("bookmarkBtn").addEventListener("click",function(){
+  if(!book){status(t("noBook"));return;}
+  state.books[key]=state.books[key]||{};state.books[key].bookmark=chapter;save();
+  status(t("bookmarked",{c:chapter+1}));
+});
+$("goBookmarkBtn").addEventListener("click",function(){
+  var saved=key&&state.books[key];
+  if(!book||!saved||typeof saved.bookmark!=="number"){status(t("noBookmark"));return;}
+  go(saved.bookmark,true);status(t("wentBookmark",{c:saved.bookmark+1}));
+});
+function setFont(v){state.settings.font=Math.max(14,Math.min(28,v));save();applySettings();}
+$("fontSize").addEventListener("input",function(){setFont(+$("fontSize").value);});
+$("fontDown").addEventListener("click",function(){setFont((state.settings.font||18)-1);});
+$("fontUp").addEventListener("click",function(){setFont((state.settings.font||18)+1);});
+$("theme").addEventListener("change",function(){state.settings.theme=$("theme").value;save();applySettings();});
+document.addEventListener("keydown",function(e){
+  if(e.target.matches("input,select,textarea"))return;
+  if(e.key==="ArrowRight")go(chapter+1,false);
+  else if(e.key==="ArrowLeft")go(chapter-1,false);
+});
+applySettings();
+$("page").innerHTML="<h2>"+t("welcomeTitle")+"</h2><p>"+t("welcomeBody")+"</p>";
+status(t("noBook"));
+$("prevBtn").disabled=true;$("nextBtn").disabled=true;
+})();
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="LenaReader" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20LenaReader%20v1.01&amp;body=App%3A%20LenaReader%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] LenaReader v'+v)+'&amp;body='+encodeURIComponent('App: LenaReader\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

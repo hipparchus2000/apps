@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkers</title>
+<meta name="description" content="Play English draughts (checkers) against the computer or a friend, fully keyboard accessible.">
+<style>
+:root{color-scheme:light dark;--bg:#f6f1e7;--panel:#fffdf7;--ink:#211a12;--muted:#5c5142;--accent:#8a4b12;--accent-ink:#fff;--line:#cbbfa8;--light-sq:#f0d9b5;--dark-sq:#9c6642;--sel:#ffd23f;--dest:#2e7d32;--focus:#005fcc}
+@media(prefers-color-scheme:dark){:root{--bg:#171310;--panel:#241d17;--ink:#f3ead9;--muted:#c9bba3;--accent:#e0a458;--accent-ink:#241708;--line:#57493a;--light-sq:#e8cf9f;--dark-sq:#8a5a36;--focus:#8ecbff}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:880px;margin:0 auto;padding:44px 12px 32px}
+h1{margin:.1em 0;font-size:2rem}
+.sub{color:var(--muted);margin:.2em 0 1em}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:4px}
+label{font-weight:600;font-size:.9rem}
+select,button{font:inherit;min-height:44px;border-radius:10px}
+select{padding:8px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btn{padding:9px 16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-weight:600}
+.layout{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center}
+.boardbox{width:min(100vw,520px);margin:0 -12px}
+@media(min-width:560px){.boardbox{margin:0}}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #5b3a1e;border-radius:6px;overflow:hidden}
+.sq{position:relative;border:0;border-radius:0;padding:0;margin:0;min-height:0;aspect-ratio:1;cursor:pointer;display:grid;place-items:center}
+.sq.light{background:var(--light-sq)} .sq.dark{background:var(--dark-sq)}
+.sq.selected{box-shadow:inset 0 0 0 4px var(--sel)}
+.sq.dest::after{content:"";position:absolute;width:34%;height:34%;border-radius:50%;background:var(--dest);opacity:.85;box-shadow:0 0 0 3px #fff}
+.sq.last{box-shadow:inset 0 0 0 4px rgba(0,95,204,.75)}
+.piece{width:78%;height:78%;border-radius:50%;display:grid;place-items:center;font-size:clamp(18px,5vw,30px);font-weight:800;pointer-events:none;box-shadow:0 2px 4px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,255,255,.35)}
+.piece.red{background:#b3261e;color:#fff}
+.piece.black{background:#26221f;color:#ffd23f}
+.side{flex:1 1 240px;min-width:min(100%,240px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.side h2{margin:.2em 0 .4em;font-size:1.1rem}
+.moves{max-height:300px;overflow:auto;margin:0;padding-left:1.6em}
+.moves li{padding:2px 0}
+.rules{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px}
+.rules h2{margin:.2em 0}
+.hint{color:var(--muted);font-size:.92rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Checkers</h1>
+<p class="sub">English draughts against the computer, or two players on one device.</p>
+</header>
+
+<div class="controls">
+<div class="field"><label for="mode">Mode</label>
+<select id="mode">
+<option value="ai" selected>Play against the computer</option>
+<option value="2p">Two players</option>
+</select></div>
+<div class="field"><label for="difficulty">Difficulty</label>
+<select id="difficulty">
+<option value="easy">Easy</option>
+<option value="medium" selected>Medium</option>
+<option value="hard">Hard</option>
+</select></div>
+<div class="field"><label for="side">You play</label>
+<select id="side">
+<option value="b" selected>Black (moves first)</option>
+<option value="r">Red</option>
+</select></div>
+<button class="btn primary" id="newGame" type="button">New game</button>
+<button class="btn" id="undo" type="button">Undo</button>
+</div>
+
+<p class="status" id="status" role="status" aria-live="polite">Black to move.</p>
+
+<div class="layout">
+<div class="boardbox">
+<div class="board" id="board" role="group" aria-label="Checkers board"></div>
+<p class="hint" style="padding:0 12px">Select one of your pieces, then a highlighted square. Keyboard: Tab to the board, arrow keys move between squares, Enter or Space selects.</p>
+</div>
+<section class="side" aria-labelledby="movesH">
+<h2 id="movesH">Moves</h2>
+<p id="captures">Captured: Black 0, Red 0.</p>
+<ol class="moves" id="moveList"></ol>
+</section>
+</div>
+
+<section class="rules" aria-labelledby="rulesH">
+<h2 id="rulesH">Rules (English draughts)</h2>
+<ul>
+<li>Black moves first. Men move one square diagonally forwards, and capture forwards only.</li>
+<li>Captures are forced: if a capture is available you must take it, and a multiple jump must be completed with the same piece.</li>
+<li>A man reaching the far rank is crowned king and the turn ends. Kings move and capture one square diagonally in any direction.</li>
+<li>You win by capturing all of your opponent's pieces, or by leaving them with no legal move.</li>
+</ul>
+</section>
+</div>
+
+<script id="logic">
+"use strict";
+/* Pure draughts logic: no DOM. Board is an array of 64, index = row*8+col.
+   Row 0 is Red's back rank (top), row 7 is Black's back rank (bottom).
+   Pieces: "r"/"R" red man/king, "b"/"B" black man/king, "" empty.
+   Playable squares are those where (row+col) is odd. */
+var CheckersLogic = (function () {
+  function owner(p) { return p ? p.toLowerCase() : ""; }
+  function isKing(p) { return p === "R" || p === "B"; }
+  function opponent(player) { return player === "r" ? "b" : "r"; }
+  function inside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+  function idx(r, c) { return r * 8 + c; }
+  function coord(i) { return "abcdefgh"[i % 8] + String(8 - Math.floor(i / 8)); }
+
+  function initialBoard() {
+    var b = new Array(64).fill("");
+    for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+      if ((r + c) % 2 !== 1) continue;
+      if (r < 3) b[idx(r, c)] = "r";
+      else if (r > 4) b[idx(r, c)] = "b";
+    }
+    return b;
+  }
+
+  function dirsFor(p) {
+    if (isKing(p)) return [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    return owner(p) === "r" ? [[1, -1], [1, 1]] : [[-1, -1], [-1, 1]];
+  }
+
+  /* All complete capture sequences for the piece at i (multi-jumps included).
+     A man crowned on the far rank stops: the turn ends (English rules). */
+  function capturesFrom(board, i) {
+    var p = board[i], player = owner(p), results = [];
+    function walk(bd, pos, path, caps) {
+      var r = Math.floor(pos / 8), c = pos % 8, extended = false;
+      dirsFor(p).forEach(function (d) {
+        var mr = r + d[0], mc = c + d[1], lr = r + 2 * d[0], lc = c + 2 * d[1];
+        if (!inside(lr, lc)) return;
+        var mid = idx(mr, mc), land = idx(lr, lc);
+        if (owner(bd[mid]) !== opponent(player) || bd[land] !== "") return;
+        extended = true;
+        var nb = bd.slice(); nb[pos] = ""; nb[mid] = ""; nb[land] = p;
+        var crowned = !isKing(p) && (lr === 0 || lr === 7);
+        if (crowned) {
+          results.push({ from: i, to: land, path: path.concat([land]), captures: caps.concat([mid]), crown: true });
+        } else {
+          walk(nb, land, path.concat([land]), caps.concat([mid]));
+        }
+      });
+      if (!extended && caps.length) {
+        results.push({ from: i, to: pos, path: path.slice(), captures: caps.slice(), crown: false });
+      }
+    }
+    walk(board, i, [i], []);
+    return results;
+  }
+
+  function legalMoves(board, player) {
+    var captures = [], quiet = [];
+    for (var i = 0; i < 64; i++) {
+      if (owner(board[i]) !== player) continue;
+      captures = captures.concat(capturesFrom(board, i));
+      var r = Math.floor(i / 8), c = i % 8;
+      dirsFor(board[i]).forEach(function (d) {
+        var nr = r + d[0], nc = c + d[1];
+        if (inside(nr, nc) && board[idx(nr, nc)] === "") {
+          quiet.push({ from: i, to: idx(nr, nc), path: [i, idx(nr, nc)], captures: [],
+                       crown: !isKing(board[i]) && (nr === 0 || nr === 7) });
+        }
+      });
+    }
+    return captures.length ? captures : quiet; /* forced capture */
+  }
+
+  function applyMove(board, move) {
+    var nb = board.slice(), p = nb[move.from];
+    nb[move.from] = "";
+    move.captures.forEach(function (c) { nb[c] = ""; });
+    nb[move.to] = move.crown ? p.toUpperCase() : p;
+    return nb;
+  }
+
+  function winner(board, playerToMove) {
+    var counts = { r: 0, b: 0 };
+    board.forEach(function (p) { if (p) counts[owner(p)]++; });
+    if (!counts.r) return "b";
+    if (!counts.b) return "r";
+    if (!legalMoves(board, playerToMove).length) return opponent(playerToMove);
+    return null;
+  }
+
+  function evaluate(board) { /* from Red's point of view */
+    var score = 0;
+    for (var i = 0; i < 64; i++) {
+      var p = board[i]; if (!p) continue;
+      var r = Math.floor(i / 8), c = i % 8;
+      var v = isKing(p) ? 300 : 100;
+      if (!isKing(p)) v += (owner(p) === "r" ? r : 7 - r) * 6;      /* advancement */
+      if (c >= 2 && c <= 5 && r >= 2 && r <= 5) v += 8;              /* centre */
+      if ((owner(p) === "r" && r === 0) || (owner(p) === "b" && r === 7)) v += 10; /* back-rank guard */
+      score += owner(p) === "r" ? v : -v;
+    }
+    return score;
+  }
+
+  function minimax(board, player, depth, alpha, beta) {
+    var moves = legalMoves(board, player);
+    if (depth === 0 || !moves.length) {
+      if (!moves.length) return (player === "r" ? -1 : 1) * (100000 + depth);
+      return evaluate(board);
+    }
+    var i, s;
+    if (player === "r") {
+      var best = -Infinity;
+      for (i = 0; i < moves.length; i++) {
+        s = minimax(applyMove(board, moves[i]), "b", depth - 1, alpha, beta);
+        if (s > best) best = s;
+        if (best > alpha) alpha = best;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
+    var worst = Infinity;
+    for (i = 0; i < moves.length; i++) {
+      s = minimax(applyMove(board, moves[i]), "r", depth - 1, alpha, beta);
+      if (s < worst) worst = s;
+      if (worst < beta) beta = worst;
+      if (alpha >= beta) break;
+    }
+    return worst;
+  }
+
+  /* Deterministic unless randomFn is supplied (Easy mode blunders sometimes). */
+  function chooseMove(board, player, depth, randomFn) {
+    var moves = legalMoves(board, player);
+    if (!moves.length) return null;
+    if (randomFn && randomFn() < 0.3) return moves[Math.floor(randomFn() * moves.length) % moves.length];
+    var best = null, bestScore = player === "r" ? -Infinity : Infinity;
+    moves.forEach(function (m) {
+      var s = minimax(applyMove(board, m), opponent(player), Math.max(0, depth - 1), -Infinity, Infinity);
+      if (player === "r" ? s > bestScore : s < bestScore) { bestScore = s; best = m; }
+    });
+    return best;
+  }
+
+  function moveNotation(move) {
+    var sep = move.captures.length ? "x" : "-";
+    return move.path.map(coord).join(sep) + (move.crown ? "=K" : "");
+  }
+
+  return { owner: owner, isKing: isKing, opponent: opponent, coord: coord,
+           initialBoard: initialBoard, capturesFrom: capturesFrom,
+           legalMoves: legalMoves, applyMove: applyMove, winner: winner,
+           evaluate: evaluate, chooseMove: chooseMove, moveNotation: moveNotation };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = CheckersLogic;
+</script>
+
+<script>
+"use strict";
+window.LenaosI18nEn = ["Checkers","English draughts against the computer, or two players on one device.","Mode","Play against the computer","Two players","Difficulty","Easy","Medium","Hard","You play","Black (moves first)","Red","New game","Undo","Black to move.","Checkers board","Select one of your pieces, then a highlighted square. Keyboard: Tab to the board, arrow keys move between squares, Enter or Space selects.","Moves","Captured: Black 0, Red 0.","Rules (English draughts)","Black moves first. Men move one square diagonally forwards, and capture forwards only.","Captures are forced: if a capture is available you must take it, and a multiple jump must be completed with the same piece.","A man reaching the far rank is crowned king and the turn ends. Kings move and capture one square diagonally in any direction.","You win by capturing all of your opponent's pieces, or by leaving them with no legal move.","Red to move.","Black wins!","Red wins!","Computer is thinking…","Report bug"];
+(function () {
+  var L = CheckersLogic;
+  var boardEl = document.getElementById("board"), statusEl = document.getElementById("status"),
+      listEl = document.getElementById("moveList"), capEl = document.getElementById("captures"),
+      modeEl = document.getElementById("mode"), diffEl = document.getElementById("difficulty"),
+      sideEl = document.getElementById("side"), undoBtn = document.getElementById("undo");
+  var board, turn, selected, history, lastMove, gameOver, aiTimer = null;
+  var DEPTH = { easy: 2, medium: 4, hard: 7 };
+  var squares = [];
+
+  for (var i = 0; i < 64; i++) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "sq " + (((Math.floor(i / 8) + i % 8) % 2) ? "dark" : "light");
+    b.dataset.i = i;
+    b.addEventListener("click", onSquare);
+    b.addEventListener("keydown", onKey);
+    boardEl.appendChild(b); squares.push(b);
+  }
+
+  function humanTurn() { return modeEl.value === "2p" || turn === sideEl.value; }
+  function name(p) { return p === "r" ? "Red" : "Black"; }
+
+  function describe(i) {
+    var p = board[i], s = L.coord(i);
+    if (!p) return s + ", empty";
+    return s + ", " + name(L.owner(p)).toLowerCase() + (L.isKing(p) ? " king" : " man");
+  }
+
+  function render() {
+    var moves = gameOver ? [] : L.legalMoves(board, turn);
+    var dests = selected === null ? [] : moves.filter(function (m) { return m.from === selected; });
+    squares.forEach(function (el, i) {
+      var p = board[i];
+      el.innerHTML = p ? '<span class="piece ' + (L.owner(p) === "r" ? "red" : "black") + '" aria-hidden="true">' + (L.isKing(p) ? "♛" : "●") + "</span>" : "";
+      var label = describe(i);
+      if (dests.some(function (m) { return m.to === i; })) label += ", legal move destination";
+      if (selected === i) label += ", selected";
+      el.setAttribute("aria-label", label);
+      el.setAttribute("aria-pressed", selected === i ? "true" : "false");
+      el.classList.toggle("selected", selected === i);
+      el.classList.toggle("dest", dests.some(function (m) { return m.to === i; }));
+      el.classList.toggle("last", !!lastMove && (lastMove.from === i || lastMove.to === i));
+    });
+    var capB = 12 - board.filter(function (p) { return L.owner(p) === "r"; }).length;
+    var capR = 12 - board.filter(function (p) { return L.owner(p) === "b"; }).length;
+    capEl.textContent = "Captured: Black " + capB + ", Red " + capR + ".";
+    undoBtn.disabled = !history.length;
+  }
+
+  function setStatus(msg) { statusEl.textContent = msg; }
+
+  function announce() {
+    var w = L.winner(board, turn);
+    if (w) { gameOver = true; setStatus(name(w) + " wins!"); return; }
+    var moves = L.legalMoves(board, turn);
+    var forced = moves.length && moves[0].captures.length;
+    setStatus(name(turn) + " to move." + (forced ? " A capture is forced." : "") +
+      (modeEl.value === "ai" && !humanTurn() ? " Computer is thinking…" : ""));
+  }
+
+  function doMove(move) {
+    history.push({ board: board, turn: turn, lastMove: lastMove });
+    board = L.applyMove(board, move);
+    lastMove = move; selected = null;
+    var li = document.createElement("li");
+    li.textContent = name(turn) + ": " + L.moveNotation(move) +
+      (move.captures.length ? " (captured " + move.captures.length + ")" : "") +
+      (move.crown ? " — crowned king" : "");
+    listEl.appendChild(li);
+    turn = L.opponent(turn);
+    render(); announce();
+    maybeAi();
+  }
+
+  function maybeAi() {
+    if (gameOver || modeEl.value !== "ai" || humanTurn()) return;
+    aiTimer = setTimeout(function () {
+      var diff = diffEl.value;
+      var move = L.chooseMove(board, turn, DEPTH[diff], diff === "easy" ? Math.random : null);
+      if (move) doMove(move);
+    }, 350);
+  }
+
+  function onSquare(ev) {
+    if (gameOver || !humanTurn()) return;
+    var i = Number(ev.currentTarget.dataset.i);
+    var moves = L.legalMoves(board, turn);
+    if (selected !== null) {
+      var dest = moves.filter(function (m) { return m.from === selected && m.to === i; })
+                      .sort(function (a, b) { return b.captures.length - a.captures.length; })[0];
+      if (dest) { doMove(dest); return; }
+    }
+    if (L.owner(board[i]) === turn && moves.some(function (m) { return m.from === i; })) {
+      selected = selected === i ? null : i;
+      render();
+      if (selected !== null) setStatus(name(turn) + " to move. Selected " + describe(i) + ". Choose a highlighted square.");
+    } else if (L.owner(board[i]) === turn) {
+      setStatus("That piece has no legal move. " + name(turn) + " to move" +
+        (moves.length && moves[0].captures.length ? " — a capture is forced." : "."));
+    }
+  }
+
+  function onKey(ev) {
+    var i = Number(ev.currentTarget.dataset.i), r = Math.floor(i / 8), c = i % 8, n = null;
+    if (ev.key === "ArrowLeft") n = c > 0 ? i - 1 : i;
+    else if (ev.key === "ArrowRight") n = c < 7 ? i + 1 : i;
+    else if (ev.key === "ArrowUp") n = r > 0 ? i - 8 : i;
+    else if (ev.key === "ArrowDown") n = r < 7 ? i + 8 : i;
+    else if (ev.key === "Home") n = r * 8;
+    else if (ev.key === "End") n = r * 8 + 7;
+    if (n !== null) { ev.preventDefault(); squares[n].focus(); }
+  }
+
+  function newGame() {
+    if (aiTimer) clearTimeout(aiTimer);
+    board = L.initialBoard(); turn = "b"; selected = null;
+    history = []; lastMove = null; gameOver = false;
+    listEl.innerHTML = "";
+    sideEl.disabled = modeEl.value === "2p";
+    diffEl.disabled = modeEl.value === "2p";
+    render(); announce(); maybeAi();
+  }
+
+  undoBtn.addEventListener("click", function () {
+    if (!history.length) return;
+    if (aiTimer) clearTimeout(aiTimer);
+    /* Against the computer, step back to the human's previous turn. */
+    var steps = modeEl.value === "ai" ? Math.min(2, history.length) : 1;
+    var snap = null;
+    for (var s = 0; s < steps; s++) { snap = history.pop(); listEl.removeChild(listEl.lastChild); }
+    board = snap.board; turn = snap.turn; lastMove = snap.lastMove;
+    selected = null; gameOver = false;
+    render(); announce();
+    if (modeEl.value === "ai" && !humanTurn()) maybeAi();
+  });
+  document.getElementById("newGame").addEventListener("click", newGame);
+  [modeEl, diffEl, sideEl].forEach(function (el) { el.addEventListener("change", newGame); });
+  newGame();
+})();
+</script>
+<script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable; showing English')"></script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="Checkers" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20Checkers%20v1.01&amp;body=App%3A%20Checkers%0AVersion%3A%201.01%0ADevice/browser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] Checkers v'+v)+'&amp;body='+encodeURIComponent('App: Checkers\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+</body>
+</html>

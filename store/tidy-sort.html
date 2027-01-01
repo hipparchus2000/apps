@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TidySort</title>
+<style>
+:root{--bg:#f4f1ea;--card:#ffffff;--ink:#1c2430;--muted:#44506a;--accent:#0b5cad;--accent-ink:#ffffff;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:44px 12px 32px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:1.9rem;margin:.1em 0 .15em}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 2px}
+.stats b{font-variant-numeric:tabular-nums}
+#board{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:18px 4px 8px}
+.tube{width:64px;min-height:196px;border:3px solid #5b6b84;border-top:none;border-radius:0 0 16px 16px;background:#eef3fa;padding:6px 5px;display:flex;flex-direction:column-reverse;gap:4px;align-items:stretch;justify-content:flex-start;color:var(--ink)}
+.tube.selected{border-color:var(--focus);box-shadow:0 0 0 3px #ffd9bd;transform:translateY(-6px)}
+.tube.done{border-color:var(--good);background:#e7f6ec}
+.tube.hinted{box-shadow:0 0 0 4px #7cc4ff}
+.item{height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.05rem;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);border:1px solid rgba(0,0,0,.35)}
+.empty-slot{height:40px;border-radius:9px;border:2px dashed #c3cede}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}
+#status.good{color:var(--good)}
+#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}
+.help li{margin:.25em 0}
+.levelgrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.levelgrid button{min-width:48px;padding:8px 6px}
+.levelgrid button[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.tube.selected{transform:none}}
+.tube{transition:transform .15s ease,box-shadow .15s ease}
+@media (max-width:380px){.tube{width:56px}.item,.empty-slot{height:36px}body{padding-left:8px;padding-right:8px}}
+</style>
+</head>
+<body>
+<main>
+<h1>TidySort</h1>
+<p class="sub">Sort every shelf so each one holds a single colour.</p>
+
+<section class="card" aria-label="Game">
+<div class="controls">
+<label for="levelSel">Level</label>
+<select id="levelSel"></select>
+<button id="prevBtn" type="button">Previous</button>
+<button id="nextBtn" type="button">Next</button>
+<button id="undoBtn" type="button">Undo</button>
+<button id="restartBtn" type="button">Restart</button>
+<button id="hintBtn" type="button">Hint</button>
+</div>
+<div class="stats" aria-live="polite">
+<span>Moves <b id="moves">0</b></span>
+<span>Par <b id="par">0</b></span>
+<span>Score <b id="score">0</b></span>
+<span>Best <b id="best">—</b></span>
+<span>Solved <b id="solvedCount">0</b></span>
+</div>
+<div id="board" role="group" aria-label="Shelves"></div>
+<p id="status" aria-live="polite"></p>
+<div class="levelgrid" id="levelGrid" aria-label="Choose a level"></div>
+</section>
+
+<section class="card">
+<h2>How to play</h2>
+<ul class="help">
+<li>Tap a shelf to pick up its top matching items, then tap another shelf to put them down.</li>
+<li>Items can only land on the same colour, or on an empty shelf, and a shelf holds four items.</li>
+<li>You win when every shelf is either empty or full of one colour.</li>
+<li>Keyboard: Tab to a shelf and press Enter, or press a number key to choose that shelf. Press U to undo and H for a hint.</li>
+<li>Each item also carries a letter, so colours are never the only clue.</li>
+</ul>
+</section>
+</main>
+
+<script id="logic">
+"use strict";
+/* TidySort pure logic: no DOM, testable in Node. */
+var CAPACITY = 4;
+/* Colours are indices; letters/shapes in the UI make them colourblind-safe.
+   Each level: tubes listed bottom-to-top, plus two empty shelves. */
+var LEVELS = [
+  {name:"Warm-up", par:3, tubes:[[0,0,1,1],[1,1,0,0],[],[]]},
+  {name:"Three colours", par:12, tubes:[[0,1,2,0],[1,2,0,1],[2,0,1,2],[],[]]},
+  {name:"Mixed drawer", par:12, tubes:[[0,2,1,0],[2,1,0,2],[1,0,2,1],[],[]]},
+  {name:"Four colours", par:15, tubes:[[0,1,2,3],[1,2,3,0],[2,3,0,1],[3,0,1,2],[],[]]},
+  {name:"Laundry day", par:15, tubes:[[0,3,1,2],[2,0,3,1],[1,2,0,3],[3,1,2,0],[],[]]},
+  {name:"Bookshelf", par:16, tubes:[[1,0,3,2],[3,2,1,0],[0,1,2,3],[2,3,0,1],[],[]]},
+  {name:"Five colours", par:18, tubes:[[0,1,2,3],[4,0,1,2],[3,4,0,1],[2,3,4,0],[1,2,3,4],[],[]]},
+  {name:"Pantry", par:17, tubes:[[4,2,0,1],[1,3,4,2],[0,4,3,3],[2,1,0,4],[3,0,2,1],[],[]]},
+  {name:"Tool bench", par:18, tubes:[[2,4,1,3],[0,2,4,1],[3,0,2,4],[1,3,0,2],[4,1,3,0],[],[]]},
+  {name:"Six colours", par:22, tubes:[[0,1,2,3],[4,5,0,1],[2,3,4,5],[0,2,4,1],[3,5,1,4],[5,3,2,0],[],[]]},
+  {name:"Attic boxes", par:21, tubes:[[5,3,1,0],[2,4,5,3],[1,0,2,4],[4,5,3,1],[0,2,4,5],[3,1,0,2],[],[]]},
+  {name:"Grand tidy", par:22, tubes:[[0,5,2,4],[3,1,5,0],[4,2,3,1],[5,4,0,2],[1,3,4,5],[2,0,1,3],[],[]]}
+];
+function cloneState(s){return s.map(function(t){return t.slice();});}
+function topRun(tube){
+  if(!tube.length) return {colour:-1,count:0};
+  var c=tube[tube.length-1],n=0;
+  for(var i=tube.length-1;i>=0&&tube[i]===c;i--) n++;
+  return {colour:c,count:n};
+}
+function isTubeDone(tube){
+  return tube.length===CAPACITY && tube.every(function(x){return x===tube[0];});
+}
+function isSolved(state){
+  return state.every(function(t){return t.length===0||isTubeDone(t);});
+}
+/* How many items would move from->to, or 0 if illegal. */
+function pourAmount(state,from,to){
+  if(from===to||from<0||to<0||from>=state.length||to>=state.length) return 0;
+  var src=state[from],dst=state[to];
+  if(!src.length||dst.length>=CAPACITY) return 0;
+  if(isTubeDone(src)) return 0;
+  var run=topRun(src);
+  if(dst.length&&dst[dst.length-1]!==run.colour) return 0;
+  return Math.min(run.count,CAPACITY-dst.length);
+}
+function applyMove(state,from,to){
+  var n=pourAmount(state,from,to);
+  if(!n) return null;
+  var next=cloneState(state);
+  for(var i=0;i<n;i++) next[to].push(next[from].pop());
+  return next;
+}
+function legalMoves(state){
+  var out=[];
+  for(var f=0;f<state.length;f++)for(var t=0;t<state.length;t++)
+    if(pourAmount(state,f,t)>0) out.push([f,t]);
+  return out;
+}
+function stateKey(state){
+  return state.map(function(t){return t.join(",");}).sort().join("|");
+}
+/* Breadth-first solver. Returns {moves:[[f,t],...]} or null.
+   Cap keeps the UI responsive on hard states; visited uses a
+   tube-order-independent key because shelves are interchangeable. */
+function solve(state,cap){
+  cap=cap||250000;
+  if(isSolved(state)) return {moves:[],visited:1};
+  var seen={}; seen[stateKey(state)]=true;
+  var nodes=[{s:cloneState(state),parent:-1,move:null}];
+  var head=0,visited=0;
+  while(head<nodes.length){
+    var node=nodes[head]; var nodeIdx=head; head++; visited++;
+    if(visited>cap) return null;
+    var firstEmpty=-1;
+    for(var e=0;e<node.s.length;e++) if(!node.s[e].length){firstEmpty=e;break;}
+    var moves=legalMoves(node.s);
+    for(var i=0;i<moves.length;i++){
+      var f=moves[i][0],t=moves[i][1];
+      if(node.s[t].length===0){
+        if(t!==firstEmpty) continue; /* empty shelves are interchangeable */
+        var run=topRun(node.s[f]);
+        if(run.count===node.s[f].length) continue; /* whole uniform shelf to empty: pointless */
+      }
+      var next=applyMove(node.s,f,t);
+      var key=stateKey(next);
+      if(seen[key]) continue;
+      seen[key]=true;
+      nodes.push({s:next,parent:nodeIdx,move:[f,t]});
+      if(isSolved(next)){
+        var path=[],cur=nodes.length-1;
+        while(nodes[cur].move){path.unshift(nodes[cur].move);cur=nodes[cur].parent;}
+        return {moves:path,visited:visited};
+      }
+    }
+  }
+  return null;
+}
+function hint(state){
+  var r=solve(state,120000);
+  if(!r||!r.moves.length) return null;
+  return r.moves[0];
+}
+function scoreFor(moves,par,hintsUsed){
+  return Math.max(100,1000-15*Math.max(0,moves-par)-40*(hintsUsed||0));
+}
+function starsFor(moves,par){
+  if(moves<=par) return 3;
+  if(moves<=par+6) return 2;
+  return 1;
+}
+globalThis.TidyLogic={CAPACITY:CAPACITY,LEVELS:LEVELS,cloneState:cloneState,topRun:topRun,
+  isTubeDone:isTubeDone,isSolved:isSolved,pourAmount:pourAmount,applyMove:applyMove,
+  legalMoves:legalMoves,solve:solve,hint:hint,scoreFor:scoreFor,starsFor:starsFor};
+</script>
+
+<script>
+"use strict";
+var L=window.TidyLogic;
+var COLOURS=[
+ {bg:"#c0392b",letter:"A",name:"red"},
+ {bg:"#1d6fb8",letter:"B",name:"blue"},
+ {bg:"#1e8449",letter:"C",name:"green"},
+ {bg:"#b9770e",letter:"D",name:"amber"},
+ {bg:"#7d3c98",letter:"E",name:"purple"},
+ {bg:"#117a7a",letter:"F",name:"teal"}
+];
+var $=function(id){return document.getElementById(id);};
+var store={};
+try{store=JSON.parse(localStorage.getItem("tidysort-v1")||"{}");}catch(e){store={};}
+if(!store.best)store.best={};
+if(typeof store.unlocked!=="number")store.unlocked=0;
+if(typeof store.level!=="number")store.level=0;
+function save(){try{localStorage.setItem("tidysort-v1",JSON.stringify(store));}catch(e){}}
+
+var levelIdx=Math.min(store.level,L.LEVELS.length-1);
+var state,undoStack,moves,hintsUsed,selected,won,hintPair;
+
+function level(){return L.LEVELS[levelIdx];}
+function setStatus(msg,cls){
+  var el=$("status");el.textContent=msg;el.className=cls||"";
+}
+function startLevel(idx,announce){
+  levelIdx=Math.max(0,Math.min(idx,L.LEVELS.length-1));
+  store.level=levelIdx;save();
+  state=L.cloneState(level().tubes);
+  undoStack=[];moves=0;hintsUsed=0;selected=-1;won=false;hintPair=null;
+  $("levelSel").value=String(levelIdx);
+  render();
+  if(announce!==false)setStatus("Level "+(levelIdx+1)+": "+level().name+". Pick a shelf to start.");
+}
+function tubeLabel(i){
+  var t=state[i];
+  if(!t.length)return "Shelf "+(i+1)+", empty";
+  var names=t.slice().reverse().map(function(c){return COLOURS[c].name+" "+COLOURS[c].letter;});
+  var s="Shelf "+(i+1)+", top to bottom: "+names.join(", ");
+  if(L.isTubeDone(t))s+=". Finished.";
+  if(i===selected)s+=". Selected.";
+  return s;
+}
+function render(){
+  var board=$("board");board.innerHTML="";
+  state.forEach(function(tube,i){
+    var b=document.createElement("button");
+    b.type="button";b.className="tube"+(i===selected?" selected":"")+(L.isTubeDone(tube)?" done":"")+
+      (hintPair&&(hintPair[0]===i||hintPair[1]===i)?" hinted":"");
+    b.setAttribute("aria-label",tubeLabel(i));
+    b.setAttribute("aria-pressed",i===selected?"true":"false");
+    for(var s=tube.length;s<L.CAPACITY;s++){
+      var e=document.createElement("span");e.className="empty-slot";e.setAttribute("aria-hidden","true");b.appendChild(e);
+    }
+    tube.forEach(function(c){
+      var d=document.createElement("span");d.className="item";
+      d.style.background=COLOURS[c].bg;d.textContent=COLOURS[c].letter;
+      d.setAttribute("aria-hidden","true");b.appendChild(d);
+    });
+    /* column-reverse puts first DOM child at the bottom; empty slots were
+       added first, so reverse visual order by re-appending items first. */
+    var kids=Array.prototype.slice.call(b.children);
+    b.innerHTML="";
+    kids.filter(function(k){return k.className==="item";}).forEach(function(k){b.appendChild(k);});
+    kids.filter(function(k){return k.className!=="item";}).forEach(function(k){b.appendChild(k);});
+    b.addEventListener("click",function(){choose(i);});
+    board.appendChild(b);
+  });
+  $("moves").textContent=String(moves);
+  $("par").textContent=String(level().par);
+  $("score").textContent=String(won?L.scoreFor(moves,level().par,hintsUsed):0);
+  var best=store.best[levelIdx];
+  $("best").textContent=best?best.moves+" moves":"—";
+  $("solvedCount").textContent=String(Object.keys(store.best).length)+" / "+L.LEVELS.length;
+  $("undoBtn").disabled=!undoStack.length;
+  $("prevBtn").disabled=levelIdx===0;
+  $("nextBtn").disabled=levelIdx>=Math.min(store.unlocked,L.LEVELS.length-1);
+  var grid=$("levelGrid");grid.innerHTML="";
+  L.LEVELS.forEach(function(lv,i){
+    var b=document.createElement("button");b.type="button";
+    b.textContent=String(i+1)+(store.best[i]?" ✓":"");
+    b.disabled=i>store.unlocked;
+    b.setAttribute("aria-label","Level "+(i+1)+": "+lv.name+(store.best[i]?", solved":"")+(i>store.unlocked?", locked":""));
+    if(i===levelIdx)b.setAttribute("aria-current","true");
+    b.addEventListener("click",function(){startLevel(i);});
+    grid.appendChild(b);
+  });
+}
+function choose(i){
+  if(won){setStatus("This level is solved. Choose Next or another level.");return;}
+  hintPair=null;
+  if(selected===-1){
+    if(!state[i].length){setStatus("That shelf is empty. Pick a shelf with items.","bad");render();return;}
+    if(L.isTubeDone(state[i])){setStatus("That shelf is already finished.","bad");render();return;}
+    selected=i;
+    var run=L.topRun(state[i]);
+    setStatus("Picked up "+run.count+" "+COLOURS[run.colour].name+" item"+(run.count>1?"s":"")+" from shelf "+(i+1)+". Choose where to put them.");
+    render();return;
+  }
+  if(selected===i){selected=-1;setStatus("Put the items back down.");render();return;}
+  var n=L.pourAmount(state,selected,i);
+  if(!n){
+    if(state[i].length>=L.CAPACITY)setStatus("That shelf is full.","bad");
+    else setStatus("Items can only land on the same colour, or on an empty shelf.","bad");
+    selected=i;render();return;
+  }
+  undoStack.push(L.cloneState(state));
+  state=L.applyMove(state,selected,i);
+  moves++;selected=-1;
+  if(L.isSolved(state)){
+    won=true;
+    var sc=L.scoreFor(moves,level().par,hintsUsed);
+    var stars=L.starsFor(moves,level().par);
+    var prev=store.best[levelIdx];
+    if(!prev||moves<prev.moves)store.best[levelIdx]={moves:moves,score:sc,stars:stars};
+    if(levelIdx+1<L.LEVELS.length)store.unlocked=Math.max(store.unlocked,levelIdx+1);
+    save();
+    setStatus("Solved in "+moves+" moves. Score "+sc+". "+"★".repeat(stars)+"☆".repeat(3-stars)+
+      (levelIdx+1<L.LEVELS.length?" Next level unlocked.":" That was the last level. Well done!"),"good");
+  }else{
+    setStatus("Moved "+n+" item"+(n>1?"s":"")+" to shelf "+(i+1)+". Moves: "+moves+".");
+  }
+  render();
+}
+$("undoBtn").addEventListener("click",function(){
+  if(!undoStack.length)return;
+  state=undoStack.pop();moves=Math.max(0,moves-1);selected=-1;won=false;hintPair=null;
+  setStatus("Undone. Moves: "+moves+".");render();
+});
+$("restartBtn").addEventListener("click",function(){startLevel(levelIdx);setStatus("Level restarted.");});
+$("hintBtn").addEventListener("click",function(){
+  if(won){setStatus("This level is already solved.","good");return;}
+  setStatus("Thinking…");
+  setTimeout(function(){
+    var h=L.hint(state);
+    if(!h){setStatus("No route found from here. Try Undo or Restart.","bad");return;}
+    hintsUsed++;hintPair=h;selected=-1;
+    var run=L.topRun(state[h[0]]);
+    setStatus("Hint: move the "+COLOURS[run.colour].name+" items from shelf "+(h[0]+1)+" to shelf "+(h[1]+1)+".");
+    render();
+  },10);
+});
+$("prevBtn").addEventListener("click",function(){startLevel(levelIdx-1);});
+$("nextBtn").addEventListener("click",function(){startLevel(levelIdx+1);});
+var sel=$("levelSel");
+L.LEVELS.forEach(function(lv,i){
+  var o=document.createElement("option");o.value=String(i);
+  o.textContent=(i+1)+". "+lv.name;sel.appendChild(o);
+});
+sel.addEventListener("change",function(){
+  var i=Number(sel.value);
+  if(i>store.unlocked){setStatus("That level is still locked. Solve the level before it first.","bad");sel.value=String(levelIdx);return;}
+  startLevel(i);
+});
+document.addEventListener("keydown",function(e){
+  if(e.target&&(e.target.tagName==="SELECT"||e.target.tagName==="INPUT"))return;
+  if(e.key>="1"&&e.key<="9"){var i=Number(e.key)-1;if(i<state.length)choose(i);}
+  else if(e.key==="u"||e.key==="U")$("undoBtn").click();
+  else if(e.key==="h"||e.key==="H")$("hintBtn").click();
+  else if(e.key==="Escape"&&selected!==-1){selected=-1;setStatus("Put the items back down.");render();}
+});
+startLevel(levelIdx,false);
+setStatus("Level "+(levelIdx+1)+": "+level().name+". Pick a shelf to start.");
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="TidySort" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20TidySort%20v1.01&amp;body=App%3A%20TidySort%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] TidySort v'+v)+'&amp;body='+encodeURIComponent('App: TidySort\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["TidySort", "Sort every shelf so each one holds a single colour.", "Level", "Previous", "Next", "Undo", "Restart", "Hint", "Moves", "Par", "Score", "Best", "Solved", "Shelves", "Choose a level", "How to play", "Tap a shelf to pick up its top matching items, then tap another shelf to put them down.", "Items can only land on the same colour, or on an empty shelf, and a shelf holds four items.", "You win when every shelf is either empty or full of one colour.", "Keyboard: Tab to a shelf and press Enter, or press a number key to choose that shelf. Press U to undo and H for a hint.", "Each item also carries a letter, so colours are never the only clue.", "Report bug", "Game", "Warm-up", "Three colours", "Mixed drawer", "Four colours", "Laundry day", "Bookshelf", "Five colours", "Pantry", "Tool bench", "Six colours", "Attic boxes", "Grand tidy", "Pick a shelf to start.", "That shelf is empty. Pick a shelf with items.", "That shelf is already finished.", "Put the items back down.", "That shelf is full.", "Items can only land on the same colour, or on an empty shelf.", "This level is solved. Choose Next or another level.", "Level restarted.", "Thinking…", "No route found from here. Try Undo or Restart.", "This level is already solved.", "That level is still locked. Solve the level before it first.", "Next level unlocked.", "That was the last level. Well done!", "red", "blue", "green", "amber", "purple", "teal", "Shelf", "empty", "top to bottom", "Finished.", "Selected.", "locked", "solved"]</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+</body>
+</html>
