@@ -6210,11 +6210,13 @@
             restoreSelection();
             if (command === 'fontName' || command === 'fontSize') {
                 try { exec('styleWithCSS', true); } catch {}
-                if (command === 'fontSize' && /^[1-7]$/.test(String(value))) {
+                if (command === 'fontSize') {
+                    // execCommand fontSize only accepts legacy 1-7; passing
+                    // px (e.g. '10px') clamps to 7/xxx-large in browsers.
                     var sizeMap: Record<string, string> =
-                        {'1':'10px','2':'13px','3':'16px','4':'18px',
-                         '5':'24px','6':'32px','7':'48px'};
-                    value = sizeMap[String(value)];
+                        {'10px':'1','13px':'2','16px':'3','18px':'4',
+                         '24px':'5','32px':'6','48px':'7'};
+                    value = sizeMap[String(value)] || String(value);
                 }
                 var _sel = window.getSelection();
                 if (_sel && _sel.isCollapsed && _sel.anchorNode &&
