@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 let failures = 0;
 const check = (name, ok) => { console.log(`${ok ? "PASS" : "FAIL"} ${name}`); if (!ok) failures++; };
-const apps = ["base", "calc", "draw", "math", "richtext-editor", "sheet", "slides"];
+const apps = ["base", "calc", "draw", "math", "LenaWord", "sheet", "slides"];
 for (const a of apps) {
   const office = readFileSync(join(root, `office/${a}.html`), "utf8");
   const copy = readFileSync(join(root, `apps/${a}.html`), "utf8");
@@ -21,7 +21,7 @@ for (const a of apps) {
     office.includes("html.lena-embedded .header{display:none!important}"));
   if (a !== "calc") check(`${a}: download bridge hook`, /LenaOfficeDownload\(/.test(office.replace("window.LenaOfficeDownload=function", "")));
 }
-const word = readFileSync(join(root, "office/richtext-editor.html"), "utf8");
+const word = readFileSync(join(root, "office/LenaWord.html"), "utf8");
 check("word: ODF default save", word.includes("baseName(currentFileName) + '.odt'") &&
   word.indexOf('value="odt"') < word.indexOf('value="html"'));
 check("word: no special-format save option", !word.includes('value="jdoc"'));

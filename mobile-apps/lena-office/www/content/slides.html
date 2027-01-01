@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Slides">
 <link rel="manifest" href="./slides.manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='10' fill='%237d3c98'/%3E%3Crect x='12' y='18' width='76' height='52' rx='4' fill='white'/%3E%3Crect x='20' y='27' width='44' height='8' fill='%237d3c98'/%3E%3Crect x='20' y='42' width='60' height='5' fill='%23bdc3c7'/%3E%3Crect x='20' y='52' width='52' height='5' fill='%23bdc3c7'/%3E%3Cpath d='M42 78 L58 78 L50 90 Z' fill='white'/%3E%3C/svg%3E">
-<title>Slides</title>
+<title>LenaSlides</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; background:#ececf1; height:100vh; display:flex; flex-direction:column; color:#222; line-height:1.5; }
@@ -5040,6 +5040,14 @@ html.lena-embedded .header{display:none!important}
 })();</script>
 
 
+
+
+
+
+
+
+
+
 <!-- lena-export-as v1.05 -->
 <script>
 /* LenaOffice Export As (Jeff, 1 Jan 2027): File menu -> Export As dialog.
@@ -5047,10 +5055,10 @@ html.lena-embedded .header{display:none!important}
    extension changed. Save stays native OpenDocument (ODF) — that is the
    format that keeps everything; Export is for interchange copies.
    Injected inline into each editor by office/patch-export-as.py with
-   {native:"odp",defaultType:"pptx",matrix:"Open: .odp (native), PowerPoint .pptx, .jslides. Save: .odp native. Export: .pptx. PowerPoint import/export is best-effort.",fallback:"slides.odp",types:[{ext:"pptx",label:"PowerPoint"},{ext:"odp",label:"OpenDocument"}],hide:["#btnExportPptx"],hideLabels:[],docName:function(){return ((typeof deck!=='undefined'&&deck.title)||'slides')+'.odp';},run:function(type){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();},before:function(base){try{window.__lenaPrevTitle=deck.title;deck.title=base;}catch(e){}},after:function(){try{if(window.__lenaPrevTitle!==undefined)deck.title=window.__lenaPrevTitle;}catch(e){}}} replaced per editor. No library, no network. */
+   {native:"odp",defaultType:"pptx",matrix:"Open: .odp (native), PowerPoint .pptx, Markdown outline, PDF text, .jslides. Save: .odp native, presenter notes included. Export: .pptx, PDF, HTML, Markdown outline, PNG image per slide. PowerPoint import/export is best-effort.",fallback:"slides.odp",types:[{ext:"pptx",label:"PowerPoint"},{ext:"pdf",label:"PDF"},{ext:"html",label:"HTML"},{ext:"md",label:"Markdown outline"},{ext:"png",label:"PNG image per slide"},{ext:"odp",label:"OpenDocument"}],hide:["#btnExportPptx"],hideLabels:[],docName:function(){return ((typeof deck!=='undefined'&&deck.title)||'slides')+'.odp';},run:function(type,filename){if(type==='pptx'||type==='odp'){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();}else window.lenaSlidesExport(type,filename);},before:function(){},after:function(){}} replaced per editor. No library, no network. */
 (function () {
   'use strict';
-  var CFG = {native:"odp",defaultType:"pptx",matrix:"Open: .odp (native), PowerPoint .pptx, .jslides. Save: .odp native. Export: .pptx. PowerPoint import/export is best-effort.",fallback:"slides.odp",types:[{ext:"pptx",label:"PowerPoint"},{ext:"odp",label:"OpenDocument"}],hide:["#btnExportPptx"],hideLabels:[],docName:function(){return ((typeof deck!=='undefined'&&deck.title)||'slides')+'.odp';},run:function(type){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();},before:function(base){try{window.__lenaPrevTitle=deck.title;deck.title=base;}catch(e){}},after:function(){try{if(window.__lenaPrevTitle!==undefined)deck.title=window.__lenaPrevTitle;}catch(e){}}};
+  var CFG = {native:"odp",defaultType:"pptx",matrix:"Open: .odp (native), PowerPoint .pptx, Markdown outline, PDF text, .jslides. Save: .odp native, presenter notes included. Export: .pptx, PDF, HTML, Markdown outline, PNG image per slide. PowerPoint import/export is best-effort.",fallback:"slides.odp",types:[{ext:"pptx",label:"PowerPoint"},{ext:"pdf",label:"PDF"},{ext:"html",label:"HTML"},{ext:"md",label:"Markdown outline"},{ext:"png",label:"PNG image per slide"},{ext:"odp",label:"OpenDocument"}],hide:["#btnExportPptx"],hideLabels:[],docName:function(){return ((typeof deck!=='undefined'&&deck.title)||'slides')+'.odp';},run:function(type,filename){if(type==='pptx'||type==='odp'){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();}else window.lenaSlidesExport(type,filename);},before:function(){},after:function(){}};
   if (window.__lenaExportAs) return;
   window.__lenaExportAs = true;
 
@@ -5077,7 +5085,7 @@ html.lena-embedded .header{display:none!important}
   }, true);
 
   function runExport(type, filename) {
-    pendingName = filename;
+    pendingName = type === 'png' ? null : filename;
     var oldToast = document.getElementById('lenaToast');
     if (oldToast) oldToast.remove();
     var toast = el('div', null, 'Exported ' + filename);
@@ -5089,14 +5097,14 @@ html.lena-embedded .header{display:none!important}
       'color:#fff;padding:11px 18px;border-radius:10px;' +
       'font:600 14px/1.4 system-ui,sans-serif;' +
       'box-shadow:0 8px 24px rgba(0,0,0,.35)';
-    document.body.appendChild(toast);
-    setTimeout(function () { toast.remove(); }, 4200);
-    try { CFG.before && CFG.before(baseOf(filename), filename); } catch (e) {}
+    setTimeout(function () { var o=document.getElementById('lenaToast'); if(o)o.remove(); document.body.appendChild(toast); }, 1500);
+    setTimeout(function () { toast.remove(); }, 5700);
+    try { CFG.before && CFG.before(baseOf(filename), filename, type); } catch (e) {}
     var done = function () {
       setTimeout(function () {
         pendingName = null;
         try { CFG.after && CFG.after(); } catch (e) {}
-      }, 4000);
+      }, 800);
     };
     try {
       var r = CFG.run(type, filename);
@@ -5209,7 +5217,82 @@ html.lena-embedded .header{display:none!important}
   }
   window.lenaExportAs = openDialog;
 
+  /* Save As: same dialog shape, native format only, chosen filename.
+     Consistent across editors (Jeff, 1 Jan 2027). */
+  function openSaveAs() {
+    var old = document.getElementById('lenaExportAs');
+    if (old) old.remove();
+    var overlay = el('div');
+    overlay.id = 'lenaExportAs';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100002;' +
+      'background:rgba(0,0,0,.45);display:flex;align-items:center;' +
+      'justify-content:center;padding:16px;box-sizing:border-box';
+    var box = el('div');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Save As');
+    box.style.cssText = 'background:Canvas;color:CanvasText;max-width:520px;' +
+      'width:100%;border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.4);' +
+      'font:14px/1.5 system-ui,sans-serif';
+    var h = el('h2', null, 'Save As'); h.style.margin = '0 0 8px';
+    box.appendChild(h);
+    var note = el('p', null, 'Native OpenDocument format (.' + CFG.native +
+      ') — the copy that keeps everything.');
+    note.style.margin = '0 0 12px';
+    box.appendChild(note);
+    var nameLabel = el('label', null, 'Filename');
+    nameLabel.style.display = 'block';
+    var nameInput = el('input');
+    nameInput.id = 'lenaSaveAsName';
+    nameInput.type = 'text';
+    nameInput.style.cssText = 'display:block;width:100%;margin:4px 0 12px;' +
+      'padding:8px;box-sizing:border-box';
+    nameInput.value = baseOf(docName()) + '.' + CFG.native;
+    nameLabel.appendChild(nameInput);
+    box.appendChild(nameLabel);
+    var actions = el('div');
+    actions.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px';
+    var cancel = el('button', null, 'Cancel'); cancel.type = 'button';
+    var go = el('button', null, 'Save'); go.type = 'button';
+    go.style.cssText = 'font-weight:700';
+    actions.appendChild(cancel); actions.appendChild(go);
+    box.appendChild(actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    function close() { overlay.remove(); }
+    cancel.addEventListener('click', close);
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) close();
+    });
+    overlay.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') close();
+      if (ev.key === 'Enter' && ev.target === nameInput) go.click();
+    });
+    go.addEventListener('click', function () {
+      var filename = nameInput.value.trim();
+      if (!filename) { nameInput.focus(); return; }
+      filename = baseOf(filename) + '.' + CFG.native;
+      close();
+      runExport(CFG.native, filename);
+    });
+    nameInput.focus();
+    var dot = nameInput.value.lastIndexOf('.');
+    if (dot > 0) nameInput.setSelectionRange(0, dot);
+  }
+  window.lenaSaveAs = openSaveAs;
+
+  document.addEventListener('keydown', function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    var k = (ev.key || '').toLowerCase();
+    if (k === 's' && ev.shiftKey) { ev.preventDefault(); openSaveAs(); }
+    else if (k === 'e' && ev.shiftKey) { ev.preventDefault(); openDialog(); }
+  });
+
   function install() {
+    var style = el('style');
+    style.textContent = '@media (max-width:560px){html,body{overflow-x:hidden;max-width:100vw}' +
+      '.toolbar,#toolbar,.file-actions{flex-wrap:wrap;max-width:100vw}}';
+    document.head.appendChild(style);
     /* Hide the old scattered export controls; Export As replaces them.
        The underlying export functions stay and are called by the dialog. */
     (CFG.hide || []).forEach(function (sel) {
@@ -5219,6 +5302,24 @@ html.lena-embedded .header{display:none!important}
         n.tabIndex = -1;
       });
     });
+    /* Consistent labels across editors: Open…, Save, Print. */
+    document.querySelectorAll('button').forEach(function (n) {
+      if (n.closest && n.closest('.modal')) return;
+      var label = n.textContent.trim();
+      if (label === 'Load' || label === '📂 Load') n.textContent = 'Open…';
+      else if (/^Save \.(odp|odg|odb)$/.test(label)) n.textContent = 'Save';
+      else if (label === '💾 Save') n.textContent = 'Save';
+      else if (label === 'Print/PDF' || label === '🖨 Print') n.textContent = 'Print';
+      else if (/^⬆\s*(CSV|ODS|XLSX)$/.test(label)) n.textContent = 'Import ' + label.replace(/^⬆\s*/, '') + '…';
+      else if (/^⬇\s*(CSV|ODS|XLSX)$/.test(label)) { n.style.display = 'none'; n.setAttribute('aria-hidden','true'); n.tabIndex = -1; }
+      else if (label === 'Open .odb') n.textContent = 'Open…';
+    });
+    var saveAsBtn = el('button', null, 'Save As…');
+    saveAsBtn.type = 'button';
+    saveAsBtn.id = 'lenaSaveAsBtn';
+    saveAsBtn.title = 'Save As: choose filename, native .' + CFG.native +
+      ' (Ctrl/Cmd+Shift+S)';
+    saveAsBtn.addEventListener('click', openSaveAs);
     (CFG.hideLabels || []).forEach(function (label) {
       document.querySelectorAll('button').forEach(function (n) {
         if (n.textContent.trim() === label) { n.style.display = 'none';
@@ -5229,7 +5330,7 @@ html.lena-embedded .header{display:none!important}
     btn.type = 'button';
     btn.id = 'lenaExportAsBtn';
     btn.title = 'Export As: choose type and filename (native format is .' +
-      CFG.native + ')';
+      CFG.native + ') (Ctrl/Cmd+Shift+E)';
     btn.addEventListener('click', openDialog);
     /* Into the File menu panel when the menu grouping has run. */
     var panels = document.querySelectorAll('.lo-menu');
@@ -5237,16 +5338,812 @@ html.lena-embedded .header{display:none!important}
       var head = panels[i].querySelector('button');
       var panel = panels[i].querySelector('.lo-panel');
       if (head && panel && /^File\b/.test(head.textContent.trim())) {
+        document.querySelectorAll('button').forEach(function (n) {
+          if (n.closest && (n.closest('.modal') || n.closest('.lo-panel'))) return;
+          if (/^(New|Open…|Save|Print)$/.test(n.textContent.trim())) {
+            n.style.textAlign = 'left'; n.style.width = '100%';
+            panel.insertBefore(n, panel.firstChild);
+          }
+        });
+        panel.appendChild(saveAsBtn);
         panel.appendChild(btn);
         return;
       }
     }
+    /* No File menu yet: build one and move the file actions into it,
+       so every editor has the same File menu layout. */
     var bar = document.querySelector('.file-actions,.toolbar,#toolbar,header,body');
-    if (bar) bar.appendChild(btn);
+    if (!bar) return;
+    var wrap = el('span', 'lo-menu');
+    wrap.style.cssText = 'position:relative;display:inline-block';
+    var head2 = el('button', null, 'File ▾');
+    head2.type = 'button';
+    head2.setAttribute('aria-haspopup', 'true');
+    head2.setAttribute('aria-expanded', 'false');
+    var panel2 = el('span', 'lo-panel');
+    panel2.style.cssText = 'display:none;position:absolute;top:100%;left:0;' +
+      'z-index:9999;background:Canvas;color:CanvasText;border:1px solid #888;' +
+      'border-radius:8px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);' +
+      'min-width:180px;flex-direction:column;gap:4px';
+    head2.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var open = panel2.style.display === 'flex';
+      panel2.style.display = open ? 'none' : 'flex';
+      head2.setAttribute('aria-expanded', open ? 'false' : 'true');
+    });
+    document.addEventListener('click', function () {
+      panel2.style.display = 'none';
+      head2.setAttribute('aria-expanded', 'false');
+    });
+    wrap.appendChild(head2); wrap.appendChild(panel2);
+    bar.insertBefore(wrap, bar.firstChild);
+    var fileLabels = /^(New|Open…|Save|Print|Page setup|CSV import|Import ODF)/;
+    Array.prototype.slice.call(bar.querySelectorAll('button')).forEach(function (n) {
+      if (n === head2 || n.closest('.lo-panel')) return;
+      if (fileLabels.test(n.textContent.trim())) {
+        n.style.textAlign = 'left'; n.style.width = '100%';
+        panel2.appendChild(n);
+      }
+    });
+    saveAsBtn.style.textAlign = 'left'; saveAsBtn.style.width = '100%';
+    btn.style.textAlign = 'left'; btn.style.width = '100%';
+    panel2.appendChild(saveAsBtn);
+    panel2.appendChild(btn);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', install);
   } else install();
+})();
+
+</script>
+<script>
+/* LenaOffice extra formats (Jeff, 1 Jan 2027). Own code, no library.
+   Word: RTF import/export. Sheet: TSV import/export.
+   Slides: PDF export, HTML export, Markdown outline import/export,
+   per-slide PNG images, PDF text import to slides.
+   Presenter notes already native in LenaSlides (notes pane, N in present). */
+(function () {
+  'use strict';
+  var MODE = 'slides';
+  if (window.__lenaFormatsExtra) return;
+  window.__lenaFormatsExtra = true;
+  function download(name, content, type) {
+    var blob = new Blob([content], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function addFileButton(label, title, fn) {
+    function install() {
+      var menus = document.querySelectorAll('.lo-menu');
+      for (var i = 0; i < menus.length; i++) {
+        var head = menus[i].querySelector('button');
+        var panel = menus[i].querySelector('.lo-panel');
+        if (head && panel && /^File\b/.test(head.textContent.trim())) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.textContent = label; b.title = title;
+          b.style.textAlign = 'left'; b.style.width = '100%';
+          b.addEventListener('click', fn);
+          panel.appendChild(b);
+          return;
+        }
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(install, 50);
+      });
+    } else setTimeout(install, 50);
+  }
+  function pickFile(accept, fn) {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = accept;
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) fn(input.files[0]);
+    });
+    input.click();
+  }
+
+  /* ---------- LenaWord RTF ---------- */
+  function rtfEscape(s) {
+    return String(s).replace(/\\/g, '\\\\').replace(/\{/g, '\\{')
+      .replace(/\}/g, '\\}').replace(/[^\x00-\x7F]/g, function (ch) {
+        var c = ch.charCodeAt(0);
+        return '\\u' + (c > 32767 ? c - 65536 : c) + '?';
+      });
+  }
+  function htmlToRtf(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    function inline(node, state) {
+      var out = '';
+      node.childNodes.forEach(function (n) {
+        if (n.nodeType === 3) { out += rtfEscape(n.textContent); return; }
+        if (n.nodeType !== 1) return;
+        var tag = n.tagName.toLowerCase();
+        if (tag === 'br') { out += '\\line '; return; }
+        var pre = '', post = '';
+        if (tag === 'b' || tag === 'strong') { pre = '\\b '; post = '\\b0 '; }
+        if (tag === 'i' || tag === 'em') { pre = '\\i '; post = '\\i0 '; }
+        if (tag === 'u') { pre = '\\ul '; post = '\\ulnone '; }
+        if (tag === 'a') {
+          var href = n.getAttribute('href') || '';
+          out += '{\\field{\\*\\fldinst{HYPERLINK "' + rtfEscape(href) +
+            '"}}{\\fldrslt ' + inline(n, state) + '}}';
+          return;
+        }
+        out += pre + inline(n, state) + post;
+      });
+      return out;
+    }
+    var body = '';
+    doc.body.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) {
+        if (n.textContent.trim()) body += rtfEscape(n.textContent) + '\\par\n';
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      var tag = n.tagName.toLowerCase();
+      var sizes = { h1: 36, h2: 30, h3: 26 };
+      if (sizes[tag]) {
+        body += '\\pard\\sb240\\sa120\\b\\fs' + sizes[tag] + ' ' +
+          inline(n, {}) + '\\b0\\fs24\\par\n';
+      } else if (tag === 'ul' || tag === 'ol') {
+        var idx = 0;
+        n.querySelectorAll(':scope > li').forEach(function (li) {
+          idx++;
+          body += '\\pard\\li360\\fi-180 ' +
+            (tag === 'ol' ? idx + '. ' : '\\bullet  ') +
+            inline(li, {}) + '\\par\n';
+        });
+      } else if (tag === 'blockquote') {
+        body += '\\pard\\li720\\i ' + inline(n, {}) + '\\i0\\par\n';
+      } else if (tag === 'table') {
+        n.querySelectorAll('tr').forEach(function (tr) {
+          var cells = [];
+          tr.querySelectorAll('th,td').forEach(function (c) {
+            cells.push(inline(c, {}));
+          });
+          body += '\\pard ' + cells.join(' \\tab ') + '\\par\n';
+        });
+      } else {
+        body += '\\pard ' + inline(n, {}) + '\\par\n';
+      }
+    });
+    return '{\\rtf1\\ansi\\ansicpg1252\\deff0' +
+      '{\\fonttbl{\\f0 Times New Roman;}}' +
+      '\\f0\\fs24\n' + body + '}\n';
+  }
+  function rtfToHtml(rtf) {
+    /* Strip destination groups wholesale (font/colour/style tables). */
+    rtf = rtf.replace(/\{\\(fonttbl|colortbl|stylesheet|info|themedata|latentstyles)(?:[^{}]|\{[^{}]*\})*\}/g, '');
+    var i = 0, out = '', para = '', bold = false, italic = false;
+    var skipDepth = 0, ucSkip = 1, pendingSkip = 0;
+    var skipGroups = /^(fonttbl|colortbl|stylesheet|info|pict|object|header|footer|footnote|annotation|themedata|colorschememapping|latentstyles|datastore)/;
+    function flushPara() {
+      var t = para.trim();
+      if (t) out += '<p>' + t + '</p>';
+      para = '';
+    }
+    function addText(s) {
+      if (skipDepth) return;
+      var e = esc(s);
+      if (bold) e = '<b>' + e + '</b>';
+      if (italic) e = '<i>' + e + '</i>';
+      para += e;
+    }
+    while (i < rtf.length) {
+      var ch = rtf[i];
+      if (ch === '{') {
+        var m = /^\{\\\*?\\([a-z]+)/.exec(rtf.slice(i, i + 40));
+        if (m && skipGroups.test(m[1])) skipDepth++;
+        else if (skipDepth) skipDepth++;
+        i++;
+      } else if (ch === '}') {
+        if (skipDepth) skipDepth--;
+        i++;
+      } else if (ch === '\\') {
+        var rest = rtf.slice(i);
+        var cm = /^\\([a-z]+)(-?\d+)? ?/.exec(rest);
+        if (cm) {
+          var word = cm[1], arg = cm[2] ? parseInt(cm[2], 10) : null;
+          i += cm[0].length;
+          if (skipDepth) continue;
+          if (word === 'par' || word === 'sect') flushPara();
+          else if (word === 'line') para += '<br>';
+          else if (word === 'tab') addText('\t');
+          else if (word === 'b') bold = arg !== 0;
+          else if (word === 'i') italic = arg !== 0;
+          else if (word === 'uc') ucSkip = arg || 0;
+          else if (word === 'u' && arg !== null) {
+            addText(String.fromCharCode(arg < 0 ? arg + 65536 : arg));
+            pendingSkip = ucSkip;
+          } else if (word === 'bullet') addText('• ');
+          else if (word === 'emdash') addText('—');
+          else if (word === 'endash') addText('–');
+          else if (word === 'lquote') addText('‘');
+          else if (word === 'rquote') addText('’');
+          else if (word === 'ldblquote') addText('“');
+          else if (word === 'rdblquote') addText('”');
+        } else if (rest[1] === "'") {
+          if (!skipDepth) {
+            addText(String.fromCharCode(parseInt(rest.substr(2, 2), 16)));
+          }
+          i += 4;
+        } else {
+          if (!skipDepth && '\\{} '.indexOf(rest[1]) >= 0) addText(rest[1]);
+          i += 2;
+        }
+      } else if (ch === '\n' || ch === '\r') {
+        i++;
+      } else {
+        if (pendingSkip > 0) { pendingSkip--; i++; continue; }
+        if (!skipDepth) addText(ch);
+        i++;
+      }
+    }
+    flushPara();
+    return out;
+  }
+  if (MODE === 'word') {
+    window.lenaRtfExport = function (filename) {
+      var editor = document.getElementById('editor');
+      download(filename, htmlToRtf(editor ? editor.innerHTML : ''),
+        'application/rtf');
+    };
+    window.lenaRtfToHtml = rtfToHtml;
+    window.lenaHtmlToRtf = htmlToRtf;
+    document.addEventListener('change', function (ev) {
+      var input = ev.target;
+      if (!input || input.id !== 'fileInput' || !input.files ||
+          !input.files[0] || !/\.rtf$/i.test(input.files[0].name)) return;
+      ev.stopPropagation(); ev.preventDefault();
+      var file = input.files[0]; input.value = '';
+      var editor = document.getElementById('editor');
+      var status = document.getElementById('statusText');
+      if (editor && editor.textContent.trim() &&
+          !window.confirm('Importing "' + file.name +
+            '" will replace the current document. Continue?')) return;
+      file.text().then(function (text) {
+        if (!/^\s*\{\\rtf/.test(text)) throw new Error('Not an RTF file');
+        editor.innerHTML = rtfToHtml(text);
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        try {
+          currentFileName = file.name.replace(/\.rtf$/i, '.odt');
+        } catch (e) {}
+        if (status) status.textContent = 'RTF imported: ' + file.name +
+          ' (Save writes native .odt)';
+      }).catch(function (err) {
+        alert('RTF import failed: ' + err.message);
+      });
+    }, true);
+  }
+
+  /* ---------- LenaSheet TSV ---------- */
+  if (MODE === 'sheet') {
+    window.lenaTsvExport = function (filename) {
+      var rows = parseCSV(toCSV());
+      var tsv = rows.map(function (r) {
+        return r.map(function (c) {
+          return String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ');
+        }).join('\t');
+      }).join('\n') + '\n';
+      download(filename, tsv, 'text/tab-separated-values');
+    };
+    addFileButton('Import TSV…', 'Import tab-separated values', function () {
+      pickFile('.tsv,text/tab-separated-values', function (file) {
+        file.text().then(function (text) {
+          var csv = text.split(/\r?\n/).map(function (line) {
+            return line.split('\t').map(function (c) {
+              return '"' + c.replace(/"/g, '""') + '"';
+            }).join(',');
+          }).join('\n');
+          importCSVText(csv);
+        });
+      });
+    });
+  }
+
+  /* ---------- LenaSlides formats ---------- */
+  if (MODE === 'slides') {
+    function slideText(slide) {
+      return (slide.elements || []).filter(function (e) {
+        return e.type === 'text' && e.text;
+      }).map(function (e) { return e.text; });
+    }
+    function deckTitle() {
+      try { return deck.title || 'slides'; } catch (e) { return 'slides'; }
+    }
+    window.lenaSlidesMarkdown = function () {
+      var out = '# ' + deckTitle() + '\n';
+      deck.slides.forEach(function (slide, i) {
+        var texts = slideText(slide);
+        out += '\n## ' + (texts[0] || ('Slide ' + (i + 1))) + '\n';
+        texts.slice(1).forEach(function (t) {
+          t.split('\n').forEach(function (line) {
+            if (line.trim()) out += '- ' + line.replace(/^•\s*/, '') + '\n';
+          });
+        });
+        if (slide.notes && slide.notes.trim()) {
+          out += '\n> Notes: ' + slide.notes.replace(/\n/g, '\n> ') + '\n';
+        }
+      });
+      return out;
+    };
+    window.lenaSlidesHtml = function () {
+      var sections = deck.slides.map(function (slide, i) {
+        var texts = slideText(slide);
+        var h = '<section><h2>' + esc(texts[0] || ('Slide ' + (i + 1))) +
+          '</h2>';
+        texts.slice(1).forEach(function (t) {
+          h += '<ul>' + t.split('\n').filter(function (l) {
+            return l.trim();
+          }).map(function (l) {
+            return '<li>' + esc(l.replace(/^•\s*/, '')) + '</li>';
+          }).join('') + '</ul>';
+        });
+        if (slide.notes && slide.notes.trim()) {
+          h += '<aside><h3>Presenter notes</h3><p>' +
+            esc(slide.notes).replace(/\n/g, '<br>') + '</p></aside>';
+        }
+        return h + '</section>';
+      }).join('\n');
+      return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+        '<title>' + esc(deckTitle()) + '</title><style>' +
+        'body{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;line-height:1.6}' +
+        'section{border:1px solid #bbb;border-radius:12px;padding:24px;margin:24px 0}' +
+        'aside{background:#fff8e1;padding:12px;border-radius:8px}</style></head>' +
+        '<body><h1>' + esc(deckTitle()) + '</h1>\n' + sections +
+        '\n</body></html>\n';
+    };
+    /* Minimal own PDF writer: one page per slide, text + notes page text. */
+    function pdfEscape(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)').replace(/[^\x20-\x7E]/g, '?');
+    }
+    window.lenaSlidesPdf = function () {
+      var pages = deck.slides.map(function (slide) {
+        var lines = [];
+        slideText(slide).forEach(function (t, ti) {
+          t.split('\n').forEach(function (line) {
+            lines.push({ text: line, size: ti === 0 ? 32 : 18 });
+          });
+          lines.push({ text: '', size: 12 });
+        });
+        if (slide.notes && slide.notes.trim()) {
+          lines.push({ text: 'Presenter notes:', size: 14 });
+          slide.notes.split('\n').forEach(function (line) {
+            lines.push({ text: line, size: 12 });
+          });
+        }
+        var content = '', y = 500;
+        lines.forEach(function (l) {
+          if (l.text) {
+            content += 'BT /F1 ' + l.size + ' Tf 40 ' + y + ' Td (' +
+              pdfEscape(l.text.slice(0, 110)) + ') Tj ET\n';
+          }
+          y -= l.size + 10;
+        });
+        return content;
+      });
+      var objects = [];
+      function obj(body) { objects.push(body); return objects.length; }
+      var fontId = 3;
+      var pageIds = pages.map(function (_, i) { return 4 + i * 2; });
+      var contentIds = pages.map(function (_, i) { return 5 + i * 2; });
+      objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+      objects[1] = '<< /Type /Pages /Kids [' +
+        pageIds.map(function (id) { return id + ' 0 R'; }).join(' ') +
+        '] /Count ' + pages.length + ' >>';
+      objects[2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+      pages.forEach(function (content, i) {
+        objects[pageIds[i] - 1] = '<< /Type /Page /Parent 2 0 R ' +
+          '/MediaBox [0 0 960 540] /Resources << /Font << /F1 ' + fontId +
+          ' 0 R >> >> /Contents ' + contentIds[i] + ' 0 R >>';
+        objects[contentIds[i] - 1] = '<< /Length ' + content.length +
+          ' >>\nstream\n' + content + 'endstream';
+      });
+      var pdf = '%PDF-1.4\n', offsets = [];
+      objects.forEach(function (body, i) {
+        offsets[i] = pdf.length;
+        pdf += (i + 1) + ' 0 obj\n' + body + '\nendobj\n';
+      });
+      var xref = pdf.length;
+      pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
+      offsets.forEach(function (off) {
+        pdf += String(off).padStart(10, '0') + ' 00000 n \n';
+      });
+      pdf += 'trailer\n<< /Size ' + (objects.length + 1) +
+        ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+      return pdf;
+    };
+    window.lenaSlidesExport = function (type, filename) {
+      if (type === 'md') {
+        download(filename, window.lenaSlidesMarkdown(), 'text/markdown');
+      } else if (type === 'html') {
+        download(filename, window.lenaSlidesHtml(), 'text/html');
+      } else if (type === 'pdf') {
+        download(filename, window.lenaSlidesPdf(), 'application/pdf');
+      } else if (type === 'png') {
+        /* One PNG per slide, named <base>-1.png, <base>-2.png, ... */
+        var base = filename.replace(/\.png$/i, '');
+        deck.slides.forEach(function (slide, i) {
+          var canvas = document.createElement('canvas');
+          canvas.width = 960; canvas.height = 540;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = slide.background || '#ffffff';
+          ctx.fillRect(0, 0, 960, 540);
+          (slide.elements || []).forEach(function (e) {
+            if (e.type === 'text' && e.text) {
+              ctx.fillStyle = e.color || '#111111';
+              ctx.font = (e.bold ? 'bold ' : '') + (e.fontSize || 24) +
+                'px system-ui, sans-serif';
+              ctx.textAlign = e.align || 'left';
+              var x = e.align === 'center' ? (e.x + e.w / 2) : e.x;
+              e.text.split('\n').forEach(function (line, li) {
+                ctx.fillText(line, x, e.y + (e.fontSize || 24) +
+                  li * ((e.fontSize || 24) * 1.25));
+              });
+            } else if (e.type === 'rect' || e.type === 'shape') {
+              ctx.fillStyle = e.fill || e.color || '#dddddd';
+              ctx.fillRect(e.x, e.y, e.w, e.h);
+            }
+          });
+          canvas.toBlob(function (blob) {
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = base + '-' + (i + 1) + '.png';
+            document.body.appendChild(a); a.click(); a.remove();
+          }, 'image/png');
+        });
+      }
+    };
+    function slidesFromMarkdown(text) {
+      var title = 'Imported outline', slides = [], cur = null;
+      text.split(/\r?\n/).forEach(function (line) {
+        var h1 = /^#\s+(.*)/.exec(line);
+        var h2 = /^##\s+(.*)/.exec(line);
+        if (h1 && !cur && !slides.length) { title = h1[1].trim(); return; }
+        if (h2) {
+          cur = { title: h2[1].trim(), bullets: [], notes: '' };
+          slides.push(cur); return;
+        }
+        if (!cur) {
+          if (!line.trim()) return;
+          cur = { title: line.trim(), bullets: [], notes: '' };
+          slides.push(cur); return;
+        }
+        var note = /^>\s*(?:Notes:\s*)?(.*)/.exec(line);
+        if (note) { cur.notes += (cur.notes ? '\n' : '') + note[1]; return; }
+        var bullet = /^\s*[-*]\s+(.*)/.exec(line);
+        if (bullet) cur.bullets.push(bullet[1]);
+        else if (line.trim()) cur.bullets.push(line.trim());
+      });
+      return { title: title, slides: slides };
+    }
+    function applyImported(outline) {
+      if (!outline.slides.length) throw new Error('No slides found');
+      if (!window.confirm('Importing will replace the current deck. Continue?')) return;
+      deck.title = outline.title;
+      deck.slides = outline.slides.map(function (s, i) {
+        return {
+          id: 'slide-import-' + Date.now() + '-' + i, name: '',
+          background: null, notes: s.notes || '', transition: null,
+          elements: [
+            { id: 'el-import-t-' + i, type: 'text', role: 'title',
+              x: 60, y: 50, w: 840, h: 100, text: s.title,
+              fontSize: 48, bold: true, italic: false,
+              color: '#1a1a2e', align: 'center' },
+            { id: 'el-import-b-' + i, type: 'text', role: 'body',
+              x: 80, y: 170, w: 800, h: 300,
+              text: s.bullets.map(function (b) { return '• ' + b; }).join('\n'),
+              fontSize: 28, bold: false, italic: false,
+              color: '#333333', align: 'left' }
+          ]
+        };
+      });
+      try { currentSlide = 0; } catch (e) {}
+      if (typeof renderAll === 'function') renderAll();
+      else if (typeof render === 'function') render();
+      document.dispatchEvent(new Event('lena-slides-imported'));
+    }
+    window.lenaSlidesImportMarkdown = function (text) {
+      applyImported(slidesFromMarkdown(text));
+    };
+    addFileButton('Import Markdown…', 'Import Markdown outline as slides',
+      function () {
+        pickFile('.md,.markdown,.txt', function (file) {
+          file.text().then(function (text) {
+            window.lenaSlidesImportMarkdown(text);
+          }).catch(function (err) {
+            alert('Markdown import failed: ' + err.message);
+          });
+        });
+      });
+    addFileButton('Import PDF text…',
+      'Import PDF text as slides (scanned PDFs need OCR, not included)',
+      function () {
+        pickFile('.pdf', function (file) {
+          file.arrayBuffer().then(function (buf) {
+            if (!window.lenaPdfExtractText) {
+              throw new Error('PDF extractor unavailable');
+            }
+            return window.lenaPdfExtractText(buf);
+          }).then(function (text) {
+            if (!text.trim()) {
+              throw new Error('No text layer found (scanned PDF?)');
+            }
+            var paras = text.split(/\n{2,}/).filter(function (p) {
+              return p.trim();
+            });
+            var md = '# ' + file.name.replace(/\.pdf$/i, '') + '\n' +
+              paras.map(function (p) {
+                var lines = p.split('\n');
+                return '\n## ' + lines[0].trim() + '\n' +
+                  lines.slice(1).map(function (l) {
+                    return '- ' + l.trim();
+                  }).join('\n');
+              }).join('\n');
+            applyImported(slidesFromMarkdown(md));
+          }).catch(function (err) {
+            alert('PDF import failed: ' + err.message);
+          });
+        });
+      });
+  }
+})();
+
+</script>
+<script>
+/* LenaWord PDF import (Jeff, 1 Jan 2027): own text extraction, no library.
+   Reads content streams (FlateDecode via DecompressionStream), Tj/TJ/'/"
+   text operators, literal and hex strings, ToUnicode CMaps where present.
+   Honest limits: scanned/image PDFs have no text layer and import empty
+   (no OCR); layout, columns, fonts and images are not reconstructed;
+   encrypted PDFs are refused. Imported text lands as plain paragraphs
+   to edit, not as a facsimile. */
+(function () {
+  'use strict';
+  if (window.__lenaPdfImport) return;
+  window.__lenaPdfImport = true;
+
+  function latin1(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 8192) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    }
+    return s;
+  }
+  function inflate(bytes) {
+    if (typeof DecompressionStream === 'undefined') {
+      return Promise.reject(new Error('This browser cannot inflate PDF streams'));
+    }
+    var ds = new DecompressionStream('deflate');
+    var stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Response(stream).arrayBuffer().then(function (buf) {
+      return new Uint8Array(buf);
+    });
+  }
+  function parseCMap(text, map) {
+    var re = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g, m;
+    var inChar = false;
+    text.split('\n').forEach(function (line) {
+      if (/beginbfchar/.test(line)) inChar = true;
+      if (/endbfchar/.test(line)) inChar = false;
+      if (!inChar) return;
+      re.lastIndex = 0;
+      while ((m = re.exec(line))) {
+        var code = parseInt(m[1], 16);
+        var uni = '';
+        for (var i = 0; i + 4 <= m[2].length; i += 4) {
+          uni += String.fromCharCode(parseInt(m[2].substr(i, 4), 16));
+        }
+        if (uni) map[code] = uni;
+      }
+    });
+    var range = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;
+    var inRange = false;
+    text.split('\n').forEach(function (line) {
+      if (/beginbfrange/.test(line)) inRange = true;
+      if (/endbfrange/.test(line)) inRange = false;
+      if (!inRange) return;
+      range.lastIndex = 0;
+      while ((m = range.exec(line))) {
+        var a = parseInt(m[1], 16), b = parseInt(m[2], 16);
+        var u = parseInt(m[3], 16);
+        if (b - a > 4096) continue;
+        for (var c = a; c <= b; c++) map[c] = String.fromCharCode(u + (c - a));
+      }
+    });
+  }
+  function decodeLiteral(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch !== '\\') { out += ch; continue; }
+      var n = s[++i];
+      if (n === 'n') out += '\n';
+      else if (n === 'r') out += '\r';
+      else if (n === 't') out += '\t';
+      else if (n === '(' || n === ')' || n === '\\') out += n;
+      else if (n >= '0' && n <= '7') {
+        var oct = n;
+        while (oct.length < 3 && s[i + 1] >= '0' && s[i + 1] <= '7') oct += s[++i];
+        out += String.fromCharCode(parseInt(oct, 8));
+      } else if (n !== '\n' && n !== '\r') out += n;
+    }
+    return out;
+  }
+  function decodeHex(hex, cmap) {
+    hex = hex.replace(/\s+/g, '');
+    if (hex.length % 2) hex += '0';
+    var out = '';
+    /* Two-byte codes when a ToUnicode map is in play and codes hit it. */
+    var twoByte = false;
+    if (cmap && hex.length >= 4) {
+      for (var j = 0; j + 4 <= hex.length; j += 4) {
+        if (cmap[parseInt(hex.substr(j, 4), 16)] !== undefined) { twoByte = true; break; }
+      }
+    }
+    if (twoByte) {
+      for (var k = 0; k + 4 <= hex.length; k += 4) {
+        var code = parseInt(hex.substr(k, 4), 16);
+        out += cmap[code] !== undefined ? cmap[code]
+          : (code > 31 && code < 127 ? String.fromCharCode(code) : '');
+      }
+    } else {
+      for (var i = 0; i + 2 <= hex.length; i += 2) {
+        var c = parseInt(hex.substr(i, 2), 16);
+        out += (cmap && cmap[c] !== undefined) ? cmap[c]
+          : String.fromCharCode(c);
+      }
+    }
+    return out;
+  }
+  function textFromContent(content, cmap) {
+    var out = '';
+    var token = /\((?:\\.|[^()\\]|\((?:\\.|[^()\\])*\))*\)|<([0-9A-Fa-f\s]+)>|\[((?:[^\[\]]|\((?:\\.|[^()\\])*\))*)\]\s*TJ|(-?[\d.]+)\s+(-?[\d.]+)\s+T[dD]|(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm|T\*|'(?=\s|$)|"(?=\s|$)/g;
+    var m, pending = '', lastX = null, lastY = null;
+    function flushPending() { if (pending) { out += pending; pending = ''; } }
+    while ((m = token.exec(content))) {
+      var tok = m[0];
+      if (tok[0] === '(') {
+        pending = decodeLiteral(tok.slice(1, -1));
+      } else if (tok[0] === '<' && m[1] !== undefined) {
+        pending = decodeHex(m[1], cmap);
+      } else if (tok[0] === '[') {
+        var inner = m[2], part = '', im;
+        var innerRe = /\((?:\\.|[^()\\]|\((?:\\.|[^()\\])*\))*\)|<([0-9A-Fa-f\s]+)>|(-?\d+(?:\.\d+)?)/g;
+        while ((im = innerRe.exec(inner))) {
+          if (im[0][0] === '(') part += decodeLiteral(im[0].slice(1, -1));
+          else if (im[0][0] === '<') part += decodeHex(im[1], cmap);
+          else if (parseFloat(im[0]) < -180) part += ' ';
+        }
+        out += part;
+        pending = '';
+      } else if (/Tm$/.test(tok)) {
+        flushPending();
+        var x = parseFloat(m[9]), y = parseFloat(m[10]);
+        if (lastY !== null && Math.abs(y - lastY) > 2) out += '\n';
+        else if (lastX !== null && x > lastX && out &&
+                 !/[ \n]$/.test(out)) out += ' ';
+        lastX = x; lastY = y;
+      } else if (/T[dD]$/.test(tok)) {
+        flushPending();
+        if (Math.abs(parseFloat(m[4] || '0')) > 1) out += '\n';
+      } else if (tok === 'T*' || tok === "'" || tok === '"') {
+        flushPending();
+        out += '\n';
+      }
+      /* Tj follows a string token: flush when operator seen */
+      var rest = content.slice(token.lastIndex, token.lastIndex + 4);
+      if (/^\s*Tj/.test(rest)) { flushPending(); }
+    }
+    flushPending();
+    return out;
+  }
+  function extractPdfText(arrayBuffer) {
+    var bytes = new Uint8Array(arrayBuffer);
+    var raw = latin1(bytes);
+    if (raw.indexOf('%PDF-') !== 0) {
+      return Promise.reject(new Error('Not a PDF file'));
+    }
+    if (/\/Encrypt\b/.test(raw)) {
+      return Promise.reject(new Error('Encrypted PDF: import refused'));
+    }
+    var cmap = {};
+    var jobs = [];
+    var re = /stream\r?\n/g, m;
+    while ((m = re.exec(raw))) {
+      var start = m.index + m[0].length;
+      var end = raw.indexOf('endstream', start);
+      if (end < 0) break;
+      var dictStart = Math.max(0, m.index - 1024);
+      var dict = raw.slice(dictStart, m.index);
+      var data = bytes.subarray(start, end);
+      /* Trim trailing EOL before endstream */
+      while (data.length && (data[data.length - 1] === 10 || data[data.length - 1] === 13)) {
+        data = data.subarray(0, data.length - 1);
+      }
+      (function (dict, data) {
+        var p;
+        if (/FlateDecode/.test(dict)) {
+          p = inflate(data).catch(function () { return new Uint8Array(0); });
+        } else if (/\/Filter/.test(dict)) {
+          p = Promise.resolve(new Uint8Array(0)); /* unsupported filter */
+        } else {
+          p = Promise.resolve(data);
+        }
+        jobs.push(p.then(function (decoded) {
+          var text = latin1(decoded);
+          if (/beginbfchar|beginbfrange/.test(text)) parseCMap(text, cmap);
+          return text;
+        }));
+      })(dict, data);
+      re.lastIndex = end + 9;
+    }
+    return Promise.all(jobs).then(function (streams) {
+      var pages = [];
+      streams.forEach(function (s) {
+        if (/\b(Tj|TJ)\b/.test(s)) {
+          var t = textFromContent(s, cmap)
+            .replace(/[ \t]+/g, ' ')
+            .replace(/ *\n */g, '\n')
+            .replace(/\n{3,}/g, '\n\n').trim();
+          if (t) pages.push(t);
+        }
+      });
+      return pages.join('\n\n');
+    });
+  }
+  window.lenaPdfExtractText = extractPdfText;
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  document.addEventListener('change', function (ev) {
+    var input = ev.target;
+    if (!input || input.id !== 'fileInput' || !input.files || !input.files[0]) return;
+    var file = input.files[0];
+    if (!/\.pdf$/i.test(file.name)) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    input.value = '';
+    var editor = document.getElementById('editor');
+    var status = document.getElementById('statusText');
+    function setStatus(msg) { if (status) status.textContent = msg; }
+    if (editor && editor.textContent.trim() &&
+        !window.confirm('Importing "' + file.name + '" will replace the ' +
+          'current document. Continue?')) {
+      setStatus('PDF import cancelled');
+      return;
+    }
+    file.arrayBuffer().then(extractPdfText).then(function (text) {
+      if (!text.trim()) {
+        setStatus('PDF imported: no text layer found (scanned PDFs need OCR, not included)');
+        alert('No text layer found in this PDF. Scanned PDFs need OCR, ' +
+          'which LenaWord does not include. Nothing was imported.');
+        return;
+      }
+      var html = text.split(/\n{2,}/).map(function (para) {
+        return '<p>' + escapeHtml(para).replace(/\n/g, '<br>') + '</p>';
+      }).join('');
+      if (editor) {
+        editor.innerHTML = html;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      try { currentFileName = file.name.replace(/\.pdf$/i, '.odt'); } catch (e) {}
+      setStatus('PDF imported as text: ' + file.name +
+        ' (layout not reconstructed; Save writes native .odt)');
+    }).catch(function (err) {
+      setStatus('PDF import failed: ' + err.message);
+      alert('PDF import failed: ' + err.message);
+    });
+  }, true);
 })();
 
 </script>
