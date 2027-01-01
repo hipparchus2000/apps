@@ -2132,11 +2132,28 @@ async function parseODP(input) {
             h: sy(odfLengthToCm(xmlAttrOf(node, 'height'))) };
     }
     function textFromBox(box, cls) {
-        const paras = xmlChildEls(box, 'p').concat(xmlChildEls(box, 'h'));
+        // Paragraphs in document order, including list items:
+        // LibreOffice writes bullets as text:list>text:list-item>text:p
+        // inside the text box, not as direct text:p children.
+        const paras = [];
+        const collectParas = (node, depth) => {
+            for (const child of xmlChildEls(node)) {
+                if (child.local === 'p' || child.local === 'h')
+                    paras.push({ node: child, depth: depth });
+                else if (child.local === 'list')
+                    collectParas(child, depth + 1);
+                else if (child.local === 'list-item')
+                    collectParas(child, depth);
+            }
+        };
+        collectParas(box, 0);
         const lines = [];
         let style = null;
-        for (const p of paras.length ? paras : [box]) {
-            lines.push(xmlTextOf(p));
+        for (const entry of paras.length ? paras : [{ node: box, depth: 0 }]) {
+            const p = entry.node;
+            lines.push((entry.depth > 0
+                ? '  '.repeat(entry.depth - 1) + '\u2022 ' : '') +
+                xmlTextOf(p));
             if (!style) {
                 const pStyle = resolveStyle(styleMap, xmlAttrOf(p, 'style-name'));
                 const span = xmlFindAll(p, 'span')[0];
@@ -2371,8 +2388,16 @@ async function parseODP(input) {
         }
         const transition = transEffect
             ? { effect: transEffect, duration: 500 } : null;
+        // Per-slide background: LibreOffice stores it in the page's
+        // drawing-page style (draw:style-name on draw:page), falling
+        // back to the master page background.
+        const pageBgStyle = resolveStyle(styleMap, xmlAttrOf(page, 'style-name'));
+        const pageBg = pageBgStyle.drawingPage['fill'] === 'gradient'
+            ? (gradients.get(pageBgStyle.drawingPage['fill-gradient-name']) || null)
+            : odfColor(pageBgStyle.drawingPage['fill-color'], null);
         const slide = { id: uid('slide'), name: xmlAttrOf(page, 'name') || '',
-            background: masterBg.get(xmlAttrOf(page, 'master-page-name')) || null,
+            background: pageBg ||
+                masterBg.get(xmlAttrOf(page, 'master-page-name')) || null,
             notes: '', transition: transition, elements: [] };
         for (const child of xmlChildEls(page)) {
             if (child.local === 'notes') {
@@ -3753,6 +3778,16 @@ async function parsePPTX(input) {
                     break;
                 }
                 await convertShape(child, slide, slidePart, slideRels, null, 0);
+            }
+            // LibreOffice writes the slide background as a full-slide
+            // rect shape rather than p:bg; promote it back.
+            const first = slide.elements[0];
+            if (!slide.background && first && first.type === 'shape' &&
+                first.shape === 'rect' && first.fill &&
+                first.x <= SLIDE_W * 0.02 && first.y <= SLIDE_H * 0.02 &&
+                first.w >= SLIDE_W * 0.95 && first.h >= SLIDE_H * 0.95) {
+                slide.background = first.fill;
+                slide.elements.shift();
             }
         }
         /* Entrance animations: preset timing the model can hold
