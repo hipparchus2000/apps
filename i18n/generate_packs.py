@@ -1,35 +1,38 @@
 #!/usr/bin/env python3
-"""Generate shared LenaOS language packs from the per-app embedded tables.
+"""Generate shared LenaOS language packs (30 languages: en + 29 packs).
 
-Scans a tree of app HTML files for the embedded i18n block
+Sources, lowest to highest precedence:
 
-    var LANGS=['en','es',...];
-    var STRINGS={"English": ["es", "de", ...], ...};   // per-app, full sentences
-    var PHRASES={"English": {"es": "...", ...}, ...};  // shared fallback vocab
+1. Existing packs in --out. After the apps are migrated their embedded
+   tables are gone, so the packs themselves are the record of the
+   phase-2/3 translations; merging them as the base layer makes
+   regeneration lossless instead of silently dropping those strings.
+2. Embedded tables in app HTML under --source:
+       var LANGS = ['en','es',...];            (spaces optional)
+       var STRINGS = {"English": ["es", ...], ...};
+       var PHRASES = {"English": {"es": "..."}, ...};
+   plus window.LenaosI18nEn key lists in already-migrated apps.
+   When apps disagree on a translation the most common variant wins and
+   the conflict is recorded in packs/manifest.json.
+3. Translation packs <lang>.json in --translations
+   ({"English": "translation"}), the audited core-string packs.
+4. i18n/supplemental.json next to this script (dock/report-bug labels
+   and strings the tables only had in one language).
 
-and writes one pack per language to packs/<lang>.js next to this script:
-
-    (window.__lenaosPacks=window.__lenaosPacks||{})["es"]=
-      {"strings": {"English": "Spanish", ...},
-       "phrases": {"English": "Spanish", ...}};
-    window.__lenaosPack&&window.__lenaosPack("es");
-
-Packs are .js loaded with a script tag (not fetch/JSON) so they work from
-file:// as well as http(s). English needs no pack (it is the source text);
+A string a language does not cover is simply absent from its pack; the
+loader falls back to the embedded English. There is no phrase
+substitution. Packs are .js loaded with a script tag (not fetch/JSON)
+so they work from file:// as well as http(s). English needs no pack;
 packs/en.js is emitted anyway as an explicit empty pack for tooling.
 
-The pack for a language is the union of every app's strings, so any app can
-use any pack and a string translated once is translated everywhere. When
-apps disagree on a translation the most common variant wins and the
-conflict is reported (and recorded in packs/manifest.json).
-
 Usage:
-    python3 generate_packs.py [--source DIR] [--out DIR] [--check]
+    python3 generate_packs.py [--source DIR] [--translations DIR]
+                              [--out DIR] [--check]
 
-Defaults: --source ~/workspace/i18n-apps, --out ./packs (next to this file).
---check regenerates in memory and exits non-zero if the packs on disk differ.
-Adding a language (e.g. ar/he for RTL): once source tables carry it, it is
-picked up automatically; then add the code to LANGS/FLAGS in loader.js.
+Defaults: --source is the repo root (parent of i18n/), --out ./packs,
+--translations ../../translations when that directory exists (the
+fix-programme layout), else none. --check regenerates in memory and
+exits non-zero if the packs on disk differ.
 """
 import argparse
 import collections
@@ -40,121 +43,228 @@ import os
 import re
 import sys
 
-STRINGS_RE = re.compile(r"var STRINGS=(\{.*?\});\n", re.S)
-PHRASES_RE = re.compile(r"var PHRASES=(\{.*?\});\n", re.S)
-LANGS_RE = re.compile(r"var LANGS=\[(.*?)\];")
+# en first, then the original 10 pack languages, then the rest a-z.
+# Must match LANGS in loader.js.
+LANGS = ["en", "es", "de", "fr", "pt", "it", "nl", "pl", "ru", "zh", "ja",
+         "ar", "bn", "cs", "da", "el", "fi", "he", "hi", "hu", "id", "ko",
+         "no", "ro", "sv", "th", "tr", "uk", "ur", "vi"]
+PACK_LANGS = LANGS[1:]
+
+DECODER = json.JSONDecoder()
+VAR_RE = {name: re.compile(r"var " + name + r"\s*=\s*")
+          for name in ("STRINGS", "PHRASES", "LANGS")}
+EN_LIST_RE = re.compile(r"window\.LenaosI18nEn\s*=\s*")
+# App trees only: showcase/mobile/archive copies keep their own tables and
+# are not part of the shared-pack migration.
+SOURCE_DIRS = ("apps", "games", "office", "store", "composer", "LenaOffice")
+SOURCE_FILES = ("apps.html",)
 
 
-def extract(source):
-    """Return (langs, strings_union, phrases, files, conflicts).
+def extract_var(text, name):
+    m = VAR_RE[name].search(text)
+    if not m:
+        return None
+    try:
+        value, _ = DECODER.raw_decode(text[m.end():])
+    except json.JSONDecodeError:
+        return None
+    return value
 
-    strings_union: {english: [translation per non-en lang]}
-    phrases:       {english: {lang: translation}}
-    conflicts:     {english: {variant_tuple: [files]}}
+
+def scan_source(source):
+    """Return (table_votes, phrase_votes, english_keys, files).
+
+    table_votes: {english: {lang: Counter(translation)}}
     """
-    langs = None
-    variants = collections.defaultdict(collections.Counter)  # en -> Counter(tuple)
-    variant_files = collections.defaultdict(lambda: collections.defaultdict(list))
-    phrases = {}
+    table_votes = collections.defaultdict(
+        lambda: collections.defaultdict(collections.Counter))
+    english_keys = set()
     files = []
-    for path in sorted(glob.glob(os.path.join(source, "**", "*.html"), recursive=True)):
+    paths = []
+    for d in SOURCE_DIRS:
+        paths += glob.glob(os.path.join(source, d, "**", "*.html"),
+                           recursive=True)
+    paths += [os.path.join(source, f) for f in SOURCE_FILES]
+    for path in sorted(paths):
+        if not os.path.exists(path):
+            continue
         with open(path, encoding="utf-8", errors="ignore") as fh:
             text = fh.read()
-        m = STRINGS_RE.search(text)
+        strings = extract_var(text, "STRINGS")
+        phrases = extract_var(text, "PHRASES")
+        en_list = None
+        m = EN_LIST_RE.search(text)
+        if m:
+            try:
+                en_list, _ = DECODER.raw_decode(text[m.end():])
+            except json.JSONDecodeError:
+                en_list = None
+        if strings is None and phrases is None and not en_list:
+            continue
+        files.append(os.path.relpath(path, source))
+        langs = extract_var(text, "LANGS") or LANGS[:11]
+        if isinstance(strings, dict):
+            for english, translations in strings.items():
+                english_keys.add(english)
+                if not isinstance(translations, list):
+                    continue
+                for i, tr in enumerate(translations):
+                    if tr and i + 1 < len(langs):
+                        table_votes[english][langs[i + 1]][tr] += 1
+        if isinstance(phrases, dict):
+            for english, per_lang in phrases.items():
+                english_keys.add(english)
+                if isinstance(per_lang, dict):
+                    for lang, tr in per_lang.items():
+                        if tr and lang != "en":
+                            table_votes[english][lang][tr] += 1
+        if isinstance(en_list, list):
+            english_keys.update(k for k in en_list if isinstance(k, str))
+    return table_votes, english_keys, files
+
+
+def load_existing_packs(out_dir):
+    """{lang: {english: translation}} from packs already on disk."""
+    packs = {}
+    for lang in PACK_LANGS:
+        path = os.path.join(out_dir, lang + ".js")
+        if not os.path.exists(path):
+            continue
+        text = open(path, encoding="utf-8").read()
+        m = re.search(r"\]=\s*", text)
         if not m:
             continue
-        rel = os.path.relpath(path, source)
-        files.append(rel)
-        lm = LANGS_RE.search(text)
-        if lm:
-            found = re.findall(r"'([a-z-]+)'", lm.group(1))
-            if langs is None:
-                langs = found
-            elif found != langs:
-                raise SystemExit(f"{rel}: LANGS {found} != {langs}; refusing to guess")
-        for english, translations in json.loads(m.group(1)).items():
-            key = tuple(translations)
-            variants[english][key] += 1
-            variant_files[english][key].append(rel)
-        pm = PHRASES_RE.search(text)
-        if pm:
-            for english, per_lang in json.loads(pm.group(1)).items():
-                if english in phrases and phrases[english] != per_lang:
-                    raise SystemExit(f"{rel}: PHRASES conflict on {english!r}")
-                phrases[english] = per_lang
-    if not files:
-        raise SystemExit(f"no embedded STRINGS tables found under {source}")
-    strings = {}
+        try:
+            data, _ = DECODER.raw_decode(text[m.end():])
+        except json.JSONDecodeError:
+            continue
+        strings = dict(data.get("strings") or {})
+        for k, v in (data.get("phrases") or {}).items():
+            strings.setdefault(k, v)
+        if strings:
+            packs[lang] = strings
+    return packs
+
+
+def load_translations(translations_dir):
+    packs = {}
+    if not translations_dir or not os.path.isdir(translations_dir):
+        return packs
+    for lang in PACK_LANGS:
+        path = os.path.join(translations_dir, lang + ".json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                packs[lang] = {k: v for k, v in json.load(fh).items() if v}
+    return packs
+
+
+def load_supplemental(here):
+    path = os.path.join(here, "supplemental.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    packs = collections.defaultdict(dict)
+    for english, per_lang in (data.get("strings") or {}).items():
+        for lang, tr in per_lang.items():
+            if tr:
+                packs[lang][english] = tr
+    return dict(packs)
+
+
+def build(source, translations_dir, out_dir, here):
+    table_votes, english_keys, files = scan_source(source)
+    layers = [
+        ("existing-packs", load_existing_packs(out_dir)),
+        ("translations", load_translations(translations_dir)),
+        ("supplemental", load_supplemental(here)),
+    ]
+    # Embedded tables sit between existing packs and the audited
+    # translation packs: table_votes resolved by most-common variant.
+    table_pack = collections.defaultdict(dict)
     conflicts = {}
-    for english, counter in variants.items():
-        winner, _ = counter.most_common(1)[0]
-        strings[english] = list(winner)
-        if len(counter) > 1:
-            conflicts[english] = {
-                "chosen_variant_files": len(variant_files[english][winner]),
-                "variants": [
-                    {"translations": list(v),
-                     "files": variant_files[english][v][:5],
-                     "file_count": len(variant_files[english][v])}
-                    for v, _ in counter.most_common()
-                ],
-            }
-    return langs, strings, phrases, files, conflicts
+    for english, per_lang in table_votes.items():
+        for lang, counter in per_lang.items():
+            winner, votes = counter.most_common(1)[0]
+            table_pack[lang][english] = winner
+            if len(counter) > 1:
+                conflicts.setdefault(english, {})[lang] = {
+                    "chosen_votes": votes,
+                    "variants": [v for v, _ in counter.most_common()],
+                }
+    layers.insert(1, ("embedded-tables", dict(table_pack)))
 
+    merged = {lang: {} for lang in PACK_LANGS}
+    for _name, layer in layers:
+        for lang, strings in layer.items():
+            if lang in merged:
+                merged[lang].update(strings)
+                english_keys.update(strings.keys())
 
-def pack_text(lang, strings, phrases, langs):
-    idx = langs.index(lang) - 1  # STRINGS arrays omit English
-    data = {
-        "strings": {en: tr[idx] for en, tr in sorted(strings.items())
-                    if idx < len(tr) and tr[idx]},
-        "phrases": {en: per[lang] for en, per in sorted(phrases.items())
-                    if per.get(lang)},
+    total = len(english_keys)
+    counts = {}
+    for lang in PACK_LANGS:
+        covered = sum(1 for k in merged[lang] if k in english_keys)
+        identical = sum(1 for k, v in merged[lang].items() if k == v)
+        counts[lang] = {
+            "strings": len(merged[lang]),
+            "coverage_of_known_keys": covered,
+            "coverage_pct": round(100.0 * covered / total, 1) if total else 0,
+            "identical_to_english": identical,
+        }
+    manifest = {
+        "format": 2,
+        "generated": datetime.date.today().isoformat(),
+        "languages": LANGS,
+        "known_english_keys": total,
+        "source_files_scanned": len(files),
+        "layers_low_to_high_precedence": [name for name, _ in layers],
+        "counts": counts,
+        "conflicting_keys": len(conflicts),
+        "conflicts": conflicts,
     }
-    body = json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return (
-        f"/* LenaOS language pack: {lang} — generated by i18n/generate_packs.py, do not edit. */\n"
-        f'(window.__lenaosPacks=window.__lenaosPacks||{{}})["{lang}"]={body};\n'
-        f'window.__lenaosPack&&window.__lenaosPack("{lang}");\n'
-    ), data
+    outputs = {}
+    for lang in LANGS:
+        if lang == "en":
+            outputs["en.js"] = (
+                "/* LenaOS language pack: en — English is the embedded "
+                "source text; this pack is intentionally empty. */\n"
+                '(window.__lenaosPacks=window.__lenaosPacks||{})["en"]='
+                '{"strings":{}};\n'
+                'window.__lenaosPack&&window.__lenaosPack("en");\n')
+        else:
+            body = json.dumps({"strings": merged[lang]},
+                              ensure_ascii=False, separators=(",", ":"),
+                              sort_keys=True)
+            outputs[lang + ".js"] = (
+                f"/* LenaOS language pack: {lang} — generated by "
+                f"i18n/generate_packs.py, do not edit. */\n"
+                f'(window.__lenaosPacks=window.__lenaosPacks||{{}})'
+                f'["{lang}"]={body};\n'
+                f'window.__lenaosPack&&window.__lenaosPack("{lang}");\n')
+    outputs["manifest.json"] = json.dumps(
+        manifest, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    return outputs, manifest, files
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
+    default_translations = os.path.normpath(
+        os.path.join(here, "..", "..", "translations"))
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--source", default=os.path.expanduser("~/workspace/i18n-apps"))
+    ap.add_argument("--source", default=os.path.dirname(here),
+                    help="repo root containing apps/games/office/store")
+    ap.add_argument("--translations",
+                    default=default_translations
+                    if os.path.isdir(default_translations) else None,
+                    help="directory of <lang>.json translation packs")
     ap.add_argument("--out", default=os.path.join(here, "packs"))
     ap.add_argument("--check", action="store_true",
-                    help="exit non-zero if packs on disk differ from source")
+                    help="exit non-zero if packs on disk differ")
     args = ap.parse_args()
 
-    langs, strings, phrases, files, conflicts = extract(args.source)
-    outputs = {}
-    counts = {}
-    for lang in langs:
-        if lang == "en":
-            text = ("/* LenaOS language pack: en — English is the embedded source "
-                    "text; this pack is intentionally empty. */\n"
-                    '(window.__lenaosPacks=window.__lenaosPacks||{})["en"]='
-                    '{"strings":{},"phrases":{}};\n'
-                    'window.__lenaosPack&&window.__lenaosPack("en");\n')
-            counts[lang] = {"strings": 0, "phrases": 0}
-        else:
-            text, data = pack_text(lang, strings, phrases, langs)
-            counts[lang] = {k: len(v) for k, v in data.items()}
-        outputs[f"{lang}.js"] = text
-
-    manifest = {
-        "format": 1,
-        "generated": datetime.date.today().isoformat(),
-        "source": args.source,
-        "source_files": len(files),
-        "languages": langs,
-        "string_keys": len(strings),
-        "phrase_keys": len(phrases),
-        "counts": counts,
-        "conflicts": conflicts,
-    }
-    outputs["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=1) + "\n"
+    outputs, manifest, files = build(
+        args.source, args.translations, args.out, here)
 
     if args.check:
         stale = []
@@ -162,26 +272,29 @@ def main():
             if name == "manifest.json":
                 continue  # carries the generation date
             path = os.path.join(args.out, name)
-            if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
+            if not os.path.exists(path) or \
+                    open(path, encoding="utf-8").read() != text:
                 stale.append(name)
         if stale:
             print("stale packs:", ", ".join(stale))
             return 1
-        print(f"packs up to date ({len(langs)} languages, {len(strings)} strings, "
-              f"{len(phrases)} phrases from {len(files)} files)")
+        print(f"packs up to date ({len(LANGS)} languages, "
+              f"{manifest['known_english_keys']} known English keys)")
         return 0
 
     os.makedirs(args.out, exist_ok=True)
     for name, text in sorted(outputs.items()):
         with open(os.path.join(args.out, name), "w", encoding="utf-8") as fh:
             fh.write(text)
-        print(f"{name}: {len(text.encode('utf-8'))} bytes")
-    print(f"{len(langs)} languages, {len(strings)} string keys, {len(phrases)} phrase keys "
-          f"from {len(files)} files; {len(conflicts)} conflicting keys "
+    print(f"{len(LANGS)} languages, {manifest['known_english_keys']} known "
+          f"English keys, {len(files)} source files scanned, "
+          f"{manifest['conflicting_keys']} conflicting keys "
           f"(most-common variant chosen, see manifest.json)")
-    for english in conflicts:
-        print(f"  conflict: {english!r} variant used by "
-              f"{conflicts[english]['chosen_variant_files']} files chosen")
+    for lang in PACK_LANGS:
+        c = manifest["counts"][lang]
+        size = len(outputs[lang + ".js"].encode("utf-8"))
+        print(f"  {lang}: {c['strings']} strings "
+              f"({c['coverage_pct']}% of known keys), {size} bytes")
     return 0
 
 
