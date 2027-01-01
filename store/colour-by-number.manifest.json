@@ -1,0 +1,20 @@
+{
+  "name": "ColourByNumber",
+  "short_name": "ColourByNumber",
+  "description": "Original colour-by-number pictures: fill numbered cells with matching colours.",
+  "start_url": "./colour-by-number.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#7d3c98",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%237d3c98'/%3E%3Ccircle%20cx='62'%20cy='62'%20r='30'%20fill='%23e74c3c'/%3Ccircle%20cx='130'%20cy='62'%20r='30'%20fill='%23f1c40f'/%3Ccircle%20cx='62'%20cy='130'%20r='30'%20fill='%232ecc71'/%3Ccircle%20cx='130'%20cy='130'%20r='30'%20fill='%233498db'/%3C%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

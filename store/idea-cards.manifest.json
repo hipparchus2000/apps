@@ -1,0 +1,20 @@
+{
+  "name": "IdeaCards",
+  "short_name": "IdeaCards",
+  "description": "Original daily idea cards: one card a day, a deck to draw from, favourites.",
+  "start_url": "./idea-cards.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#c2510a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%23c2510a'/%3E%3Crect%20x='42'%20y='30'%20width='108'%20height='132'%20rx='14'%20fill='white'/%3Ccircle%20cx='96'%20cy='84'%20r='26'%20fill='%23ffd166'/%3Crect%20x='62'%20y='126'%20width='68'%20height='10'%20rx='5'%20fill='%23c2510a'/%3C%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "lifestyle"
+  ]
+}

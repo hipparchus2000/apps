@@ -1,0 +1,20 @@
+{
+  "name": "BubbleShooter",
+  "short_name": "BubbleShooter",
+  "description": "Original bubble shooter: aim, match three, drop the hangers-on.",
+  "start_url": "./bubble-shooter.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#7a3b8f",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%237a3b8f'/%3E%3Ccircle%20cx='70'%20cy='70'%20r='34'%20fill='%23ff6b9d'/%3E%3Ccircle%20cx='126'%20cy='70'%20r='34'%20fill='%234cc9f0'/%3E%3Ccircle%20cx='98'%20cy='122'%20r='34'%20fill='%23ffd166'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

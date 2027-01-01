@@ -1601,6 +1601,278 @@
    "offline": true,
    "size_bytes": 27425,
    "sha256": "e883c0a2dd19fd154dc6cf6cff3b796aeab9632025b5033ed1ea788fcccbfc66"
+  },
+  {
+   "id": "archery-range",
+   "name": "ArcheryRange",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original archery range: ten arrows, wind, ring scoring.",
+   "version": "1.01",
+   "file": "archery-range.html",
+   "manifest": "archery-range.manifest.json",
+   "service_worker": "archery-range-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 21034,
+   "sha256": "a8ce7000c0e69426ef17db13c8eb4ca163cfeb6993dfd6501861d62d616d26a9"
+  },
+  {
+   "id": "bowling-alley",
+   "name": "BowlingAlley",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original ten-frame bowling with real strike and spare scoring.",
+   "version": "1.01",
+   "file": "bowling-alley.html",
+   "manifest": "bowling-alley.manifest.json",
+   "service_worker": "bowling-alley-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 23334,
+   "sha256": "f5f9aac9a62a924b0d9a78e3d49c2c502694bb4dc80cda7aadeedeadbcb8063a"
+  },
+  {
+   "id": "colour-by-number",
+   "name": "ColourByNumber",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original colour-by-number pictures: fill numbered cells with matching colours.",
+   "version": "1.01",
+   "file": "colour-by-number.html",
+   "manifest": "colour-by-number.manifest.json",
+   "service_worker": "colour-by-number-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 23657,
+   "sha256": "d5b80108a6e2dabaa4520c20df84c7f8e2dc313485166126452bc0efa2f190c1"
+  },
+  {
+   "id": "heic-viewer",
+   "name": "HeicViewer",
+   "icon": "🧩",
+   "category": "utilities",
+   "description": "Open HEIC/HEIF photos when the browser can decode them; convert opened images to PNG or JPEG. Honest about unsupported browsers.",
+   "version": "1.01",
+   "file": "heic-viewer.html",
+   "manifest": "heic-viewer.manifest.json",
+   "service_worker": "heic-viewer-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 28901,
+   "sha256": "6efeee67b5897e123d11d826816aec55d59d98b4c343ce5d8a2081b5dce92cf4"
+  },
+  {
+   "id": "idea-cards",
+   "name": "IdeaCards",
+   "icon": "🧩",
+   "category": "lifestyle",
+   "description": "Original daily idea cards: one card a day, a deck to draw from, favourites.",
+   "version": "1.01",
+   "file": "idea-cards.html",
+   "manifest": "idea-cards.manifest.json",
+   "service_worker": "idea-cards-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 45917,
+   "sha256": "d02c035819d412f386523ea146e49fecd3a0095b237d7ef771891bb7fc09149f"
+  },
+  {
+   "id": "penalty-shootout",
+   "name": "PenaltyShootout",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original penalty shootout: five shots, nine spots, one keeper.",
+   "version": "1.01",
+   "file": "penalty-shootout.html",
+   "manifest": "penalty-shootout.manifest.json",
+   "service_worker": "penalty-shootout-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 20201,
+   "sha256": "11546fb326fe8ea27107da0b98e674542ea8973227dc739d8d12dda6251e0053"
+  },
+  {
+   "id": "speed-test",
+   "name": "SpeedTest",
+   "icon": "🧩",
+   "category": "utilities",
+   "description": "Honest download speed test: timed fetch from a public endpoint, plus a labelled local loopback check.",
+   "version": "1.01",
+   "file": "speed-test.html",
+   "manifest": "speed-test.manifest.json",
+   "service_worker": "speed-test-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 27238,
+   "sha256": "7322fb6da44fc2d2f19d234cc6649b4462b562bdb45805e676d5d09e960fe473"
+  },
+  {
+   "id": "tennis-rally",
+   "name": "TennisRally",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original tennis rally game against the computer, first to seven points.",
+   "version": "1.01",
+   "file": "tennis-rally.html",
+   "manifest": "tennis-rally.manifest.json",
+   "service_worker": "tennis-rally-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 23132,
+   "sha256": "e447e61bb3427db1b5fc32c49c10a1dc920b8d9dd68a8e416ab835cfd9e330d2"
+  },
+  {
+   "id": "bubble-shooter",
+   "name": "BubbleShooter",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original bubble shooter: aim, match three, drop the hangers-on.",
+   "version": "1.01",
+   "file": "bubble-shooter.html",
+   "manifest": "bubble-shooter.manifest.json",
+   "service_worker": "bubble-shooter-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 26981,
+   "sha256": "24c63135fde6957c2e7854d7a39269f6588fe96b7a28a13ba969f095d97403eb"
+  },
+  {
+   "id": "chess-puzzles",
+   "name": "ChessPuzzles",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original generated chess mate puzzles, verified by a built-in move generator.",
+   "version": "1.01",
+   "file": "chess-puzzles.html",
+   "manifest": "chess-puzzles.manifest.json",
+   "service_worker": "chess-puzzles-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 32257,
+   "sha256": "a4d8ff695458a61454b777ae30fd0b4edf8f15d709cddba965ee007f7e6297a1"
+  },
+  {
+   "id": "crossword-maker",
+   "name": "CrosswordMaker",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original crossword generator from a built-in or your own word list.",
+   "version": "1.01",
+   "file": "crossword-maker.html",
+   "manifest": "crossword-maker.manifest.json",
+   "service_worker": "crossword-maker-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 31791,
+   "sha256": "080b3147b33ebddb7c9a07072e594922f9f4decafce595f3b8e49be84eafee3d"
+  },
+  {
+   "id": "mahjong-connect",
+   "name": "MahjongConnect",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original tile-connect game: match pairs with paths of at most two turns.",
+   "version": "1.01",
+   "file": "mahjong-connect.html",
+   "manifest": "mahjong-connect.manifest.json",
+   "service_worker": "mahjong-connect-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 27639,
+   "sha256": "b4fcdac6473842862f7167086eb203b4085e0d5d7ac350c25b8f2d2421b9f6db"
+  },
+  {
+   "id": "solitaire-collection",
+   "name": "SolitaireCollection",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original solitaire collection: FreeCell plus one-suit Spider-lite.",
+   "version": "1.01",
+   "file": "solitaire-collection.html",
+   "manifest": "solitaire-collection.manifest.json",
+   "service_worker": "solitaire-collection-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 34634,
+   "sha256": "ea9a57d251a3634f308d64c968cc945f420cb90a06e7704c1a72703da43c48e8"
+  },
+  {
+   "id": "sudoku-daily",
+   "name": "SudokuDaily",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original daily seeded Sudoku with a guaranteed unique solution.",
+   "version": "1.01",
+   "file": "sudoku-daily.html",
+   "manifest": "sudoku-daily.manifest.json",
+   "service_worker": "sudoku-daily-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 31698,
+   "sha256": "7260162cc9868046438c64401db4dc154a5b10b55b9ae1701e65c437b625ba2b"
+  },
+  {
+   "id": "tower-defence",
+   "name": "TowerDefence",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original tower defence: build beside the path, hold the gate wave after wave.",
+   "version": "1.01",
+   "file": "tower-defence.html",
+   "manifest": "tower-defence.manifest.json",
+   "service_worker": "tower-defence-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 31908,
+   "sha256": "ce6e100924cb47e3ebfe7437c33a05f679c160d76994cdb13942b26db5c1ddc8"
+  },
+  {
+   "id": "tycoon-lite",
+   "name": "TycoonLite",
+   "icon": "🧩",
+   "category": "games",
+   "description": "Original idle tycoon: tap, buy businesses, earn stars, offline gains.",
+   "version": "1.01",
+   "file": "tycoon-lite.html",
+   "manifest": "tycoon-lite.manifest.json",
+   "service_worker": "tycoon-lite-sw.js",
+   "permissions": [
+    "none"
+   ],
+   "offline": true,
+   "size_bytes": 27369,
+   "sha256": "9611f2106e0220eea62e2637e22288086002334f83863cb3c82c5ef56a1dd983"
   }
  ]
 }

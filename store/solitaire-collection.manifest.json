@@ -1,0 +1,20 @@
+{
+  "name": "SolitaireCollection",
+  "short_name": "SolitaireCollection",
+  "description": "Original solitaire collection: FreeCell plus one-suit Spider-lite.",
+  "start_url": "./solitaire-collection.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%2314532d'/%3E%3Crect%20x='44'%20y='34'%20width='72'%20height='104'%20rx='10'%20fill='white'/%3E%3Crect%20x='76'%20y='54'%20width='72'%20height='104'%20rx='10'%20fill='%23ffd166'/%3E%3Ctext%20x='112'%20y='122'%20font-size='52'%20text-anchor='middle'%3E♠%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

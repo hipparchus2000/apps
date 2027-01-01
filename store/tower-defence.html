@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TowerDefence</title>
+<meta name="description" content="Original tower defence: build beside the path, hold the gate wave after wave.">
+<link rel="manifest" href="tower-defence.manifest.json">
+<meta name="theme-color" content="#2e6b30">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#2e6b30;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+#cv{background:#79a85b;touch-action:manipulation}.sel{outline:3px solid var(--focus)}</style>
+</head>
+<body>
+<main>
+<h1>TowerDefence</h1>
+<p class="sub">Build towers beside the path and stop every wave reaching the gate.</p>
+
+<section class="card" aria-label="TowerDefence">
+<div class="controls" id="tools" role="group" aria-label="TowerDefence"></div>
+<div class="controls"><button id="waveBtn" class="primary" type="button">Start wave</button>
+<button id="pauseBtn" type="button">Pause</button>
+<button id="newBtn" type="button">New game</button></div>
+<div class="stats" aria-live="polite"><span>Coins <b id="coins">0</b></span>
+<span>Lives <b id="lives">0</b></span><span>Wave <b id="wave">0</b></span>
+<span>Score <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+<canvas id="cv" width="640" height="480" tabindex="0" role="img" aria-label="TowerDefence"></canvas>
+<p id="status" aria-live="polite">Ready.</p>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var COLS=10,ROWS=8,CELL=64;
+var PATH=[[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[4,1],[5,1],[6,1],[6,2],[6,3],[6,4],[6,5],[7,5],[8,5],[9,5]];
+var TOWERS=[{name:"Arrow tower",cost:40,range:2.4,dmg:9,rate:2.2,slow:0,colour:"#8a5a2b"},
+{name:"Frost tower",cost:60,range:2.1,dmg:3,rate:1.6,slow:0.55,colour:"#3a7bd5"},
+{name:"Cannon tower",cost:110,range:2.7,dmg:34,rate:0.55,slow:0,colour:"#444c5c"}];
+function isPath(x,y){return PATH.some(function(p){return p[0]===x&&p[1]===y;});}
+function newGame(){return {coins:160,lives:20,wave:0,score:0,towers:[],enemies:[],
+ spawning:0,spawnT:0,over:false,running:false};}
+function towerAt(s,x,y){for(var i=0;i<s.towers.length;i++)
+ if(s.towers[i].x===x&&s.towers[i].y===y)return s.towers[i];return null;}
+function canBuild(s,x,y,type){return x>=0&&y>=0&&x<COLS&&y<ROWS&&!isPath(x,y)&&
+ !towerAt(s,x,y)&&s.coins>=TOWERS[type].cost;}
+function build(s,x,y,type){if(!canBuild(s,x,y,type))return {ok:false};
+ s.coins-=TOWERS[type].cost;s.towers.push({x:x,y:y,type:type,cool:0});return {ok:true};}
+function sell(s,x,y){var t=towerAt(s,x,y);if(!t)return {ok:false};
+ s.coins+=Math.floor(TOWERS[t.type].cost*0.7);
+ s.towers=s.towers.filter(function(o){return o!==t;});return {ok:true};}
+function waveSize(w){return 6+w*2;}
+function enemyHp(w){return Math.round(26*Math.pow(1.32,w-1));}
+function startWave(s){if(s.running||s.over)return {ok:false};
+ s.wave++;s.spawning=waveSize(s.wave);s.spawnT=0;s.running=true;return {ok:true};}
+function pathPos(dist){var i=Math.min(PATH.length-2,Math.floor(dist)),f=dist-i;
+ if(dist>=PATH.length-1)return PATH[PATH.length-1].slice();
+ return [PATH[i][0]+(PATH[i+1][0]-PATH[i][0])*f,PATH[i][1]+(PATH[i+1][1]-PATH[i][1])*f];}
+function step(s,dt){var events=[];
+ if(s.over)return events;
+ if(s.spawning>0){s.spawnT-=dt;
+  if(s.spawnT<=0){s.spawnT=0.85;s.spawning--;
+   s.enemies.push({dist:0,hp:enemyHp(s.wave),max:enemyHp(s.wave),
+    speed:0.75+0.03*s.wave,slowT:0,slowF:1});}}
+ s.enemies.forEach(function(e){var f=e.slowT>0?e.slowF:1;e.slowT-=dt;
+  e.dist+=e.speed*f*dt;});
+ s.towers.forEach(function(t){t.cool-=dt;var spec=TOWERS[t.type];
+  var target=null;
+  s.enemies.forEach(function(e){var p=pathPos(e.dist);
+   var d=Math.hypot(p[0]-t.x,p[1]-t.y);
+   if(d<=spec.range&&(!target||e.dist>target.dist))target=e;});
+  if(target&&t.cool<=0){t.cool=1/spec.rate;target.hp-=spec.dmg;
+   if(spec.slow){target.slowT=1.4;target.slowF=1-spec.slow;}
+   events.push({type:"shot",x:t.x,y:t.y,tx:pathPos(target.dist)[0],ty:pathPos(target.dist)[1],colour:spec.colour});}});
+ var kept=[];
+ s.enemies.forEach(function(e){
+  if(e.hp<=0){s.coins+=6+s.wave;s.score+=10+s.wave;events.push({type:"kill"});}
+  else if(e.dist>=PATH.length-1){s.lives--;events.push({type:"leak"});
+   if(s.lives<=0){s.over=true;events.push({type:"over"});}}
+  else kept.push(e);});
+ s.enemies=kept;
+ if(s.running&&s.spawning===0&&s.enemies.length===0&&!s.over){
+  s.running=false;s.coins+=20+5*s.wave;events.push({type:"cleared"});}
+ return events;}
+globalThis.TowerDefenceLogic={COLS:COLS,ROWS:ROWS,CELL:CELL,PATH:PATH,TOWERS:TOWERS,
+ isPath:isPath,newGame:newGame,canBuild:canBuild,build:build,sell:sell,
+ startWave:startWave,step:step,pathPos:pathPos,waveSize:waveSize,enemyHp:enemyHp};
+
+</script>
+<script>
+"use strict";
+
+var L=window.TowerDefenceLogic,$=function(id){return document.getElementById(id);};
+var s=L.newGame(),tool=0,sellMode=false,paused=false,marker={x:1,y:1},shots=[];
+var best=0;try{best=+localStorage.getItem("towerdefence-best")||0;}catch(e){}
+var tools=$("tools");
+L.TOWERS.forEach(function(t,i){var b=document.createElement("button");b.type="button";
+ b.textContent=t.name+" · "+t.cost;b.dataset.i=i;
+ b.addEventListener("click",function(){tool=i;sellMode=false;markTools();});
+ tools.appendChild(b);});
+var sellBtn=document.createElement("button");sellBtn.type="button";sellBtn.textContent="Sell";
+sellBtn.addEventListener("click",function(){sellMode=true;markTools();});tools.appendChild(sellBtn);
+function markTools(){Array.prototype.forEach.call(tools.children,function(b,i){
+ b.classList.toggle("sel",sellMode?i===3:i===tool);});}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function draw(){var cv=$("cv"),g=cv.getContext("2d");
+ for(var y=0;y<L.ROWS;y++)for(var x=0;x<L.COLS;x++){
+  g.fillStyle=L.isPath(x,y)?"#d9c08a":((x+y)%2?"#7fb069":"#74a55e");
+  g.fillRect(x*64,y*64,64,64);}
+ g.fillStyle="#5b3a1a";g.fillRect(9*64+8,5*64+4,48,56);
+ g.fillStyle="#fff";g.font="bold 22px system-ui";g.fillText("⌂",9*64+22,5*64+40);
+ s.towers.forEach(function(t){var spec=L.TOWERS[t.type];
+  g.fillStyle=spec.colour;g.beginPath();
+  g.arc(t.x*64+32,t.y*64+32,22,0,7);g.fill();
+  g.fillStyle="#fff";g.font="bold 18px system-ui";g.textAlign="center";
+  g.fillText(["➹","❄","●"][t.type],t.x*64+32,t.y*64+39);g.textAlign="left";});
+ s.enemies.forEach(function(e){var p=L.pathPos(e.dist);
+  g.fillStyle=e.slowT>0?"#7fc4e8":"#b03060";g.beginPath();
+  g.arc(p[0]*64+32,p[1]*64+32,17,0,7);g.fill();
+  g.fillStyle="#222";g.fillRect(p[0]*64+12,p[1]*64+4,40,6);
+  g.fillStyle="#51e6a8";g.fillRect(p[0]*64+12,p[1]*64+4,40*Math.max(0,e.hp/e.max),6);});
+ g.strokeStyle="rgba(255,255,120,.9)";g.lineWidth=3;
+ shots.forEach(function(sh){g.beginPath();g.moveTo(sh.x*64+32,sh.y*64+32);
+  g.lineTo(sh.tx*64+32,sh.ty*64+32);g.stroke();});
+ g.strokeStyle="#b34700";g.lineWidth=4;
+ g.strokeRect(marker.x*64+3,marker.y*64+3,58,58);
+ $("coins").textContent=s.coins;$("lives").textContent=Math.max(0,s.lives);
+ $("wave").textContent=s.wave;$("score").textContent=s.score;$("best").textContent=best;
+ $("waveBtn").disabled=s.running||s.over;}
+function act(x,y){marker={x:x,y:y};
+ if(sellMode){var r=L.sell(s,x,y);status(r.ok?"Ready.":"Cannot build there.",r.ok?"":"bad");}
+ else{var r2=L.build(s,x,y,tool);
+  status(r2.ok?"Ready.":(s.coins<L.TOWERS[tool].cost?"Not enough coins yet.":"Cannot build there."),r2.ok?"":"bad");}
+ draw();}
+$("cv").addEventListener("click",function(e){var r=e.target.getBoundingClientRect();
+ act(Math.floor((e.clientX-r.left)/r.width*L.COLS),
+     Math.floor((e.clientY-r.top)/r.height*L.ROWS));});
+$("cv").addEventListener("keydown",function(e){
+ if(e.key.indexOf("Arrow")===0){e.preventDefault();
+  marker.x=Math.max(0,Math.min(L.COLS-1,marker.x+(e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0)));
+  marker.y=Math.max(0,Math.min(L.ROWS-1,marker.y+(e.key==="ArrowDown"?1:e.key==="ArrowUp"?-1:0)));draw();}
+ else if(e.key==="Enter"||e.key===" "){e.preventDefault();act(marker.x,marker.y);}});
+$("waveBtn").addEventListener("click",function(){if(L.startWave(s).ok)status("Ready.");draw();});
+$("pauseBtn").addEventListener("click",function(){paused=!paused;
+ $("pauseBtn").textContent=paused?"Resume":"Pause";});
+$("newBtn").addEventListener("click",function(){s=L.newGame();paused=false;
+ $("pauseBtn").textContent="Pause";status("Ready.");draw();});
+markTools();draw();
+var last=performance.now();
+function frame(now){var dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(!paused&&(s.running||s.enemies.length)){
+  var ev=L.step(s,dt);shots=ev.filter(function(e){return e.type==="shot";});
+  ev.forEach(function(e){
+   if(e.type==="leak")status("An enemy reached the gate.","bad");
+   if(e.type==="cleared")status("Wave cleared.","good");
+   if(e.type==="over"){status("Game over","bad");
+    if(s.score>best){best=s.score;try{localStorage.setItem("towerdefence-best",best);}catch(x){}}}});
+  draw();}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("tower-defence-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="TowerDefence" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20TowerDefence%20v1.01&amp;body=App%3A%20TowerDefence%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] TowerDefence v'+v)+'&amp;body='+encodeURIComponent('App: TowerDefence\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["TowerDefence", "Build towers beside the path and stop every wave reaching the gate.", "How to play", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.", "Start wave", "Pause", "Resume", "New game", "Arrow tower", "Frost tower", "Cannon tower", "Sell", "Coins", "Lives", "Wave", "Score", "Best", "Report bug", "Game over", "Ready.", "Wave cleared.", "An enemy reached the gate.", "Cannot build there.", "Not enough coins yet."];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Construye torres junto al camino y evita que cada oleada llegue a la puerta.", "How to play": "Cómo jugar", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Elige una torre y toca una casilla de hierba para construirla. Las torres disparan solas al primer enemigo al alcance. Matar da monedas, dejar pasar cuesta vidas y cada oleada es más fuerte. Teclado: flechas mueven el marcador, Intro construye.", "Start wave": "Iniciar oleada", "Pause": "Pausa", "Resume": "Continuar", "New game": "Partida nueva", "Arrow tower": "Torre de flechas", "Frost tower": "Torre de hielo", "Cannon tower": "Torre de cañón", "Sell": "Vender", "Coins": "Monedas", "Lives": "Vidas", "Wave": "Oleada", "Score": "Puntuación", "Best": "Mejor", "Report bug": "Informar de un error", "Game over": "Fin del juego", "Ready.": "Listo.", "Wave cleared.": "Oleada superada.", "An enemy reached the gate.": "Un enemigo llegó a la puerta.", "Cannot build there.": "No se puede construir ahí.", "Not enough coins yet.": "Aún no hay monedas suficientes."}, "phrases": {}}, "de": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Baue Türme neben dem Weg und halte jede Welle vom Tor fern.", "How to play": "Spielanleitung", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Wähle einen Turm und tippe auf ein Grasfeld, um ihn zu bauen. Türme feuern selbst auf den ersten Feind in Reichweite. Abschüsse bringen Münzen, Durchbrüche kosten Leben, jede Welle ist stärker. Tastatur: Pfeile bewegen die Markierung, Eingabe baut.", "Start wave": "Welle starten", "Pause": "Pause", "Resume": "Weiter", "New game": "Neues Spiel", "Arrow tower": "Pfeilturm", "Frost tower": "Frostturm", "Cannon tower": "Kanonen­turm", "Sell": "Verkaufen", "Coins": "Münzen", "Lives": "Leben", "Wave": "Welle", "Score": "Punkte", "Best": "Bestleistung", "Report bug": "Fehler melden", "Game over": "Spiel vorbei", "Ready.": "Bereit.", "Wave cleared.": "Welle geschafft.", "An enemy reached the gate.": "Ein Feind erreichte das Tor.", "Cannot build there.": "Dort kann nicht gebaut werden.", "Not enough coins yet.": "Noch nicht genug Münzen."}, "phrases": {}}, "fr": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Construisez des tours près du chemin et empêchez chaque vague d'atteindre la porte.", "How to play": "Comment jouer", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Choisissez une tour puis touchez une case d'herbe pour la construire. Les tours tirent seules sur le premier ennemi à portée. Les éliminations rapportent des pièces, les fuites coûtent des vies et chaque vague est plus forte. Clavier : les flèches déplacent le repère, Entrée construit.", "Start wave": "Lancer la vague", "Pause": "Pause", "Resume": "Reprendre", "New game": "Nouvelle partie", "Arrow tower": "Tour de flèches", "Frost tower": "Tour de givre", "Cannon tower": "Tour canon", "Sell": "Vendre", "Coins": "Pièces", "Lives": "Vies", "Wave": "Vague", "Score": "Score", "Best": "Meilleur", "Report bug": "Signaler un bug", "Game over": "Partie terminée", "Ready.": "Prêt.", "Wave cleared.": "Vague terminée.", "An enemy reached the gate.": "Un ennemi a atteint la porte.", "Cannot build there.": "Impossible de construire là.", "Not enough coins yet.": "Pas encore assez de pièces."}, "phrases": {}}, "pt": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Construa torres ao lado do caminho e impeça cada onda de chegar ao portão.", "How to play": "Como jogar", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Escolha uma torre e toque num quadrado de relva para construí-la. As torres disparam sozinhas no primeiro inimigo ao alcance. Abates dão moedas, fugas custam vidas e cada onda é mais forte. Teclado: setas movem o marcador, Enter constrói.", "Start wave": "Iniciar onda", "Pause": "Pausar", "Resume": "Continuar", "New game": "Novo jogo", "Arrow tower": "Torre de flechas", "Frost tower": "Torre de gelo", "Cannon tower": "Torre de canhão", "Sell": "Vender", "Coins": "Moedas", "Lives": "Vidas", "Wave": "Onda", "Score": "Pontuação", "Best": "Melhor", "Report bug": "Reportar erro", "Game over": "Fim de jogo", "Ready.": "Pronto.", "Wave cleared.": "Onda vencida.", "An enemy reached the gate.": "Um inimigo chegou ao portão.", "Cannot build there.": "Não dá para construir aí.", "Not enough coins yet.": "Ainda não há moedas suficientes."}, "phrases": {}}, "it": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Costruisci torri accanto al sentiero e impedisci a ogni ondata di raggiungere il cancello.", "How to play": "Come giocare", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Scegli una torre e tocca una casella d'erba per costruirla. Le torri sparano da sole al primo nemico a portata. Le uccisioni danno monete, le fughe costano vite e ogni ondata è più forte. Tastiera: le frecce muovono il marcatore, Invio costruisce.", "Start wave": "Avvia ondata", "Pause": "Pausa", "Resume": "Riprendi", "New game": "Nuova partita", "Arrow tower": "Torre delle frecce", "Frost tower": "Torre del gelo", "Cannon tower": "Torre cannone", "Sell": "Vendi", "Coins": "Monete", "Lives": "Vite", "Wave": "Ondata", "Score": "Punteggio", "Best": "Migliore", "Report bug": "Segnala un errore", "Game over": "Fine della partita", "Ready.": "Pronto.", "Wave cleared.": "Ondata superata.", "An enemy reached the gate.": "Un nemico ha raggiunto il cancello.", "Cannot build there.": "Non si può costruire lì.", "Not enough coins yet.": "Monete non ancora sufficienti."}, "phrases": {}}, "nl": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Bouw torens naast het pad en houd elke golf van de poort weg.", "How to play": "Hoe te spelen", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Kies een toren en tik op een grasvak om te bouwen. Torens vuren zelf op de eerste vijand in bereik. Kills geven munten, doorbraken kosten levens en elke golf is sterker. Toetsenbord: pijlen bewegen de markering, Enter bouwt.", "Start wave": "Golf starten", "Pause": "Pauze", "Resume": "Hervatten", "New game": "Nieuw spel", "Arrow tower": "Pijltoren", "Frost tower": "Vorsttoren", "Cannon tower": "Kanontoren", "Sell": "Verkopen", "Coins": "Munten", "Lives": "Levens", "Wave": "Golf", "Score": "Score", "Best": "Beste", "Report bug": "Bug melden", "Game over": "Game over", "Ready.": "Klaar.", "Wave cleared.": "Golf geklaard.", "An enemy reached the gate.": "Een vijand bereikte de poort.", "Cannot build there.": "Daar kan niet gebouwd worden.", "Not enough coins yet.": "Nog niet genoeg munten."}, "phrases": {}}, "pl": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Buduj wieże przy drodze i nie dopuść żadnej fali do bramy.", "How to play": "Jak grać", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Wybierz wieżę i dotknij pola trawy, aby ją zbudować. Wieże same strzelają do pierwszego wroga w zasięgu. Zabójstwa dają monety, przecieki kosztują życia, a każda fala jest silniejsza. Klawiatura: strzałki przesuwają znacznik, Enter buduje.", "Start wave": "Rozpocznij falę", "Pause": "Pauza", "Resume": "Wznów", "New game": "Nowa gra", "Arrow tower": "Wieża łucznicza", "Frost tower": "Wieża mrozu", "Cannon tower": "Wieża armatnia", "Sell": "Sprzedaj", "Coins": "Monety", "Lives": "Życia", "Wave": "Fala", "Score": "Wynik", "Best": "Najlepszy", "Report bug": "Zgłoś błąd", "Game over": "Koniec gry", "Ready.": "Gotowe.", "Wave cleared.": "Fala pokonana.", "An enemy reached the gate.": "Wróg dotarł do bramy.", "Cannot build there.": "Nie można tam budować.", "Not enough coins yet.": "Jeszcze za mało monet."}, "phrases": {}}, "ru": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "Стройте башни у дороги и не дайте волнам дойти до ворот.", "How to play": "Как играть", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "Выберите башню и нажмите на клетку травы, чтобы построить. Башни сами стреляют по первому врагу в радиусе. Убийства дают монеты, прорывы отнимают жизни, каждая волна сильнее. Клавиатура: стрелки двигают метку, Enter строит.", "Start wave": "Запустить волну", "Pause": "Пауза", "Resume": "Продолжить", "New game": "Новая игра", "Arrow tower": "Стрелковая башня", "Frost tower": "Ледяная башня", "Cannon tower": "Пушечная башня", "Sell": "Продать", "Coins": "Монеты", "Lives": "Жизни", "Wave": "Волна", "Score": "Счёт", "Best": "Рекорд", "Report bug": "Сообщить об ошибке", "Game over": "Игра окончена", "Ready.": "Готово.", "Wave cleared.": "Волна отбита.", "An enemy reached the gate.": "Враг дошёл до ворот.", "Cannot build there.": "Там строить нельзя.", "Not enough coins yet.": "Пока не хватает монет."}, "phrases": {}}, "zh": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "在小路旁建塔，阻止每一波敌人到达大门。", "How to play": "玩法", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "先选一座塔，再点草地格子建造。塔会自动攻击射程内的第一个敌人。击杀得金币，漏过扣生命，每一波都更强。键盘：方向键移动标记，回车建造。", "Start wave": "开始一波", "Pause": "暂停", "Resume": "继续", "New game": "新游戏", "Arrow tower": "箭塔", "Frost tower": "冰霜塔", "Cannon tower": "炮塔", "Sell": "出售", "Coins": "金币", "Lives": "生命", "Wave": "波次", "Score": "分数", "Best": "最佳", "Report bug": "报告问题", "Game over": "游戏结束", "Ready.": "就绪。", "Wave cleared.": "这一波已清除。", "An enemy reached the gate.": "一个敌人到达了大门。", "Cannot build there.": "那里不能建造。", "Not enough coins yet.": "金币还不够。"}, "phrases": {}}, "ja": {"strings": {"Build towers beside the path and stop every wave reaching the gate.": "道のそばに塔を建て、すべての波が門に届かないようにしよう。", "How to play": "遊び方", "Pick a tower, then tap a grass square to build it. Towers fire on their own at the first enemy in range. Kills earn coins, leaks cost lives, and each wave is stronger. Keyboard: arrows move the marker, Enter builds.": "塔を選んで草のマスをタップすると建てられます。塔は射程内の最初の敵を自動で撃ちます。倒すとコイン、突破されるとライフが減り、波ごとに強くなります。キーボード：矢印でマーカー移動、Enterで建設。", "Start wave": "波を開始", "Pause": "一時停止", "Resume": "再開", "New game": "新しいゲーム", "Arrow tower": "矢の塔", "Frost tower": "霜の塔", "Cannon tower": "大砲の塔", "Sell": "売る", "Coins": "コイン", "Lives": "ライフ", "Wave": "ウェーブ", "Score": "スコア", "Best": "ベスト", "Report bug": "バグを報告", "Game over": "ゲームオーバー", "Ready.": "準備完了。", "Wave cleared.": "波を退けました。", "An enemy reached the gate.": "敵が門に届きました。", "Cannot build there.": "そこには建てられません。", "Not enough coins yet.": "コインがまだ足りません。"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

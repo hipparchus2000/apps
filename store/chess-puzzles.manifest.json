@@ -1,0 +1,20 @@
+{
+  "name": "ChessPuzzles",
+  "short_name": "ChessPuzzles",
+  "description": "Original generated chess mate puzzles, verified by a built-in move generator.",
+  "start_url": "./chess-puzzles.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#5b3a1a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%235b3a1a'/%3E%3Ctext%20x='96'%20y='140'%20font-size='110'%20text-anchor='middle'%20fill='white'%3E♞%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

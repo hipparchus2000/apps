@@ -1,0 +1,20 @@
+{
+  "name": "MahjongConnect",
+  "short_name": "MahjongConnect",
+  "description": "Original tile-connect game: match pairs with paths of at most two turns.",
+  "start_url": "./mahjong-connect.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#146c2e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%23146c2e'/%3E%3Crect%20x='34'%20y='44'%20width='52'%20height='72'%20rx='8'%20fill='white'/%3E%3Crect%20x='106'%20y='76'%20width='52'%20height='72'%20rx='8'%20fill='%23ffd166'/%3E%3Cpath%20d='M60%2044V28h72v48'%20stroke='white'%20stroke-width='8'%20fill='none'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

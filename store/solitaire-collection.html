@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolitaireCollection</title>
+<meta name="description" content="Original solitaire collection: FreeCell plus one-suit Spider-lite.">
+<link rel="manifest" href="solitaire-collection.manifest.json">
+<meta name="theme-color" content="#14532d">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#14532d;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+.toprow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.slot{min-width:58px;min-height:76px;border:2px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;background:#fbfcfe;padding:2px}.cols{display:flex;gap:6px;align-items:flex-start;overflow-x:auto;padding-bottom:8px}.col{flex:1 0 54px;min-height:90px;border:2px dashed #d5dbe8;border-radius:10px;padding:3px;background:#f7faf7}.cardbtn{display:block;width:100%;min-height:44px;margin-top:-26px;padding:3px 2px;font-weight:800;background:#fff;color:#1c2430}.cardbtn:first-child{margin-top:0}.cardbtn.red{color:#b00020}.cardbtn.back{background:#33507a;color:#fff}.cardbtn.sel{outline:4px solid var(--focus);background:#ffe9c9}.slot.sel{outline:4px solid var(--focus)}</style>
+</head>
+<body>
+<main>
+<h1>SolitaireCollection</h1>
+<p class="sub">FreeCell and one-suit Spider in one small collection.</p>
+
+<section class="card" aria-label="SolitaireCollection">
+<div class="controls"><label for="variantSel">Variant</label>
+<select id="variantSel"><option value="freecell">FreeCell</option>
+<option value="spider">Spider-lite</option></select>
+<button id="newBtn" class="primary" type="button">New game</button>
+<button id="undoBtn" type="button">Undo</button>
+<button id="hintBtn" type="button">Hint</button>
+<button id="stockBtn" type="button">Deal from stock</button>
+<button id="autoBtn" type="button">Auto to foundations</button></div>
+<div class="stats" aria-live="polite"><span>Moves <b id="moves">0</b></span>
+<span>Score <b id="score">0</b></span><span>Stock <b id="stockN">0</b></span></div>
+<div class="toprow" id="toprow"></div>
+<div class="cols" id="cols"></div>
+<p id="status" aria-live="polite">Ready.</p>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+ var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+ return((t^t>>>14)>>>0)/4294967296;};}
+function shuffled(deck,rand){for(var i=deck.length-1;i>0;i--){
+ var j=Math.floor(rand()*(i+1)),t=deck[i];deck[i]=deck[j];deck[j]=t;}return deck;}
+var idc=0;
+function card(r,s,up){return {r:r,s:s,up:up!==false,id:idc++};}
+function newGame(variant,seed){idc=0;var rand=rng(seed||1),deck=[],s;
+ if(variant==="spider"){
+  for(var d=0;d<2;d++)for(var r=1;r<=13;r++)for(var k=0;k<4;k++)deck.push(card(r,0,false));
+  shuffled(deck,rand);
+  var cols=[];for(var c=0;c<10;c++){cols.push(deck.splice(0,c<4?6:5));}
+  cols.forEach(function(col){col[col.length-1].up=true;});
+  s={variant:"spider",cols:cols,free:[],found:[0,0,0,0,0,0,0,0],stock:deck,moves:0,won:false};
+ }else{
+  for(var s2=0;s2<4;s2++)for(var r2=1;r2<=13;r2++)deck.push(card(r2,s2,true));
+  shuffled(deck,rand);
+  var cols2=[[],[],[],[],[],[],[],[]];
+  deck.forEach(function(cd,i){cols2[i%8].push(cd);});
+  s={variant:"freecell",cols:cols2,free:[null,null,null,null],
+   found:[0,0,0,0],stock:[],moves:0,won:false};
+ }
+ return s;}
+function red(cd){return cd.s===1||cd.s===2;}
+function isSequence(cards,variant){for(var i=0;i+1<cards.length;i++){
+  if(!cards[i].up||!cards[i+1].up)return false;
+  if(cards[i].r!==cards[i+1].r+1)return false;
+  if(variant==="spider"){if(cards[i].s!==cards[i+1].s)return false;}
+  else if(red(cards[i])===red(cards[i+1]))return false;}
+ return cards.length>0&&cards[0].up;}
+function capacity(s,toCol){var free=s.free.filter(function(x){return !x;}).length;
+ var empty=s.cols.filter(function(c,i){return c.length===0&&i!==toCol;}).length;
+ return (free+1)*Math.pow(2,empty);}
+function pile(s,loc){if(loc.zone==="col")return s.cols[loc.i];
+ if(loc.zone==="free")return s.free[loc.i]?[s.free[loc.i]]:[];return [];}
+function canMove(s,from,to,count){
+ if(s.won||count<1)return false;
+ var src=pile(s,from);if(count>src.length)return false;
+ var moving=src.slice(src.length-count);
+ if(!isSequence(moving,s.variant))return false;
+ if(from.zone==="free"&&count!==1)return false;
+ if(to.zone==="free")return s.variant==="freecell"&&count===1&&!s.free[to.i];
+ if(to.zone==="found"){if(s.variant!=="freecell"||count!==1)return false;
+  var cd=moving[0];return to.i===cd.s&&s.found[cd.s]===cd.r-1;}
+ if(to.zone==="col"){if(from.zone==="col"&&from.i===to.i)return false;
+  var dst=s.cols[to.i];
+  if(s.variant==="freecell"&&count>capacity(s,to.i))return false;
+  if(dst.length===0)return s.variant==="spider"||moving[0].r===13||true;
+  var top=dst[dst.length-1];if(!top.up)return false;
+  if(top.r!==moving[0].r+1)return false;
+  if(s.variant==="freecell"&&red(top)===red(moving[0]))return false;
+  return true;}
+ return false;}
+function flipTops(s){s.cols.forEach(function(col){
+ if(col.length&&!col[col.length-1].up)col[col.length-1].up=true;});}
+function clearRuns(s){var cleared=0;if(s.variant!=="spider")return 0;
+ s.cols.forEach(function(col){if(col.length>=13){
+  var tail=col.slice(col.length-13);
+  if(tail[0].r===13&&isSequence(tail,"spider")){
+   col.splice(col.length-13,13);cleared++;
+   var slot=s.found.indexOf(0);if(slot>=0)s.found[slot]=13;}}});
+ flipTops(s);return cleared;}
+function checkWin(s){if(s.variant==="freecell")
+  s.won=s.found.reduce(function(a,b){return a+b;},0)===52;
+ else s.won=s.found.every(function(v){return v===13;});
+ return s.won;}
+function move(s,from,to,count){if(!canMove(s,from,to,count))return {ok:false};
+ var src=pile(s,from),moving=src.splice(src.length-count,count);
+ if(from.zone==="free")s.free[from.i]=null;
+ if(to.zone==="free")s.free[to.i]=moving[0];
+ else if(to.zone==="found")s.found[to.i]++;
+ else s.cols[to.i]=s.cols[to.i].concat(moving);
+ s.moves++;flipTops(s);var cleared=clearRuns(s);checkWin(s);
+ return {ok:true,cleared:cleared,won:s.won};}
+function dealStock(s){if(s.variant!=="spider"||s.stock.length<10)return {ok:false};
+ if(s.cols.some(function(c){return c.length===0;}))return {ok:false,empty:true};
+ for(var i=0;i<10;i++){var cd=s.stock.pop();cd.up=true;s.cols[i].push(cd);}
+ s.moves++;var cleared=clearRuns(s);checkWin(s);
+ return {ok:true,cleared:cleared,won:s.won};}
+function autoFoundation(s){var n=0,moved=true;
+ while(moved&&s.variant==="freecell"){moved=false;
+  for(var c=0;c<s.cols.length&&!moved;c++){var col=s.cols[c];
+   if(col.length){var cd=col[col.length-1];
+    if(move(s,{zone:"col",i:c},{zone:"found",i:cd.s},1).ok){n++;moved=true;}}}
+  for(var f=0;f<4&&!moved;f++){var cd2=s.free[f];
+   if(cd2&&move(s,{zone:"free",i:f},{zone:"found",i:cd2.s},1).ok){n++;moved=true;}}}
+ return n;}
+function findHint(s){
+ for(var c=0;c<s.cols.length;c++){var col=s.cols[c];
+  for(var len=1;len<=col.length;len++){
+   var from={zone:"col",i:c};
+   if(s.variant==="freecell"&&len===1&&col.length){
+    var cd=col[col.length-1];
+    if(canMove(s,from,{zone:"found",i:cd.s},1))
+     return {from:from,to:{zone:"found",i:cd.s},count:1};}
+   for(var t=0;t<s.cols.length;t++)
+    if(canMove(s,from,{zone:"col",i:t},len)&&
+       !(s.cols[t].length===0&&len===col.length))
+     return {from:from,to:{zone:"col",i:t},count:len};}}
+ if(s.variant==="spider"&&s.stock.length>=10&&
+    !s.cols.some(function(x){return !x.length;}))return {stock:true};
+ return null;}
+function score(s){return s.variant==="freecell"
+ ?s.found.reduce(function(a,b){return a+b;},0)*10
+ :s.found.filter(function(v){return v===13;}).length*100;}
+globalThis.SolitaireCollectionLogic={newGame:newGame,canMove:canMove,move:move,
+ dealStock:dealStock,autoFoundation:autoFoundation,findHint:findHint,
+ score:score,isSequence:isSequence,capacity:capacity,red:red};
+
+</script>
+<script>
+"use strict";
+
+var L=window.SolitaireCollectionLogic,$=function(id){return document.getElementById(id);};
+var RANKS=["","A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+var SUITS=["♠","♥","♦","♣"];
+var s=L.newGame("freecell",Date.now()%100000),sel=null,undoStack=[];
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function label(cd){return cd.up?RANKS[cd.r]+SUITS[cd.s]:"🂠";}
+function snapshot(){undoStack.push(JSON.stringify(s));if(undoStack.length>200)undoStack.shift();}
+function render(){
+ var top=$("toprow");top.innerHTML="";
+ if(s.variant==="freecell"){
+  s.free.forEach(function(cd,i){var b=document.createElement("button");
+   b.type="button";b.className="slot"+(sel&&sel.zone==="free"&&sel.i===i?" sel":"");
+   b.textContent=cd?label(cd):"Free cell";
+   if(cd&&L.red(cd))b.style.color="#b00020";
+   b.setAttribute("aria-label","Free cell "+(i+1)+(cd?" "+label(cd):" empty"));
+   b.addEventListener("click",function(){tap({zone:"free",i:i},1);});
+   top.appendChild(b);});
+  s.found.forEach(function(v,i){var b=document.createElement("button");
+   b.type="button";b.className="slot";
+   b.textContent=v?RANKS[v]+SUITS[i]:"Foundation "+SUITS[i];
+   b.setAttribute("aria-label","Foundation "+SUITS[i]+" "+v);
+   b.addEventListener("click",function(){tap({zone:"found",i:i},1);});
+   top.appendChild(b);});
+ }else{
+  s.found.forEach(function(v,i){var d=document.createElement("div");
+   d.className="slot";d.textContent=v?"K–A ♠":"Foundation";
+   top.appendChild(d);});
+ }
+ var cols=$("cols");cols.innerHTML="";
+ s.cols.forEach(function(col,ci){
+  var d=document.createElement("div");d.className="col";
+  d.setAttribute("role","group");d.setAttribute("aria-label","Column "+(ci+1));
+  if(!col.length){var b=document.createElement("button");b.type="button";
+   b.className="cardbtn";b.textContent="·";
+   b.setAttribute("aria-label","Empty column "+(ci+1));
+   b.addEventListener("click",function(){tap({zone:"col",i:ci},0);});
+   d.appendChild(b);}
+  col.forEach(function(cd,idx){
+   var b=document.createElement("button");b.type="button";
+   var count=col.length-idx;
+   b.className="cardbtn"+(cd.up?(L.red(cd)?" red":""):" back")+
+    (sel&&sel.zone==="col"&&sel.i===ci&&sel.count===count?" sel":"");
+   b.textContent=label(cd);
+   b.setAttribute("aria-label","Column "+(ci+1)+" "+(cd.up?label(cd):"face down"));
+   b.addEventListener("click",function(){tap({zone:"col",i:ci},count);});
+   d.appendChild(b);});
+  cols.appendChild(d);});
+ $("moves").textContent=s.moves;$("score").textContent=L.score(s);
+ $("stockN").textContent=s.stock.length;
+ $("stockBtn").disabled=s.variant!=="spider"||s.stock.length<10;
+ $("autoBtn").disabled=s.variant!=="freecell";
+ $("undoBtn").disabled=!undoStack.length;}
+function tap(loc,count){
+ if(!sel){
+  if(loc.zone==="found")return;
+  if(loc.zone==="free"&&!s.free[loc.i])return;
+  if(loc.zone==="col"&&(count<1))return;
+  sel={zone:loc.zone,i:loc.i,count:loc.zone==="free"?1:count};
+  status("Ready.");render();return;}
+ if(sel.zone===loc.zone&&sel.i===loc.i){sel=null;render();return;}
+ snapshot();
+ var res=L.move(s,{zone:sel.zone,i:sel.i},loc,sel.count);
+ if(!res.ok){undoStack.pop();
+  /* reselect the tapped card instead, friendlier than an error */
+  if(loc.zone==="col"&&count>=1){sel={zone:"col",i:loc.i,count:count};
+   status("That move is not allowed.","bad");}
+  else{sel=null;status("That move is not allowed.","bad");}}
+ else{sel=null;
+  status(res.won?"You win!":res.cleared?"Run cleared!":"Moved.",
+   res.won||res.cleared?"good":"");}
+ render();}
+function start(){s=L.newGame($("variantSel").value,Date.now()%100000);
+ sel=null;undoStack=[];status("Ready.");render();}
+$("newBtn").addEventListener("click",start);
+$("variantSel").addEventListener("change",start);
+$("undoBtn").addEventListener("click",function(){
+ if(undoStack.length){s=JSON.parse(undoStack.pop());sel=null;status("Ready.");render();}});
+$("stockBtn").addEventListener("click",function(){snapshot();
+ var r=L.dealStock(s);if(!r.ok){undoStack.pop();status("That move is not allowed.","bad");}
+ else status(r.won?"You win!":r.cleared?"Run cleared!":"Moved.","good");render();});
+$("autoBtn").addEventListener("click",function(){snapshot();
+ var n=L.autoFoundation(s);if(!n)undoStack.pop();
+ status(s.won?"You win!":"Moved.",s.won?"good":"");render();});
+$("hintBtn").addEventListener("click",function(){var h=L.findHint(s);
+ if(!h){status("That move is not allowed.","bad");return;}
+ if(h.stock){status("Deal from stock");return;}
+ sel={zone:h.from.zone,i:h.from.i,count:h.count};status("Ready.");render();});
+render();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("solitaire-collection-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="SolitaireCollection" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20SolitaireCollection%20v1.01&amp;body=App%3A%20SolitaireCollection%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] SolitaireCollection v'+v)+'&amp;body='+encodeURIComponent('App: SolitaireCollection\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["SolitaireCollection", "FreeCell and one-suit Spider in one small collection.", "How to play", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.", "Variant", "New game", "Undo", "Hint", "Deal from stock", "Auto to foundations", "Moves", "Score", "Foundation", "Free cell", "Stock", "Report bug", "Ready.", "That move is not allowed.", "Moved.", "Run cleared!", "You win!"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell y Spider de un palo en una pequeña colección.", "How to play": "Cómo jugar", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: construye cada palo de as a rey en las bases usando las cuatro celdas libres como aparcamiento. Spider-lite: un palo, dos barajas; construye hacia abajo del mismo palo y completa secuencias de rey a as para retirarlas. Toca una carta y luego dónde debe ir.", "Variant": "Variante", "New game": "Partida nueva", "Undo": "Deshacer", "Hint": "Pista", "Deal from stock": "Repartir del mazo", "Auto to foundations": "Auto a las bases", "Moves": "Movimientos", "Score": "Puntuación", "Foundation": "Base", "Free cell": "Celda libre", "Stock": "Mazo", "Report bug": "Informar de un error", "Ready.": "Listo.", "That move is not allowed.": "Ese movimiento no está permitido.", "Moved.": "Movido.", "Run cleared!": "¡Secuencia retirada!", "You win!": "¡Has ganado!"}, "phrases": {}}, "de": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell und Ein-Farben-Spider in einer kleinen Sammlung.", "How to play": "Spielanleitung", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: Baue jede Farbe von Ass bis König auf den Stapeln, die vier freien Zellen sind Parkplätze. Spider-lite: eine Farbe, zwei Decks; baue farbgleich abwärts und vollende König-bis-Ass-Folgen zum Abräumen. Tippe eine Karte an, dann ihr Ziel.", "Variant": "Variante", "New game": "Neues Spiel", "Undo": "Rückgängig", "Hint": "Hinweis", "Deal from stock": "Vom Stapel geben", "Auto to foundations": "Auto auf Stapel", "Moves": "Züge", "Score": "Punkte", "Foundation": "Stapel", "Free cell": "Freie Zelle", "Stock": "Stapel", "Report bug": "Fehler melden", "Ready.": "Bereit.", "That move is not allowed.": "Dieser Zug ist nicht erlaubt.", "Moved.": "Gezogen.", "Run cleared!": "Folge abgeräumt!", "You win!": "Du hast gewonnen!"}, "phrases": {}}, "fr": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell et Spider une couleur dans une petite collection.", "How to play": "Comment jouer", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell : construisez chaque couleur de l'as au roi sur les fondations, les quatre cellules libres servent de parking. Spider-lite : une couleur, deux jeux ; construisez en descendant dans la couleur et complétez les suites roi-à-as pour les retirer. Touchez une carte puis sa destination.", "Variant": "Variante", "New game": "Nouvelle partie", "Undo": "Annuler", "Hint": "Indice", "Deal from stock": "Distribuer la pioche", "Auto to foundations": "Auto vers fondations", "Moves": "Coups", "Score": "Score", "Foundation": "Fondation", "Free cell": "Cellule libre", "Stock": "Pioche", "Report bug": "Signaler un bug", "Ready.": "Prêt.", "That move is not allowed.": "Ce coup n'est pas autorisé.", "Moved.": "Déplacé.", "Run cleared!": "Suite retirée !", "You win!": "Vous avez gagné !"}, "phrases": {}}, "pt": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell e Spider de um naipe numa pequena coleção.", "How to play": "Como jogar", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: construa cada naipe do ás ao rei nas bases, usando as quatro células livres como estacionamento. Spider-lite: um naipe, dois baralhos; construa para baixo no naipe e complete sequências de rei a ás para removê-las. Toque numa carta e depois no destino.", "Variant": "Variante", "New game": "Novo jogo", "Undo": "Desfazer", "Hint": "Dica", "Deal from stock": "Distribuir do monte", "Auto to foundations": "Auto para as bases", "Moves": "Movimentos", "Score": "Pontuação", "Foundation": "Base", "Free cell": "Célula livre", "Stock": "Monte", "Report bug": "Reportar erro", "Ready.": "Pronto.", "That move is not allowed.": "Esse movimento não é permitido.", "Moved.": "Movido.", "Run cleared!": "Sequência removida!", "You win!": "Você venceu!"}, "phrases": {}}, "it": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell e Spider a un seme in una piccola raccolta.", "How to play": "Come giocare", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: costruisci ogni seme dall'asso al re sulle basi, usando le quattro celle libere come parcheggio. Spider-lite: un seme, due mazzi; costruisci in giù dello stesso seme e completa sequenze re-asso per rimuoverle. Tocca una carta, poi la destinazione.", "Variant": "Variante", "New game": "Nuova partita", "Undo": "Annulla", "Hint": "Suggerimento", "Deal from stock": "Distribuisci dal tallone", "Auto to foundations": "Auto sulle basi", "Moves": "Mosse", "Score": "Punteggio", "Foundation": "Base", "Free cell": "Cella libera", "Stock": "Tallone", "Report bug": "Segnala un errore", "Ready.": "Pronto.", "That move is not allowed.": "Quella mossa non è consentita.", "Moved.": "Spostato.", "Run cleared!": "Sequenza rimossa!", "You win!": "Hai vinto!"}, "phrases": {}}, "nl": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell en één-kleur Spider in één kleine collectie.", "How to play": "Hoe te spelen", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: bouw elke kleur van aas tot heer op de fundamenten, de vier vrije cellen zijn parkeerplekken. Spider-lite: één kleur, twee spellen; bouw aflopend in kleur en voltooi heer-tot-aas reeksen om ze te verwijderen. Tik een kaart aan en dan de bestemming.", "Variant": "Variant", "New game": "Nieuw spel", "Undo": "Ongedaan maken", "Hint": "Hint", "Deal from stock": "Deel van de stok", "Auto to foundations": "Auto naar fundamenten", "Moves": "Zetten", "Score": "Score", "Foundation": "Fundament", "Free cell": "Vrije cel", "Stock": "Stok", "Report bug": "Bug melden", "Ready.": "Klaar.", "That move is not allowed.": "Die zet is niet toegestaan.", "Moved.": "Verplaatst.", "Run cleared!": "Reeks verwijderd!", "You win!": "Je hebt gewonnen!"}, "phrases": {}}, "pl": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell i jednokolorowy Spider w jednej małej kolekcji.", "How to play": "Jak grać", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: buduj każdy kolor od asa do króla na fundamentach, cztery wolne komórki to parking. Spider-lite: jeden kolor, dwie talie; buduj w dół w kolorze i kończ sekwencje król-as, aby je usuwać. Dotknij karty, potem miejsca docelowego.", "Variant": "Wariant", "New game": "Nowa gra", "Undo": "Cofnij", "Hint": "Podpowiedź", "Deal from stock": "Rozdaj ze stosu", "Auto to foundations": "Auto na fundamenty", "Moves": "Ruchy", "Score": "Wynik", "Foundation": "Fundament", "Free cell": "Wolna komórka", "Stock": "Stos", "Report bug": "Zgłoś błąd", "Ready.": "Gotowe.", "That move is not allowed.": "Ten ruch jest niedozwolony.", "Moved.": "Przeniesiono.", "Run cleared!": "Sekwencja usunięta!", "You win!": "Wygrana!"}, "phrases": {}}, "ru": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell и одноцветный Spider в одной маленькой коллекции.", "How to play": "Как играть", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell: собирайте каждую масть от туза до короля на основаниях, четыре свободные ячейки — парковка. Spider-lite: одна масть, две колоды; стройте вниз по масти и завершайте последовательности король-туз, чтобы убирать их. Нажмите карту, затем место назначения.", "Variant": "Вариант", "New game": "Новая игра", "Undo": "Отменить", "Hint": "Подсказка", "Deal from stock": "Раздать из колоды", "Auto to foundations": "Авто на основания", "Moves": "Ходы", "Score": "Счёт", "Foundation": "Основание", "Free cell": "Свободная ячейка", "Stock": "Колода", "Report bug": "Сообщить об ошибке", "Ready.": "Готово.", "That move is not allowed.": "Этот ход запрещён.", "Moved.": "Перемещено.", "Run cleared!": "Последовательность убрана!", "You win!": "Вы победили!"}, "phrases": {}}, "zh": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCell 与单花色蜘蛛纸牌合集。", "How to play": "玩法", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell：在基础堆上按花色从A建到K，四个空当可临时停放。Spider-lite：单花色两副牌；同花色向下叠，完成K到A的序列即可清除。先点一张牌，再点目标位置。", "Variant": "变体", "New game": "新游戏", "Undo": "撤销", "Hint": "提示", "Deal from stock": "从牌堆发牌", "Auto to foundations": "自动移至基础堆", "Moves": "步数", "Score": "分数", "Foundation": "基础堆", "Free cell": "空当", "Stock": "牌堆", "Report bug": "报告问题", "Ready.": "就绪。", "That move is not allowed.": "这一步不允许。", "Moved.": "已移动。", "Run cleared!": "序列已清除！", "You win!": "你赢了！"}, "phrases": {}}, "ja": {"strings": {"FreeCell and one-suit Spider in one small collection.": "FreeCellと1スートのSpiderをひとつに。", "How to play": "遊び方", "FreeCell: build each suit up from ace to king on the foundations, using the four free cells as spare parking. Spider-lite: one suit, two decks; build down in suit and complete king-to-ace runs to clear them. Tap a card, then tap where it should go.": "FreeCell：土台に各スートをAからKまで積み、4つのフリーセルを駐車場に。Spider-lite：1スート2デッキ。同スートで下向きに積み、KからAの並びを完成させて取り除きます。カードをタップして、行き先をタップ。", "Variant": "種類", "New game": "新しいゲーム", "Undo": "元に戻す", "Hint": "ヒント", "Deal from stock": "山札から配る", "Auto to foundations": "自動で土台へ", "Moves": "手数", "Score": "スコア", "Foundation": "土台", "Free cell": "フリーセル", "Stock": "山札", "Report bug": "バグを報告", "Ready.": "準備完了。", "That move is not allowed.": "その手はできません。", "Moved.": "移動しました。", "Run cleared!": "並びを消しました！", "You win!": "勝ちました！"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "TennisRally",
+  "short_name": "TennisRally",
+  "description": "Original tennis rally game against the computer, first to seven points.",
+  "start_url": "./tennis-rally.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#1e8449",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%231e8449'/%3E%3Ccircle%20cx='96'%20cy='96'%20r='58'%20fill='%23cdea45'/%3Cpath%20d='M52%2052a64%2064%200%200%201%200%2088M140%2052a64%2064%200%200%200%200%2088'%20fill='none'%20stroke='white'%20stroke-width='10'/%3C%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

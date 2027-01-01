@@ -1,0 +1,20 @@
+{
+  "name": "SpeedTest",
+  "short_name": "SpeedTest",
+  "description": "Honest download speed test: timed fetch from a public endpoint, plus a labelled local loopback check.",
+  "start_url": "./speed-test.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#0b5cad",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%230b5cad'/%3E%3Cpath%20d='M30%20130a70%2070%200%201%201%20132%200'%20fill='none'%20stroke='white'%20stroke-width='12'/%3Cpath%20d='M96%20130L140%2070'%20stroke='%23ffd166'%20stroke-width='12'/%3Ccircle%20cx='96'%20cy='130'%20r='12'%20fill='white'/%3C%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "utilities"
+  ]
+}

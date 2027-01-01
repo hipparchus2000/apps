@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ColourByNumber</title>
+<meta name="description" content="Original colour-by-number pictures: fill numbered cells with matching colours.">
+<link rel="manifest" href="colour-by-number.manifest.json">
+<meta name="theme-color" content="#7d3c98">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#7d3c98;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+.board{display:grid;gap:3px;max-width:440px;margin:10px auto}.cell{min-height:0;aspect-ratio:1;padding:0;border:1px solid #c9d2e0;border-radius:6px;background:#fff;color:#5a6a82;font-size:.85rem}.cell.filled{color:transparent}.pal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.swatch{width:52px;height:52px;min-height:52px;border-radius:12px;color:#fff;font-size:1.1rem;text-shadow:0 1px 2px rgba(0,0,0,.6)}.swatch[aria-pressed=true]{outline:4px solid var(--focus);outline-offset:2px}</style>
+</head>
+<body>
+<main>
+<h1>ColourByNumber</h1>
+<p class="sub">Fill each numbered cell with its matching colour.</p>
+
+<section class="card" aria-label="ColourByNumber">
+<div class="controls"><label for="picSel">Picture</label><select id="picSel">
+<option value="0">Boat</option><option value="1">Flower</option><option value="2">Rocket</option></select>
+<button id="undoBtn" type="button">Undo</button><button id="resetBtn" type="button">Reset</button></div>
+<div class="stats" aria-live="polite"><span>Progress <b id="prog">0%</b></span>
+<span>Mistakes <b id="mist">0</b></span><span>Best <b id="best">—</b></span></div>
+<div class="pal" id="pal" role="group" aria-label="Colour"></div>
+<div class="board" id="board" role="group" aria-label="Picture"></div>
+<p id="status" aria-live="polite"></p></section>
+
+<section class="card"><h2>How to play</h2><p class="help">Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var PICTURES=[
+{name:"Boat",palette:["#aee3f5","#f7dc6f","#e74c3c","#8d6e63","#2471a3","#ffffff"],rows:[
+"1111111111","1111551111","1115551111","1113551111","1113555111",
+"1133555111","1113551111","1144444411","1444444441","5555555555"]},
+{name:"Flower",palette:["#d5f5e3","#ec7063","#f9e79f","#229954","#af7ac5","#ffffff"],rows:[
+"1112221111","1222222211","1222332221","1223333221","1222332221",
+"1112221111","1111441111","1444444411","1111441111","1111111111"]},
+{name:"Rocket",palette:["#1b2631","#ecf0f1","#e74c3c","#f39c12","#5dade2","#f7dc6f"],rows:[
+"1111331111","1113223111","1112222111","1112552111","1112222111",
+"1132222311","1332222331","1114444111","1114664111","1111661111"]}];
+function cellsOf(p){var out=[];p.rows.forEach(function(r,y){r.split("").forEach(function(ch,x){out.push({x:x,y:y,n:Number(ch)});});});return out;}
+function progress(p,filled){var total=p.rows.join("").length;var done=0;filled.forEach(function(v){if(v)done++;});return {done:done,total:total,pct:total?Math.round(100*done/total):0};}
+function tryFill(p,filled,idx,colour){var c=cellsOf(p)[idx];if(!c||filled[idx])return {ok:false,reason:"done"};
+ if(c.n!==colour)return {ok:false,reason:"wrong"};
+ var next=filled.slice();next[idx]=true;return {ok:true,filled:next,complete:progress(p,next).done===progress(p,next).total};}
+globalThis.ColourLogic={PICTURES:PICTURES,cellsOf:cellsOf,progress:progress,tryFill:tryFill};
+
+</script>
+<script>
+"use strict";
+
+var L=window.ColourLogic,$=function(id){return document.getElementById(id);};
+var pic=0,colour=1,filled=[],undoStack=[],mistakes=0;
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function bestKey(){return "cbn-best-"+pic;}
+function render(){
+ var p=L.PICTURES[pic],cells=L.cellsOf(p),board=$("board");
+ board.style.gridTemplateColumns="repeat("+p.rows[0].length+",1fr)";board.innerHTML="";
+ cells.forEach(function(c,i){var b=document.createElement("button");b.type="button";
+  b.className="cell"+(filled[i]?" filled":"");b.textContent=String(c.n);
+  if(filled[i])b.style.background=p.palette[c.n-1];
+  b.setAttribute("aria-label","Row "+(c.y+1)+" column "+(c.x+1)+" number "+c.n+(filled[i]?" filled":""));
+  b.onclick=function(){tap(i);};board.appendChild(b);});
+ var pal=$("pal");pal.innerHTML="";
+ p.palette.forEach(function(col,i){var b=document.createElement("button");b.type="button";b.className="swatch";
+  b.style.background=col;var lum=parseInt(col.slice(1,3),16)*0.3+parseInt(col.slice(3,5),16)*0.59+parseInt(col.slice(5,7),16)*0.11;b.style.color=lum>170?"#1c2430":"#ffffff";b.textContent=String(i+1);b.setAttribute("aria-pressed",colour===i+1?"true":"false");
+  b.setAttribute("aria-label","Colour "+(i+1));b.onclick=function(){colour=i+1;render();};pal.appendChild(b);});
+ var pr=L.progress(p,filled);$("prog").textContent=pr.pct+"%";$("mist").textContent=String(mistakes);
+ var best=null;try{best=localStorage.getItem(bestKey());}catch(e){}
+ $("best").textContent=best?best+" mistakes":"—";$("undoBtn").disabled=!undoStack.length;
+}
+function tap(i){var r=L.tryFill(L.PICTURES[pic],filled,i,colour);
+ if(!r.ok){if(r.reason==="wrong"){mistakes++;status("That cell needs a different colour.","bad");render();}return;}
+ undoStack.push(filled);filled=r.filled;
+ if(r.complete){status("Picture finished. Well done!","good");
+  try{var b=localStorage.getItem(bestKey());if(b===null||mistakes<Number(b))localStorage.setItem(bestKey(),String(mistakes));}catch(e){}}
+ else status("");
+ render();}
+function start(){filled=L.cellsOf(L.PICTURES[pic]).map(function(){return false;});undoStack=[];mistakes=0;colour=1;status("");render();}
+$("picSel").onchange=function(){pic=Number(this.value);start();};
+$("resetBtn").onclick=start;
+$("undoBtn").onclick=function(){if(undoStack.length){filled=undoStack.pop();status("");render();}};
+document.addEventListener("keydown",function(e){var n=Number(e.key);if(n>=1&&n<=6){colour=n;render();}});
+start();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("colour-by-number-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="ColourByNumber" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20ColourByNumber%20v1.01&amp;body=App%3A%20ColourByNumber%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] ColourByNumber v'+v)+'&amp;body='+encodeURIComponent('App: ColourByNumber\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["ColourByNumber", "Fill each numbered cell with its matching colour.", "How to play", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.", "Picture", "Boat", "Flower", "Rocket", "Colour", "Progress", "Mistakes", "Undo", "Reset", "Best", "Report bug", "That cell needs a different colour.", "Picture finished. Well done!"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Fill each numbered cell with its matching colour.": "Rellena cada casilla numerada con su color.", "How to play": "Cómo jugar", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Elige un color y toca las casillas con ese número. Las casillas incorrectas quedan en blanco y cuentan como errores. Termina el dibujo para ganar.", "Picture": "Dibujo", "Boat": "Barco", "Flower": "Flor", "Rocket": "Cohete", "Colour": "Color", "Progress": "Progreso", "Mistakes": "Errores", "Undo": "Deshacer", "Reset": "Restablecer", "Best": "Mejor", "Report bug": "Informar de un error", "That cell needs a different colour.": "Esa casilla necesita otro color.", "Picture finished. Well done!": "Dibujo terminado. ¡Bien hecho!"}, "phrases": {}}, "de": {"strings": {"Fill each numbered cell with its matching colour.": "Fülle jede nummerierte Zelle mit ihrer Farbe.", "How to play": "Spielanleitung", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Wähle eine Farbe, tippe dann Zellen mit dieser Nummer. Falsche Zellen bleiben leer und zählen als Fehler. Beende das Bild, um zu gewinnen.", "Picture": "Bild", "Boat": "Boot", "Flower": "Blume", "Rocket": "Rakete", "Colour": "Farbe", "Progress": "Fortschritt", "Mistakes": "Fehler", "Undo": "Rückgängig", "Reset": "Zurücksetzen", "Best": "Bestleistung", "Report bug": "Fehler melden", "That cell needs a different colour.": "Diese Zelle braucht eine andere Farbe.", "Picture finished. Well done!": "Bild fertig. Gut gemacht!"}, "phrases": {}}, "fr": {"strings": {"Fill each numbered cell with its matching colour.": "Remplissez chaque case numérotée avec sa couleur.", "How to play": "Comment jouer", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Choisissez une couleur, puis touchez les cases de ce numéro. Les mauvaises cases restent vides et comptent comme erreurs. Terminez l'image pour gagner.", "Picture": "Image", "Boat": "Bateau", "Flower": "Fleur", "Rocket": "Fusée", "Colour": "Couleur", "Progress": "Progression", "Mistakes": "Erreurs", "Undo": "Annuler", "Reset": "Réinitialiser", "Best": "Meilleur", "Report bug": "Signaler un bug", "That cell needs a different colour.": "Cette case demande une autre couleur.", "Picture finished. Well done!": "Image terminée. Bravo !"}, "phrases": {}}, "pt": {"strings": {"Fill each numbered cell with its matching colour.": "Preencha cada célula numerada com a sua cor.", "How to play": "Como jogar", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Escolha uma cor e toque nas células com esse número. Células erradas ficam em branco e contam como erros. Termine a imagem para vencer.", "Picture": "Imagem", "Boat": "Barco", "Flower": "Flor", "Rocket": "Foguete", "Colour": "Cor", "Progress": "Progresso", "Mistakes": "Erros", "Undo": "Desfazer", "Reset": "Repor", "Best": "Melhor", "Report bug": "Reportar erro", "That cell needs a different colour.": "Essa célula precisa de outra cor.", "Picture finished. Well done!": "Imagem terminada. Muito bem!"}, "phrases": {}}, "it": {"strings": {"Fill each numbered cell with its matching colour.": "Riempi ogni cella numerata con il suo colore.", "How to play": "Come giocare", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Scegli un colore, poi tocca le celle con quel numero. Le celle sbagliate restano vuote e contano come errori. Completa l'immagine per vincere.", "Picture": "Immagine", "Boat": "Barca", "Flower": "Fiore", "Rocket": "Razzo", "Colour": "Colore", "Progress": "Progresso", "Mistakes": "Errori", "Undo": "Annulla", "Reset": "Reimposta", "Best": "Migliore", "Report bug": "Segnala un errore", "That cell needs a different colour.": "Quella cella richiede un altro colore.", "Picture finished. Well done!": "Immagine completata. Ben fatto!"}, "phrases": {}}, "nl": {"strings": {"Fill each numbered cell with its matching colour.": "Vul elk genummerd vak met de bijpassende kleur.", "How to play": "Hoe te spelen", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Kies een kleur en tik op vakken met dat nummer. Foute vakken blijven leeg en tellen als fout. Maak het plaatje af om te winnen.", "Picture": "Plaatje", "Boat": "Boot", "Flower": "Bloem", "Rocket": "Raket", "Colour": "Kleur", "Progress": "Voortgang", "Mistakes": "Fouten", "Undo": "Ongedaan maken", "Reset": "Resetten", "Best": "Beste", "Report bug": "Bug melden", "That cell needs a different colour.": "Dat vak heeft een andere kleur nodig.", "Picture finished. Well done!": "Plaatje af. Goed gedaan!"}, "phrases": {}}, "pl": {"strings": {"Fill each numbered cell with its matching colour.": "Wypełnij każdą ponumerowaną komórkę jej kolorem.", "How to play": "Jak grać", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Wybierz kolor, potem dotykaj komórek z tym numerem. Błędne komórki zostają puste i liczą się jako błędy. Ukończ obrazek, aby wygrać.", "Picture": "Obrazek", "Boat": "Łódź", "Flower": "Kwiat", "Rocket": "Rakieta", "Colour": "Kolor", "Progress": "Postęp", "Mistakes": "Błędy", "Undo": "Cofnij", "Reset": "Resetuj", "Best": "Najlepszy", "Report bug": "Zgłoś błąd", "That cell needs a different colour.": "Ta komórka potrzebuje innego koloru.", "Picture finished. Well done!": "Obrazek ukończony. Brawo!"}, "phrases": {}}, "ru": {"strings": {"Fill each numbered cell with its matching colour.": "Заполните каждую пронумерованную клетку её цветом.", "How to play": "Как играть", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "Выберите цвет и нажимайте клетки с этим номером. Неверные клетки остаются пустыми и считаются ошибками. Завершите картинку, чтобы победить.", "Picture": "Картинка", "Boat": "Лодка", "Flower": "Цветок", "Rocket": "Ракета", "Colour": "Цвет", "Progress": "Прогресс", "Mistakes": "Ошибки", "Undo": "Отменить", "Reset": "Сбросить", "Best": "Рекорд", "Report bug": "Сообщить об ошибке", "That cell needs a different colour.": "Этой клетке нужен другой цвет.", "Picture finished. Well done!": "Картинка готова. Молодец!"}, "phrases": {}}, "zh": {"strings": {"Fill each numbered cell with its matching colour.": "用对应的颜色填充每个编号格子。", "How to play": "玩法", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "选择一种颜色，然后点相同编号的格子。点错的格子保持空白并计为错误。完成图画即可获胜。", "Picture": "图画", "Boat": "小船", "Flower": "花", "Rocket": "火箭", "Colour": "颜色", "Progress": "进度", "Mistakes": "错误", "Undo": "撤销", "Reset": "重置", "Best": "最佳", "Report bug": "报告问题", "That cell needs a different colour.": "这个格子需要不同的颜色。", "Picture finished. Well done!": "图画完成。做得好！"}, "phrases": {}}, "ja": {"strings": {"Fill each numbered cell with its matching colour.": "番号のセルを対応する色で塗ろう。", "How to play": "遊び方", "Pick a colour, then tap cells with that number. Wrong cells stay blank and count as mistakes. Finish the picture to win.": "色を選び、その番号のセルをタップしよう。間違いは空白のままでミスになる。絵を完成させて勝とう。", "Picture": "絵", "Boat": "船", "Flower": "花", "Rocket": "ロケット", "Colour": "色", "Progress": "進捗", "Mistakes": "ミス", "Undo": "元に戻す", "Reset": "リセット", "Best": "ベスト", "Report bug": "バグを報告", "That cell needs a different colour.": "そのセルは別の色だよ。", "Picture finished. Well done!": "絵が完成。よくできました！"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

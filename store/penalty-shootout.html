@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PenaltyShootout</title>
+<meta name="description" content="Original penalty shootout: five shots, nine spots, one keeper.">
+<link rel="manifest" href="penalty-shootout.manifest.json">
+<meta name="theme-color" content="#14532d">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#14532d;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+.goal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:560px;margin:10px auto;background:#e8f5e9;padding:10px;border:4px solid #fff;outline:2px solid var(--line);border-radius:8px}.zone{min-height:84px;font-size:1.6rem;background:rgba(255,255,255,.65)}.zone.ball{background:#ffe082}.zone.keeper{background:#b3e5fc}.zone.both{background:#ffcdd2}</style>
+</head>
+<body>
+<main>
+<h1>PenaltyShootout</h1>
+<p class="sub">Five penalties against the keeper. Pick your spot.</p>
+
+<section class="card" aria-label="PenaltyShootout">
+<div class="controls"><button id="newBtn" type="button" class="primary">New game</button></div>
+<div class="stats" aria-live="polite"><span>Shot <b id="shot">0 / 5</b></span>
+<span>Goals <b id="goals">0</b></span></div>
+<div class="goal" id="goal" role="group" aria-label="PenaltyShootout"></div>
+<p id="status" aria-live="polite"></p></section>
+
+<section class="card"><h2>How to play</h2><p class="help">Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var SHOTS=5;
+function keeperPick(rng){var r=(rng||Math.random)();
+ /* Keeper favours corners and centre-low, like a real dive guess. */
+ var weights=[3,1,3,2,2,2,3,2,3],total=21,x=r*total;
+ for(var i=0;i<9;i++){x-=weights[i];if(x<0)return i;}return 8;}
+function resolve(aim,keeper){return {goal:aim!==keeper,aim:aim,keeper:keeper};}
+function shootoutResult(goals,shots){if(shots<SHOTS)return "playing";
+ return goals*2>shots?"won":"lost";}
+globalThis.PenaltyLogic={SHOTS:SHOTS,keeperPick:keeperPick,resolve:resolve,shootoutResult:shootoutResult};
+
+</script>
+<script>
+"use strict";
+
+var L=window.PenaltyLogic,$=function(id){return document.getElementById(id);};
+var shots=0,goals=0,busy=false,last=null;
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function render(){var g=$("goal");g.innerHTML="";
+ for(var i=0;i<9;i++){(function(i){var b=document.createElement("button");b.type="button";b.className="zone";
+  b.textContent="·";b.setAttribute("aria-label","Zone "+(i+1));
+  if(last){if(last.aim===i&&last.keeper===i){b.className+=" both";b.textContent="🧤";}
+   else if(last.aim===i){b.className+=" ball";b.textContent="⚽";}
+   else if(last.keeper===i){b.className+=" keeper";b.textContent="🧤";}}
+  b.disabled=busy||shots>=L.SHOTS;b.onclick=function(){shoot(i);};g.appendChild(b);})(i);}
+ $("shot").textContent=shots+" / "+L.SHOTS;$("goals").textContent=goals;}
+function shoot(aim){if(busy||shots>=L.SHOTS)return;busy=true;
+ var r=L.resolve(aim,L.keeperPick());last=r;shots++;if(r.goal)goals++;
+ status(r.goal?"Goal!":"Saved!",r.goal?"good":"bad");render();
+ setTimeout(function(){busy=false;
+  var res=L.shootoutResult(goals,shots);
+  if(res!=="playing")status(res==="won"?"You win the shootout!":"The keeper wins the shootout.",
+   res==="won"?"good":"bad");
+  render();},650);}
+$("newBtn").onclick=function(){shots=0;goals=0;last=null;busy=false;status("");render();};
+document.addEventListener("keydown",function(e){var n=Number(e.key);
+ if(n>=1&&n<=9)shoot(n-1);});
+render();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("penalty-shootout-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="PenaltyShootout" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20PenaltyShootout%20v1.01&amp;body=App%3A%20PenaltyShootout%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] PenaltyShootout v'+v)+'&amp;body='+encodeURIComponent('App: PenaltyShootout\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["PenaltyShootout", "Five penalties against the keeper. Pick your spot.", "How to play", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.", "Shot", "Goals", "Goal!", "Saved!", "New game", "Report bug", "Zone {n}", "You win the shootout!", "The keeper wins the shootout."];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Five penalties against the keeper. Pick your spot.": "Cinco penaltis contra el portero. Elige tu sitio.", "How to play": "Cómo jugar", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Elige uno de nueve sitios en la portería o pulsa teclas 1 a 9. El portero también se lanza. Marca más de lo que fallas en cinco tiros.", "Shot": "Tiro", "Goals": "Goles", "Goal!": "¡Gol!", "Saved!": "¡Parada!", "New game": "Partida nueva", "Report bug": "Informar de un error", "Zone {n}": "Zona {n}", "You win the shootout!": "¡Ganas la tanda!", "The keeper wins the shootout.": "El portero gana la tanda."}, "phrases": {}}, "de": {"strings": {"Five penalties against the keeper. Pick your spot.": "Fünf Elfmeter gegen den Torwart. Wähle deine Ecke.", "How to play": "Spielanleitung", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Wähle eine von neun Stellen im Tor oder drücke Tasten 1 bis 9. Der Torwart springt auch. Triff in fünf Schüssen mehr, als du verfehlst.", "Shot": "Schuss", "Goals": "Tore", "Goal!": "Tor!", "Saved!": "Gehalten!", "New game": "Neues Spiel", "Report bug": "Fehler melden", "Zone {n}": "Zone {n}", "You win the shootout!": "Du gewinnst das Elfmeterschießen!", "The keeper wins the shootout.": "Der Torwart gewinnt das Elfmeterschießen."}, "phrases": {}}, "fr": {"strings": {"Five penalties against the keeper. Pick your spot.": "Cinq penaltys contre le gardien. Choisissez votre coin.", "How to play": "Comment jouer", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Choisissez un des neuf endroits du but, ou touches 1 à 9. Le gardien plonge aussi. Marquez plus que vous ne ratez en cinq tirs.", "Shot": "Tir", "Goals": "Buts", "Goal!": "But !", "Saved!": "Arrêté !", "New game": "Nouvelle partie", "Report bug": "Signaler un bug", "Zone {n}": "Zone {n}", "You win the shootout!": "Vous gagnez la séance !", "The keeper wins the shootout.": "Le gardien gagne la séance."}, "phrases": {}}, "pt": {"strings": {"Five penalties against the keeper. Pick your spot.": "Cinco penáltis contra o guarda-redes. Escolha o canto.", "How to play": "Como jogar", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Escolha um de nove pontos na baliza, ou teclas 1 a 9. O guarda-redes também mergulha. Marque mais do que falha em cinco remates.", "Shot": "Remate", "Goals": "Golos", "Goal!": "Golo!", "Saved!": "Defendido!", "New game": "Novo jogo", "Report bug": "Reportar erro", "Zone {n}": "Zona {n}", "You win the shootout!": "Você vence os penáltis!", "The keeper wins the shootout.": "O guarda-redes vence os penáltis."}, "phrases": {}}, "it": {"strings": {"Five penalties against the keeper. Pick your spot.": "Cinque rigori contro il portiere. Scegli l'angolo.", "How to play": "Come giocare", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Scegli uno dei nove punti della porta, o tasti da 1 a 9. Anche il portiere si tuffa. Segna più di quanto sbagli in cinque tiri.", "Shot": "Tiro", "Goals": "Gol", "Goal!": "Gol!", "Saved!": "Parato!", "New game": "Nuova partita", "Report bug": "Segnala un errore", "Zone {n}": "Zona {n}", "You win the shootout!": "Vinci i rigori!", "The keeper wins the shootout.": "Il portiere vince i rigori."}, "phrases": {}}, "nl": {"strings": {"Five penalties against the keeper. Pick your spot.": "Vijf penalty's tegen de keeper. Kies je hoek.", "How to play": "Hoe te spelen", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Kies een van negen plekken in het doel, of toetsen 1 tot 9. De keeper duikt ook. Scoor in vijf schoten meer dan je mist.", "Shot": "Schot", "Goals": "Doelpunten", "Goal!": "Doelpunt!", "Saved!": "Gereld!", "New game": "Nieuw spel", "Report bug": "Bug melden", "Zone {n}": "Zone {n}", "You win the shootout!": "Jij wint de penaltyreeks!", "The keeper wins the shootout.": "De keeper wint de penaltyreeks."}, "phrases": {}}, "pl": {"strings": {"Five penalties against the keeper. Pick your spot.": "Pięć karnych przeciwko bramkarzowi. Wybierz róg.", "How to play": "Jak grać", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Wybierz jedno z dziewięciu miejsc w bramce lub klawisze 1 do 9. Bramkarz też się rzuca. W pięciu strzałach traf więcej, niż chybisz.", "Shot": "Strzał", "Goals": "Gole", "Goal!": "Gol!", "Saved!": "Obronione!", "New game": "Nowa gra", "Report bug": "Zgłoś błąd", "Zone {n}": "Strefa {n}", "You win the shootout!": "Wygrywasz karne!", "The keeper wins the shootout.": "Bramkarz wygrywa karne."}, "phrases": {}}, "ru": {"strings": {"Five penalties against the keeper. Pick your spot.": "Пять пенальти против вратаря. Выберите угол.", "How to play": "Как играть", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "Выберите одно из девяти мест в воротах или клавиши 1–9. Вратарь тоже прыгает. Забейте больше, чем промахнётесь, за пять ударов.", "Shot": "Удар", "Goals": "Голы", "Goal!": "Гол!", "Saved!": "Сейв!", "New game": "Новая игра", "Report bug": "Сообщить об ошибке", "Zone {n}": "Зона {n}", "You win the shootout!": "Вы выиграли серию пенальти!", "The keeper wins the shootout.": "Вратарь выиграл серию пенальти."}, "phrases": {}}, "zh": {"strings": {"Five penalties against the keeper. Pick your spot.": "五次点球对阵守门员。选好位置。", "How to play": "玩法", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "选择球门九个位置之一，或按数字键1到9。守门员也会扑救。五次射门进球多于失手即可。", "Shot": "射门", "Goals": "进球", "Goal!": "进球了！", "Saved!": "被扑出！", "New game": "新游戏", "Report bug": "报告问题", "Zone {n}": "区域 {n}", "You win the shootout!": "你赢得点球大战！", "The keeper wins the shootout.": "守门员赢得点球大战。"}, "phrases": {}}, "ja": {"strings": {"Five penalties against the keeper. Pick your spot.": "キーパー相手に5回のPK。狙う場所を選ぼう。", "How to play": "遊び方", "Choose one of nine spots in the goal, or press keys 1 to 9. The keeper dives too. Score more than you miss in five shots.": "ゴールの9か所から選ぶか、キー1〜9を押そう。キーパーも飛ぶ。5回で外すより多く決めよう。", "Shot": "シュート", "Goals": "ゴール数", "Goal!": "ゴール！", "Saved!": "セーブ！", "New game": "新しいゲーム", "Report bug": "バグを報告", "Zone {n}": "ゾーン {n}", "You win the shootout!": "PK戦に勝った！", "The keeper wins the shootout.": "キーパーがPK戦に勝った。"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

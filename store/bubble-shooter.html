@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BubbleShooter</title>
+<meta name="description" content="Original bubble shooter: aim, match three, drop the hangers-on.">
+<link rel="manifest" href="bubble-shooter.manifest.json">
+<meta name="theme-color" content="#7a3b8f">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#7a3b8f;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+#cv{background:#1d2440;touch-action:none;max-width:480px;width:100%}</style>
+</head>
+<body>
+<main>
+<h1>BubbleShooter</h1>
+<p class="sub">Aim, shoot, and pop groups of three or more matching bubbles.</p>
+
+<section class="card" aria-label="BubbleShooter">
+<div class="controls"><button id="newBtn" class="primary" type="button">New game</button>
+<button id="shootBtn" type="button">Shoot</button></div>
+<div class="stats" aria-live="polite"><span>Score <b id="score">0</b></span>
+<span>Best <b id="best">0</b></span><span>Next bubble <b id="next" data-i18n-skip></b></span></div>
+<canvas id="cv" width="480" height="560" tabindex="0" role="img" aria-label="BubbleShooter"></canvas>
+<p id="status" aria-live="polite">Ready.</p>
+</section>
+<section class="card"><h2>How to play</h2><p class="help">Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var COLS=12,ROWS=13,COLOURS=5;
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+ var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+ return((t^t>>>14)>>>0)/4294967296;};}
+function centre(r,c){return {x:c+0.5+(r%2?0.5:0),y:r*0.87+0.5};}
+function neighbours(r,c){var d=r%2?[[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]]
+ :[[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]];
+ return d.map(function(v){return [r+v[0],c+v[1]];})
+  .filter(function(p){return p[0]>=0&&p[0]<ROWS&&p[1]>=0&&p[1]<(p[0]%2?COLS-1:COLS);});}
+function newGame(seed){var rand=rng(seed||1),grid=[];
+ for(var r=0;r<ROWS;r++){grid.push([]);
+  var n=r%2?COLS-1:COLS;
+  for(var c=0;c<n;c++)grid[r].push(r<5?Math.floor(rand()*COLOURS):-1);}
+ return {grid:grid,rand:rand,current:Math.floor(rand()*COLOURS),
+  next:Math.floor(rand()*COLOURS),angle:-Math.PI/2,shot:null,score:0,
+  shots:0,over:false,won:false};}
+function shoot(s){if(s.shot||s.over)return {ok:false};
+ s.shot={x:COLS/2,y:13.4,vx:Math.cos(s.angle)*11,vy:Math.sin(s.angle)*11,
+  colour:s.current};
+ s.current=s.next;s.next=Math.floor(s.rand()*COLOURS);s.shots++;
+ return {ok:true};}
+function group(s,r,c){var colour=s.grid[r][c],seen={},out=[],stack=[[r,c]];
+ while(stack.length){var p=stack.pop(),k=p[0]+","+p[1];
+  if(seen[k])continue;seen[k]=1;
+  if(s.grid[p[0]][p[1]]!==colour)continue;out.push(p);
+  neighbours(p[0],p[1]).forEach(function(q){stack.push(q);});}
+ return out;}
+function floating(s){var seen={},stack=[];
+ s.grid[0].forEach(function(v,c){if(v>=0)stack.push([0,c]);});
+ while(stack.length){var p=stack.pop(),k=p[0]+","+p[1];
+  if(seen[k])continue;seen[k]=1;
+  neighbours(p[0],p[1]).forEach(function(q){
+   if(s.grid[q[0]][q[1]]>=0)stack.push(q);});}
+ var out=[];
+ s.grid.forEach(function(row,r){row.forEach(function(v,c){
+  if(v>=0&&!seen[r+","+c])out.push([r,c]);});});
+ return out;}
+function snap(s){var best=null,bd=1e9;
+ s.grid.forEach(function(row,r){row.forEach(function(v,c){
+  if(v>=0)return;
+  var near=r===0||neighbours(r,c).some(function(q){return s.grid[q[0]][q[1]]>=0;});
+  if(!near)return;var p=centre(r,c);
+  var d=Math.hypot(p.x-s.shot.x,p.y-s.shot.y);
+  if(d<bd){bd=d;best=[r,c];}});});
+ if(!best)return {popped:0,dropped:0};
+ s.grid[best[0]][best[1]]=s.shot.colour;
+ var g=group(s,best[0],best[1]),popped=0,dropped=0;
+ if(g.length>=3){popped=g.length;
+  g.forEach(function(p){s.grid[p[0]][p[1]]=-1;});
+  var f=floating(s);dropped=f.length;
+  f.forEach(function(p){s.grid[p[0]][p[1]]=-1;});
+  s.score+=popped*10+dropped*20;}
+ if(s.shots%6===0)addRow(s);
+ if(s.grid[ROWS-2].some(function(v){return v>=0;}))s.over=true;
+ if(s.grid.every(function(row){return row.every(function(v){return v<0;});}))
+  {s.won=true;s.over=true;s.score+=500;}
+ return {popped:popped,dropped:dropped,cell:best};}
+function addRow(s){s.grid.pop();
+ var row=[];for(var c=0;c<COLS;c++)row.push(Math.floor(s.rand()*COLOURS));
+ /* keep parity pattern: new top row is even-length, shift others down */
+ s.grid.unshift(row);
+ for(var r=1;r<ROWS;r++){var want=r%2?COLS-1:COLS;
+  while(s.grid[r].length>want)s.grid[r].pop();
+  while(s.grid[r].length<want)s.grid[r].push(-1);}}
+function step(s,dt){if(!s.shot)return null;var sh=s.shot;
+ sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
+ if(sh.x<0.5){sh.x=0.5;sh.vx=Math.abs(sh.vx);}
+ if(sh.x>COLS-0.5){sh.x=COLS-0.5;sh.vx=-Math.abs(sh.vx);}
+ var hit=sh.y<=0.55;
+ if(!hit)s.grid.forEach(function(row,r){row.forEach(function(v,c){
+  if(v<0)return;var p=centre(r,c);
+  if(Math.hypot(p.x-sh.x,p.y-sh.y)<0.92)hit=true;});});
+ if(hit){var res=snap(s);s.shot=null;return res;}
+ if(sh.y>14){s.shot=null;return {popped:0,dropped:0};}
+ return null;}
+globalThis.BubbleShooterLogic={COLS:COLS,ROWS:ROWS,COLOURS:COLOURS,centre:centre,
+ neighbours:neighbours,newGame:newGame,shoot:shoot,step:step,group:group,
+ floating:floating,addRow:addRow};
+
+</script>
+<script>
+"use strict";
+
+var L=window.BubbleShooterLogic,$=function(id){return document.getElementById(id);};
+var PALETTE=["#ff6b9d","#4cc9f0","#ffd166","#6ee7a0","#c39bff"];
+var NAMES=["pink","blue","yellow","green","purple"];
+var s=L.newGame(Date.now()%100000),best=0;
+try{best=+localStorage.getItem("bubbleshooter-best")||0;}catch(e){}
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function draw(){var g=$("cv").getContext("2d"),U=40;
+ g.fillStyle="#1d2440";g.fillRect(0,0,480,560);
+ g.strokeStyle="#ff6b9d";g.setLineDash([6,6]);g.beginPath();
+ g.moveTo(0,(L.ROWS-1)*0.87*U);g.lineTo(480,(L.ROWS-1)*0.87*U);g.stroke();
+ g.setLineDash([]);
+ s.grid.forEach(function(row,r){row.forEach(function(v,c){if(v<0)return;
+  var p=L.centre(r,c);bubble(g,p.x*U,p.y*U,v);});});
+ var sx=240,sy=13.4*U;
+ g.strokeStyle="rgba(255,255,255,.65)";g.lineWidth=3;g.beginPath();
+ g.moveTo(sx,sy);g.lineTo(sx+Math.cos(s.angle)*70,sy+Math.sin(s.angle)*70);g.stroke();
+ if(!s.shot)bubble(g,sx,sy,s.current);
+ bubble(g,442,522,s.next);
+ if(s.shot)bubble(g,s.shot.x*U,s.shot.y*U,s.shot.colour);
+ $("score").textContent=s.score;$("best").textContent=best;
+ $("next").textContent=NAMES[s.next];}
+function bubble(g,x,y,v){g.fillStyle=PALETTE[v];g.beginPath();
+ g.arc(x,y,18,0,7);g.fill();
+ g.fillStyle="rgba(255,255,255,.55)";g.beginPath();
+ g.arc(x-6,y-6,5,0,7);g.fill();
+ g.fillStyle="rgba(0,0,0,.55)";g.font="bold 13px system-ui";g.textAlign="center";
+ g.fillText("ABCDE"[v],x,y+5);g.textAlign="left";}
+function fire(){if(L.shoot(s).ok)status("Ready.");draw();}
+$("shootBtn").addEventListener("click",fire);
+$("newBtn").addEventListener("click",function(){
+ s=L.newGame(Date.now()%100000);status("Ready.");draw();});
+var cv=$("cv");
+cv.addEventListener("pointermove",function(e){var r=cv.getBoundingClientRect();
+ var x=(e.clientX-r.left)/r.width*480,y=(e.clientY-r.top)/r.height*560;
+ var a=Math.atan2(y-13.4*40,x-240);
+ s.angle=Math.max(-Math.PI+0.25,Math.min(-0.25,a));draw();});
+cv.addEventListener("click",fire);
+cv.addEventListener("keydown",function(e){
+ if(e.key==="ArrowLeft"){s.angle=Math.max(-Math.PI+0.25,s.angle-0.06);draw();}
+ else if(e.key==="ArrowRight"){s.angle=Math.min(-0.25,s.angle+0.06);draw();}
+ else if(e.key===" "||e.key==="Enter"){e.preventDefault();fire();}});
+draw();
+var last=performance.now();
+function frame(now){var dt=Math.min(0.033,(now-last)/1000);last=now;
+ if(s.shot){var res=L.step(s,dt);
+  if(res){if(res.popped)status("Nice pop!","good");
+   if(s.over){status(s.won?"You win!":"The bubbles reached the line.",s.won?"good":"bad");
+    if(s.score>best){best=s.score;
+     try{localStorage.setItem("bubbleshooter-best",best);}catch(e){}}}}
+  draw();}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("bubble-shooter-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="BubbleShooter" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20BubbleShooter%20v1.01&amp;body=App%3A%20BubbleShooter%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] BubbleShooter v'+v)+'&amp;body='+encodeURIComponent('App: BubbleShooter\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["BubbleShooter", "Aim, shoot, and pop groups of three or more matching bubbles.", "How to play", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.", "New game", "Shoot", "Next bubble", "Score", "Best", "Report bug", "Game over", "Ready.", "Nice pop!", "The bubbles reached the line."];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Apunta, dispara y explota grupos de tres o más burbujas iguales.", "How to play": "Cómo jugar", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Mueve el puntero o usa las flechas para apuntar y haz clic o pulsa Espacio para disparar. Las burbujas que pierden el agarre del techo caen con puntos extra. Cada seis disparos llega una fila nueva, no te duermas.", "New game": "Partida nueva", "Shoot": "Disparar", "Next bubble": "Burbuja siguiente", "Score": "Puntuación", "Best": "Mejor", "Report bug": "Informar de un error", "Game over": "Fin del juego", "Ready.": "Listo.", "Nice pop!": "¡Buena explosión!", "The bubbles reached the line.": "Las burbujas llegaron a la línea."}, "phrases": {}}, "de": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Ziele, schieße und lasse Gruppen von drei oder mehr gleichen Blasen platzen.", "How to play": "Spielanleitung", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Bewege den Zeiger oder die Pfeiltasten zum Zielen, dann klicken oder Leertaste zum Schießen. Blasen ohne Halt an der Decke fallen für Bonuspunkte. Alle sechs Schüsse kommt eine neue Reihe, also nicht trödeln.", "New game": "Neues Spiel", "Shoot": "Schießen", "Next bubble": "Nächste Blase", "Score": "Punkte", "Best": "Bestleistung", "Report bug": "Fehler melden", "Game over": "Spiel vorbei", "Ready.": "Bereit.", "Nice pop!": "Schöner Treffer!", "The bubbles reached the line.": "Die Blasen erreichten die Linie."}, "phrases": {}}, "fr": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Visez, tirez et faites éclater les groupes de trois bulles identiques ou plus.", "How to play": "Comment jouer", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Déplacez le pointeur ou utilisez les flèches pour viser, puis cliquez ou appuyez sur Espace pour tirer. Les bulles qui perdent leur prise au plafond tombent pour des points bonus. Une nouvelle rangée arrive tous les six tirs, ne traînez pas.", "New game": "Nouvelle partie", "Shoot": "Tirer", "Next bubble": "Bulle suivante", "Score": "Score", "Best": "Meilleur", "Report bug": "Signaler un bug", "Game over": "Partie terminée", "Ready.": "Prêt.", "Nice pop!": "Beau tir !", "The bubbles reached the line.": "Les bulles ont atteint la ligne."}, "phrases": {}}, "pt": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Mire, atire e estoure grupos de três ou mais bolhas iguais.", "How to play": "Como jogar", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Mova o ponteiro ou use as setas para mirar e clique ou pressione Espaço para atirar. Bolhas que perdem o apoio no teto caem por pontos bónus. A cada seis tiros chega uma fila nova, não demore.", "New game": "Novo jogo", "Shoot": "Atirar", "Next bubble": "Bolha seguinte", "Score": "Pontuação", "Best": "Melhor", "Report bug": "Reportar erro", "Game over": "Fim de jogo", "Ready.": "Pronto.", "Nice pop!": "Boa explosão!", "The bubbles reached the line.": "As bolhas chegaram à linha."}, "phrases": {}}, "it": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Mira, spara e fai scoppiare gruppi di tre o più bolle uguali.", "How to play": "Come giocare", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Muovi il puntatore o usa le frecce per mirare, poi clicca o premi Spazio per sparare. Le bolle che perdono la presa sul soffitto cadono per punti bonus. Ogni sei colpi arriva una nuova fila, non indugiare.", "New game": "Nuova partita", "Shoot": "Spara", "Next bubble": "Bolla successiva", "Score": "Punteggio", "Best": "Migliore", "Report bug": "Segnala un errore", "Game over": "Fine della partita", "Ready.": "Pronto.", "Nice pop!": "Bel colpo!", "The bubbles reached the line.": "Le bolle hanno raggiunto la linea."}, "phrases": {}}, "nl": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Richt, schiet en laat groepen van drie of meer gelijke bellen knappen.", "How to play": "Hoe te spelen", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Beweeg de aanwijzer of gebruik de pijlen om te richten en klik of druk op Spatie om te schieten. Bellen die het plafond verliezen vallen voor bonuspunten. Elke zes schoten komt er een nieuwe rij, dus treuzel niet.", "New game": "Nieuw spel", "Shoot": "Schieten", "Next bubble": "Volgende bel", "Score": "Score", "Best": "Beste", "Report bug": "Bug melden", "Game over": "Game over", "Ready.": "Klaar.", "Nice pop!": "Mooie knal!", "The bubbles reached the line.": "De bellen bereikten de lijn."}, "phrases": {}}, "pl": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Celuj, strzelaj i zbijaj grupy co najmniej trzech takich samych baniek.", "How to play": "Jak grać", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Ruszaj wskaźnikiem lub strzałkami, aby celować, potem kliknij lub naciśnij Spację, aby strzelić. Bańki tracące oparcie o sufit spadają za punkty bonusowe. Co sześć strzałów dochodzi nowy rząd, nie zwlekaj.", "New game": "Nowa gra", "Shoot": "Strzelaj", "Next bubble": "Następna bańka", "Score": "Wynik", "Best": "Najlepszy", "Report bug": "Zgłoś błąd", "Game over": "Koniec gry", "Ready.": "Gotowe.", "Nice pop!": "Ładne zbicie!", "The bubbles reached the line.": "Bańki dotarły do linii."}, "phrases": {}}, "ru": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "Цельтесь, стреляйте и лопайте группы из трёх и более одинаковых пузырей.", "How to play": "Как играть", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "Двигайте указатель или стрелки для прицеливания, затем щёлкните или нажмите Пробел для выстрела. Пузыри, потерявшие опору на потолке, падают за бонусные очки. Каждые шесть выстрелов приходит новый ряд, не медлите.", "New game": "Новая игра", "Shoot": "Выстрел", "Next bubble": "Следующий пузырь", "Score": "Счёт", "Best": "Рекорд", "Report bug": "Сообщить об ошибке", "Game over": "Игра окончена", "Ready.": "Готово.", "Nice pop!": "Отличный выстрел!", "The bubbles reached the line.": "Пузыри достигли линии."}, "phrases": {}}, "zh": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "瞄准、射击，消除三个或更多相同颜色的泡泡。", "How to play": "玩法", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "移动指针或用方向键瞄准，点击或按空格射击。失去天花板支撑的泡泡会掉落并得奖励分。每射六次新增一行，别拖延。", "New game": "新游戏", "Shoot": "射击", "Next bubble": "下一个泡泡", "Score": "分数", "Best": "最佳", "Report bug": "报告问题", "Game over": "游戏结束", "Ready.": "就绪。", "Nice pop!": "消除得好！", "The bubbles reached the line.": "泡泡到达了界线。"}, "phrases": {}}, "ja": {"strings": {"Aim, shoot, and pop groups of three or more matching bubbles.": "狙って撃ち、同じ色3つ以上のグループを消そう。", "How to play": "遊び方", "Move the pointer or use the arrow keys to aim, then click or press Space to shoot. Bubbles that lose their grip on the ceiling fall for bonus points. A new row arrives every six shots, so do not dawdle.": "ポインターか矢印キーで狙い、クリックかスペースで撃ちます。天井への支えを失った泡は落ちてボーナス点になります。6発ごとに新しい列が来るので、のんびりしないで。", "New game": "新しいゲーム", "Shoot": "撃つ", "Next bubble": "次の泡", "Score": "スコア", "Best": "ベスト", "Report bug": "バグを報告", "Game over": "ゲームオーバー", "Ready.": "準備完了。", "Nice pop!": "ナイス！", "The bubbles reached the line.": "泡がラインに届きました。"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>

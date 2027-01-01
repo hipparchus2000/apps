@@ -1,0 +1,20 @@
+{
+  "name": "SudokuDaily",
+  "short_name": "SudokuDaily",
+  "description": "Original daily seeded Sudoku with a guaranteed unique solution.",
+  "start_url": "./sudoku-daily.html",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#0b5cad",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20192%20192'%3E%3Crect%20width='192'%20height='192'%20rx='24'%20fill='%230b5cad'/%3E%3Cpath%20d='M44%2044h104v104H44zM79%2044v104M114%2044v104M44%2079h104M44%20114h104'%20stroke='white'%20stroke-width='7'%20fill='none'/%3E%3Ctext%20x='96'%20y='110'%20font-size='44'%20text-anchor='middle'%20fill='white'%3E5%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "games"
+  ]
+}

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BowlingAlley</title>
+<meta name="description" content="Original ten-frame bowling with real strike and spare scoring.">
+<link rel="manifest" href="bowling-alley.manifest.json">
+<meta name="theme-color" content="#6d28d9">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--muted:#44506a;--accent:#6d28d9;--line:#b9c2d4;--good:#146c2e;--bad:#a4133c;--focus:#b34700}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:52px 12px 32px}
+main{max-width:820px;margin:0 auto}h1{font-size:1.9rem;margin:.1em 0 .15em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.sub{color:var(--muted);margin:0 0 14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,input{font:inherit;min-height:44px;border-radius:10px;border:2px solid var(--accent);background:var(--card);color:var(--accent);padding:8px 14px;font-weight:600}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{font-weight:600}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:10px 0}.stats b{font-variant-numeric:tabular-nums}
+#status{min-height:1.5em;font-weight:600;margin:10px 0 0}#status.good{color:var(--good)}#status.bad{color:var(--bad)}
+.help{color:var(--muted);font-size:.95rem}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#111;border-radius:12px}
+input[type=range]{padding:0;border:none;accent-color:var(--accent);min-height:32px;width:100%}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{height:12px;background:#e3e8f2;border-radius:999px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){body{padding-left:8px;padding-right:8px}.card{padding:12px}}
+.grid label{display:flex;flex-direction:column;gap:4px}</style>
+</head>
+<body>
+<main>
+<h1>BowlingAlley</h1>
+<p class="sub">Ten frames of bowling. Aim, set power, roll.</p>
+
+<section class="card" aria-label="BowlingAlley">
+<div class="controls"><button id="rollBtn" type="button" class="primary">Roll</button>
+<button id="newBtn" type="button">New game</button></div>
+<div class="stats" aria-live="polite"><span>Frame <b id="frame">1</b></span>
+<span>Pins standing <b id="pins">10</b></span><span>Total <b id="total">0</b></span></div>
+<canvas id="cv" width="420" height="520" role="img"
+ aria-label="Bowling lane with pins at the far end."></canvas>
+<div class="grid">
+<label>Aim <input id="aim" type="range" min="-100" max="100" value="18"></label>
+<label>Power <input id="power" type="range" min="10" max="100" value="75"></label>
+<label>Spin <input id="spin" type="range" min="-100" max="100" value="0"></label></div>
+<div id="sheet" aria-live="polite"></div>
+<p id="status" aria-live="polite"></p></section>
+
+<section class="card"><h2>How to play</h2><p class="help">Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.</p></section>
+</main>
+<script id="logic">
+"use strict";
+
+var PIN_POS=[[0,0],[-0.5,1],[0.5,1],[-1,2],[0,2],[1,2],[-1.5,3],[-0.5,3],[0.5,3],[1.5,3]];
+function frameState(rolls){var i=0;
+ for(var f=0;f<9;f++){if(i>=rolls.length)return {frame:f,ball:0,pinsUp:10,over:false};
+  if(rolls[i]===10){i+=1;continue;}
+  if(i+1>=rolls.length)return {frame:f,ball:1,pinsUp:10-rolls[i],over:false};
+  i+=2;}
+ var tenth=rolls.slice(i);
+ if(tenth.length===0)return {frame:9,ball:0,pinsUp:10,over:false};
+ if(tenth.length===1)return {frame:9,ball:1,pinsUp:tenth[0]===10?10:10-tenth[0],over:false};
+ if(tenth.length===2){var earned=tenth[0]===10||tenth[0]+tenth[1]===10;
+  if(!earned)return {frame:9,ball:2,pinsUp:0,over:true};
+  var up=10;
+  if(tenth[0]===10&&tenth[1]!==10)up=10-tenth[1];
+  return {frame:9,ball:2,pinsUp:up,over:false};}
+ return {frame:9,ball:3,pinsUp:0,over:true};}
+function scoreGame(rolls){var total=0,i=0,frames=[];
+ for(var f=0;f<9;f++){if(i>=rolls.length){frames.push(null);continue;}
+  if(rolls[i]===10){var b=(rolls[i+1]||0)+(rolls[i+2]||0);total+=10+b;frames.push(total);i+=1;}
+  else if(i+1<rolls.length&&rolls[i]+rolls[i+1]===10){total+=10+(rolls[i+2]||0);frames.push(total);i+=2;}
+  else{total+=rolls[i]+(rolls[i+1]||0);frames.push(total);i+=2;}}
+ var tenth=rolls.slice(i);total+=tenth.reduce(function(a,b){return a+b;},0);
+ frames.push(tenth.length?total:null);
+ return {total:total,frames:frames};}
+function knockPins(standing,aim,power,spin){
+ if(!standing.length)return [];
+ var entry=aim+spin*0.3;
+ var centroid=standing.reduce(function(a,p){return a+PIN_POS[p][0];},0)/standing.length;
+ var target=standing.length===10?0.18:centroid;
+ var dist=Math.abs(entry-target);
+ var accuracy=Math.exp(-(dist*dist)/0.16);
+ var pf=power<40?0.45:power<60?0.75:power<=90?1:0.85;
+ var count=Math.round(standing.length*accuracy*pf);
+ if(standing.length===10&&accuracy>0.93&&pf===1)count=10;
+ count=Math.max(0,Math.min(standing.length,count));
+ var sorted=standing.slice().sort(function(a,b){
+  var da=Math.hypot(PIN_POS[a][0]-entry,PIN_POS[a][1]*0.55);
+  var db=Math.hypot(PIN_POS[b][0]-entry,PIN_POS[b][1]*0.55);return da-db;});
+ return sorted.slice(0,count);}
+globalThis.BowlingLogic={PIN_POS:PIN_POS,frameState:frameState,scoreGame:scoreGame,knockPins:knockPins};
+
+</script>
+<script>
+"use strict";
+
+var L=window.BowlingLogic,$=function(id){return document.getElementById(id);};
+var rolls=[],standing=[0,1,2,3,4,5,6,7,8,9],anim=null;
+function status(m,c){var e=$("status");e.textContent=m;e.className=c||"";}
+function draw(ballY){var x=$("cv").getContext("2d");
+ x.fillStyle="#d9b380";x.fillRect(0,0,420,520);
+ x.fillStyle="#c49a5f";for(var i=0;i<7;i++)x.fillRect(30+i*54,0,3,520);
+ x.fillStyle="#8a6a3b";x.fillRect(0,0,26,520);x.fillRect(394,0,26,520);
+ standing.forEach(function(p){var px=210+PIN_POS_X(p)*62,py=56+L.PIN_POS[p][1]*44;
+  x.fillStyle="#ffffff";x.beginPath();x.ellipse(px,py,15,21,0,0,7);x.fill();
+  x.strokeStyle="#c0392b";x.lineWidth=3;x.beginPath();x.moveTo(px-10,py-8);x.lineTo(px+10,py-8);x.stroke();});
+ var aim=Number($("aim").value)/100,spin=Number($("spin").value)/100;
+ var bx=210+(aim+spin*0.3)*62,by=ballY===undefined?472:ballY;
+ x.fillStyle="#232946";x.beginPath();x.arc(bx,by,19,0,7);x.fill();
+ x.fillStyle="#ffffff";x.beginPath();x.arc(bx-6,by-6,4,0,7);x.fill();
+ var st=L.frameState(rolls),sc=L.scoreGame(rolls);
+ $("frame").textContent=String(Math.min(10,st.frame+1));
+ $("pins").textContent=String(standing.length);$("total").textContent=String(sc.total);
+ $("rollBtn").disabled=st.over||!!anim;
+ $("sheet").innerHTML="<table><tr>"+sc.frames.map(function(_,i){return "<th>"+(i+1)+"</th>";}).join("")+
+  "</tr><tr>"+sc.frames.map(function(v){return "<td>"+(v===null?"":v)+"</td>";}).join("")+"</tr></table>";}
+function PIN_POS_X(p){return L.PIN_POS[p][0];}
+function freshRackIfNeeded(){var st=L.frameState(rolls);
+ if(st.over){standing=[];return;}
+ if(standing.length!==st.pinsUp)
+  standing=[0,1,2,3,4,5,6,7,8,9].slice(0,st.pinsUp);
+ /* In the tenth frame a strike/spare earns a fresh rack. */
+ if(st.frame===9&&st.ball>0&&st.pinsUp===10&&standing.length<10)
+  standing=[0,1,2,3,4,5,6,7,8,9];}
+$("rollBtn").onclick=function(){if(anim)return;
+ var aim=Number($("aim").value)/100,power=Number($("power").value),spin=Number($("spin").value)/100;
+ var y=472;anim=setInterval(function(){y-=16;draw(y);
+  if(y<=90){clearInterval(anim);anim=null;
+   var before=standing.length;
+   var hit=L.knockPins(standing,aim,power,spin);
+   standing=standing.filter(function(p){return hit.indexOf(p)<0;});
+   rolls.push(hit.length);
+   var st=L.frameState(rolls);
+   if(hit.length===10&&before===10)status("Strike!","good");
+   else if(standing.length===0&&before<10)status("Spare!","good");
+   else status(hit.length+" / 10");
+   if(st.over)status("Game over. Total "+L.scoreGame(rolls).total+".","good");
+   freshRackIfNeeded();draw();}},24);};
+$("newBtn").onclick=function(){rolls=[];standing=[0,1,2,3,4,5,6,7,8,9];status("");draw();};
+["aim","power","spin"].forEach(function(id){$(id).addEventListener("input",function(){draw();});});
+draw();
+
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("bowling-alley-sw.js").catch(function(){});}
+</script>
+<!-- app-version v1.01 --><div data-app-version="1.01" aria-label="Version 1.01" style="position:fixed;top:7px;left:8px;z-index:100000;pointer-events:none;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em">v1.01</div><!-- report-bug --><a data-report-bug="BowlingAlley" href="mailto:hipparchus2000+bugs@googlemail.com?subject=%5BLenaOS%20bug%5D%20BowlingAlley%20v1.01&amp;body=App%3A%20BowlingAlley%0AVersion%3A%201.01%0ADevice%2Fbrowser%3A%20%0AWhat%20happened%3A%20%0ASteps%20to%20reproduce%3A%20" onclick="var s=document.querySelector('[data-app-version]');var v=s?s.getAttribute('data-app-version'):'1.01';this.href='mailto:hipparchus2000+bugs@googlemail.com?subject='+encodeURIComponent('[LenaOS bug] BowlingAlley v'+v)+'&amp;body='+encodeURIComponent('App: BowlingAlley\nVersion: '+v+'\nDevice/browser: '+navigator.userAgent+'\nWhat happened: \nSteps to reproduce: ');" style="position:fixed;top:7px;left:64px;z-index:100000;font:600 11px/1.4 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:999px;letter-spacing:.02em;text-decoration:none">Report bug</a>
+<script>window.LenaosI18nEn=["BowlingAlley", "Ten frames of bowling. Aim, set power, roll.", "How to play", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.", "Frame", "Roll", "Aim", "Power", "Spin", "Total", "Strike!", "Spare!", "Game over.", "New game", "Pins standing", "Report bug"];window.__lenaosPacks=Object.assign(window.__lenaosPacks||{},{"es": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Diez rondas de bolos. Apunta, ajusta la fuerza y lanza.", "How to play": "Cómo jugar", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Ajusta puntería, fuerza y efecto, luego lanza. Plenos y semiplenos puntúan como en los bolos reales. La décima ronda puede dar bolas extra.", "Frame": "Ronda", "Roll": "Lanzar", "Aim": "Puntería", "Power": "Fuerza", "Spin": "Efecto", "Total": "Total", "Strike!": "¡Pleno!", "Spare!": "¡Semipleno!", "Game over.": "Fin de la partida.", "New game": "Partida nueva", "Pins standing": "Bolos en pie", "Report bug": "Informar de un error"}, "phrases": {}}, "de": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Zehn Frames Bowling. Zielen, Kraft einstellen, werfen.", "How to play": "Spielanleitung", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Stelle Ziel, Kraft und Drall ein, dann wirf. Strikes und Spares zählen wie im echten Bowling. Der zehnte Frame kann Extrabälle geben.", "Frame": "Frame", "Roll": "Werfen", "Aim": "Ziel", "Power": "Kraft", "Spin": "Drall", "Total": "Gesamt", "Strike!": "Strike!", "Spare!": "Spare!", "Game over.": "Spiel vorbei.", "New game": "Neues Spiel", "Pins standing": "Stehende Pins", "Report bug": "Fehler melden"}, "phrases": {}}, "fr": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Dix manches de bowling. Visez, réglez la puissance, lancez.", "How to play": "Comment jouer", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Réglez visée, puissance et effet, puis lancez. Strikes et spares comptent comme au vrai bowling. La dixième manche peut donner des boules bonus.", "Frame": "Manche", "Roll": "Lancer", "Aim": "Visée", "Power": "Puissance", "Spin": "Effet", "Total": "Total", "Strike!": "Strike !", "Spare!": "Spare !", "Game over.": "Partie terminée.", "New game": "Nouvelle partie", "Pins standing": "Quilles debout", "Report bug": "Signaler un bug"}, "phrases": {}}, "pt": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Dez frames de bowling. Mire, ajuste a força e lance.", "How to play": "Como jogar", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Ajuste mira, força e efeito, depois lance. Strikes e spares pontuam como no bowling real. O décimo frame pode dar bolas extra.", "Frame": "Frame", "Roll": "Lançar", "Aim": "Mira", "Power": "Força", "Spin": "Efeito", "Total": "Total", "Strike!": "Strike!", "Spare!": "Spare!", "Game over.": "Fim do jogo.", "New game": "Novo jogo", "Pins standing": "Pinos em pé", "Report bug": "Reportar erro"}, "phrases": {}}, "it": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Dieci frame di bowling. Mira, imposta la potenza e lancia.", "How to play": "Come giocare", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Imposta mira, potenza ed effetto, poi lancia. Strike e spare contano come nel bowling vero. Il decimo frame può dare palle extra.", "Frame": "Frame", "Roll": "Lancia", "Aim": "Mira", "Power": "Potenza", "Spin": "Effetto", "Total": "Totale", "Strike!": "Strike!", "Spare!": "Spare!", "Game over.": "Partita finita.", "New game": "Nuova partita", "Pins standing": "Birilli in piedi", "Report bug": "Segnala un errore"}, "phrases": {}}, "nl": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Tien frames bowlen. Mik, stel kracht in, rol.", "How to play": "Hoe te spelen", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Stel richting, kracht en spin in, rol dan. Strikes en spares tellen als echt bowlen. De tiende frame kan extra ballen geven.", "Frame": "Frame", "Roll": "Rollen", "Aim": "Richting", "Power": "Kracht", "Spin": "Spin", "Total": "Totaal", "Strike!": "Strike!", "Spare!": "Spare!", "Game over.": "Spel voorbij.", "New game": "Nieuw spel", "Pins standing": "Staande kegels", "Report bug": "Bug melden"}, "phrases": {}}, "pl": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Dziesięć rund kręgli. Celuj, ustaw siłę i rzucaj.", "How to play": "Jak grać", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Ustaw cel, siłę i rotację, potem rzucaj. Strike'i i spare'y punktują jak w prawdziwych kręglach. Dziesiąta runda może dać dodatkowe kule.", "Frame": "Runda", "Roll": "Rzut", "Aim": "Cel", "Power": "Siła", "Spin": "Rotacja", "Total": "Razem", "Strike!": "Strike!", "Spare!": "Spare!", "Game over.": "Koniec gry.", "New game": "Nowa gra", "Pins standing": "Stojące kręgle", "Report bug": "Zgłoś błąd"}, "phrases": {}}, "ru": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "Десять фреймов боулинга. Цельтесь, задайте силу и бросайте.", "How to play": "Как играть", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "Задайте прицел, силу и вращение, затем бросайте. Страйки и спэры считаются как в настоящем боулинге. Десятый фрейм может дать дополнительные шары.", "Frame": "Фрейм", "Roll": "Бросок", "Aim": "Прицел", "Power": "Сила", "Spin": "Вращение", "Total": "Итого", "Strike!": "Страйк!", "Spare!": "Спэр!", "Game over.": "Игра окончена.", "New game": "Новая игра", "Pins standing": "Стоящие кегли", "Report bug": "Сообщить об ошибке"}, "phrases": {}}, "zh": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "十局保龄球。瞄准、设定力量、投球。", "How to play": "玩法", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "设定瞄准、力量和旋转，然后投球。全中和补中按真实保龄球计分。第十局可获得额外投球。", "Frame": "局", "Roll": "投球", "Aim": "瞄准", "Power": "力量", "Spin": "旋转", "Total": "总分", "Strike!": "全中！", "Spare!": "补中！", "Game over.": "游戏结束。", "New game": "新游戏", "Pins standing": "站立的球瓶", "Report bug": "报告问题"}, "phrases": {}}, "ja": {"strings": {"Ten frames of bowling. Aim, set power, roll.": "ボウリング10フレーム。狙って、力を決めて、転がそう。", "How to play": "遊び方", "Set aim, power and spin, then roll. Strikes and spares score as in real bowling. The tenth frame can earn extra balls.": "狙い・力・回転を決めて転がそう。ストライクとスペアは本物と同じ得点。10フレーム目は追加ボールあり。", "Frame": "フレーム", "Roll": "投げる", "Aim": "狙い", "Power": "力", "Spin": "回転", "Total": "合計", "Strike!": "ストライク！", "Spare!": "スペア！", "Game over.": "ゲーム終了。", "New game": "新しいゲーム", "Pins standing": "立っているピン", "Report bug": "バグを報告"}, "phrases": {}}});</script><script src="../i18n/loader.js" onerror="console.warn('i18n loader unavailable, English fallback')"></script>
+
+<script>
+/* Standalone blue-globe fallback: only if ../i18n/loader.js absent.
+   When the house loader loads, it provides the dock and uses the
+   seeded packs above, so this stays dormant (no duplicate globe). */
+(function(){if(window.lenaosI18n)return;
+var LANGS=['en','es','de','fr','pt','it','nl','pl','ru','zh','ja'];
+var FLAGS={en:'🇬🇧 English',es:'🇪🇸 Español',de:'🇩🇪 Deutsch',fr:'🇫🇷 Français',pt:'🇵🇹 Português',it:'🇮🇹 Italiano',nl:'🇳🇱 Nederlands',pl:'🇵🇱 Polski',ru:'🇷🇺 Русский',zh:'🇨🇳 中文',ja:'🇯🇵 日本語'};
+var lang='en';try{var q=new URLSearchParams(location.search).get('lang');
+lang=(q&&LANGS.indexOf(q)>=0)?q:(localStorage.getItem('lenaos-lang')||'en');}catch(e){}
+if(LANGS.indexOf(lang)<0)lang='en';
+var orig=new WeakMap(),origAttr=new WeakMap(),applying=false;
+function tr(s){if(lang==='en'||!s)return s;var pack=(window.__lenaosPacks||{})[lang];
+if(!pack)return s;var d=pack.strings||{};var t=s.trim();if(d[t])return s.replace(t,d[t]);
+for(var k in d){if(k.indexOf('{n}')<0)continue;
+var re=new RegExp('^'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{n\\\}/g,'(.+?)')+'$');
+var m=t.match(re);if(m){var out=d[k],i=1;out=out.replace(/\{n\}/g,function(){return m[i++];});return s.replace(t,out);}}
+return s;}
+function apply(){if(applying)return;applying=true;
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var n;
+while((n=w.nextNode())){if(n.parentElement&&n.parentElement.closest('[data-i18n-skip],script,style'))continue;
+if(!orig.has(n))orig.set(n,n.nodeValue);var v=tr(orig.get(n));if(n.nodeValue!==v)n.nodeValue=v;}
+document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(function(el){
+['aria-label','title','placeholder'].forEach(function(a){if(!el.hasAttribute(a))return;
+var m=origAttr.get(el)||{};if(!(a in m)){m[a]=el.getAttribute(a);origAttr.set(el,m);}
+var v=tr(m[a]);if(el.getAttribute(a)!==v)el.setAttribute(a,v);});});
+document.documentElement.lang=lang;applying=false;}
+function build(){var st=document.createElement('style');
+st.textContent='.lenaos-lang-dock{position:fixed;top:0;left:0;right:0;z-index:99999;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.14);font-family:system-ui,sans-serif}.lenaos-lang-row{display:flex;justify-content:flex-end;align-items:center;min-height:38px;padding:2px 6px}.lenaos-lang{width:42px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c2c8d0;border-radius:8px;background:#fff;cursor:pointer}.lenaos-lang-ribbon{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:6px}.lenaos-lang-ribbon[hidden]{display:none!important}.lenaos-lang-chip{padding:7px 12px;font-size:14px;border:1px solid #c2c8d0;border-radius:999px;background:#fff;color:#111;cursor:pointer;min-height:36px}.lenaos-lang-chip.is-active{background:#111;color:#fff}';
+document.head.appendChild(st);
+var dock=document.createElement('div');dock.className='lenaos-lang-dock';dock.id='lenaosLangDock';
+dock.innerHTML='<div class="lenaos-lang-row"><button type="button" class="lenaos-lang" aria-label="Language" title="Language" aria-expanded="false" aria-controls="lenaosLangRibbon"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#cfe8ff" stroke="#1a73e8" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="4.5" ry="10" fill="none" stroke="#1a73e8" stroke-width="1.3"/><path d="M2.6 8.5h18.8M2.6 15.5h18.8M12 2v20" fill="none" stroke="#1a73e8" stroke-width="1.3"/></svg></button></div><div class="lenaos-lang-ribbon" id="lenaosLangRibbon" role="group" aria-label="Language" hidden></div>';
+document.body.insertBefore(dock,document.body.firstChild);
+var btn=dock.querySelector('.lenaos-lang'),rib=dock.querySelector('.lenaos-lang-ribbon');
+LANGS.forEach(function(k){var c=document.createElement('button');c.type='button';
+c.className='lenaos-lang-chip'+(k===lang?' is-active':'');c.textContent=FLAGS[k];
+c.setAttribute('aria-pressed',k===lang?'true':'false');
+c.onclick=function(){lang=k;try{localStorage.setItem('lenaos-lang',k);}catch(e){}
+rib.querySelectorAll('.lenaos-lang-chip').forEach(function(x){x.classList.remove('is-active');x.setAttribute('aria-pressed','false');});
+c.classList.add('is-active');c.setAttribute('aria-pressed','true');rib.hidden=true;
+btn.setAttribute('aria-expanded','false');apply();
+window.dispatchEvent(new CustomEvent('lenaos-languagechange',{detail:{language:lang}}));};
+rib.appendChild(c);});
+btn.onclick=function(){rib.hidden=!rib.hidden;btn.setAttribute('aria-expanded',rib.hidden?'false':'true');};
+dock.addEventListener('keydown',function(e){if(e.key==='Escape'){rib.hidden=true;btn.focus();}});
+apply();
+new MutationObserver(function(){if(!applying)apply();}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+})();
+</script>
+
+</body>
+</html>
