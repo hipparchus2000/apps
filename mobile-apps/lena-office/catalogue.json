@@ -4,8 +4,8 @@
   "items": [
     {
       "title": "LenaWord",
-      "source": "office/richtext-editor.html",
-      "file": "richtext-editor.html",
+      "source": "office/LenaWord.html",
+      "file": "LenaWord.html",
       "category": "Documents",
       "free": true
     },
