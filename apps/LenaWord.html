@@ -6175,18 +6175,70 @@ function docxNewExportCtx() {
         imageCount: 0, mediaCount: 0, imageBytes: 0,
         linkIds: {}, linkCount: 0 };
 }
+function docxSpanStyle(tok, tag) {
+    // Inline style from <span style=...> / <font color/face>:
+    // colour, font-size (pt/px), font-family, background.
+    var out = {}, style = docxAttr(tok, 'style') || '';
+    var m = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+    var col = m ? m[1].trim() : (tag === 'font' ? docxAttr(tok, 'color') : null);
+    if (col) {
+        var hex = col.match(/^#([0-9a-f]{6})$/i) ||
+            col.match(/^#([0-9a-f]{3})$/i);
+        var rgb = col.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+        if (hex)
+            out.color = (hex[1].length === 3
+                ? hex[1].split('').map(function (c) { return c + c; }).join('')
+                : hex[1]).toUpperCase();
+        else if (rgb)
+            out.color = [rgb[1], rgb[2], rgb[3]].map(function (v) {
+                return ('0' + Math.min(255, +v).toString(16)).slice(-2);
+            }).join('').toUpperCase();
+    }
+    m = style.match(/font-size\s*:\s*([\d.]+)\s*(pt|px)/i);
+    if (m) {
+        var pt = m[2].toLowerCase() === 'px' ? parseFloat(m[1]) * 0.75
+            : parseFloat(m[1]);
+        if (pt >= 4 && pt <= 200)
+            out.sizeHalfPt = Math.round(pt * 2);
+    }
+    m = style.match(/font-family\s*:\s*([^;]+)/i);
+    var fam = m ? m[1].split(',')[0].trim().replace(/^['"]|['"]$/g, '')
+        : (tag === 'font' ? docxAttr(tok, 'face') : null);
+    if (fam && /^[A-Za-z0-9 ._-]{1,64}$/.test(fam))
+        out.family = fam;
+    m = style.match(/background(?:-color)?\s*:\s*#([0-9a-f]{6})/i);
+    if (m)
+        out.shd = m[1].toUpperCase();
+    return out;
+}
 function docxTextRun(text, state, inLink) {
     var rPr = '';
     if (inLink)
         rPr += '<w:rStyle w:val="Hyperlink"/>';
+    var eff = {};
+    (state.spans || []).forEach(function (sp) { Object.assign(eff, sp); });
+    if (eff.family)
+        rPr += '<w:rFonts w:ascii="' + escapeXML(eff.family) +
+            '" w:hAnsi="' + escapeXML(eff.family) + '"/>';
     if (state.b)
         rPr += '<w:b/>';
     if (state.i)
         rPr += '<w:i/>';
+    if (eff.color)
+        rPr += '<w:color w:val="' + eff.color + '"/>';
+    if (eff.sizeHalfPt)
+        rPr += '<w:sz w:val="' + eff.sizeHalfPt + '"/>';
     if (state.u)
         rPr += '<w:u w:val="single"/>';
     if (state.s)
         rPr += '<w:strike/>';
+    if (eff.shd)
+        rPr += '<w:shd w:val="clear" w:color="auto" w:fill="' +
+            eff.shd + '"/>';
+    if (state.sub)
+        rPr += '<w:vertAlign w:val="subscript"/>';
+    else if (state.sup)
+        rPr += '<w:vertAlign w:val="superscript"/>';
     return '<w:r>' + (rPr ? '<w:rPr>' + rPr + '</w:rPr>' : '') +
         '<w:t xml:space="preserve">' + escapeXML(text) +
         '</w:t></w:r>';
@@ -6275,7 +6327,7 @@ function docxLinkRelId(ctx, url) {
 }
 function docxRuns(inner, ctx) {
     ctx = ctx || docxNewExportCtx();
-    var out = '', state = { b: 0, i: 0, u: 0, s: 0 };
+    var out = '', state = { b: 0, i: 0, u: 0, s: 0, sub: 0, sup: 0, spans: [] };
     var linkStack = [], emittedKey = null;
     function setLink(desired) {
         var key = desired
@@ -6307,6 +6359,17 @@ function docxRuns(inner, ctx) {
             var key = keyMap[tag];
             if (key) {
                 state[key] = Math.max(0, state[key] + (close ? -1 : 1));
+            }
+            else if (tag === 'sub' || tag === 'sup') {
+                state[tag] = Math.max(0, state[tag] + (close ? -1 : 1));
+            }
+            else if (tag === 'span' || tag === 'font') {
+                if (close) {
+                    if (state.spans.length)
+                        state.spans.pop();
+                }
+                else
+                    state.spans.push(docxSpanStyle(tok, tag));
             }
             else if (tag === 'br' && !close) {
                 out += '<w:r><w:br/></w:r>';
