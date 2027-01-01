@@ -1,0 +1,1 @@
+{"compilerOptions":{"noEmit":true,"noImplicitAny":true,"strict":true},"extends":"./tsconfig.json","include":["src/globals.d.ts","src/LenaWord.0.ts","src/LenaWord.1.ts","src/LenaWord.2.ts"]}

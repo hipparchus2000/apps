@@ -43,7 +43,7 @@ interface Window {
   setMode?: LenaWindowHandler;
   setAngleMode?: LenaWindowHandler;
   toggleDisplay?: LenaWindowHandler;
-  // richtext-editor template handlers
+  // LenaWord template handlers
   clearFormatting?: LenaWindowHandler;
   toggleBlockquote?: LenaWindowHandler;
   toggleTracking?: LenaWindowHandler;

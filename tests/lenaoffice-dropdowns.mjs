@@ -19,7 +19,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const exe = process.env.HOME + '/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome';
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
-const EDITORS = ['richtext-editor', 'sheet', 'slides', 'draw', 'base', 'math'];
+const EDITORS = ['LenaWord', 'sheet', 'slides', 'draw', 'base', 'math'];
 let checks = 0, failures = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { failures++; console.log('FAIL -', msg); } else console.log('ok -', msg); };
 for (const ed of EDITORS) {
