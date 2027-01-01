@@ -15,16 +15,18 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULE = open(os.path.join(ROOT, 'office/export-as.js')).read()
 PDF_MODULE = open(os.path.join(ROOT, 'office/pdf-import.js')).read()
+FORMATS_MODULE = open(os.path.join(ROOT, 'office/formats-extra.js')).read()
 
-MATRIX_WORD = ("Open: .odt (native), Word .docx, PDF (text import; scanned "
+MATRIX_WORD = ("Open: .odt (native), Word .docx, RTF, PDF (text import; scanned "
   "PDFs need OCR, not included), .txt, Markdown, HTML, .jdoc, BibTeX .bib. "
-  "Save: .odt native. Export: .docx, PDF, HTML, Markdown, text, BibTeX. "
+  "Save: .odt native. Export: .docx, RTF, PDF, HTML, Markdown, text, BibTeX. "
   "Word .docx import/export is best-effort: everyday formatting travels, "
   "complex Word features may not.")
-MATRIX_SHEET = ("Open: .ods (native), Excel .xlsx, CSV, .jsheet. Save: .ods "
-  "native. Export: .xlsx, CSV (values). Excel import/export is best-effort.")
-MATRIX_SLIDES = ("Open: .odp (native), PowerPoint .pptx, .jslides. Save: "
-  ".odp native. Export: .pptx. PowerPoint import/export is best-effort.")
+MATRIX_SHEET = ("Open: .ods (native), Excel .xlsx, CSV, TSV, .jsheet. Save: .ods "
+  "native. Export: .xlsx, CSV, TSV (values). Excel import/export is best-effort.")
+MATRIX_SLIDES = ("Open: .odp (native), PowerPoint .pptx, Markdown outline, PDF text, "
+  ".jslides. Save: .odp native, presenter notes included. Export: .pptx, PDF, HTML, "
+  "Markdown outline, PNG image per slide. PowerPoint import/export is best-effort.")
 MATRIX_DRAW = ("Open: .odg (native), SVG, .jdraw. Save: .odg native. "
   "Export: SVG.")
 MATRIX_BASE = ("Open: .odb (native, HSQLDB), CSV import, .jbase. Save: .odb "
@@ -34,34 +36,50 @@ MATRIX_MATH = ("Open: .odf (native formula), MathML .mml, .jmath, TeX/text. "
 
 # config JS per editor: docName/run/before/after are function expressions
 EDITORS = {
-    'richtext-editor': dict(
+    'calc': dict(
+        native='txt', default='txt',
+        matrix='Calculator: no document. Save As / Export As writes the '
+               'current display and result as text. Nothing to open.',
+        types=[('txt', 'Plain text'), ('csv', 'CSV')],
+        hide=[],
+        docname="function(){return 'calculation.txt';}",
+        run="function(type,filename){var d=document.getElementById('display');"
+            "var s=document.getElementById('secondary-display');"
+            "var text=((s?s.textContent.trim()+'\\n':'')+(d?d.textContent.trim():''));"
+            "if(type==='csv')text='expression,result\\n'+JSON.stringify(s?s.textContent.trim():'')+','+JSON.stringify(d?d.textContent.trim():'');"
+            "var blob=new Blob([text+'\\n'],{type:'text/plain'});"
+            "var a=document.createElement('a');a.href=URL.createObjectURL(blob);"
+            "a.download=filename;document.body.appendChild(a);a.click();a.remove();}",
+        before="function(){}", after="function(){}",
+        fallback='calculation.txt'),
+    'LenaWord': dict(
         native='odt', default='pdf', matrix=MATRIX_WORD,
-        types=[('pdf', 'PDF'), ('docx', 'Word'), ('odt', 'OpenDocument'),
+        types=[('pdf', 'PDF'), ('docx', 'Word'), ('rtf', 'Rich Text'), ('odt', 'OpenDocument'),
                ('html', 'HTML'), ('md', 'Markdown'), ('txt', 'Plain text'),
                ('bib', 'Bibliography BibTeX')],
         hide=['#exportSelect'],
         docname="function(){return (typeof currentFileName!=='undefined'&&currentFileName)||'untitled.odt';}",
-        run="function(type){exportDocument(type);}",
+        run="function(type,filename){if(type==='rtf')window.lenaRtfExport(filename);else exportDocument(type);}",
         before="function(base,filename){window.__lenaPrevName=(typeof currentFileName!=='undefined')?currentFileName:null;try{currentFileName=filename;}catch(e){}}",
         after="function(){try{if(window.__lenaPrevName)currentFileName=window.__lenaPrevName;}catch(e){}}",
         fallback='untitled.odt', pdf_import=True),
     'sheet': dict(
         native='ods', default='xlsx', matrix=MATRIX_SHEET,
-        types=[('xlsx', 'Excel'), ('csv', 'CSV values'), ('ods', 'OpenDocument')],
+        types=[('xlsx', 'Excel'), ('csv', 'CSV values'), ('tsv', 'TSV values'), ('ods', 'OpenDocument')],
         hide=[],
         docname="function(){return (typeof currentFileName!=='undefined'&&currentFileName)||'spreadsheet.ods';}",
-        run="function(type){if(type==='csv')exportCSV();else if(type==='xlsx')exportXLSX();else exportODS();}",
-        before="function(base,filename){window.__lenaPrevName=(typeof currentFileName!=='undefined')?currentFileName:null;try{currentFileName=filename;}catch(e){}}",
+        run="function(type,filename){if(type==='csv')exportCSV();else if(type==='tsv')window.lenaTsvExport(filename);else if(type==='xlsx')exportXLSX();else exportODS();}",
+        before="function(base){window.__lenaPrevName=(typeof currentFileName!=='undefined')?currentFileName:null;try{currentFileName=base+'.jsheet';}catch(e){}}",
         after="function(){try{if(window.__lenaPrevName)currentFileName=window.__lenaPrevName;}catch(e){}}",
         fallback='spreadsheet.ods'),
     'slides': dict(
         native='odp', default='pptx', matrix=MATRIX_SLIDES,
-        types=[('pptx', 'PowerPoint'), ('odp', 'OpenDocument')],
+        types=[('pptx', 'PowerPoint'), ('pdf', 'PDF'), ('html', 'HTML'), ('md', 'Markdown outline'), ('png', 'PNG image per slide'), ('odp', 'OpenDocument')],
         hide=['#btnExportPptx'],
         docname="function(){return ((typeof deck!=='undefined'&&deck.title)||'slides')+'.odp';}",
-        run="function(type){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();}",
-        before="function(base){try{window.__lenaPrevTitle=deck.title;deck.title=base;}catch(e){}}",
-        after="function(){try{if(window.__lenaPrevTitle!==undefined)deck.title=window.__lenaPrevTitle;}catch(e){}}",
+        run="function(type,filename){if(type==='pptx'||type==='odp'){var id=type==='pptx'?'btnExportPptx':'btnSave';var b=document.getElementById(id);if(b)b.click();}else window.lenaSlidesExport(type,filename);}",
+        before="function(){}",
+        after="function(){}",
         fallback='slides.odp'),
     'draw': dict(
         native='odg', default='svg', matrix=MATRIX_DRAW,
@@ -97,10 +115,10 @@ EDITORS['sheet']['hide_labels'] = ['⬇ CSV', '⬇ ODS', '⬇ XLSX']
 EDITORS['math']['hide_labels'] = ['Export .jmath']
 
 COPIES = {
-    'richtext-editor': ['office/richtext-editor.html', 'apps/richtext-editor.html',
+    'LenaWord': ['office/LenaWord.html', 'apps/LenaWord.html',
                         'LenaOffice/LenaWord.html',
-                        'mobile-apps/lena-office/www/content/richtext-editor.html',
-                        'office/templates/richtext-editor.template.html'],
+                        'mobile-apps/lena-office/www/content/LenaWord.html',
+                        'office/templates/LenaWord.template.html'],
     'sheet': ['office/sheet.html', 'apps/sheet.html', 'LenaOffice/LenaSheet.html',
               'mobile-apps/lena-office/www/content/sheet.html',
               'office/templates/sheet.template.html'],
@@ -151,7 +169,12 @@ def block_for(editor):
         "    });\n"
         "    var btn = el('button', null, 'Export As…');")
     parts = [MARK_START, '<script>', js, '</script>']
-    if cfg.get('pdf_import'):
+    mode = {'LenaWord': 'word', 'sheet': 'sheet', 'slides': 'slides'}.get(editor)
+    if mode:
+        parts += ['<script>',
+                  FORMATS_MODULE.replace('__LENA_FORMATS_MODE__', mode),
+                  '</script>']
+    if cfg.get('pdf_import') or editor == 'slides':
         parts += ['<script>', PDF_MODULE, '</script>']
     parts.append(MARK_END)
     return '\n'.join(parts)
@@ -171,6 +194,11 @@ def patch_file(path, editor):
     text = re.sub(r'(>v)1\.04(<)', r'\g<1>1.05\g<2>', text)
     text = text.replace('v1.04&body', 'v1.05&body').replace('Version%3A%201.04', 'Version%3A%201.05')
     text = text.replace("v='1.04'", "v='1.05'")
+    TITLES = {'richtext-editor':'LenaWord','LenaWord':'LenaWord','sheet':'LenaSheet',
+              'slides':'LenaSlides','draw':'LenaDraw','base':'LenaBase',
+              'math':'LenaMath','calc':'LenaCalc'}
+    if editor in TITLES:
+        text = re.sub(r'<title>[^<]*</title>', '<title>' + TITLES[editor] + '</title>', text, count=1)
     if editor in EDITORS:
         # remove previous injected block
         text = re.sub(re.escape(MARK_START) + r'.*?' + re.escape(MARK_END),
@@ -181,11 +209,11 @@ def patch_file(path, editor):
             text = text[:idx] + block + '\n' + text[idx:]
         else:
             text += '\n' + block
-        if editor == 'richtext-editor':
+        if editor == 'LenaWord':
             # PDF + Word in the Load picker, stated in the tooltip
             text = text.replace(
                 'accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt,.docx,.bib"',
-                'accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt,.docx,.pdf,.bib"')
+                'accept=".jdoc,.json,.txt,.md,.markdown,.html,.htm,.odt,.docx,.rtf,.pdf,.bib"')
             text = text.replace(
                 'Load / import document (.jdoc, legacy .json, TXT, Markdown, HTML, ODT;',
                 'Load / import document (.odt native, Word .docx, PDF text, .jdoc, TXT, Markdown, HTML;')

@@ -12,7 +12,7 @@ import {createHash} from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const office = join(root, 'office');
-const editors = ['base','calc','draw','math','richtext-editor','sheet','slides'];
+const editors = ['base','calc','draw','math','LenaWord','sheet','slides'];
 const check = process.argv.includes('--check');
 const out = mkdtempSync(join(tmpdir(), 'lenaoffice-ts-'));
 const md5 = s => createHash('md5').update(s).digest('hex');
