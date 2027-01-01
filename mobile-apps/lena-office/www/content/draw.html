@@ -2886,10 +2886,12 @@ function buildOdgContent() {
         return '';
     }
     state.pages.forEach(function (pg) {
-        const body = [];
-        for (const sh of pg.shapes) {
+        function shapeXml(sh) {
             const st = styleFor(sh.fill, sh.stroke, sh.strokeWidth, sh.opacity, sh.fontSize, sh.fontColor, sh.type === 'arrow' || sh.type === 'connector');
-            const common = 'draw:style-name="' + st.g + '" draw:layer="layout"';
+            // xml:id lets a connector's draw:start/end-shape reference
+            // this shape (LibreOffice preserves that glue; draw:name
+            // alone is dropped). See libreoffice-referee 1 Jan 2027.
+            const common = 'xml:id="sh-' + xmlAttr(sh.id) + '" draw:style-name="' + st.g + '" draw:layer="layout"';
             const box = boxXml(sh);
             if (sh.type === 'rect' || sh.type === 'rrect' ||
                 (sh.type === 'preset' && presetKind(sh) !== 'polygon' &&
@@ -2897,23 +2899,31 @@ function buildOdgContent() {
                 const corner = sh.type === 'rrect' ? (sh.rx || 18)
                     : (sh.type === 'preset' && presetKind(sh) === 'rrect')
                         ? Math.min(sh.w, sh.h) / 2 : 0;
-                body.push('<draw:rect ' + common + box +
+                return ('<draw:rect ' + common + box +
                     (corner ? ' draw:corner-radius="' + pxToCm(corner) + '"' : '') +
                     '>' + odgTextParas(sh, st.t) + '</draw:rect>');
             }
             else if (sh.type === 'ellipse' ||
                 (sh.type === 'preset' && presetKind(sh) === 'ellipse')) {
-                body.push('<draw:ellipse ' + common + box + '>' +
+                return ('<draw:ellipse ' + common + box + '>' +
                     odgTextParas(sh, st.t) + '</draw:ellipse>');
             }
             else if (sh.type === 'preset' || sh.type === 'polygon') {
                 const ptsStr = sh.type === 'preset' ? presetPoints(sh) : (sh.points || '');
                 const nums = String(ptsStr).match(/-?\d*\.?\d+/g) || [];
+                // ODF draw:points are svg:viewBox coordinates, not
+                // lengths: absolute cm points with no viewBox collapse
+                // to a diagonal in LibreOffice (referee 1 Jan 2027).
+                // Emit points relative to the shape box, viewBox in px
+                // (same scheme as draw:path below).
                 const pts = [];
                 for (let i = 0; i + 1 < nums.length; i += 2)
-                    pts.push(pxToCm(parseFloat(nums[i])) + ' ' + pxToCm(parseFloat(nums[i + 1])));
-                body.push('<draw:polygon ' + common + box +
-                    ' draw:points="' + pts.join(',') + '">' +
+                    pts.push(round2(parseFloat(nums[i]) - sh.x) + ',' +
+                        round2(parseFloat(nums[i + 1]) - sh.y));
+                return ('<draw:polygon ' + common + box +
+                    ' svg:viewBox="0 0 ' + Math.max(1, round2(sh.w)) + ' ' +
+                    Math.max(1, round2(sh.h)) + '" draw:points="' +
+                    pts.join(' ') + '">' +
                     odgTextParas(sh, st.t) + '</draw:polygon>');
             }
             else if (sh.type === 'line' || sh.type === 'arrow' || sh.type === 'connector') {
@@ -2924,18 +2934,22 @@ function buildOdgContent() {
                         p2: rotatePoint(e.p2, c, sh.rotation) };
                 }
                 const tag = sh.type === 'connector' ? 'draw:connector' : 'draw:line';
-                body.push('<' + tag + ' ' + common +
+                const glue = sh.type === 'connector'
+                    ? (sh.fromId ? ' draw:start-shape="sh-' + xmlAttr(sh.fromId) + '"' : '') +
+                      (sh.toId ? ' draw:end-shape="sh-' + xmlAttr(sh.toId) + '"' : '')
+                    : '';
+                return ('<' + tag + ' ' + common + glue +
                     ' svg:x1="' + pxToCm(e.p1.x) + '" svg:y1="' + pxToCm(e.p1.y) +
                     '" svg:x2="' + pxToCm(e.p2.x) + '" svg:y2="' + pxToCm(e.p2.y) + '"/>');
             }
             else if (sh.type === 'text') {
-                body.push('<draw:frame ' + common + box + '>' +
+                return ('<draw:frame ' + common + box + '>' +
                     '<draw:text-box>' + odgTextParas(sh, st.t) + '</draw:text-box></draw:frame>');
             }
             else if (sh.type === 'image') {
                 const embedded = images.bySrc.get(sh.src);
                 const href = embedded ? embedded.name : (sh.src || '');
-                body.push('<draw:frame ' + common + box + '>' +
+                return ('<draw:frame ' + common + box + '>' +
                     '<draw:image xlink:href="' + xmlAttr(href) +
                     '" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>' +
                     '</draw:frame>');
@@ -2946,15 +2960,34 @@ function buildOdgContent() {
                 const prims = chartPrimitives(sh).map(function (pr) {
                     return primXml(pr, sh.opacity);
                 }).join('');
-                body.push('<draw:g>' + prims + '</draw:g>');
+                return '<draw:g>' + prims + '</draw:g>';
             }
             else if (sh.type === 'path') {
-                body.push('<draw:path ' + common + box +
+                return ('<draw:path ' + common + box +
                     ' svg:viewBox="0 0 ' + Math.max(1, Math.round(sh.w)) + ' ' +
                     Math.max(1, Math.round(sh.h)) + '" svg:d="' +
                     xmlAttr(shiftPathData(sh.d, -sh.x, -sh.y)) +
                     '">' + odgTextParas(sh, st.t) + '</draw:path>');
             }
+            return '';
+        }
+        // Grouped shapes are wrapped in one draw:g at the first
+        // member's z-position (all members, even if interleaved, so
+        // group identity survives; LibreOffice and our importer both
+        // read draw:g). Ungrouped shapes stay flat.
+        const body = [];
+        const emittedGroups = new Set();
+        for (const sh of pg.shapes) {
+            if (sh.groupId) {
+                if (emittedGroups.has(sh.groupId))
+                    continue;
+                emittedGroups.add(sh.groupId);
+                body.push('<draw:g>' + pg.shapes
+                    .filter(o => o.groupId === sh.groupId)
+                    .map(shapeXml).join('') + '</draw:g>');
+            }
+            else
+                body.push(shapeXml(sh));
         }
         pagesXml.push('<draw:page draw:name="' + xmlAttr(pg.name) +
             '" draw:style-name="dp1" draw:master-page-name="Default">' +
@@ -3212,6 +3245,15 @@ async function importOdgBytes(bytes) {
         }
     }
     let groupCounter = 0;
+    // xml:id/draw:id (and draw:name) -> imported shape id, for
+    // connector draw:start-shape/end-shape glue resolution.
+    let idMap = new Map();
+    let pendingConnectors = [];
+    function viewBoxOf(el) {
+        const vb = (attr(el, 'viewBox') || '').trim().split(/[\s,]+/)
+            .map(parseFloat);
+        return vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? vb : null;
+    }
     function styleProps(el) {
         const st = resolveStyle(styleMap, attr(el, 'style-name'));
         const g = st.graphic, t = st.text;
@@ -3275,6 +3317,12 @@ async function importOdgBytes(bytes) {
             s.rotation = ((round2(tr.rotateDeg) % 360) + 360) % 360;
         s.groupId = groupId || null;
         shapes.push(s);
+        const xmlId = attr(el, 'id');
+        if (xmlId)
+            idMap.set(xmlId, s.id);
+        const shapeName = attr(el, 'name');
+        if (shapeName && !idMap.has(shapeName))
+            idMap.set(shapeName, s.id);
         return s;
     }
     function walk(el, groupId) {
@@ -3297,12 +3345,17 @@ async function importOdgBytes(bytes) {
                 const x1 = lengthToPx(attr(child, 'x1')) || 0, y1 = lengthToPx(attr(child, 'y1')) || 0;
                 const x2 = lengthToPx(attr(child, 'x2')) || 0, y2 = lengthToPx(attr(child, 'y2')) || 0;
                 if (ln === 'connector') {
-                    addFrom(child, 'connector', {
+                    const conn = addFrom(child, 'connector', {
                         x: Math.min(x1, x2), y: Math.min(y1, y2),
                         w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
                         flipX: x2 < x1, flipY: y2 < y1,
                         fromPoint: { x: x1, y: y1 }, toPoint: { x: x2, y: y2 }
                     }, groupId);
+                    // Glue targets may appear after the connector in
+                    // the page, so resolve after the walk (below).
+                    pendingConnectors.push({ shape: conn,
+                        start: attr(child, 'start-shape'),
+                        end: attr(child, 'end-shape') });
                 }
                 else {
                     addFrom(child, 'line', {
@@ -3395,16 +3448,26 @@ async function importOdgBytes(bytes) {
             }
             else if (ln === 'polygon' || ln === 'polyline') {
                 const raw = attr(child, 'points') || '';
+                const box = boxOf(child, tr);
+                const vb = viewBoxOf(child);
+                // Points are viewBox coordinates (LibreOffice writes
+                // e.g. 0,3176 7939,3176 for a 300px box); map them
+                // into page px. Length tokens (cm etc, pre-fix Lena
+                // exports) are already absolute page lengths.
                 const pts = [];
-                raw.split(/[\s,]+/).filter(Boolean).forEach(tok => {
-                    const v = lengthToPx(tok);
-                    if (v !== null)
-                        pts.push(round2(v));
+                raw.split(/[\s,]+/).filter(Boolean).forEach((tok, i) => {
+                    let v = lengthToPx(tok);
+                    if (v === null)
+                        return;
+                    if (vb && box.w && box.h && !/[a-z%]/i.test(tok))
+                        v = i % 2 === 0
+                            ? box.x + (v - vb[0]) * box.w / vb[2]
+                            : box.y + (v - vb[1]) * box.h / vb[3];
+                    pts.push(round2(v));
                 });
                 const pairs = [];
                 for (let i = 0; i + 1 < pts.length; i += 2)
                     pairs.push(pts[i] + ',' + pts[i + 1]);
-                const box = boxOf(child, tr);
                 if (!box.w && pts.length) {
                     box.x = Math.min.apply(null, pts.filter((_, i) => i % 2 === 0));
                     box.y = Math.min.apply(null, pts.filter((_, i) => i % 2 === 1));
@@ -3416,7 +3479,24 @@ async function importOdgBytes(bytes) {
             else if (ln === 'path') {
                 const box = boxOf(child, tr);
                 const d = attr(child, 'd') || '';
-                addFrom(child, 'path', Object.assign(box, { d: shiftPathData(d, box.x, box.y), text: odgTextOf(child) }), groupId);
+                const vb = viewBoxOf(child);
+                // Path data is in viewBox coordinates; scale into
+                // page px (alternating x/y, same approximation as
+                // shiftPathData for arc radii/flags). No viewBox:
+                // data is box-relative px, just shift.
+                let scaled = d;
+                if (vb && box.w && box.h) {
+                    let idx = 0;
+                    scaled = String(d).replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (m) => {
+                        const v = parseFloat(m), isX = (idx++ % 2 === 0);
+                        return String(round2(isX
+                            ? box.x + (v - vb[0]) * box.w / vb[2]
+                            : box.y + (v - vb[1]) * box.h / vb[3]));
+                    });
+                }
+                else
+                    scaled = shiftPathData(d, box.x, box.y);
+                addFrom(child, 'path', Object.assign(box, { d: scaled, text: odgTextOf(child) }), groupId);
             }
             else if (ln === 'text-box') {
                 addFrom(child, 'text', Object.assign(boxOf(child, tr), { text: odgTextOf(child) }), groupId);
@@ -3429,7 +3509,15 @@ async function importOdgBytes(bytes) {
     let total = 0;
     state.pages = pages.map(function (pageEl, i) {
         shapes = [];
+        idMap = new Map();
+        pendingConnectors = [];
         walk(pageEl, null);
+        for (const pc of pendingConnectors) {
+            if (pc.start && idMap.has(pc.start))
+                pc.shape.fromId = idMap.get(pc.start);
+            if (pc.end && idMap.has(pc.end))
+                pc.shape.toId = idMap.get(pc.end);
+        }
         total += shapes.length;
         return { id: 'p' + (nextPageId++),
             name: attr(pageEl, 'name') || 'Page ' + (i + 1),
